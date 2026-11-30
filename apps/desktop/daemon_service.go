@@ -10,6 +10,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"time"
 
@@ -125,6 +126,7 @@ func (d *DaemonService) GetStatus(targetURL string) DaemonStatus {
 
 // StartDaemon launches the in-process daemon without shelling out to external multica CLI.
 func (d *DaemonService) StartDaemon(targetURL string) error {
+	ensureEmbeddedCLIShims()
 	profile := d.DeriveProfileName(targetURL)
 
 	// Check if already running
@@ -160,6 +162,53 @@ func (d *DaemonService) StartDaemon(targetURL string) error {
 	}
 
 	return nil
+}
+
+// ensureEmbeddedCLIShims exposes `codeopc` and `multica` CLI commands backed by
+// the current desktop executable on PATH so embedded-daemon agent subprocesses
+// can invoke platform CLI commands directly.
+func ensureEmbeddedCLIShims() {
+	exe, err := os.Executable()
+	if err != nil || exe == "" {
+		return
+	}
+	cfgDir := getAppConfigDir()
+	if cfgDir == "" {
+		return
+	}
+	binDir := filepath.Join(cfgDir, "bin")
+	if err := os.MkdirAll(binDir, 0o755); err != nil {
+		return
+	}
+
+	if runtime.GOOS == "windows" {
+		for _, name := range []string{"codeopc.cmd", "multica.cmd"} {
+			shimPath := filepath.Join(binDir, name)
+			content := fmt.Sprintf("@echo off\r\n\"%s\" %%*\r\n", exe)
+			_ = os.WriteFile(shimPath, []byte(content), 0o755)
+		}
+	} else {
+		for _, name := range []string{"codeopc", "multica"} {
+			shimPath := filepath.Join(binDir, name)
+			if target, readErr := os.Readlink(shimPath); readErr == nil && target == exe {
+				continue
+			}
+			_ = os.Remove(shimPath)
+			_ = os.Symlink(exe, shimPath)
+		}
+	}
+
+	currentPath := os.Getenv("PATH")
+	for _, entry := range filepath.SplitList(currentPath) {
+		if entry == binDir {
+			return
+		}
+	}
+	if currentPath == "" {
+		_ = os.Setenv("PATH", binDir)
+	} else {
+		_ = os.Setenv("PATH", binDir+string(os.PathListSeparator)+currentPath)
+	}
 }
 
 // StopDaemon stops the embedded daemon cleanly.

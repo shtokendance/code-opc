@@ -118,8 +118,8 @@ ensure_apple_signing_cert() {
 }
 
 verify_signed_app() {
-    local app_path="${DIST_DIR}/CodeOPC.app"
     local require_dev_id="${1:-0}"
+    local app_path="${2:-${DIST_DIR}/CodeOPC.app}"
 
     codesign --verify --deep --strict "${app_path}"
     if [[ "${require_dev_id}" == "1" ]]; then
@@ -207,24 +207,15 @@ if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" ]]; then
     echo " Building PRODUCTION release (v${VERSION})"
     echo "=========================================================="
 
-    cd "${DESKTOP_DIR}"
-    DESKTOP_ENV=prod REQUIRE_APPLE_SIGNING=1 pnpm run package:all-native
-    DESKTOP_ENV=prod pnpm run package:manifest
-    verify_signed_app 1
-
     PROD_OUT_DIR="${DIST_DIR}/release"
-    echo "==> Copying production artifacts to ${PROD_OUT_DIR}/..."
+    echo "==> Building production artifacts directly into ${PROD_OUT_DIR}/ (leaving ${DIST_DIR}/ test builds untouched)..."
     rm -rf "${PROD_OUT_DIR}"
     mkdir -p "${PROD_OUT_DIR}"
-    cp -R "${DIST_DIR}/CodeOPC.app" "${PROD_OUT_DIR}/"
-    cp -R "${DIST_DIR}/CodeOPC-${VERSION}-win-x64" "${PROD_OUT_DIR}/"
-    cp \
-        "${DIST_DIR}/CodeOPC-${VERSION}-arm64.dmg" \
-        "${DIST_DIR}/CodeOPC-${VERSION}-arm64.zip" \
-        "${DIST_DIR}/CodeOPC-${VERSION}-win-x64.zip" \
-        "${DIST_DIR}/latest.json" \
-        "${DIST_DIR}/latest-codeopc.json" \
-        "${PROD_OUT_DIR}/"
+
+    cd "${DESKTOP_DIR}"
+    DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod REQUIRE_APPLE_SIGNING=1 pnpm run package:all-native
+    DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod pnpm run package:manifest
+    verify_signed_app 1 "${PROD_OUT_DIR}/CodeOPC.app"
 fi
 
 echo "=========================================================="

@@ -17,6 +17,7 @@
     "./attachments/deliverables": "./attachments/deliverables.ts",
     "./attachments/image-sequence": "./attachments/image-sequence.ts",
     "./api": "./api/index.ts",
+    "./pm-sync": "./pm-sync/index.ts",
     "./appearance": "./appearance/index.ts",
     "./appearance/theme-store": "./appearance/theme-store.ts",
     "./api/client": "./api/client.ts",

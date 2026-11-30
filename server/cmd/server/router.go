@@ -38,6 +38,8 @@ import (
 	composiointeg "github.com/multica-ai/multica/server/internal/integrations/composio"
 	"github.com/multica-ai/multica/server/internal/integrations/dingtalk"
 	"github.com/multica-ai/multica/server/internal/integrations/lark"
+	"github.com/multica-ai/multica/server/internal/integrations/pm"
+	pmfeishu "github.com/multica-ai/multica/server/internal/integrations/pm/feishuproject"
 	"github.com/multica-ai/multica/server/internal/integrations/slack"
 	"github.com/multica-ai/multica/server/internal/integrations/telegram"
 	"github.com/multica-ai/multica/server/internal/integrations/wecom"
@@ -1557,6 +1559,22 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		service.SubscribePluginEvents(bus, pluginEvents)
 	}
 
+	var pmBox *secretbox.Box
+	if pmKey, err := secretbox.LoadKey("CODEOPC_PM_SECRET_KEY"); err == nil {
+		if b, err := secretbox.New(pmKey); err == nil {
+			pmBox = b
+		}
+	}
+	if pool != nil {
+		if err := pm.EnsureSchema(context.Background(), pool); err != nil {
+			slog.Warn("pm: EnsureSchema failed", "error", err)
+		}
+	}
+	pmSvc := pm.NewService(pool, queries, pmBox, signupConfig.PublicURL)
+	pmSvc.RegisterProvider(pmfeishu.NewProvider())
+	pmSvc.SubscribeEvents(bus)
+	pmSvc.StartReconciler(context.Background(), 5*time.Minute)
+
 	if opts.HeartbeatScheduler != nil {
 		h.HeartbeatScheduler = opts.HeartbeatScheduler
 	}
@@ -1751,6 +1769,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	// the connection id in the path selects the workspace, provider, and
 	// decryption secret.
 	r.Post("/api/webhooks/vcs/{connectionId}", h.HandleVCSWebhook)
+	pmSvc.RegisterWebhookRoutes(r)
 	// Stripe webhook (no Multica auth — Stripe signs the raw body
 	// with a shared secret, the multica-cloud upstream verifies. We
 	// only forward the bytes + the Stripe-Signature header; see
@@ -2270,6 +2289,7 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 		// --- Workspace-scoped routes (all require workspace membership) ---
 		r.Group(func(r chi.Router) {
 			r.Use(middleware.RequireWorkspaceMember(queries))
+			pmSvc.RegisterWorkspaceRoutes(r)
 
 			// Assignee frequency
 			r.Get("/api/assignee-frequency", h.GetAssigneeFrequency)

@@ -145,7 +145,7 @@ func IsCLIInvocation(args []string) bool {
 	// If invoked without subcommands
 	if len(args) == 1 {
 		base := filepath.Base(args[0])
-		return base == "multica" || base == "multica.exe"
+		return base == "multica" || base == "multica.exe" || base == "codeopc" || base == "codeopc.exe"
 	}
 	first := args[1]
 	// macOS Finder passes -psn_... when launching app bundles

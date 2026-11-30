@@ -168,6 +168,7 @@ import { projectDetailOptions } from "@multica/core/projects/queries";
 import { ProjectIcon } from "../../projects/components/project-icon";
 import { issueLabelsOptions } from "@multica/core/labels";
 import { propertyListOptions } from "@multica/core/properties";
+import { PMWorkflowPanel } from "../../pm-sync";
 import { memberListOptions, agentListOptions } from "@multica/core/workspace/queries";
 import {
   selectExpandedResolved,
@@ -4012,6 +4013,7 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
             </div>
           )}
           </div>
+          <PMWorkflowPanel issueId={issue.id} />
           {titleConflictDraft !== null ? (
             <RevisionConflictCompare
               className="mt-2"

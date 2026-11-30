@@ -607,6 +607,7 @@
       "billing": "账单与套餐",
       "code": "代码",
       "channels": "消息渠道",
+      "pm_sync": "飞书项目",
       "workflows": "工作流",
       "voice_input": "语音输入"
     },

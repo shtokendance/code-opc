@@ -824,13 +824,13 @@ func writeMentions(b *strings.Builder) {
 // writeAttachments emits the Attachments pointer.
 func writeAttachments(b *strings.Builder) {
 	b.WriteString("## Attachments\n\n")
-	b.WriteString("Issue and comment attachments are automatically downloaded by the Multica desktop client into `./attachments/` inside your working directory (listed under `[Preloaded Issue Context]` -> `### Preloaded Attachments`). Read them directly from those local paths — do NOT run `multica attachment` CLI commands or `curl` Multica URLs.\n\n")
+	b.WriteString("Issue and comment attachments are automatically downloaded by the CodeOPC desktop client into `./attachments/` inside your working directory (listed under `[Preloaded Issue Context]` -> `### Preloaded Attachments`). Read them directly from those local paths — do NOT run `codeopc attachment` CLI commands or `curl` CodeOPC URLs.\n\n")
 }
 
-// writeAlwaysUseCLI emits the desktop-integrated no-CLI guardrail.
+// writeAlwaysUseCLI documents the embedded CLI and preloaded context contract.
 func writeAlwaysUseCLI(b *strings.Builder) {
-	b.WriteString("## Important: Desktop Client Integration (No `multica` CLI)\n\n")
-	b.WriteString("Do NOT invoke `multica` CLI commands or search for `multica` in the shell. Issue details, discussion history, and attachments are preloaded into your prompt and working directory by the desktop client.\n\n")
+	b.WriteString("## CodeOPC CLI & Desktop Client Integration\n\n")
+	b.WriteString("Issue details, discussion history, and attachments are preloaded into your prompt and `./attachments/` by the CodeOPC desktop client, so you do not need to re-fetch them. For platform management actions (such as squad management, issue updates, or comments when needed), the embedded `codeopc` CLI (alias `multica`) is available on `PATH` and pre-authenticated via your task environment.\n\n")
 }
 
 // writeDeliveryInvariant emits the always-on delivery contract, shared by every

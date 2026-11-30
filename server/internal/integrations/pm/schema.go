@@ -1,0 +1,153 @@
+package pm
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+)
+
+type schemaMigration struct {
+	version int
+	name    string
+	sql     string
+}
+
+// pmMigrations uses its own independent pm_schema_migrations table so it never
+// collides with upstream Multica migrations in server/internal/migrations/.
+var pmMigrations = []schemaMigration{
+	{
+		version: 1,
+		name:    "create_pm_core_tables",
+		sql: `
+CREATE TABLE IF NOT EXISTS pm_connection (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	provider TEXT NOT NULL,
+	name TEXT NOT NULL,
+	config_encrypted BYTEA NOT NULL,
+	status TEXT NOT NULL DEFAULT 'active',
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pm_connection_workspace_provider
+	ON pm_connection (workspace_id, provider);
+
+CREATE TABLE IF NOT EXISTS pm_project_sync (
+	id UUID PRIMARY KEY,
+	connection_id UUID NOT NULL,
+	workspace_id UUID NOT NULL,
+	project_id UUID NOT NULL,
+	external_project_key TEXT NOT NULL,
+	workflow_mode_by_type JSONB NOT NULL DEFAULT '{}'::jsonb,
+	status_mapping JSONB NOT NULL DEFAULT '{}'::jsonb,
+	field_mapping JSONB NOT NULL DEFAULT '{}'::jsonb,
+	sync_cursor TEXT NOT NULL DEFAULT '',
+	last_synced_at TIMESTAMPTZ,
+	sync_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_project_sync_conn_ext_key
+	ON pm_project_sync (connection_id, external_project_key);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_project_sync_project_id
+	ON pm_project_sync (project_id);
+
+CREATE TABLE IF NOT EXISTS pm_issue_link (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	issue_id UUID NOT NULL,
+	connection_id UUID NOT NULL,
+	external_project_key TEXT NOT NULL,
+	external_issue_type TEXT NOT NULL,
+	external_issue_id TEXT NOT NULL,
+	external_url TEXT NOT NULL DEFAULT '',
+	remote_updated_at TIMESTAMPTZ,
+	last_sync_origin TEXT NOT NULL DEFAULT 'remote',
+	last_sync_hash TEXT NOT NULL DEFAULT '',
+	sync_status TEXT NOT NULL DEFAULT 'synced',
+	sync_error TEXT NOT NULL DEFAULT '',
+	remote_fields JSONB NOT NULL DEFAULT '{}'::jsonb,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_issue_link_conn_ext
+	ON pm_issue_link (connection_id, external_project_key, external_issue_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_issue_link_issue_id
+	ON pm_issue_link (issue_id);
+
+CREATE TABLE IF NOT EXISTS pm_workflow_node (
+	id UUID PRIMARY KEY,
+	issue_id UUID NOT NULL,
+	node_key TEXT NOT NULL,
+	name TEXT NOT NULL,
+	node_type TEXT NOT NULL DEFAULT 'node',
+	status TEXT NOT NULL DEFAULT 'pending',
+	depends_on JSONB NOT NULL DEFAULT '[]'::jsonb,
+	available_actions JSONB NOT NULL DEFAULT '[]'::jsonb,
+	owner_ids JSONB NOT NULL DEFAULT '[]'::jsonb,
+	estimate_start_at TIMESTAMPTZ,
+	estimate_end_at TIMESTAMPTZ,
+	actual_finished_at TIMESTAMPTZ,
+	sort_order INTEGER NOT NULL DEFAULT 0,
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pm_workflow_node_issue_sort
+	ON pm_workflow_node (issue_id, sort_order);
+
+CREATE TABLE IF NOT EXISTS pm_user_binding (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	user_id UUID NOT NULL,
+	provider TEXT NOT NULL,
+	external_user_id TEXT NOT NULL,
+	external_meta JSONB NOT NULL DEFAULT '{}'::jsonb,
+	oauth_token_encrypted BYTEA,
+	bind_source TEXT NOT NULL DEFAULT 'manual',
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_user_binding_ws_user_provider
+	ON pm_user_binding (workspace_id, user_id, provider);
+`,
+	},
+}
+
+// EnsureSchema initializes the independent PM tables idempotently using pm_schema_migrations.
+func EnsureSchema(ctx context.Context, pool *pgxpool.Pool) error {
+	if pool == nil {
+		return fmt.Errorf("pm.EnsureSchema: pool is nil")
+	}
+
+	const createMetaTable = `
+CREATE TABLE IF NOT EXISTS pm_schema_migrations (
+	version INTEGER PRIMARY KEY,
+	name TEXT NOT NULL,
+	applied_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);`
+	if _, err := pool.Exec(ctx, createMetaTable); err != nil {
+		return fmt.Errorf("create pm_schema_migrations: %w", err)
+	}
+
+	for _, m := range pmMigrations {
+		var exists bool
+		if err := pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pm_schema_migrations WHERE version = $1)`, m.version).Scan(&exists); err != nil {
+			return fmt.Errorf("check pm migration %d: %w", m.version, err)
+		}
+		if exists {
+			continue
+		}
+		if _, err := pool.Exec(ctx, m.sql); err != nil {
+			return fmt.Errorf("apply pm migration %d (%s): %w", m.version, m.name, err)
+		}
+		if _, err := pool.Exec(ctx, `INSERT INTO pm_schema_migrations (version, name) VALUES ($1, $2) ON CONFLICT (version) DO NOTHING`, m.version, m.name); err != nil {
+			return fmt.Errorf("record pm migration %d: %w", m.version, err)
+		}
+	}
+	return nil
+}

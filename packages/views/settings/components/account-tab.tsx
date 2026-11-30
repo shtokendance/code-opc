@@ -8,6 +8,7 @@ import { useAuthStore } from "@multica/core/auth";
 import { api } from "@multica/core/api";
 import { AvatarUploadControl } from "../../common/avatar-upload-control";
 import { useT } from "../../i18n";
+import { PMUserBindingSection } from "../../pm-sync";
 import {
   SettingsCard,
   SettingsRow,
@@ -186,6 +187,7 @@ export function AccountTab() {
           </SettingsRow>
         </SettingsCard>
       </SettingsSection>
+      <PMUserBindingSection />
     </SettingsTab>
   );
 }

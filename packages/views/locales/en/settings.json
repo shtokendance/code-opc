@@ -613,6 +613,7 @@
       "billing": "Billing",
       "code": "Code",
       "channels": "Messaging",
+      "pm_sync": "Feishu Project",
       "workflows": "Workflows",
       "voice_input": "Voice input"
     },
