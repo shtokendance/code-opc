@@ -4,9 +4,13 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
+	"net/http"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -18,6 +22,7 @@ import (
 
 const (
 	builtinMaxFileReadBytes   = 256 * 1024
+	builtinMaxImageBytes      = 10 * 1024 * 1024
 	builtinMaxToolOutputBytes = 64 * 1024
 	builtinDefaultBashTimeout = 120 * time.Second
 )
@@ -48,6 +53,20 @@ func builtinToolDefinitions() []builtinToolDef {
 						"end_line":   map[string]any{"type": "integer", "description": "1-based end line (inclusive)"},
 					},
 					"required": []string{"path"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "read_image",
+				Description: "Load an image (png, jpg, jpeg, webp, gif) from a local workspace path or a Multica attachment ID so the vision model can inspect its contents.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path":          map[string]any{"type": "string", "description": "Relative or absolute image path within the workspace"},
+						"attachment_id": map[string]any{"type": "string", "description": "Multica attachment ID to fetch directly from the server when the image is not on disk"},
+					},
 				},
 			},
 		},
@@ -166,6 +185,12 @@ func executeBuiltinTool(ctx context.Context, cwd, name string, args map[string]a
 	switch name {
 	case "read_file":
 		return toolReadFile(cwd, args)
+	case "read_image":
+		_, resolved, byteLen, err := readBuiltinImageDataURI(ctx, ExecOptions{Cwd: cwd}, args)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		return fmt.Sprintf("image loaded for visual inspection: %s (%d bytes)", resolved, byteLen)
 	case "write_file":
 		return toolWriteFile(cwd, args)
 	case "edit_file":
@@ -198,6 +223,150 @@ func intArg(args map[string]any, key string) int {
 	default:
 		return 0
 	}
+}
+
+func readBuiltinImageDataURI(ctx context.Context, opts ExecOptions, args map[string]any) (string, string, int, error) {
+	rawPath := strings.TrimSpace(stringArg(args, "path"))
+	attachmentID := strings.TrimSpace(stringArg(args, "attachment_id"))
+
+	if rawPath != "" {
+		path, err := resolveWorkspacePath(opts.Cwd, rawPath)
+		if err != nil {
+			return "", "", 0, err
+		}
+		info, err := os.Stat(path)
+		if err != nil {
+			return "", "", 0, err
+		}
+		if info.Size() > builtinMaxImageBytes {
+			return "", "", 0, fmt.Errorf("image exceeds %d bytes limit (%d bytes)", builtinMaxImageBytes, info.Size())
+		}
+		data, err := os.ReadFile(path)
+		if err != nil {
+			return "", "", 0, err
+		}
+		dataURI, err := encodeBuiltinImageDataURI(data, path, "")
+		if err != nil {
+			return "", "", 0, err
+		}
+		return dataURI, path, len(data), nil
+	}
+
+	if attachmentID != "" {
+		data, label, contentType, err := fetchBuiltinAttachmentImage(ctx, opts, attachmentID)
+		if err != nil {
+			return "", "", 0, err
+		}
+		dataURI, err := encodeBuiltinImageDataURI(data, label, contentType)
+		if err != nil {
+			return "", "", 0, err
+		}
+		return dataURI, label, len(data), nil
+	}
+
+	return "", "", 0, fmt.Errorf("either path or attachment_id is required")
+}
+
+func fetchBuiltinAttachmentImage(ctx context.Context, opts ExecOptions, attachmentID string) ([]byte, string, string, error) {
+	baseURL := strings.TrimRight(strings.TrimSpace(opts.MulticaServerURL), "/")
+	if baseURL == "" {
+		return nil, "", "", fmt.Errorf("cannot fetch attachment %q: server URL is not configured", attachmentID)
+	}
+	if strings.TrimSpace(opts.TaskToken) == "" {
+		return nil, "", "", fmt.Errorf("cannot fetch attachment %q: task token is not configured", attachmentID)
+	}
+
+	metaURL := baseURL + "/api/attachments/" + url.PathEscape(attachmentID)
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, metaURL, nil)
+	if err != nil {
+		return nil, "", "", err
+	}
+	req.Header.Set("Authorization", "Bearer "+opts.TaskToken)
+	if wsID := strings.TrimSpace(opts.MulticaWorkspaceID); wsID != "" {
+		req.Header.Set("X-Workspace-ID", wsID)
+	}
+
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("get attachment metadata: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 4096))
+		return nil, "", "", fmt.Errorf("get attachment %q failed (%d): %s", attachmentID, resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	var meta struct {
+		DownloadURL string `json:"download_url"`
+		Filename    string `json:"filename"`
+		ContentType string `json:"content_type"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&meta); err != nil {
+		return nil, "", "", fmt.Errorf("decode attachment metadata: %w", err)
+	}
+	if strings.TrimSpace(meta.DownloadURL) == "" {
+		return nil, "", "", fmt.Errorf("attachment %q has empty download_url", attachmentID)
+	}
+
+	dlReq, err := http.NewRequestWithContext(ctx, http.MethodGet, meta.DownloadURL, nil)
+	if err != nil {
+		return nil, "", "", err
+	}
+	dlResp, err := client.Do(dlReq)
+	if err != nil {
+		return nil, "", "", fmt.Errorf("download attachment %q: %w", attachmentID, err)
+	}
+	defer dlResp.Body.Close()
+
+	if dlResp.StatusCode < 200 || dlResp.StatusCode >= 300 {
+		return nil, "", "", fmt.Errorf("download attachment %q failed (%d)", attachmentID, dlResp.StatusCode)
+	}
+
+	data, err := io.ReadAll(io.LimitReader(dlResp.Body, builtinMaxImageBytes+1))
+	if err != nil {
+		return nil, "", "", fmt.Errorf("read attachment %q: %w", attachmentID, err)
+	}
+	if len(data) > builtinMaxImageBytes {
+		return nil, "", "", fmt.Errorf("image exceeds %d bytes limit", builtinMaxImageBytes)
+	}
+
+	label := strings.TrimSpace(meta.Filename)
+	if label == "" {
+		label = "attachment:" + attachmentID
+	}
+	contentType := strings.TrimSpace(meta.ContentType)
+	if contentType == "" {
+		contentType = dlResp.Header.Get("Content-Type")
+	}
+	return data, label, contentType, nil
+}
+
+func encodeBuiltinImageDataURI(data []byte, filename, contentType string) (string, error) {
+	mimeType := ""
+	switch strings.ToLower(filepath.Ext(filename)) {
+	case ".png":
+		mimeType = "image/png"
+	case ".jpg", ".jpeg":
+		mimeType = "image/jpeg"
+	case ".webp":
+		mimeType = "image/webp"
+	case ".gif":
+		mimeType = "image/gif"
+	default:
+		if strings.HasPrefix(strings.ToLower(contentType), "image/") {
+			mimeType = strings.SplitN(contentType, ";", 2)[0]
+		} else {
+			detected := http.DetectContentType(data)
+			if strings.HasPrefix(detected, "image/") {
+				mimeType = detected
+			} else {
+				return "", fmt.Errorf("unsupported image format: %s", detected)
+			}
+		}
+	}
+	return fmt.Sprintf("data:%s;base64,%s", mimeType, base64.StdEncoding.EncodeToString(data)), nil
 }
 
 func toolReadFile(cwd string, args map[string]any) string {

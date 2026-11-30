@@ -48,6 +48,8 @@ import { LabelsTab } from "./labels-tab";
 import { WorkflowsTab } from "../../workflows/workflows-tab";
 import { PropertiesTab } from "./properties-tab";
 import { QuickActionsTab } from "./quick-actions-tab";
+import { PMProjectSyncTab } from "../../pm-sync";
+import { LarkMark } from "./lark-mark";
 import { KeyboardShortcutsTab } from "./keyboard-shortcuts-tab";
 import { localVoiceAPI } from "../../platform/local-voice";
 import { VoiceInputTab } from "./voice-input-tab";
@@ -252,6 +254,7 @@ export function SettingsPage({ extraDeviceTabs = [] }: SettingsPageProps = {}) {
               MessagesSquare,
               <ChannelsTab />,
             ),
+            entry("feishu-project", "飞书项目", LarkMark, <PMProjectSyncTab />),
             entry("mcp", t(($) => $.page.tabs.mcp), Server, <McpTab />, {
               adminOnly: true,
             }),

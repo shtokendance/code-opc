@@ -43,6 +43,7 @@ export function PMUserBindingSection() {
       if (bound && pollingOAuth) {
         setPollingOAuth(false);
         setAuthURL(null);
+        void qc.invalidateQueries({ queryKey: pmKeys.overview(wsId) });
       }
       return;
     }

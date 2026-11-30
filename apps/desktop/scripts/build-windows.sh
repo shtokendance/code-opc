@@ -3,7 +3,6 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DESKTOP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-DIST_DIR="${DIST_DIR:-${DESKTOP_DIR}/dist}"
 APP_NAME="CodeOPC"
 VERSION="$(node -p "require('${DESKTOP_DIR}/package.json').version")"
 GOARCH="${1:-amd64}"
@@ -12,6 +11,13 @@ if [ "${GOARCH}" = "arm64" ]; then
     ARCH_LABEL="arm64"
 fi
 DESKTOP_ENV="${DESKTOP_ENV:-prod}"
+if [ -z "${DIST_DIR:-}" ]; then
+    if [ "${DESKTOP_ENV}" = "prod" ]; then
+        DIST_DIR="${DESKTOP_DIR}/dist/releases"
+    else
+        DIST_DIR="${DESKTOP_DIR}/dist"
+    fi
+fi
 ENDPOINTS_FILE="${DESKTOP_DIR}/config/endpoints.${DESKTOP_ENV}.json"
 
 if [ ! -f "${ENDPOINTS_FILE}" ]; then

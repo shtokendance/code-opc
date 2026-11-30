@@ -169,10 +169,6 @@ func (s *Service) StartReconciler(ctx context.Context, interval time.Duration) {
 }
 
 func (s *Service) reconcileAll(ctx context.Context) {
-	if envCfg, ok := serverDefaultFeishuConfig(); ok && envCfg.Extra["default_user_key"] != "" {
-		s.autoDiscoverSpaces(ctx, envCfg)
-	}
-
 	rows, err := s.pool.Query(ctx, `SELECT id::text, workspace_id::text FROM pm_project_sync WHERE sync_enabled = TRUE`)
 	if err != nil {
 		return
@@ -203,7 +199,11 @@ func (s *Service) autoDiscoverSpaces(ctx context.Context, envCfg ConnectionConfi
 		return
 	}
 	schema, err := prov.PullSchema(ctx, envCfg, "")
-	if err != nil || schema == nil || len(schema.Projects) == 0 {
+	if err != nil {
+		slog.Warn("pm: auto-discover feishu spaces failed", "error", err)
+		return
+	}
+	if schema == nil || len(schema.Projects) == 0 {
 		return
 	}
 
@@ -625,6 +625,9 @@ func (s *Service) SyncProject(ctx context.Context, wsID, syncID, actorUserID str
 		if uk := s.lookupUserExternalID(ctx, wsID, actorUserID, cfg.Provider); uk != "" {
 			cfg.Extra["default_user_key"] = uk
 		}
+	}
+	if cfg.Extra["default_user_key"] == "" {
+		return 0, fmt.Errorf("请先绑定飞书项目账号后再同步")
 	}
 
 	var since *time.Time

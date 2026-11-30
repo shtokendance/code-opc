@@ -47,20 +47,22 @@ func (p *Provider) TestConnection(ctx context.Context, conn pm.ConnectionConfig)
 	if err != nil {
 		return err
 	}
+	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
 	var spaces []string
 	// /open_api/projects validates token + basic space visibility.
-	return p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", conn.Extra["default_user_key"], "", map[string]any{}, &spaces)
+	return p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &spaces)
 }
 
 func (p *Provider) PullSchema(ctx context.Context, conn pm.ConnectionConfig, projectKey string) (*pm.RemoteSchema, error) {
-	userKey := conn.Extra["default_user_key"]
+	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
 	schema := &pm.RemoteSchema{}
 
 	var projectKeys []string
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{}, &projectKeys); err == nil {
-		for _, k := range projectKeys {
-			schema.Projects = append(schema.Projects, pm.RemoteProject{Key: k, Name: k})
-		}
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &projectKeys); err != nil {
+		return nil, fmt.Errorf("list feishu projects: %w", err)
+	}
+	for _, k := range projectKeys {
+		schema.Projects = append(schema.Projects, pm.RemoteProject{Key: k, Name: k})
 	}
 
 	if strings.TrimSpace(projectKey) != "" {

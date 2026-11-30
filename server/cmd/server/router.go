@@ -1573,7 +1573,6 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	pmSvc := pm.NewService(pool, queries, pmBox, signupConfig.PublicURL)
 	pmSvc.RegisterProvider(pmfeishu.NewProvider())
 	pmSvc.SubscribeEvents(bus)
-	pmSvc.StartReconciler(context.Background(), 5*time.Minute)
 
 	if opts.HeartbeatScheduler != nil {
 		h.HeartbeatScheduler = opts.HeartbeatScheduler

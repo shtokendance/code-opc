@@ -198,7 +198,7 @@ func saveBuiltinSession(sessionID string, messages []builtinChatMessage) {
 
 func buildBuiltinSystemPrompt(opts ExecOptions) string {
 	var parts []string
-	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed.")
+	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed. To inspect an image file or attachment, use `read_image` (pass a workspace `path` or an `attachment_id`).")
 	if strings.TrimSpace(opts.SystemPrompt) != "" {
 		parts = append(parts, strings.TrimSpace(opts.SystemPrompt))
 	}
@@ -361,6 +361,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 				return
 			}
 
+			var pendingImageParts []map[string]any
 			for _, tc := range assistantMsg.ToolCalls {
 				var parsedArgs map[string]any
 				if strings.TrimSpace(tc.Function.Arguments) != "" {
@@ -372,7 +373,23 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 					CallID: tc.ID,
 					Input:  parsedArgs,
 				}
-				output := executeBuiltinTool(runCtx, opts.Cwd, tc.Function.Name, parsedArgs)
+				var output string
+				if tc.Function.Name == "read_image" {
+					dataURI, resolved, byteLen, imgErr := readBuiltinImageDataURI(runCtx, opts, parsedArgs)
+					if imgErr != nil {
+						output = "error: " + imgErr.Error()
+					} else {
+						output = fmt.Sprintf("image loaded for visual inspection: %s (%d bytes)", resolved, byteLen)
+						pendingImageParts = append(pendingImageParts, map[string]any{
+							"type": "image_url",
+							"image_url": map[string]any{
+								"url": dataURI,
+							},
+						})
+					}
+				} else {
+					output = executeBuiltinTool(runCtx, opts.Cwd, tc.Function.Name, parsedArgs)
+				}
 				messagesCh <- Message{
 					Type:   MessageToolResult,
 					Tool:   tc.Function.Name,
@@ -383,6 +400,18 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 					Role:       "tool",
 					ToolCallID: tc.ID,
 					Content:    output,
+				})
+			}
+			if len(pendingImageParts) > 0 {
+				contentParts := make([]map[string]any, 0, len(pendingImageParts)+1)
+				contentParts = append(contentParts, map[string]any{
+					"type": "text",
+					"text": "Attached image(s) from read_image for visual inspection:",
+				})
+				contentParts = append(contentParts, pendingImageParts...)
+				history = append(history, builtinChatMessage{
+					Role:    "user",
+					Content: contentParts,
 				})
 			}
 		}

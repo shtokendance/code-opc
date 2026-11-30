@@ -143,3 +143,123 @@ func TestListModels_Builtin(t *testing.T) {
 		t.Fatalf("unexpected first model: %+v", discovered.Models[0])
 	}
 }
+
+func TestBuiltinBackend_ReadImageMultimodal(t *testing.T) {
+	workdir := t.TempDir()
+	// 1x1 transparent PNG bytes
+	pngBytes := []byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+		0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01,
+		0x08, 0x06, 0x00, 0x00, 0x00, 0x1f, 0x15, 0xc4,
+		0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41,
+		0x54, 0x78, 0x9c, 0x63, 0x00, 0x01, 0x00, 0x00,
+		0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00,
+		0x00, 0x00, 0x00, 0x49, 0x45, 0x4e, 0x44, 0xae,
+		0x42, 0x60, 0x82,
+	}
+	if err := os.WriteFile(filepath.Join(workdir, "shot.png"), pngBytes, 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	var turn int
+	var sawImageURL bool
+	llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		turn++
+		var reqBody struct {
+			Messages []map[string]any `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+			t.Fatal(err)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		if turn == 1 {
+			fmt.Fprintf(w, "data: %s\n\n", `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_img","type":"function","function":{"name":"read_image","arguments":"{\"path\":\"shot.png\"}"}}]}}]}`)
+			fmt.Fprintf(w, "data: [DONE]\n\n")
+			return
+		}
+		rawReq, _ := json.Marshal(reqBody.Messages)
+		if strings.Contains(string(rawReq), "data:image/png;base64,") {
+			sawImageURL = true
+		}
+		fmt.Fprintf(w, "data: %s\n\n", `{"choices":[{"delta":{"content":"I can see the 1x1 PNG image."}}]}`)
+		fmt.Fprintf(w, "data: [DONE]\n\n")
+	}))
+	defer llmSrv.Close()
+
+	backend, err := ResolveBackend("builtin", Config{
+		Env: map[string]string{
+			"CODEOPC_BUILTIN_LLM_BASE_URL": llmSrv.URL,
+			"CODEOPC_BUILTIN_LLM_API_KEY":  "k-test",
+			"CODEOPC_BUILTIN_LLM_MODEL":    "gpt-4o",
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sess, err := backend.Execute(context.Background(), "Inspect shot.png", ExecOptions{Cwd: workdir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range sess.Messages {
+	}
+	res := <-sess.Result
+	if res.Status != "completed" {
+		t.Fatalf("expected completed, got %s (err=%s)", res.Status, res.Error)
+	}
+	if !sawImageURL {
+		t.Fatal("expected second LLM request to include data:image/png;base64, image_url")
+	}
+	if res.Output != "I can see the 1x1 PNG image." {
+		t.Fatalf("unexpected output: %q", res.Output)
+	}
+}
+
+func TestBuiltinImageRead_AttachmentID(t *testing.T) {
+	pngBytes := []byte{
+		0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,
+		0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44, 0x52,
+	}
+
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/api/attachments/att-123":
+			if got := r.Header.Get("Authorization"); got != "Bearer mat_secret" {
+				t.Fatalf("unexpected auth header: %q", got)
+			}
+			if got := r.Header.Get("X-Workspace-ID"); got != "ws-1" {
+				t.Fatalf("unexpected workspace header: %q", got)
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"download_url": srv.URL + "/files/shot.png",
+				"filename":     "shot.png",
+				"content_type": "image/png",
+			})
+		case "/files/shot.png":
+			w.Header().Set("Content-Type", "image/png")
+			_, _ = w.Write(pngBytes)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	dataURI, label, byteLen, err := readBuiltinImageDataURI(context.Background(), ExecOptions{
+		MulticaServerURL:   srv.URL,
+		TaskToken:          "mat_secret",
+		MulticaWorkspaceID: "ws-1",
+	}, map[string]any{"attachment_id": "att-123"})
+	if err != nil {
+		t.Fatalf("readBuiltinImageDataURI failed: %v", err)
+	}
+	if label != "shot.png" || byteLen != len(pngBytes) {
+		t.Fatalf("unexpected metadata: label=%q byteLen=%d", label, byteLen)
+	}
+	if !strings.HasPrefix(dataURI, "data:image/png;base64,") {
+		t.Fatalf("unexpected data URI: %q", dataURI)
+	}
+	if prompt := buildBuiltinSystemPrompt(ExecOptions{}); strings.Contains(prompt, "codeopc attachment") {
+		t.Fatalf("builtin system prompt must not reference codeopc CLI: %q", prompt)
+	}
+}
