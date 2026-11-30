@@ -592,9 +592,15 @@ func writeWorkflowHeader(b *strings.Builder) {
 // Room shape is run context rather than an agent/provider invariant, so it is
 // emitted by daemon.BuildPrompt instead of fragmenting this cached brief across
 // group, direct, and unknown-audience chat sessions (MUL-5377, MUL-5442).
-func writeWorkflowChat(b *strings.Builder) {
+func writeWorkflowChat(b *strings.Builder, provider string) {
 	b.WriteString("**You are in chat mode.**\n\n")
 	b.WriteString("- Respond conversationally and helpfully to the user's message\n")
+	if provider == "builtin" {
+		b.WriteString("- Use your built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`) to inspect workspace info, projects, and issues, and `read_image` to inspect images or attachments\n")
+		b.WriteString("- Do NOT run `multica` or `codeopc` CLI commands in `bash`\n")
+		b.WriteString("- Keep responses concise and direct\n\n")
+		return
+	}
 	b.WriteString("- You have full access to the `multica` CLI to look up issues, workspace info, members, agents, etc.\n")
 	b.WriteString("- If asked about issues, use `multica issue list --output json` or `multica issue get <id> --output json`\n")
 	b.WriteString("- If asked about the workspace, use `multica workspace get --output json`\n")
@@ -954,11 +960,13 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 	writeRequestingUser(&b, ctx)
 	writeWorkspaceContext(&b, ctx)
 
-	switch kind {
-	case kindQuickCreate:
-		writeAvailableCommandsQuickCreate(&b)
-	default:
-		writeAvailableCommands(&b, ctx)
+	if provider != "builtin" {
+		switch kind {
+		case kindQuickCreate:
+			writeAvailableCommandsQuickCreate(&b)
+		default:
+			writeAvailableCommands(&b, ctx)
+		}
 	}
 	writeIssueBodyFormatting(&b)
 
@@ -979,7 +987,7 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 	writeWorkflowHeader(&b)
 	switch kind {
 	case kindChat:
-		writeWorkflowChat(&b)
+		writeWorkflowChat(&b, provider)
 	case kindQuickCreate:
 		writeWorkflowQuickCreate(&b)
 	case kindAutopilotRunOnly:
@@ -1002,7 +1010,9 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 		writeAttachments(&b)
 	}
 
-	writeAlwaysUseCLI(&b)
+	if provider != "builtin" {
+		writeAlwaysUseCLI(&b)
+	}
 	writeOutput(&b, kind, ctx)
 
 	return b.String()

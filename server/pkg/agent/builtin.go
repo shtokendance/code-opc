@@ -198,7 +198,7 @@ func saveBuiltinSession(sessionID string, messages []builtinChatMessage) {
 
 func buildBuiltinSystemPrompt(opts ExecOptions) string {
 	var parts []string
-	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed. To inspect an image file or attachment, use `read_image` (pass a workspace `path` or an `attachment_id`).")
+	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use the built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`, `read_image`) for workspace, project, issue, and image operations. Never run `multica` or `codeopc` CLI commands in `bash`.")
 	if strings.TrimSpace(opts.SystemPrompt) != "" {
 		parts = append(parts, strings.TrimSpace(opts.SystemPrompt))
 	}
@@ -388,7 +388,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 						})
 					}
 				} else {
-					output = executeBuiltinTool(runCtx, opts.Cwd, tc.Function.Name, parsedArgs)
+					output = executeBuiltinTool(runCtx, opts, tc.Function.Name, parsedArgs)
 				}
 				messagesCh <- Message{
 					Type:   MessageToolResult,

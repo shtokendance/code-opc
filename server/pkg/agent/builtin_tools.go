@@ -143,6 +143,75 @@ func builtinToolDefinitions() []builtinToolDef {
 				},
 			},
 		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "get_workspace",
+				Description: "Fetch current CodeOPC workspace metadata (name, slug, settings).",
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": map[string]any{},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "list_projects",
+				Description: "List projects in the current CodeOPC workspace.",
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": map[string]any{},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "list_issues",
+				Description: "List issues in the current CodeOPC workspace.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"status": map[string]any{"type": "string", "description": "Optional status filter (e.g. backlog, todo, in_progress, in_review, done, cancelled)"},
+						"q":      map[string]any{"type": "string", "description": "Optional search query"},
+						"limit":  map[string]any{"type": "integer", "description": "Maximum number of issues to return (default 50)"},
+					},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "get_issue",
+				Description: "Get full details of a CodeOPC issue by its UUID or identifier.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"id": map[string]any{"type": "string", "description": "Issue UUID or identifier (e.g. OPC-12)"},
+					},
+					"required": []string{"id"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "create_issue",
+				Description: "Create a new issue in the current CodeOPC workspace.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"title":       map[string]any{"type": "string", "description": "Issue title"},
+						"description": map[string]any{"type": "string", "description": "Markdown issue description"},
+						"project_id":  map[string]any{"type": "string", "description": "Optional project UUID"},
+						"status":      map[string]any{"type": "string", "description": "Optional status (default todo)"},
+						"priority":    map[string]any{"type": "string", "description": "Optional priority (none, low, medium, high, urgent)"},
+					},
+					"required": []string{"title"},
+				},
+			},
+		},
 	}
 }
 
@@ -181,29 +250,123 @@ func truncateToolOutput(s string) string {
 	return s[:builtinMaxToolOutputBytes] + "\n... (output truncated)"
 }
 
-func executeBuiltinTool(ctx context.Context, cwd, name string, args map[string]any) string {
+func executeBuiltinTool(ctx context.Context, opts ExecOptions, name string, args map[string]any) string {
 	switch name {
 	case "read_file":
-		return toolReadFile(cwd, args)
+		return toolReadFile(opts.Cwd, args)
 	case "read_image":
-		_, resolved, byteLen, err := readBuiltinImageDataURI(ctx, ExecOptions{Cwd: cwd}, args)
+		_, resolved, byteLen, err := readBuiltinImageDataURI(ctx, opts, args)
 		if err != nil {
 			return "error: " + err.Error()
 		}
 		return fmt.Sprintf("image loaded for visual inspection: %s (%d bytes)", resolved, byteLen)
 	case "write_file":
-		return toolWriteFile(cwd, args)
+		return toolWriteFile(opts.Cwd, args)
 	case "edit_file":
-		return toolEditFile(cwd, args)
+		return toolEditFile(opts.Cwd, args)
 	case "list_dir":
-		return toolListDir(cwd, args)
+		return toolListDir(opts.Cwd, args)
 	case "grep_search":
-		return toolGrepSearch(cwd, args)
+		return toolGrepSearch(opts.Cwd, args)
 	case "bash":
-		return toolBash(ctx, cwd, args)
+		return toolBash(ctx, opts.Cwd, args)
+	case "get_workspace":
+		wsID := strings.TrimSpace(opts.MulticaWorkspaceID)
+		if wsID == "" {
+			return "error: workspace id is not configured"
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/workspaces/"+url.PathEscape(wsID), nil)
+	case "list_projects":
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/projects", nil)
+	case "list_issues":
+		q := url.Values{}
+		if st := strings.TrimSpace(stringArg(args, "status")); st != "" {
+			q.Set("status", st)
+		}
+		if search := strings.TrimSpace(stringArg(args, "q")); search != "" {
+			q.Set("q", search)
+		}
+		if limit := intArg(args, "limit"); limit > 0 {
+			q.Set("limit", fmt.Sprintf("%d", limit))
+		} else {
+			q.Set("limit", "50")
+		}
+		path := "/api/issues"
+		if encoded := q.Encode(); encoded != "" {
+			path += "?" + encoded
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, path, nil)
+	case "get_issue":
+		id := strings.TrimSpace(stringArg(args, "id"))
+		if id == "" {
+			return "error: id is required"
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/issues/"+url.PathEscape(id), nil)
+	case "create_issue":
+		title := strings.TrimSpace(stringArg(args, "title"))
+		if title == "" {
+			return "error: title is required"
+		}
+		payload := map[string]any{"title": title}
+		if desc := stringArg(args, "description"); strings.TrimSpace(desc) != "" {
+			payload["description"] = desc
+		}
+		if pid := strings.TrimSpace(stringArg(args, "project_id")); pid != "" {
+			payload["project_id"] = pid
+		}
+		if st := strings.TrimSpace(stringArg(args, "status")); st != "" {
+			payload["status"] = st
+		}
+		if prio := strings.TrimSpace(stringArg(args, "priority")); prio != "" {
+			payload["priority"] = prio
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodPost, "/api/issues", payload)
 	default:
 		return fmt.Sprintf("error: unknown tool %q", name)
 	}
+}
+
+func doBuiltinPlatformRequest(ctx context.Context, opts ExecOptions, method, path string, body any) string {
+	baseURL := strings.TrimRight(strings.TrimSpace(opts.MulticaServerURL), "/")
+	if baseURL == "" {
+		return "error: CodeOPC server URL is not configured"
+	}
+	if strings.TrimSpace(opts.TaskToken) == "" {
+		return "error: CodeOPC task token is not configured"
+	}
+	var reader io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return "error: " + err.Error()
+		}
+		reader = bytes.NewReader(raw)
+	}
+	req, err := http.NewRequestWithContext(ctx, method, baseURL+path, reader)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	req.Header.Set("Authorization", "Bearer "+opts.TaskToken)
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if wsID := strings.TrimSpace(opts.MulticaWorkspaceID); wsID != "" {
+		req.Header.Set("X-Workspace-ID", wsID)
+	}
+	client := &http.Client{Timeout: 30 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	defer resp.Body.Close()
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, builtinMaxToolOutputBytes+1))
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Sprintf("error: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
+	}
+	return truncateToolOutput(string(respBytes))
 }
 
 func stringArg(args map[string]any, key string) string {
