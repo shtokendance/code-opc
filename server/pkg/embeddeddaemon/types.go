@@ -25,6 +25,7 @@ type ProbeResult struct {
 type DaemonOptions struct {
 	Profile        string        `json:"profile"`
 	ServerURL      string        `json:"server_url"`
+	PlatformURL    string        `json:"platform_url,omitempty"`
 	AuthToken      string        `json:"auth_token"`
 	WorkspacesRoot string        `json:"workspaces_root"`
 	DeviceName     string        `json:"device_name"`

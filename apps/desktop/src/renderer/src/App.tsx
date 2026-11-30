@@ -17,6 +17,7 @@ import { DesktopAuthRecoveryPage } from "./pages/auth-recovery";
 import { DesktopShell } from "./components/desktop-layout";
 import { UpdateNotification } from "./components/update-notification";
 import { NativeContextMenu } from "./components/native-context-menu";
+import { PersonalAgentProvisioner } from "./platform/personal-agent-provisioner";
 import { IssueWindow } from "./components/issue-window";
 import { DesktopDevToolbar } from "./components/desktop-dev-toolbar";
 import {
@@ -410,7 +411,14 @@ function AppContent() {
     );
   }
 
-  return user ? <DesktopShell /> : <DesktopLoginPage />;
+  return user ? (
+    <>
+      <PersonalAgentProvisioner />
+      <DesktopShell />
+    </>
+  ) : (
+    <DesktopLoginPage />
+  );
 }
 
 function BlockingRuntimeConfigError({

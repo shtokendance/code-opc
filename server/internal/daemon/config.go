@@ -102,6 +102,7 @@ var DefaultGCArtifactPatterns = []string{"node_modules", ".next", ".turbo"}
 // Config holds all daemon configuration.
 type Config struct {
 	ServerBaseURL                  string
+	PlatformURL                    string
 	DaemonID                       string
 	LegacyDaemonIDs                []string // historical daemon_ids this machine may have registered under; reported at register time so the server can merge old runtime rows
 	DeviceName                     string
@@ -172,6 +173,8 @@ type Config struct {
 // Zero values are ignored and the env/default value is used instead.
 type Overrides struct {
 	ServerURL           string
+	PlatformURL         string
+	BuiltinEnabled      bool
 	WorkspacesRoot      string
 	PollInterval        time.Duration
 	WSClaimPollInterval time.Duration
@@ -267,6 +270,9 @@ func LoadConfig(overrides Overrides) (Config, error) {
 	// Discover installed agent CLIs. Extracted so the periodic workspace sync
 	// can re-run the same discovery on a live daemon (MUL-5439).
 	agents := probeAgentCLIs()
+	if overrides.BuiltinEnabled || os.Getenv("MULTICA_BUILTIN_ENABLED") == "1" {
+		agents["builtin"] = AgentEntry{Path: "builtin", Command: "builtin"}
+	}
 	if len(agents) == 0 && !overrides.AllowNoAgents {
 		return Config{}, fmt.Errorf("no agent CLI found: install claude, codebuddy, codearts, codex, copilot, opencode, deveco, openclaw, hermes, pi, omp, cursor-agent, kimi, reasonix, dsh, kiro-cli, agy, qodercli, qoderclicn, traecli, grok, qwen, qwenpaw, droid, amp, mcode, muse, devin, dim, zeroclaw, or zcode and ensure it is on PATH")
 	}
@@ -646,6 +652,7 @@ func LoadConfig(overrides Overrides) (Config, error) {
 
 	return Config{
 		ServerBaseURL:                   serverBaseURL,
+		PlatformURL:                     overrides.PlatformURL,
 		DaemonID:                        daemonID,
 		LegacyDaemonIDs:                 legacyDaemonIDs,
 		DeviceName:                      deviceName,

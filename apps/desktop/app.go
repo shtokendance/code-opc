@@ -1001,7 +1001,12 @@ func (s *AppService) GetDaemonStatus() DaemonStatus {
 func (s *AppService) StartDaemon() error {
 	s.mu.RLock()
 	targetURL := s.targetAPIURL
+	platformURL := s.targetPlatformURL
 	s.mu.RUnlock()
+	if platformURL == "" {
+		_, _, platformURL = resolveDefaultRuntimeEndpoints()
+	}
+	s.daemonService.SetPlatformURL(platformURL)
 
 	err := s.daemonService.StartDaemon(targetURL)
 	if err == nil && s.app != nil {

@@ -18,7 +18,13 @@ import (
 
 // DaemonService provides full native daemon control in-process without CLI dependencies.
 type DaemonService struct {
-	manager *embeddeddaemon.Manager
+	manager     *embeddeddaemon.Manager
+	platformURL string
+}
+
+// SetPlatformURL configures the platform-opc gateway URL passed to the embedded daemon.
+func (d *DaemonService) SetPlatformURL(rawURL string) {
+	d.platformURL = strings.TrimSpace(rawURL)
 }
 
 func NewDaemonService() *DaemonService {
@@ -128,9 +134,10 @@ func (d *DaemonService) StartDaemon(targetURL string) error {
 	}
 
 	opts := embeddeddaemon.DaemonOptions{
-		Profile:    profile,
-		ServerURL:  targetURL,
-		LaunchedBy: "desktop",
+		Profile:     profile,
+		ServerURL:   targetURL,
+		PlatformURL: d.platformURL,
+		LaunchedBy:  "desktop",
 		CLIVersion: "0.11.0",
 		CLICommit:  "wails-desktop",
 	}
@@ -168,9 +175,10 @@ func (d *DaemonService) StopDaemon(targetURL string) error {
 func (d *DaemonService) RestartDaemon(targetURL string) error {
 	profile := d.DeriveProfileName(targetURL)
 	opts := embeddeddaemon.DaemonOptions{
-		Profile:    profile,
-		ServerURL:  targetURL,
-		LaunchedBy: "desktop",
+		Profile:     profile,
+		ServerURL:   targetURL,
+		PlatformURL: d.platformURL,
+		LaunchedBy:  "desktop",
 		CLIVersion: "0.11.0",
 		CLICommit:  "wails-desktop",
 	}

@@ -3,6 +3,7 @@ package daemon
 import (
 	"context"
 	"fmt"
+	"os"
 	"sort"
 	"time"
 )
@@ -324,6 +325,9 @@ func (d *Daemon) skippedAgentsSnapshot() map[string]string {
 func (d *Daemon) refreshAgentAvailability() []string {
 	current := d.agents()
 	probed := probeAgentCLIs()
+	if d.cfg.LaunchedBy == "desktop" || os.Getenv("MULTICA_BUILTIN_ENABLED") == "1" {
+		probed["builtin"] = AgentEntry{Path: "builtin", Command: "builtin"}
+	}
 
 	var gained []string
 	for name := range probed {

@@ -2618,6 +2618,13 @@ type builtinProbeResult struct {
 // not installed" apart from "CLI installed but dropped at registration", which
 // was previously only visible in the daemon log (MUL-5439).
 func (d *Daemon) probeBuiltinRuntime(ctx context.Context, name string, entry AgentEntry) builtinProbeResult {
+	if name == "builtin" {
+		version := strings.TrimSpace(d.cfg.CLIVersion)
+		if version == "" {
+			version = "builtin"
+		}
+		return builtinProbeResult{version: version, verdict: builtinProbeOK}
+	}
 	// museapp has no local binary: version detection runs against the remote
 	// receptionist instead. This must come before any path resolution — an
 	// empty entry.Path is expected here, not a missing CLI.
@@ -7053,7 +7060,7 @@ func providerDisplayName(name string) string {
 // was run for 1.5.2.
 func providerNeedsInlineSystemPrompt(provider string) bool {
 	switch provider {
-	case "openclaw", "kimi", "traecli", "qwenpaw":
+	case "builtin", "openclaw", "kimi", "traecli", "qwenpaw":
 		return true
 	default:
 		return false
@@ -9445,6 +9452,17 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// families go through New. This is the single production boundary — the
 	// daemon never calls agent.New or agent.NewRuntime directly, so the two
 	// factories stay meaning exactly one thing each.
+	if provider == "builtin" {
+		if agentEnv == nil {
+			agentEnv = make(map[string]string)
+		}
+		if platformURL := strings.TrimSpace(d.cfg.PlatformURL); platformURL != "" {
+			agentEnv["MULTICA_PLATFORM_URL"] = platformURL
+		}
+		if cliCfg, cfgErr := cli.LoadCLIConfigForProfile(d.cfg.Profile); cfgErr == nil && strings.TrimSpace(cliCfg.Token) != "" {
+			agentEnv["MULTICA_USER_TOKEN"] = strings.TrimSpace(cliCfg.Token)
+		}
+	}
 	backendConfig := agent.Config{
 		ExecutablePath: entry.Path,
 		LaunchPrefix:   profileFixedArgs,

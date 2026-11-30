@@ -181,6 +181,8 @@ func (m *Manager) Start(ctx context.Context, opts DaemonOptions) error {
 	overrides := daemon.Overrides{
 		Profile:           profile,
 		ServerURL:         opts.ServerURL,
+		PlatformURL:       opts.PlatformURL,
+		BuiltinEnabled:    true,
 		WorkspacesRoot:    opts.WorkspacesRoot,
 		DeviceName:        opts.DeviceName,
 		RuntimeName:       opts.RuntimeName,
