@@ -126,7 +126,7 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 	// 1. Env vars override
 	apiURL := strings.TrimSpace(os.Getenv("MULTICA_API_URL"))
 	appURL := strings.TrimSpace(os.Getenv("MULTICA_APP_URL"))
-	platformURL := strings.TrimSpace(os.Getenv("MULTICA_PLATFORM_URL"))
+	platformURL := strings.TrimSpace(os.Getenv("CODEOPC_PLATFORM_URL"))
 	if apiURL != "" {
 		if appURL == "" {
 			appURL = tplApp
@@ -143,7 +143,9 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 		if data, err := os.ReadFile(desktopPath); err == nil {
 			var rec endpointTemplate
 			if json.Unmarshal(data, &rec) == nil && rec.ApiURL != "" {
-				if rec.PlatformURL == "" {
+				if platformURL != "" {
+					rec.PlatformURL = platformURL
+				} else if rec.PlatformURL == "" {
 					rec.PlatformURL = tplPlatform
 				}
 				return rec.ApiURL, rec.AppURL, rec.PlatformURL
@@ -157,7 +159,9 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 		if data, err := os.ReadFile(legacyPath); err == nil {
 			var rec endpointTemplate
 			if json.Unmarshal(data, &rec) == nil && rec.ApiURL != "" {
-				if rec.PlatformURL == "" {
+				if platformURL != "" {
+					rec.PlatformURL = platformURL
+				} else if rec.PlatformURL == "" {
 					rec.PlatformURL = tplPlatform
 				}
 				return rec.ApiURL, rec.AppURL, rec.PlatformURL
@@ -165,7 +169,10 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 		}
 	}
 
-	// 3. Default to build-time / embedded template endpoints
+	// 3. Default to build-time / embedded template endpoints (with optional env override)
+	if platformURL != "" {
+		tplPlatform = platformURL
+	}
 	return tplAPI, tplApp, tplPlatform
 }
 
@@ -495,7 +502,7 @@ func (s *AppService) SetApp(app *application.App) {
 }
 
 var (
-	appVersion     = "0.13.8"
+	appVersion     = "0.13.9"
 	appProductName = "CodeOPC"
 )
 

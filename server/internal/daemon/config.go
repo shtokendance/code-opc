@@ -270,7 +270,7 @@ func LoadConfig(overrides Overrides) (Config, error) {
 	// Discover installed agent CLIs. Extracted so the periodic workspace sync
 	// can re-run the same discovery on a live daemon (MUL-5439).
 	agents := probeAgentCLIs()
-	if overrides.BuiltinEnabled || os.Getenv("MULTICA_BUILTIN_ENABLED") == "1" {
+	if overrides.BuiltinEnabled || os.Getenv("CODEOPC_BUILTIN_ENABLED") == "1" {
 		agents["builtin"] = AgentEntry{Path: "builtin", Command: "builtin"}
 	}
 	if len(agents) == 0 && !overrides.AllowNoAgents {

@@ -70,8 +70,8 @@ func TestBuiltinBackend_ToolLoopAndPlatformLLMConfig(t *testing.T) {
 
 	backend, err := ResolveBackend("builtin", Config{
 		Env: map[string]string{
-			"MULTICA_PLATFORM_URL": srv.URL,
-			"MULTICA_USER_TOKEN":   "user-jwt-xyz",
+			"CODEOPC_PLATFORM_URL": srv.URL,
+			"CODEOPC_USER_TOKEN":   "user-jwt-xyz",
 		},
 	})
 	if err != nil {
@@ -105,5 +105,41 @@ func TestBuiltinBackend_ToolLoopAndPlatformLLMConfig(t *testing.T) {
 	}
 	if res.Usage["test-model"].InputTokens != 30 || res.Usage["test-model"].OutputTokens != 11 {
 		t.Fatalf("unexpected usage: %+v", res.Usage)
+	}
+}
+
+func TestListModels_Builtin(t *testing.T) {
+	t.Setenv("CODEOPC_USER_TOKEN", "")
+	cat, err := ListModels(context.Background(), "builtin", Command{})
+	if err != nil {
+		t.Fatalf("expected empty catalog without error, got: %v", err)
+	}
+	if len(cat.Models) != 0 {
+		t.Fatalf("expected 0 models without token, got %d", len(cat.Models))
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/integration/v1/llm/models" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("Authorization") != "Bearer tok-123" {
+			http.Error(w, "unauthorized", http.StatusUnauthorized)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"configured":true,"provider_name":"Platform","models":[{"id":"m1","model_name":"deepseek-chat","name":"DeepSeek Chat","is_default":true},{"id":"m2","model_name":"gpt-4o","name":"GPT-4o"}]}`))
+	}))
+	defer srv.Close()
+
+	discovered, err := DiscoverBuiltinModels(context.Background(), srv.URL, "tok-123")
+	if err != nil {
+		t.Fatalf("DiscoverBuiltinModels error: %v", err)
+	}
+	if len(discovered.Models) != 2 {
+		t.Fatalf("expected 2 models, got %d", len(discovered.Models))
+	}
+	if discovered.Models[0].ID != "deepseek-chat" || !discovered.Models[0].Default || discovered.Models[0].Provider != "Platform" {
+		t.Fatalf("unexpected first model: %+v", discovered.Models[0])
 	}
 }

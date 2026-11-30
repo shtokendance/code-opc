@@ -4976,6 +4976,18 @@ func (d *Daemon) handleModelList(ctx context.Context, rt Runtime, requestID stri
 		d.logger.Warn("model discovery incomplete; reporting the catalog as non-authoritative",
 			"runtime_id", rt.ID, "provider", rt.Provider, "path", execPath, "count", len(models))
 	}
+	if rt.Provider == "builtin" && len(models) == 0 {
+		var userToken string
+		if cliCfg, cfgErr := cli.LoadCLIConfigForProfile(d.cfg.Profile); cfgErr == nil {
+			userToken = strings.TrimSpace(cliCfg.Token)
+		}
+		if builtinCat, builtinErr := agent.DiscoverBuiltinModels(ctx, d.cfg.PlatformURL, userToken); builtinErr != nil {
+			d.logger.Warn("builtin platform model discovery failed; returning empty catalog",
+				"runtime_id", rt.ID, "error", builtinErr)
+		} else if len(builtinCat.Models) > 0 {
+			models = builtinCat.Models
+		}
+	}
 	if rt.Provider == "codearts" && len(models) == 0 {
 		if home, homeErr := os.UserHomeDir(); homeErr == nil {
 			configuredModels, configErr := loadCodeArtsConfiguredModels(home)
@@ -9457,10 +9469,10 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			agentEnv = make(map[string]string)
 		}
 		if platformURL := strings.TrimSpace(d.cfg.PlatformURL); platformURL != "" {
-			agentEnv["MULTICA_PLATFORM_URL"] = platformURL
+			agentEnv["CODEOPC_PLATFORM_URL"] = platformURL
 		}
 		if cliCfg, cfgErr := cli.LoadCLIConfigForProfile(d.cfg.Profile); cfgErr == nil && strings.TrimSpace(cliCfg.Token) != "" {
-			agentEnv["MULTICA_USER_TOKEN"] = strings.TrimSpace(cliCfg.Token)
+			agentEnv["CODEOPC_USER_TOKEN"] = strings.TrimSpace(cliCfg.Token)
 		}
 	}
 	backendConfig := agent.Config{

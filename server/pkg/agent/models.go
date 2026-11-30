@@ -383,6 +383,15 @@ func ListModels(ctx context.Context, providerType string, runtimeCmd Command) (C
 		return cachedDiscoveryWithContext(ctx, discoveryCacheKey(providerType, runtimeCmd), func(callCtx context.Context) (Catalog, error) {
 			return discoverZcodeModels(callCtx, runtimeCmd)
 		})
+	case "builtin":
+		// Built-in personal agent resolves its LLM catalog from platform-opc
+		// (/integration/v1/llm/models). If credentials are not in the process
+		// environment (e.g. daemon holds the user token in CLI config),
+		// DiscoverBuiltinModels returns an empty catalog so the daemon can
+		// supply the token or the UI can fall back to manual entry.
+		return cachedDiscoveryWithContext(ctx, discoveryCacheKey(providerType, runtimeCmd), func(callCtx context.Context) (Catalog, error) {
+			return DiscoverBuiltinModels(callCtx, os.Getenv("CODEOPC_PLATFORM_URL"), os.Getenv("CODEOPC_USER_TOKEN"))
+		})
 	default:
 		return Catalog{}, fmt.Errorf("unknown agent type: %q", providerType)
 	}

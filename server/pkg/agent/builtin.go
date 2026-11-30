@@ -26,7 +26,7 @@ const (
 
 // builtinBackend implements Backend using an in-process Pi-style Go agent loop
 // over OpenAI-compatible Chat Completions (configured via platform-opc's
-// /integration/v1/llm/models or explicit MULTICA_BUILTIN_LLM_* env vars).
+// /integration/v1/llm/models or explicit CODEOPC_BUILTIN_LLM_* env vars).
 type builtinBackend struct {
 	cfg Config
 }
@@ -66,10 +66,10 @@ func (b *builtinBackend) envValue(key string) string {
 }
 
 func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel string) (builtinLLMConfig, error) {
-	if baseURL, apiKey := b.envValue("MULTICA_BUILTIN_LLM_BASE_URL"), b.envValue("MULTICA_BUILTIN_LLM_API_KEY"); baseURL != "" && apiKey != "" {
+	if baseURL, apiKey := b.envValue("CODEOPC_BUILTIN_LLM_BASE_URL"), b.envValue("CODEOPC_BUILTIN_LLM_API_KEY"); baseURL != "" && apiKey != "" {
 		model := strings.TrimSpace(requestedModel)
 		if model == "" {
-			model = b.envValue("MULTICA_BUILTIN_LLM_MODEL")
+			model = b.envValue("CODEOPC_BUILTIN_LLM_MODEL")
 		}
 		if model == "" {
 			model = "gpt-4o"
@@ -81,13 +81,13 @@ func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel st
 		}, nil
 	}
 
-	platformURL := b.envValue("MULTICA_PLATFORM_URL")
+	platformURL := b.envValue("CODEOPC_PLATFORM_URL")
 	if platformURL == "" {
 		platformURL = platformclient.DefaultPlatformGatewayURL
 	}
-	userToken := b.envValue("MULTICA_USER_TOKEN")
+	userToken := b.envValue("CODEOPC_USER_TOKEN")
 	if userToken == "" {
-		return builtinLLMConfig{}, fmt.Errorf("built-in agent requires MULTICA_USER_TOKEN or MULTICA_BUILTIN_LLM_BASE_URL/MULTICA_BUILTIN_LLM_API_KEY")
+		return builtinLLMConfig{}, fmt.Errorf("built-in agent requires CODEOPC_USER_TOKEN or CODEOPC_BUILTIN_LLM_BASE_URL/CODEOPC_BUILTIN_LLM_API_KEY")
 	}
 
 	client := platformclient.NewClient(platformURL, "", 12*time.Second)
@@ -543,4 +543,44 @@ func streamBuiltinChatCompletion(
 		msg.Content = textBuf.String()
 	}
 	return msg, usage, nil
+}
+
+// DiscoverBuiltinModels queries platform-opc's /integration/v1/llm/models for
+// the built-in personal agent runtime. When userToken is empty, it returns an
+// empty catalog so callers can degrade to manual model entry without error.
+func DiscoverBuiltinModels(ctx context.Context, platformURL, userToken string) (Catalog, error) {
+	token := strings.TrimSpace(userToken)
+	if token == "" {
+		return Catalog{Models: []Model{}}, nil
+	}
+	baseURL := strings.TrimSpace(platformURL)
+	if baseURL == "" {
+		baseURL = platformclient.DefaultPlatformGatewayURL
+	}
+	client := platformclient.NewClient(baseURL, "", 12*time.Second)
+	resp, err := client.ListLLMModels(ctx, token)
+	if err != nil {
+		return Catalog{Models: []Model{}, Fallback: true}, err
+	}
+	models := make([]Model, 0, len(resp.Models))
+	for _, m := range resp.Models {
+		id := strings.TrimSpace(m.ModelName)
+		if id == "" {
+			id = strings.TrimSpace(m.ID)
+		}
+		if id == "" {
+			continue
+		}
+		label := strings.TrimSpace(m.Name)
+		if label == "" {
+			label = id
+		}
+		models = append(models, Model{
+			ID:       id,
+			Label:    label,
+			Provider: strings.TrimSpace(resp.ProviderName),
+			Default:  m.IsDefault,
+		})
+	}
+	return Catalog{Models: models}, nil
 }
