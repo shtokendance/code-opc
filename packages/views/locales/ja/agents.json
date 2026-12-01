@@ -216,7 +216,8 @@
     "apps_needs_account_other": "{{count}} 件が自分のアカウントを必要としています",
     "apps_count_other": "{{count}} 個のアプリ",
     "apps_none": "なし",
-    "apps_aria": "アプリ: {{value}}。アプリを表示"
+    "apps_aria": "アプリ: {{value}}。アプリを表示",
+    "prop_browser": "ブラウザ操作"
   },
   "pickers": {
     "concurrency_range": "最大同時実行数（{{min}}–{{max}}）",

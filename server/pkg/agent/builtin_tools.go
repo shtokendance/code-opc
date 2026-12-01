@@ -39,8 +39,8 @@ type builtinToolFunction struct {
 	Parameters  map[string]any `json:"parameters"`
 }
 
-func builtinToolDefinitions() []builtinToolDef {
-	return []builtinToolDef{
+func builtinToolDefinitions(browserEnabled bool) []builtinToolDef {
+	defs := []builtinToolDef{
 		{
 			Type: "function",
 			Function: builtinToolFunction{
@@ -335,6 +335,41 @@ func builtinToolDefinitions() []builtinToolDef {
 			},
 		},
 	}
+	if browserEnabled {
+		defs = append(defs, builtinToolDef{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "use_browser",
+				Description: "Control a visible Chrome/Edge browser window to open URLs, inspect interactive elements, click, type, select, scroll, wait, run JS, or take screenshots.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"action": map[string]any{
+							"type":        "string",
+							"enum":        []string{"open", "snapshot", "click", "type", "select", "scroll", "wait", "eval", "screenshot", "close"},
+							"description": "Browser action to perform",
+						},
+						"url":        map[string]any{"type": "string", "description": "Target URL for action=open"},
+						"selector":   map[string]any{"type": "string", "description": "CSS selector for click/type/select/wait"},
+						"ref":        map[string]any{"type": "integer", "description": "Element ref index from snapshot for click/type/select"},
+						"text":       map[string]any{"type": "string", "description": "Text to type for action=type"},
+						"clear":      map[string]any{"type": "boolean", "description": "Clear input before typing (default true)"},
+						"submit":     map[string]any{"type": "boolean", "description": "Press Enter after typing (default false)"},
+						"value":      map[string]any{"type": "string", "description": "Option value for action=select"},
+						"direction":  map[string]any{"type": "string", "enum": []string{"up", "down", "top", "bottom"}, "description": "Scroll direction"},
+						"pixels":     map[string]any{"type": "integer", "description": "Scroll distance in pixels (default 600)"},
+						"ms":         map[string]any{"type": "integer", "description": "Wait duration in milliseconds for action=wait"},
+						"script":     map[string]any{"type": "string", "description": "JavaScript expression to evaluate for action=eval"},
+						"full_page":  map[string]any{"type": "boolean", "description": "Capture full page for action=screenshot"},
+						"headless":   map[string]any{"type": "boolean", "description": "Run headless instead of visible window (default false)"},
+						"timeout_ms": map[string]any{"type": "integer", "description": "Action timeout in milliseconds (default 30000)"},
+					},
+					"required": []string{"action"},
+				},
+			},
+		})
+	}
+	return defs
 }
 
 func resolveWorkspacePath(cwd, rawPath string) (string, error) {

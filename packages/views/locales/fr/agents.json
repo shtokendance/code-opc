@@ -230,7 +230,8 @@
     "apps_count_one": "{{count}} app",
     "apps_count_other": "{{count}} apps",
     "apps_none": "Aucune",
-    "apps_aria": "Apps : {{value}}. Afficher les apps"
+    "apps_aria": "Apps : {{value}}. Afficher les apps",
+    "prop_browser": "Navigateur"
   },
   "pickers": {
     "concurrency_range": "Exécutions simultanées maximales ({{min}}–{{max}})",

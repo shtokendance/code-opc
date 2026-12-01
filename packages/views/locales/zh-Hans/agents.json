@@ -216,7 +216,8 @@
     "apps_needs_account_other": "{{count}} 个需要你的账号",
     "apps_count_other": "{{count}} 个应用",
     "apps_none": "无",
-    "apps_aria": "应用：{{value}}。查看应用"
+    "apps_aria": "应用：{{value}}。查看应用",
+    "prop_browser": "浏览器操控"
   },
   "pickers": {
     "concurrency_range": "最大并行运行数（{{min}}–{{max}}）",

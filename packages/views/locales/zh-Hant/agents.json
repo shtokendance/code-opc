@@ -216,7 +216,8 @@
     "apps_needs_account_other": "{{count}} 個需要你的帳號",
     "apps_count_other": "{{count}} 個應用",
     "apps_none": "無",
-    "apps_aria": "應用程式：{{value}}。查看應用程式"
+    "apps_aria": "應用程式：{{value}}。查看應用程式",
+    "prop_browser": "瀏覽器操控"
   },
   "pickers": {
     "concurrency_range": "最大並行執行數（{{min}}–{{max}}）",

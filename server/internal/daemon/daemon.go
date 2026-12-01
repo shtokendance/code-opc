@@ -7900,6 +7900,19 @@ func (d *Daemon) startTaskPrepareLeaseExtender(ctx context.Context, task Task, t
 // non-nil only when the run was cancelled while waiting for the prior env root,
 // and it carries the context's cause so the caller can end the task instead of
 // preparing an environment for work that no longer exists.
+func parseAgentBrowserEnabled(raw json.RawMessage) bool {
+	if len(raw) == 0 {
+		return false
+	}
+	var cfg struct {
+		BrowserEnabled bool `json:"browser_enabled"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil {
+		return false
+	}
+	return cfg.BrowserEnabled
+}
+
 func (d *Daemon) taskWorkspacesRoot(provider string, localAssignment *localDirectoryAssignment) string {
 	if provider == "builtin" && localAssignment == nil {
 		if profileDir, err := cli.ProfileDir(d.cfg.Profile); err == nil {
@@ -8715,6 +8728,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			cursorUserDataDir = execenv.CursorUserDataDir()
 		}
 	}
+	browserEnabled := task.Agent != nil && parseAgentBrowserEnabled(task.Agent.RuntimeConfig)
 	if provider != "builtin" && strings.TrimSpace(d.cfg.ServerBaseURL) != "" {
 		if token, tokErr := taskScopedAuthToken(task); tokErr == nil && token != "" {
 			if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
@@ -8727,6 +8741,9 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 				}
 				if task.ID != "" {
 					envMap["MULTICA_TASK_ID"] = task.ID
+				}
+				if browserEnabled {
+					envMap["CODEOPC_BROWSER_ENABLED"] = "1"
 				}
 				codeopcMCP, _ := json.Marshal(map[string]any{
 					"mcpServers": map[string]any{
@@ -9653,6 +9670,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		PiSkillPaths:               env.PiSkillPaths,
 		Model:                      model,
 		ThreadName:                 deriveTaskThreadName(task),
+		BrowserEnabled:             browserEnabled,
 		Timeout:                    d.cfg.AgentTimeout,
 		SemanticInactivityTimeout:  d.cfg.CodexSemanticInactivityTimeout,
 		FirstTurnNoProgressTimeout: d.cfg.CodexFirstTurnNoProgressTimeout,

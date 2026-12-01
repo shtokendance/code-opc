@@ -137,7 +137,8 @@ type ExecOptions struct {
 	// "priority", displayed as Fast). "default" explicitly selects standard
 	// routing; empty means inherit local Codex config.
 	// Other providers ignore this field.
-	ServiceTier string
+	ServiceTier    string
+	BrowserEnabled bool
 	// OpenclawMode chooses between local (embedded) and gateway routing for
 	// the openclaw backend. "" or "local" keeps the historical behaviour —
 	// the daemon spawns `openclaw agent --local …` and the agent loop runs

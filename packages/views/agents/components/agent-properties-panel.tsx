@@ -3,6 +3,7 @@
 import { useCallback, type ReactNode } from "react";
 import { ChevronRight, Globe, Lock, Settings2, Users } from "@multica/ui/icons";
 import { Button } from "@multica/ui/components/ui/button";
+import { Switch } from "@multica/ui/components/ui/switch";
 import type {
   Agent,
   AgentRuntime,
@@ -194,6 +195,30 @@ export function AgentPropertiesPanel({
         </ObjectProperty>
 
         {appsEnabled && <AgentAppsProperty agent={agent} />}
+
+        <ObjectProperty label={t(($) => $.panel.prop_browser)}>
+          <Switch
+            checked={Boolean(
+              (agent.runtime_config as Record<string, unknown> | undefined)?.browser_enabled,
+            )}
+            disabled={!canEdit}
+            aria-label={t(($) => $.panel.prop_browser)}
+            onCheckedChange={(checked) => {
+              const prev =
+                agent.runtime_config &&
+                typeof agent.runtime_config === "object" &&
+                !Array.isArray(agent.runtime_config)
+                  ? (agent.runtime_config as Record<string, unknown>)
+                  : {};
+              void update({
+                runtime_config: {
+                  ...prev,
+                  browser_enabled: checked,
+                },
+              });
+            }}
+          />
+        </ObjectProperty>
 
         <ObjectProperty label={t(($) => $.panel.runs_7d)}>
           <Value>

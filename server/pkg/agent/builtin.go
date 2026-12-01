@@ -16,6 +16,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/multica-ai/multica/server/pkg/browser"
 	"github.com/multica-ai/multica/server/pkg/platformclient"
 )
 
@@ -198,6 +199,9 @@ func saveBuiltinSession(sessionID string, messages []builtinChatMessage) {
 func buildBuiltinSystemPrompt(opts ExecOptions) string {
 	var parts []string
 	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use the built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`, `read_image`) for workspace, project, issue, and image operations. Never run `multica` or `codeopc` CLI commands in `bash`.")
+	if opts.BrowserEnabled {
+		parts = append(parts, "You also have `use_browser` enabled to automate web pages in a visible browser window (`open`, `snapshot`, `click`, `type`, `select`, `scroll`, `wait`, `eval`, `screenshot`, `close`).")
+	}
 	if strings.TrimSpace(opts.SystemPrompt) != "" {
 		parts = append(parts, strings.TrimSpace(opts.SystemPrompt))
 	}
@@ -294,7 +298,12 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 
 		maxTurns := opts.MaxTurns
 
-		tools := builtinToolDefinitions()
+		tools := builtinToolDefinitions(opts.BrowserEnabled)
+		var browserMgr *browser.Manager
+		if opts.BrowserEnabled {
+			browserMgr = browser.NewManager()
+			defer browserMgr.Close()
+		}
 		mcpRegistry := startBuiltinMCPRegistry(runCtx, opts.McpConfig, opts.Cwd, tools)
 		defer mcpRegistry.Close()
 		tools = append(tools, mcpRegistry.defs...)
@@ -385,6 +394,14 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 								"url": dataURI,
 							},
 						})
+					}
+				} else if tc.Function.Name == "use_browser" {
+					if browserMgr == nil {
+						output = "error: use_browser is disabled for this agent"
+					} else if out, bErr := browserMgr.UseBrowser(runCtx, opts.Cwd, parsedArgs); bErr != nil {
+						output = "error: " + bErr.Error()
+					} else {
+						output = out
 					}
 				} else if mcpRegistry.HasTool(tc.Function.Name) {
 					output = mcpRegistry.CallTool(runCtx, tc.Function.Name, parsedArgs)

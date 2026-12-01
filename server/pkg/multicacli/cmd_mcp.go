@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/multica-ai/multica/server/internal/cli"
+	"github.com/multica-ai/multica/server/pkg/browser"
 )
 
 var mcpCmd = &cobra.Command{
@@ -32,7 +33,7 @@ type mcpToolSpec struct {
 }
 
 func codeopcMCPTools() []mcpToolSpec {
-	return []mcpToolSpec{
+	tools := []mcpToolSpec{
 		{
 			Name:        "get_workspace",
 			Description: "Get current CodeOPC workspace metadata (name, slug, settings).",
@@ -173,6 +174,38 @@ func codeopcMCPTools() []mcpToolSpec {
 			},
 		},
 	}
+	if os.Getenv("CODEOPC_BROWSER_ENABLED") == "1" {
+		tools = append(tools, mcpToolSpec{
+			Name:        "use_browser",
+			Description: "Control a visible Chrome/Edge browser window to open URLs, inspect interactive elements, click, type, select, scroll, wait, run JS, or take screenshots.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"action": map[string]any{
+						"type":        "string",
+						"enum":        []string{"open", "snapshot", "click", "type", "select", "scroll", "wait", "eval", "screenshot", "close"},
+						"description": "Browser action to perform",
+					},
+					"url":        map[string]any{"type": "string", "description": "Target URL for action=open"},
+					"selector":   map[string]any{"type": "string", "description": "CSS selector for click/type/select/wait"},
+					"ref":        map[string]any{"type": "integer", "description": "Element ref index from snapshot for click/type/select"},
+					"text":       map[string]any{"type": "string", "description": "Text to type for action=type"},
+					"clear":      map[string]any{"type": "boolean", "description": "Clear input before typing (default true)"},
+					"submit":     map[string]any{"type": "boolean", "description": "Press Enter after typing (default false)"},
+					"value":      map[string]any{"type": "string", "description": "Option value for action=select"},
+					"direction":  map[string]any{"type": "string", "enum": []string{"up", "down", "top", "bottom"}, "description": "Scroll direction"},
+					"pixels":     map[string]any{"type": "integer", "description": "Scroll distance in pixels (default 600)"},
+					"ms":         map[string]any{"type": "integer", "description": "Wait duration in milliseconds for action=wait"},
+					"script":     map[string]any{"type": "string", "description": "JavaScript expression to evaluate for action=eval"},
+					"full_page":  map[string]any{"type": "boolean", "description": "Capture full page for action=screenshot"},
+					"headless":   map[string]any{"type": "boolean", "description": "Run headless instead of visible window (default false)"},
+					"timeout_ms": map[string]any{"type": "integer", "description": "Action timeout in milliseconds (default 30000)"},
+				},
+				"required": []string{"action"},
+			},
+		})
+	}
+	return tools
 }
 
 func runMCPServer(cmd *cobra.Command, _ []string) error {
@@ -208,6 +241,11 @@ func firstNonEmptyEnv(keys ...string) string {
 
 func serveMCPStdio(ctx context.Context, in io.Reader, out io.Writer, client *cli.APIClient, wsID string) error {
 	reader := bufio.NewReaderSize(in, 4*1024*1024)
+	var browserMgr *browser.Manager
+	if os.Getenv("CODEOPC_BROWSER_ENABLED") == "1" {
+		browserMgr = browser.NewManager()
+		defer browserMgr.Close()
+	}
 	enc := json.NewEncoder(out)
 
 	for {
@@ -227,7 +265,7 @@ func serveMCPStdio(ctx context.Context, in io.Reader, out io.Writer, client *cli
 					}
 					continue
 				}
-				resp := handleMCPRequest(ctx, client, wsID, req.ID, req.Method, req.Params)
+				resp := handleMCPRequest(ctx, client, wsID, browserMgr, req.ID, req.Method, req.Params)
 				if werr := enc.Encode(resp); werr != nil {
 					return werr
 				}
@@ -242,7 +280,7 @@ func serveMCPStdio(ctx context.Context, in io.Reader, out io.Writer, client *cli
 	}
 }
 
-func handleMCPRequest(ctx context.Context, client *cli.APIClient, wsID string, id json.RawMessage, method string, params json.RawMessage) map[string]any {
+func handleMCPRequest(ctx context.Context, client *cli.APIClient, wsID string, browserMgr *browser.Manager, id json.RawMessage, method string, params json.RawMessage) map[string]any {
 	switch method {
 	case "initialize":
 		var p struct {
@@ -287,7 +325,7 @@ func handleMCPRequest(ctx context.Context, client *cli.APIClient, wsID string, i
 		}
 		callCtx, cancel := context.WithTimeout(ctx, 30*time.Second)
 		defer cancel()
-		text, isErr := dispatchMCPTool(callCtx, client, wsID, p.Name, p.Arguments)
+		text, isErr := dispatchMCPTool(callCtx, client, wsID, browserMgr, p.Name, p.Arguments)
 		return map[string]any{
 			"jsonrpc": "2.0",
 			"id":      id,
@@ -314,7 +352,7 @@ func mcpJSONRPCError(id json.RawMessage, code int, msg string) map[string]any {
 	}
 }
 
-func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID, name string, args map[string]any) (string, bool) {
+func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, browserMgr *browser.Manager, name string, args map[string]any) (string, bool) {
 	str := func(k string) string {
 		if args == nil {
 			return ""
@@ -442,6 +480,16 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID, name stri
 		err = client.GetJSON(ctx, "/api/workspaces/"+url.PathEscape(wsID)+"/members", &rawOut)
 	case "list_agents":
 		err = client.GetJSON(ctx, "/api/agents", &rawOut)
+	case "use_browser":
+		if browserMgr == nil {
+			return "use_browser is disabled for this agent", true
+		}
+		wd, _ := os.Getwd()
+		out, bErr := browserMgr.UseBrowser(ctx, wd, args)
+		if bErr != nil {
+			return bErr.Error(), true
+		}
+		return out, false
 	case "upload_attachment":
 		p := str("path")
 		if p == "" {
