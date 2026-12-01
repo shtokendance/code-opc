@@ -22,15 +22,63 @@ const (
 	maxInteractiveItems  = 60
 )
 
-// Manager owns a lazy-initialized chromedp browser session for a single task
-// or MCP server lifecycle. Safe for sequential or concurrent tool calls.
+// Manager owns a lazy-initialized chromedp browser session.
+// Safe for sequential or concurrent tool calls.
 type Manager struct {
 	mu          sync.Mutex
 	allocCtx    context.Context
 	allocCancel context.CancelFunc
 	ctx         context.Context
 	ctxCancel   context.CancelFunc
+	userDataDir string
 	headless    bool
+}
+
+// Pool holds persistent browser Managers keyed by session key (e.g. agent ID)
+// so a browser window stays open across multiple turns and tasks until the
+// user explicitly asks to close it.
+type Pool struct {
+	mu       sync.Mutex
+	sessions map[string]*Manager
+}
+
+// DefaultPool is the process-wide browser session pool shared by the daemon,
+// builtin agent, and local HTTP bridge.
+var DefaultPool = NewPool()
+
+// NewPool creates an empty Pool.
+func NewPool() *Pool {
+	return &Pool{sessions: make(map[string]*Manager)}
+}
+
+// Get returns the persistent Manager for key, creating one if needed.
+func (p *Pool) Get(key string) *Manager {
+	k := strings.TrimSpace(key)
+	if k == "" {
+		k = "default"
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if m, ok := p.sessions[k]; ok {
+		return m
+	}
+	m := NewManager()
+	p.sessions[k] = m
+	return m
+}
+
+// CloseAll closes every active browser session in the pool.
+func (p *Pool) CloseAll() {
+	p.mu.Lock()
+	managers := make([]*Manager, 0, len(p.sessions))
+	for k, m := range p.sessions {
+		managers = append(managers, m)
+		delete(p.sessions, k)
+	}
+	p.mu.Unlock()
+	for _, m := range managers {
+		m.Close()
+	}
 }
 
 // NewManager creates an idle browser Manager. The browser process is launched
@@ -55,6 +103,10 @@ func (m *Manager) closeLocked() {
 		m.allocCancel()
 		m.allocCancel = nil
 	}
+	if m.userDataDir != "" {
+		_ = os.RemoveAll(m.userDataDir)
+		m.userDataDir = ""
+	}
 	m.ctx = nil
 	m.allocCtx = nil
 }
@@ -73,8 +125,14 @@ func (m *Manager) ensureSession(headless bool) (context.Context, error) {
 		return nil, fmt.Errorf("no Chrome, Edge, or Chromium browser executable found on this machine")
 	}
 
+	userDataDir, err := os.MkdirTemp("", "codeopc-browser-*")
+	if err != nil {
+		return nil, fmt.Errorf("create browser profile dir: %w", err)
+	}
+
 	opts := append(chromedp.DefaultExecAllocatorOptions[:],
 		chromedp.ExecPath(exePath),
+		chromedp.UserDataDir(userDataDir),
 		chromedp.Flag("headless", headless),
 		chromedp.Flag("disable-blink-features", "AutomationControlled"),
 		chromedp.Flag("no-first-run", true),
@@ -91,6 +149,7 @@ func (m *Manager) ensureSession(headless bool) (context.Context, error) {
 	if _, err := chromedp.Run(ctx, chromedp.Title()); err != nil {
 		ctxCancel()
 		allocCancel()
+		_ = os.RemoveAll(userDataDir)
 		return nil, fmt.Errorf("launch browser (%s): %w", exePath, err)
 	}
 
@@ -98,6 +157,7 @@ func (m *Manager) ensureSession(headless bool) (context.Context, error) {
 	m.allocCancel = allocCancel
 	m.ctx = ctx
 	m.ctxCancel = ctxCancel
+	m.userDataDir = userDataDir
 	m.headless = headless
 	return m.ctx, nil
 }

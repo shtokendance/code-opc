@@ -15,6 +15,7 @@ import (
 
 	"github.com/multica-ai/multica/server/internal/daemon/repocache"
 	"github.com/multica-ai/multica/server/internal/util"
+	"github.com/multica-ai/multica/server/pkg/browser"
 )
 
 // HealthResponse is returned by the daemon's local health endpoint.
@@ -446,6 +447,31 @@ func (d *Daemon) shutdownHandler() http.HandlerFunc {
 	}
 }
 
+func (d *Daemon) browserUseHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req struct {
+			SessionKey string         `json:"session_key"`
+			WorkDir    string         `json:"work_dir"`
+			Args       map[string]any `json:"args"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "invalid json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		out, err := browser.DefaultPool.Get(req.SessionKey).UseBrowser(r.Context(), req.WorkDir, req.Args)
+		w.Header().Set("Content-Type", "application/json")
+		if err != nil {
+			_ = json.NewEncoder(w).Encode(map[string]any{"output": err.Error(), "is_error": true})
+			return
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"output": out, "is_error": false})
+	}
+}
+
 // serveHealth runs the health HTTP server on the given listener.
 // Blocks until ctx is cancelled.
 func (d *Daemon) serveHealth(ctx context.Context, ln net.Listener, startedAt time.Time) {
@@ -457,11 +483,13 @@ func (d *Daemon) serveHealth(ctx context.Context, ln net.Listener, startedAt tim
 	mux.HandleFunc("/environments/stop", d.environmentStopHandler())
 	mux.HandleFunc("/environments/list", d.environmentListHandler())
 	mux.HandleFunc("/environments/focus", d.environmentFocusHandler())
+	mux.HandleFunc("/browser/use", d.browserUseHandler())
 
 	srv := &http.Server{Handler: mux}
 
 	go func() {
 		<-ctx.Done()
+		browser.DefaultPool.CloseAll()
 		srv.Close()
 	}()
 

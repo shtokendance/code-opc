@@ -340,7 +340,7 @@ func builtinToolDefinitions(browserEnabled bool) []builtinToolDef {
 			Type: "function",
 			Function: builtinToolFunction{
 				Name:        "use_browser",
-				Description: "Control a visible Chrome/Edge browser window to open URLs, inspect interactive elements, click, type, select, scroll, wait, run JS, or take screenshots.",
+				Description: "Control a persistent visible Chrome/Edge browser window to open URLs, inspect interactive elements, click, type, select, scroll, wait, run JS, or take screenshots. Keep the browser open after finishing; only call action=close when the user explicitly asks to close it.",
 				Parameters: map[string]any{
 					"type": "object",
 					"properties": map[string]any{

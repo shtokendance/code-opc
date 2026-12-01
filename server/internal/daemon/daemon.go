@@ -8729,6 +8729,10 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		}
 	}
 	browserEnabled := task.Agent != nil && parseAgentBrowserEnabled(task.Agent.RuntimeConfig)
+	browserSessionKey := task.IssueID
+	if browserSessionKey == "" {
+		browserSessionKey = task.AgentID
+	}
 	if provider != "builtin" && strings.TrimSpace(d.cfg.ServerBaseURL) != "" {
 		if token, tokErr := taskScopedAuthToken(task); tokErr == nil && token != "" {
 			if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
@@ -8744,6 +8748,12 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 				}
 				if browserEnabled {
 					envMap["CODEOPC_BROWSER_ENABLED"] = "1"
+					if browserSessionKey != "" {
+						envMap["CODEOPC_BROWSER_SESSION_KEY"] = browserSessionKey
+					}
+					if d.cfg.HealthPort > 0 {
+						envMap["CODEOPC_DAEMON_PORT"] = fmt.Sprintf("%d", d.cfg.HealthPort)
+					}
 				}
 				codeopcMCP, _ := json.Marshal(map[string]any{
 					"mcpServers": map[string]any{
@@ -9671,6 +9681,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		Model:                      model,
 		ThreadName:                 deriveTaskThreadName(task),
 		BrowserEnabled:             browserEnabled,
+		BrowserSessionKey:          browserSessionKey,
 		Timeout:                    d.cfg.AgentTimeout,
 		SemanticInactivityTimeout:  d.cfg.CodexSemanticInactivityTimeout,
 		FirstTurnNoProgressTimeout: d.cfg.CodexFirstTurnNoProgressTimeout,

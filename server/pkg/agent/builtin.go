@@ -200,7 +200,7 @@ func buildBuiltinSystemPrompt(opts ExecOptions) string {
 	var parts []string
 	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use the built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`, `read_image`) for workspace, project, issue, and image operations. Never run `multica` or `codeopc` CLI commands in `bash`.")
 	if opts.BrowserEnabled {
-		parts = append(parts, "You also have `use_browser` enabled to automate web pages in a visible browser window (`open`, `snapshot`, `click`, `type`, `select`, `scroll`, `wait`, `eval`, `screenshot`, `close`).")
+		parts = append(parts, "You also have `use_browser` enabled to automate web pages in a visible browser window (`open`, `snapshot`, `click`, `type`, `select`, `scroll`, `wait`, `eval`, `screenshot`, `close`). Keep the browser window open after finishing your response so the user can continue with follow-up actions; only call `action=\"close\"` when the user explicitly asks to close the browser.")
 	}
 	if strings.TrimSpace(opts.SystemPrompt) != "" {
 		parts = append(parts, strings.TrimSpace(opts.SystemPrompt))
@@ -301,8 +301,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		tools := builtinToolDefinitions(opts.BrowserEnabled)
 		var browserMgr *browser.Manager
 		if opts.BrowserEnabled {
-			browserMgr = browser.NewManager()
-			defer browserMgr.Close()
+			browserMgr = browser.DefaultPool.Get(opts.BrowserSessionKey)
 		}
 		mcpRegistry := startBuiltinMCPRegistry(runCtx, opts.McpConfig, opts.Cwd, tools)
 		defer mcpRegistry.Close()

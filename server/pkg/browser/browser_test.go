@@ -36,3 +36,18 @@ func TestUseBrowser_ValidationAndClose(t *testing.T) {
 		t.Fatalf("unexpected close output: %q", out)
 	}
 }
+
+func TestPool_ReusesManagerBySessionKey(t *testing.T) {
+	p := NewPool()
+	defer p.CloseAll()
+
+	m1 := p.Get("agent-1")
+	m2 := p.Get("agent-1")
+	m3 := p.Get("agent-2")
+	if m1 != m2 {
+		t.Fatal("expected same Manager instance for same session key")
+	}
+	if m1 == m3 {
+		t.Fatal("expected different Manager instances for different session keys")
+	}
+}

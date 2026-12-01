@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -177,7 +178,7 @@ func codeopcMCPTools() []mcpToolSpec {
 	if os.Getenv("CODEOPC_BROWSER_ENABLED") == "1" {
 		tools = append(tools, mcpToolSpec{
 			Name:        "use_browser",
-			Description: "Control a visible Chrome/Edge browser window to open URLs, inspect interactive elements, click, type, select, scroll, wait, run JS, or take screenshots.",
+			Description: "Control a persistent visible Chrome/Edge browser window to open URLs, inspect interactive elements, click, type, select, scroll, wait, run JS, or take screenshots. Keep the browser open after finishing; only call action=close when the user explicitly asks to close it.",
 			InputSchema: map[string]any{
 				"type": "object",
 				"properties": map[string]any{
@@ -242,9 +243,8 @@ func firstNonEmptyEnv(keys ...string) string {
 func serveMCPStdio(ctx context.Context, in io.Reader, out io.Writer, client *cli.APIClient, wsID string) error {
 	reader := bufio.NewReaderSize(in, 4*1024*1024)
 	var browserMgr *browser.Manager
-	if os.Getenv("CODEOPC_BROWSER_ENABLED") == "1" {
-		browserMgr = browser.NewManager()
-		defer browserMgr.Close()
+	if os.Getenv("CODEOPC_BROWSER_ENABLED") == "1" && strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")) == "" {
+		browserMgr = browser.DefaultPool.Get(os.Getenv("CODEOPC_BROWSER_SESSION_KEY"))
 	}
 	enc := json.NewEncoder(out)
 
@@ -481,10 +481,16 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 	case "list_agents":
 		err = client.GetJSON(ctx, "/api/agents", &rawOut)
 	case "use_browser":
-		if browserMgr == nil {
+		if os.Getenv("CODEOPC_BROWSER_ENABLED") != "1" {
 			return "use_browser is disabled for this agent", true
 		}
 		wd, _ := os.Getwd()
+		if port := strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")); port != "" {
+			return callDaemonBrowser(ctx, port, os.Getenv("CODEOPC_BROWSER_SESSION_KEY"), wd, args)
+		}
+		if browserMgr == nil {
+			browserMgr = browser.DefaultPool.Get(os.Getenv("CODEOPC_BROWSER_SESSION_KEY"))
+		}
 		out, bErr := browserMgr.UseBrowser(ctx, wd, args)
 		if bErr != nil {
 			return bErr.Error(), true
@@ -534,4 +540,33 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 		return fmt.Sprintf("%v", rawOut), false
 	}
 	return string(b), false
+}
+
+func callDaemonBrowser(ctx context.Context, port, sessionKey, workDir string, args map[string]any) (string, bool) {
+	payload, err := json.Marshal(map[string]any{
+		"session_key": sessionKey,
+		"work_dir":    workDir,
+		"args":        args,
+	})
+	if err != nil {
+		return err.Error(), true
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://127.0.0.1:"+port+"/browser/use", bytes.NewReader(payload))
+	if err != nil {
+		return err.Error(), true
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return err.Error(), true
+	}
+	defer resp.Body.Close()
+	var out struct {
+		Output  string `json:"output"`
+		IsError bool   `json:"is_error"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
+		return err.Error(), true
+	}
+	return out.Output, out.IsError
 }
