@@ -24,6 +24,7 @@ import {
   useDeleteProjectResource,
   useUpdateProjectResource,
 } from "@multica/core/projects";
+import { useAuthStore } from "@multica/core/auth";
 import { splitGithubUrlRef } from "@multica/core/github";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { useCurrentWorkspace } from "@multica/core/paths";
@@ -631,11 +632,13 @@ function ResourceRowMenu({
   name,
   copyLabel,
   copyValue,
+  canRemove = true,
 }: {
   resource: ProjectResource;
   name: string;
   copyLabel: string;
   copyValue: string;
+  canRemove?: boolean;
 }) {
   const { t } = useT("projects");
   const { remove, removing } = useRemoveResource(resource);
@@ -666,11 +669,15 @@ function ResourceRowMenu({
           <Copy className="size-3.5" />
           {copyLabel}
         </DropdownMenuItem>
-        <DropdownMenuSeparator />
-        <DropdownMenuItem variant="destructive" onClick={() => void remove()}>
-          <Trash2 className="size-3.5" />
-          {t(($) => $.resources.remove_tooltip)}
-        </DropdownMenuItem>
+        {canRemove && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" onClick={() => void remove()}>
+              <Trash2 className="size-3.5" />
+              {t(($) => $.resources.remove_tooltip)}
+            </DropdownMenuItem>
+          </>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -745,6 +752,9 @@ function LocalFolderRow({
   readOnly: boolean;
 }) {
   const { t } = useT("projects");
+  const currentUserId = useAuthStore((s) => s.user?.id ?? null);
+  const isCreator = currentUserId != null && resource.created_by === currentUserId;
+  const canMutate = !readOnly && (current || isCreator);
   // The name is the folder's own (or whatever a label update stored); there is
   // deliberately no rename. A folder is identified by its path (MUL-7525).
   const display = localDirectoryLabel(resource);
@@ -760,9 +770,8 @@ function LocalFolderRow({
       : undefined;
 
   return (
-    // Folders on other machines are de-emphasised but stay editable: dropping
-    // or reconfiguring a stale registration only rewrites the resource, which
-    // works from any device.
+    // Folders on other machines are de-emphasised; only the current machine
+    // or the user who registered the folder can modify or remove it.
     <ResourceRow
       icon={FolderOpen}
       dim={!current}
@@ -781,7 +790,7 @@ function LocalFolderRow({
           resource={resource}
           current={current}
           serverValidatesWorktree={serverValidatesWorktree}
-          readOnly={readOnly}
+          readOnly={!canMutate}
         />
       }
       aside={
@@ -799,6 +808,7 @@ function LocalFolderRow({
             name={display}
             copyLabel={t(($) => $.resources.copy_path)}
             copyValue={path}
+            canRemove={canMutate}
           />
         )
       }

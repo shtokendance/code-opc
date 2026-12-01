@@ -90,6 +90,13 @@ vi.mock("@multica/core/hooks", () => ({ useWorkspaceId: () => "workspace-1" }));
 vi.mock("@multica/core/paths", () => ({
   useCurrentWorkspace: () => ({ id: "workspace-1", slug: "ws", repos: [] }),
 }));
+vi.mock("@multica/core/auth", () => ({
+  useAuthStore: Object.assign(
+    (selector: (s: { user: { id: string } | null }) => unknown) =>
+      selector({ user: { id: "u1" } }),
+    { getState: () => ({ user: { id: "u1" } }) },
+  ),
+}));
 vi.mock("../../platform/local-directory", () => ({
   isDesktopShell: () => state.desktop,
   pickDirectory: state.pickDirectory,
@@ -240,6 +247,27 @@ describe("ProjectResourcesSection — local folders", () => {
     const item = await openAddMenu();
     expect(item).toHaveAttribute("aria-disabled", "true");
     expect(item).toHaveTextContent(strings.add_local_desktop_only);
+  });
+
+  it("hides remove and mode editing for another user's folder on another machine", async () => {
+    state.runtimes = [
+      runtime("daemon-1", "macbook.local", "online"),
+      runtime("daemon-2", "studio-pc.local", "online"),
+    ];
+    state.resources = [
+      folder("teammate-checkout", "daemon-2", { created_by: "u2" }),
+    ];
+    renderWithI18n(<ProjectResourcesSection projectId="p1" />);
+
+    expect(screen.getByText("studio-pc.local")).toBeInTheDocument();
+    // Mode chip stays read-only text (not an interactive button).
+    expect(screen.queryByRole("button", { name: strings.mode_badge_worktree })).not.toBeInTheDocument();
+    expect(screen.getByText(strings.mode_badge_worktree)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: "Actions for teammate-checkout" }));
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: strings.copy_path })).toBeInTheDocument();
+    expect(within(menu).queryByRole("menuitem", { name: strings.remove_tooltip })).not.toBeInTheDocument();
   });
 
   it("lists folders read-only, with nothing to add or change", () => {

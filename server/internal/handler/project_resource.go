@@ -679,6 +679,10 @@ func (h *Handler) UpdateProjectResource(w http.ResponseWriter, r *http.Request) 
 		writeError(w, http.StatusNotFound, "project resource not found")
 		return
 	}
+	if existing.ResourceType == "local_directory" && existing.CreatedBy.Valid && uuidToString(existing.CreatedBy) != userID {
+		writeError(w, http.StatusForbidden, "only the creator can modify another user's local directory")
+		return
+	}
 
 	// Decode into a raw map first so we can tell "field omitted" from
 	// "field present with zero value" — the label clear case in particular
@@ -917,6 +921,10 @@ func (h *Handler) DeleteProjectResource(w http.ResponseWriter, r *http.Request) 
 	}
 	if uuidToString(resource.ProjectID) != uuidToString(project.ID) {
 		writeError(w, http.StatusNotFound, "project resource not found")
+		return
+	}
+	if resource.ResourceType == "local_directory" && resource.CreatedBy.Valid && uuidToString(resource.CreatedBy) != userID {
+		writeError(w, http.StatusForbidden, "only the creator can remove another user's local directory")
 		return
 	}
 	if err := h.Queries.DeleteProjectResource(r.Context(), resource.ID); err != nil {
