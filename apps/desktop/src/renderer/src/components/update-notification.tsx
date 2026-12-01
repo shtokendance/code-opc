@@ -12,10 +12,6 @@ type UpdateState =
   | { status: "idle" }
   | { status: "ready"; version: string };
 
-function changelogUrl(version: string): string {
-  return `https://multica.ai/changelog#release-${version.replace(/\./g, "-")}`;
-}
-
 export function UpdateNotification() {
   const { t } = useT("settings");
   const prefersReducedMotion = useReducedMotion();
@@ -67,15 +63,6 @@ export function UpdateNotification() {
                 {t(($) => $.desktop.updates.banner_body, { version: state.version })}
               </p>
               <div className="mt-2 flex items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() =>
-                    window.desktopAPI.openExternal(changelogUrl(state.version))
-                  }
-                  className="inline-flex items-center rounded-md border border-border bg-background px-3 py-1.5 text-caption font-medium text-foreground hover:bg-accent transition-colors"
-                >
-                  {t(($) => $.desktop.updates.banner_changelog)}
-                </button>
                 <button
                   type="button"
                   onClick={() => window.updater.installUpdate()}

@@ -46,16 +46,12 @@ describe("UpdateNotification", () => {
     });
   });
 
-  it("opens the downloaded version's changelog from the update prompt", () => {
+  it("does not render a changelog or later button on the update prompt", () => {
     renderWithLocale();
     act(() => updateDownloaded({ version: "0.4.27" }));
 
     expect(screen.queryByRole("button", { name: "Later" })).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "See changelog" }));
-
-    expect(mocks.openExternal).toHaveBeenCalledWith(
-      "https://multica.ai/changelog#release-0-4-27",
-    );
+    expect(screen.queryByRole("button", { name: "See changelog" })).not.toBeInTheDocument();
   });
 
   it("still installs the update immediately from the primary action", () => {
@@ -72,7 +68,7 @@ describe("UpdateNotification", () => {
     act(() => updateDownloaded({ version: "0.4.27" }));
 
     expect(screen.getByText("更新已就绪")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "查看更新日志" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "查看更新日志" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "立即重启" })).toBeInTheDocument();
   });
 });
