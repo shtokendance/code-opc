@@ -73,10 +73,9 @@ multica project list --archived --output json
 multica project archive <project-id> --output json
 multica project restore <project-id> --output json
 multica project resource list <project-id> --output json
-multica project resource add <project-id> --type github_repo --url <github-url> --output json
-multica project resource add <project-id> --type github_repo --url <github-url> --ref <branch-or-sha> --output json
-multica project resource add <project-id> --type local_directory --local-path <abs-path> --daemon-id <daemon-id> --output json
-multica project resource add <project-id> --type local_directory --local-path <abs-path> --daemon-id <daemon-id> --execution-mode worktree --output json
+Use the `codeopc` MCP tools `list_projects`, `get_project`, and `project_resource_add` instead of CLI commands:
+- `project_resource_add(project_id, type="github_repo", url="<git-url>", ref="<branch-or-sha>")`
+- `project_resource_add(project_id, type="local_directory", local_path="<abs-path>", daemon_id="<daemon-id>", execution_mode="worktree")`
 multica project resource update <project-id> <resource-id> --execution-mode in_place --output json
 multica project resource update <project-id> <resource-id> --url <new-github-url> --output json
 multica project resource update <project-id> <resource-id> --ref <branch-or-sha> --output json

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"mime/multipart"
 	"net/http"
 	"net/url"
 	"os"
@@ -207,8 +208,129 @@ func builtinToolDefinitions() []builtinToolDef {
 						"project_id":  map[string]any{"type": "string", "description": "Optional project UUID"},
 						"status":      map[string]any{"type": "string", "description": "Optional status (default todo)"},
 						"priority":    map[string]any{"type": "string", "description": "Optional priority (none, low, medium, high, urgent)"},
+						"assignee_id": map[string]any{"type": "string", "description": "Optional assignee UUID"},
 					},
 					"required": []string{"title"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "get_project",
+				Description: "Get details of a CodeOPC project by UUID.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"id": map[string]any{"type": "string", "description": "Project UUID"},
+					},
+					"required": []string{"id"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "project_resource_add",
+				Description: "Attach a repository (github_repo) or local directory (local_directory) resource to a CodeOPC project.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"project_id":     map[string]any{"type": "string", "description": "Project UUID"},
+						"type":           map[string]any{"type": "string", "description": "Resource type: github_repo or local_directory"},
+						"url":            map[string]any{"type": "string", "description": "Git repository URL (for github_repo)"},
+						"ref":            map[string]any{"type": "string", "description": "Optional branch, tag, or commit SHA (for github_repo)"},
+						"local_path":     map[string]any{"type": "string", "description": "Absolute local path (for local_directory)"},
+						"daemon_id":      map[string]any{"type": "string", "description": "Daemon ID (for local_directory)"},
+						"execution_mode": map[string]any{"type": "string", "description": "Optional execution mode: worktree or in_place (for local_directory)"},
+					},
+					"required": []string{"project_id", "type"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "update_issue",
+				Description: "Update an existing CodeOPC issue (status, title, description, priority, project_id, assignee_id).",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"id":          map[string]any{"type": "string", "description": "Issue UUID or identifier"},
+						"title":       map[string]any{"type": "string"},
+						"description": map[string]any{"type": "string"},
+						"status":      map[string]any{"type": "string"},
+						"priority":    map[string]any{"type": "string"},
+						"project_id":  map[string]any{"type": "string"},
+						"assignee_id": map[string]any{"type": "string"},
+					},
+					"required": []string{"id"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "list_comments",
+				Description: "List comments on a CodeOPC issue.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"issue_id": map[string]any{"type": "string", "description": "Issue UUID or identifier"},
+					},
+					"required": []string{"issue_id"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "add_comment",
+				Description: "Add a comment to a CodeOPC issue.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"issue_id":  map[string]any{"type": "string", "description": "Issue UUID or identifier"},
+						"content":   map[string]any{"type": "string", "description": "Markdown comment body"},
+						"parent_id": map[string]any{"type": "string", "description": "Optional parent comment UUID for threaded replies"},
+					},
+					"required": []string{"issue_id", "content"},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "list_members",
+				Description: "List members in the current CodeOPC workspace.",
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": map[string]any{},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "list_agents",
+				Description: "List agents in the current CodeOPC workspace.",
+				Parameters: map[string]any{
+					"type":       "object",
+					"properties": map[string]any{},
+				},
+			},
+		},
+		{
+			Type: "function",
+			Function: builtinToolFunction{
+				Name:        "upload_attachment",
+				Description: "Upload a local file inside the workspace as a CodeOPC attachment and return its attachment metadata.",
+				Parameters: map[string]any{
+					"type": "object",
+					"properties": map[string]any{
+						"path": map[string]any{"type": "string", "description": "Local file path within the workspace"},
+					},
+					"required": []string{"path"},
 				},
 			},
 		},
@@ -320,10 +442,139 @@ func executeBuiltinTool(ctx context.Context, opts ExecOptions, name string, args
 		if prio := strings.TrimSpace(stringArg(args, "priority")); prio != "" {
 			payload["priority"] = prio
 		}
+		if aid := strings.TrimSpace(stringArg(args, "assignee_id")); aid != "" {
+			payload["assignee_id"] = aid
+		}
 		return doBuiltinPlatformRequest(ctx, opts, http.MethodPost, "/api/issues", payload)
+	case "get_project":
+		id := strings.TrimSpace(stringArg(args, "id"))
+		if id == "" {
+			return "error: id is required"
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/projects/"+url.PathEscape(id), nil)
+	case "project_resource_add":
+		pid := strings.TrimSpace(stringArg(args, "project_id"))
+		rtype := strings.TrimSpace(stringArg(args, "type"))
+		if pid == "" || rtype == "" {
+			return "error: project_id and type are required"
+		}
+		ref := map[string]any{}
+		if rtype == "github_repo" {
+			u := strings.TrimSpace(stringArg(args, "url"))
+			if u == "" {
+				return "error: url is required for github_repo"
+			}
+			ref["url"] = u
+			if branch := strings.TrimSpace(stringArg(args, "ref")); branch != "" {
+				ref["ref"] = branch
+			}
+		} else if rtype == "local_directory" {
+			lp := strings.TrimSpace(stringArg(args, "local_path"))
+			did := strings.TrimSpace(stringArg(args, "daemon_id"))
+			if lp == "" || did == "" {
+				return "error: local_path and daemon_id are required for local_directory"
+			}
+			ref["local_path"] = lp
+			ref["daemon_id"] = did
+			if mode := strings.TrimSpace(stringArg(args, "execution_mode")); mode != "" {
+				ref["execution_mode"] = mode
+			}
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodPost, "/api/projects/"+url.PathEscape(pid)+"/resources", map[string]any{
+			"resource_type": rtype,
+			"resource_ref":  ref,
+		})
+	case "update_issue":
+		id := strings.TrimSpace(stringArg(args, "id"))
+		if id == "" {
+			return "error: id is required"
+		}
+		payload := map[string]any{}
+		for _, k := range []string{"title", "description", "status", "priority", "project_id", "assignee_id"} {
+			if v := strings.TrimSpace(stringArg(args, k)); v != "" {
+				payload[k] = v
+			}
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodPatch, "/api/issues/"+url.PathEscape(id), payload)
+	case "list_comments":
+		issueID := strings.TrimSpace(stringArg(args, "issue_id"))
+		if issueID == "" {
+			return "error: issue_id is required"
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/issues/"+url.PathEscape(issueID)+"/comments", nil)
+	case "add_comment":
+		issueID := strings.TrimSpace(stringArg(args, "issue_id"))
+		content := strings.TrimSpace(stringArg(args, "content"))
+		if issueID == "" || content == "" {
+			return "error: issue_id and content are required"
+		}
+		payload := map[string]any{"content": content}
+		if parentID := strings.TrimSpace(stringArg(args, "parent_id")); parentID != "" {
+			payload["parent_id"] = parentID
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodPost, "/api/issues/"+url.PathEscape(issueID)+"/comments", payload)
+	case "list_members":
+		wsID := strings.TrimSpace(opts.MulticaWorkspaceID)
+		if wsID == "" {
+			return "error: workspace id is not configured"
+		}
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/workspaces/"+url.PathEscape(wsID)+"/members", nil)
+	case "list_agents":
+		return doBuiltinPlatformRequest(ctx, opts, http.MethodGet, "/api/agents", nil)
+	case "upload_attachment":
+		return toolBuiltinUploadAttachment(ctx, opts, stringArg(args, "path"))
 	default:
 		return fmt.Sprintf("error: unknown tool %q", name)
 	}
+}
+
+func toolBuiltinUploadAttachment(ctx context.Context, opts ExecOptions, rawPath string) string {
+	path, err := resolveWorkspacePath(opts.Cwd, rawPath)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	baseURL := strings.TrimRight(strings.TrimSpace(opts.MulticaServerURL), "/")
+	if baseURL == "" || strings.TrimSpace(opts.TaskToken) == "" {
+		return "error: CodeOPC server URL or task token is not configured"
+	}
+	var body bytes.Buffer
+	writer := multipart.NewWriter(&body)
+	part, err := writer.CreateFormFile("file", filepath.Base(path))
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if _, err := part.Write(data); err != nil {
+		return "error: " + err.Error()
+	}
+	_ = writer.Close()
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, baseURL+"/api/attachments/upload", &body)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	req.Header.Set("Authorization", "Bearer "+opts.TaskToken)
+	req.Header.Set("Content-Type", writer.FormDataContentType())
+	if wsID := strings.TrimSpace(opts.MulticaWorkspaceID); wsID != "" {
+		req.Header.Set("X-Workspace-ID", wsID)
+	}
+	client := &http.Client{Timeout: 60 * time.Second}
+	resp, err := client.Do(req)
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	defer resp.Body.Close()
+	respBytes, err := io.ReadAll(io.LimitReader(resp.Body, builtinMaxToolOutputBytes+1))
+	if err != nil {
+		return "error: " + err.Error()
+	}
+	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
+		return fmt.Sprintf("error: HTTP %d: %s", resp.StatusCode, strings.TrimSpace(string(respBytes)))
+	}
+	return truncateToolOutput(string(respBytes))
 }
 
 func doBuiltinPlatformRequest(ctx context.Context, opts ExecOptions, method, path string, body any) string {

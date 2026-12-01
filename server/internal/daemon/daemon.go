@@ -8695,6 +8695,36 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			cursorUserDataDir = execenv.CursorUserDataDir()
 		}
 	}
+	if provider != "builtin" && strings.TrimSpace(d.cfg.ServerBaseURL) != "" {
+		if token, tokErr := taskScopedAuthToken(task); tokErr == nil && token != "" {
+			if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
+				envMap := map[string]string{
+					"MULTICA_SERVER_URL": d.cfg.ServerBaseURL,
+					"MULTICA_TOKEN":      token,
+				}
+				if task.WorkspaceID != "" {
+					envMap["MULTICA_WORKSPACE_ID"] = task.WorkspaceID
+				}
+				if task.ID != "" {
+					envMap["MULTICA_TASK_ID"] = task.ID
+				}
+				codeopcMCP, _ := json.Marshal(map[string]any{
+					"mcpServers": map[string]any{
+						"codeopc": map[string]any{
+							"command": exePath,
+							"args":    []string{"mcp"},
+							"env":     envMap,
+						},
+					},
+				})
+				if merged, mergeErr := mergeTaskRemoteMCPConfig(effectiveMcpConfig, codeopcMCP); mergeErr == nil {
+					effectiveMcpConfig = merged
+				} else {
+					taskLog.Warn("mcp_config: failed to inject built-in codeopc MCP server", "error", mergeErr)
+				}
+			}
+		}
+	}
 	// Decode openclaw-specific runtime_config knobs once so reuse / prepare /
 	// ExecOptions all see the same mode + gateway pin (issue #3260). Parse
 	// failures fail soft to local mode — a broken JSON blob must never block
