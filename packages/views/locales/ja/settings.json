@@ -1741,7 +1741,8 @@
     "save_projects": "保存",
     "toast_projects_updated": "プロジェクトを更新しました",
     "revoke_invitation_confirm": "招待を取り消す",
-    "remove_member_confirm": "メンバーを削除"
+    "remove_member_confirm": "メンバーを削除",
+    "refresh": "更新"
   },
   "integrations": {
     "status_connected": "接続済み",

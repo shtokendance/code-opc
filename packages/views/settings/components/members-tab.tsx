@@ -12,6 +12,7 @@ import {
   Mail,
   MoreHorizontal,
   Plus,
+  RefreshCw,
   Search,
   Shield,
   Trash2,
@@ -1223,11 +1224,32 @@ export function MembersTab() {
   ];
   const activeView = views.some((item) => item.value === view) ? view : "members";
   const isPeopleView = activeView === "members" || activeView === "seated" || activeView === "guests";
+  const isRefreshing = memberListQuery.isFetching || invitationListQuery.isFetching;
+  const handleRefresh = () => {
+    void Promise.all([
+      qc.invalidateQueries({ queryKey: memberListOptions(wsId).queryKey }),
+      qc.invalidateQueries({ queryKey: invitationListOptions(wsId).queryKey }),
+    ]);
+  };
 
   return (
     <SettingsTab
       title={t(($) => $.page.tabs.members)}
       scope="workspace"
+      metaExtra={
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="h-6 gap-1 px-2 text-caption text-muted-foreground hover:text-foreground"
+          onClick={handleRefresh}
+          disabled={isRefreshing}
+          aria-label={t(($) => $.members.refresh)}
+        >
+          <RefreshCw className={cn("size-3", isRefreshing && "animate-spin")} aria-hidden="true" />
+          <span>{t(($) => $.members.refresh)}</span>
+        </Button>
+      }
       actions={
         canManageWorkspace ? (
           <Button onClick={() => setInviteOpen(true)}>

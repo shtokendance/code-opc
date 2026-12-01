@@ -130,6 +130,7 @@ export function SettingsTab({
   title,
   description,
   scope,
+  metaExtra,
   actions,
   breadcrumb,
   children,
@@ -137,6 +138,8 @@ export function SettingsTab({
   title: ReactNode;
   description?: ReactNode;
   scope?: SettingsScope;
+  /** Optional inline control rendered right after the scope badge. */
+  metaExtra?: ReactNode;
   /** Page-level actions, at the right of the page header. */
   actions?: ReactNode;
   /**
@@ -169,8 +172,14 @@ export function SettingsTab({
               header.trail,
             )
           : null}
-        {header.meta && scope
-          ? createPortal(<SettingsScopeBadge scope={scope} />, header.meta)
+        {header.meta && (scope || metaExtra)
+          ? createPortal(
+              <>
+                {scope ? <SettingsScopeBadge scope={scope} /> : null}
+                {metaExtra}
+              </>,
+              header.meta,
+            )
           : null}
         {header.actions && actions ? createPortal(actions, header.actions) : null}
         {description ? (
@@ -192,6 +201,7 @@ export function SettingsTab({
             <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
               <h2 className="text-title-lg font-semibold tracking-tight">{title}</h2>
               {scope ? <SettingsScopeBadge scope={scope} /> : null}
+              {metaExtra}
             </div>
             {description ? (
               <p className="mt-1 max-w-2xl text-body leading-6 text-muted-foreground">

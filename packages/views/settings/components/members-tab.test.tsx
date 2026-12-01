@@ -483,4 +483,14 @@ describe("MembersTab", () => {
     expect(screen.queryByRole("tab", { name: /Share links/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /^Actions for/ })).toBeNull();
   });
+
+  it("renders a refresh button that invalidates member and invitation queries", () => {
+    data.members = [member("user-1", "Ada Lovelace", "member")];
+    renderWithI18n(<MembersTab />);
+
+    const refreshBtn = screen.getByRole("button", { name: "Refresh" });
+    expect(refreshBtn).toBeInTheDocument();
+    fireEvent.click(refreshBtn);
+    expect(mockInvalidateQueries).toHaveBeenCalled();
+  });
 });

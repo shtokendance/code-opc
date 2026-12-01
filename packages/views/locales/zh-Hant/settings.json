@@ -1741,7 +1741,8 @@
     "save_projects": "儲存",
     "toast_projects_updated": "已更新可存取的專案",
     "revoke_invitation_confirm": "撤銷邀請",
-    "remove_member_confirm": "移除成員"
+    "remove_member_confirm": "移除成員",
+    "refresh": "重新整理"
   },
   "integrations": {
     "status_connected": "已連線",

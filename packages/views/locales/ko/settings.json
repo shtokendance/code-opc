@@ -1484,7 +1484,8 @@
     "save_projects": "저장",
     "toast_projects_updated": "프로젝트를 업데이트했습니다",
     "revoke_invitation_confirm": "초대 취소",
-    "remove_member_confirm": "멤버 제거"
+    "remove_member_confirm": "멤버 제거",
+    "refresh": "새로고침"
   },
   "lark": {
     "section_title": "Lark",

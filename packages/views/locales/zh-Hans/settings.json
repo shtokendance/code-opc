@@ -1742,7 +1742,8 @@
     "save_projects": "保存",
     "toast_projects_updated": "已更新可访问的项目",
     "revoke_invitation_confirm": "撤销邀请",
-    "remove_member_confirm": "移除成员"
+    "remove_member_confirm": "移除成员",
+    "refresh": "刷新"
   },
   "integrations": {
     "status_connected": "已连接",

@@ -1789,7 +1789,8 @@
     "save_projects": "Сохранить",
     "toast_projects_updated": "Проекты обновлены",
     "revoke_invitation_confirm": "Отозвать приглашение",
-    "remove_member_confirm": "Удалить участника"
+    "remove_member_confirm": "Удалить участника",
+    "refresh": "Обновить"
   },
   "integrations": {
     "status_connected": "Подключено",

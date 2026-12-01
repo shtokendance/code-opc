@@ -1757,7 +1757,8 @@
     "save_projects": "Guardar",
     "toast_projects_updated": "Proyectos actualizados",
     "revoke_invitation_confirm": "Revocar invitación",
-    "remove_member_confirm": "Eliminar miembro"
+    "remove_member_confirm": "Eliminar miembro",
+    "refresh": "Actualizar"
   },
   "integrations": {
     "status_connected": "Conectado",

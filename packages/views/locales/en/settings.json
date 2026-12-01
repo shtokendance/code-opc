@@ -1758,7 +1758,8 @@
     "save_projects": "Save",
     "toast_projects_updated": "Projects updated",
     "revoke_invitation_confirm": "Revoke invitation",
-    "remove_member_confirm": "Remove member"
+    "remove_member_confirm": "Remove member",
+    "refresh": "Refresh"
   },
   "integrations": {
     "status_connected": "Connected",
