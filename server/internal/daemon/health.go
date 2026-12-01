@@ -472,13 +472,10 @@ func (d *Daemon) browserUseHandler() http.HandlerFunc {
 	}
 }
 
-// effectiveHealthPort returns the actual bound health server port when known,
-// falling back to the configured HealthPort (which may be 0 for ephemeral ports).
+// effectiveHealthPort returns the actual bound health server port when
+// serveHealth is listening, or 0 if no health server is active.
 func (d *Daemon) effectiveHealthPort() int {
-	if p := int(d.actualHealthPort.Load()); p > 0 {
-		return p
-	}
-	return d.cfg.HealthPort
+	return int(d.actualHealthPort.Load())
 }
 
 // serveHealth runs the health HTTP server on the given listener.

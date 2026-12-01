@@ -2125,7 +2125,12 @@ func (d *Daemon) RunWithHealthListener(ctx context.Context, healthLn net.Listene
 
 // RunEmbedded runs the daemon in-process without binding a local HTTP health port.
 func (d *Daemon) RunEmbedded(ctx context.Context) error {
-	return d.run(ctx, nil, false)
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		d.logger.Warn("embedded health server listen failed; falling back to no health server", "error", err)
+		return d.run(ctx, nil, false)
+	}
+	return d.run(ctx, ln, true)
 }
 
 func (d *Daemon) run(ctx context.Context, healthLn net.Listener, withHealthServer bool) error {
