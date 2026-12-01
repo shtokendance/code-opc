@@ -421,6 +421,10 @@ func (b *antigravityBackend) Execute(ctx context.Context, prompt string, opts Ex
 		}
 	}
 
+	if hasManagedMcpConfig(opts.McpConfig) {
+		return b.executeACP(ctx, execPath, prompt, opts)
+	}
+
 	timeout := opts.Timeout
 	runCtx, cancel := runContext(ctx, timeout)
 
