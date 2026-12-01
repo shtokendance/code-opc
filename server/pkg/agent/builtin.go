@@ -20,8 +20,7 @@ import (
 )
 
 const (
-	builtinDefaultMaxTurns = 40
-	builtinHTTPTimeout     = 5 * time.Minute
+	builtinHTTPTimeout = 5 * time.Minute
 )
 
 // builtinBackend implements Backend using an in-process Pi-style Go agent loop
@@ -294,9 +293,6 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		history = append(history, builtinChatMessage{Role: "user", Content: prompt})
 
 		maxTurns := opts.MaxTurns
-		if maxTurns <= 0 {
-			maxTurns = builtinDefaultMaxTurns
-		}
 
 		tools := builtinToolDefinitions()
 		mcpRegistry := startBuiltinMCPRegistry(runCtx, opts.McpConfig, opts.Cwd, tools)
@@ -305,7 +301,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		usageTotal := TokenUsage{}
 		var finalOutput string
 
-		for turn := 0; turn < maxTurns; turn++ {
+		for turn := 0; maxTurns <= 0 || turn < maxTurns; turn++ {
 			// Drain any pending steering instructions before the next model turn.
 		drainSteer:
 			for {
@@ -418,6 +414,35 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 					Role:    "user",
 					Content: contentParts,
 				})
+			}
+		}
+
+		// Graceful wrap-up: instead of failing abruptly with partial tool
+		// results discarded, ask the model for one final summary without tools.
+		wrapUpHistory := append(append([]builtinChatMessage(nil), history...), builtinChatMessage{
+			Role:    "user",
+			Content: "You have reached the tool-call turn limit. Do not call any more tools. Summarize your findings, completed work, and any remaining gaps clearly for the user.",
+		})
+		if wrapMsg, wrapUsage, wrapErr := streamBuiltinChatCompletion(runCtx, llmCfg, wrapUpHistory, nil, messagesCh); wrapErr == nil {
+			usageTotal.InputTokens += wrapUsage.InputTokens
+			usageTotal.OutputTokens += wrapUsage.OutputTokens
+			usageTotal.CacheReadTokens += wrapUsage.CacheReadTokens
+			if opts.OnUsage != nil && (usageTotal.InputTokens > 0 || usageTotal.OutputTokens > 0) {
+				opts.OnUsage(map[string]TokenUsage{llmCfg.Model: usageTotal})
+			}
+			history = append(wrapUpHistory, wrapMsg)
+			if text, ok := wrapMsg.Content.(string); ok && strings.TrimSpace(text) != "" {
+				finalOutput = text
+				saveBuiltinSession(sessionID, history)
+				resultCh <- Result{
+					Status:     "completed",
+					Output:     finalOutput,
+					DurationMs: time.Since(start).Milliseconds(),
+					SessionID:  sessionID,
+					Usage:      map[string]TokenUsage{llmCfg.Model: usageTotal},
+				}
+				close(resultCh)
+				return
 			}
 		}
 

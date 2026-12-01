@@ -502,7 +502,7 @@ func (s *AppService) SetApp(app *application.App) {
 }
 
 var (
-	appVersion     = "0.13.20"
+	appVersion     = "0.13.21"
 	appProductName = "CodeOPC"
 )
 

@@ -294,3 +294,49 @@ func TestBuiltinBash_BlocksSensitiveConfigFiles(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltinGracefulWrapUpOnMaxTurns(t *testing.T) {
+	var calls int
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls++
+		w.Header().Set("Content-Type", "text/event-stream")
+		if calls == 1 {
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}}]}}]}\n\n"))
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"finish_reason\":\"tool_calls\"}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+			return
+		}
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"Summary after turn limit.\"}}]}\n\n"))
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"finish_reason\":\"stop\"}]}\n\n"))
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	defer srv.Close()
+
+	t.Setenv("CODEOPC_BUILTIN_LLM_BASE_URL", srv.URL)
+	t.Setenv("CODEOPC_BUILTIN_LLM_API_KEY", "test-key")
+	t.Setenv("CODEOPC_BUILTIN_LLM_MODEL", "test-model")
+
+	backend, err := ResolveBackend("builtin", Config{})
+	if err != nil {
+		t.Fatalf("ResolveBackend failed: %v", err)
+	}
+	sess, err := backend.Execute(context.Background(), "explore", ExecOptions{
+		Cwd:      t.TempDir(),
+		MaxTurns: 1,
+	})
+	if err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+	for range sess.Messages {
+	}
+	res := <-sess.Result
+	if res.Status != "completed" {
+		t.Fatalf("Status = %q, want completed (error=%q)", res.Status, res.Error)
+	}
+	if res.Output != "Summary after turn limit." {
+		t.Fatalf("Output = %q, want summary", res.Output)
+	}
+	if calls != 2 {
+		t.Fatalf("LLM calls = %d, want 2 (1 tool turn + 1 wrap-up turn)", calls)
+	}
+}
