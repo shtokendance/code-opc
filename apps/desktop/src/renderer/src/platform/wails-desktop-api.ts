@@ -436,7 +436,7 @@ export async function initWailsDesktopAPI(): Promise<void> {
   }
 
   let appInfo: { version: string; os: "macos" | "windows" | "linux" | "unknown" } = {
-    version: "0.13.22",
+    version: "0.13.23",
     os: "macos",
   };
   let runtimeConfig: RuntimeConfigResult = {
@@ -746,6 +746,22 @@ export async function initWailsDesktopAPI(): Promise<void> {
       } catch (err) {
         console.error("Wails PickFiles failed:", err);
         return [];
+      }
+    },
+
+    saveFile: async (filename: string, dataB64: string) => {
+      try {
+        const saved = await callAppService<string>("SaveFile", filename, dataB64);
+        if (!saved) {
+          return { ok: false, reason: "cancelled" as const };
+        }
+        return { ok: true, path: saved };
+      } catch (err) {
+        return {
+          ok: false,
+          reason: "error" as const,
+          error: err instanceof Error ? err.message : String(err),
+        };
       }
     },
 

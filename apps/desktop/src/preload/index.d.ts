@@ -142,6 +142,15 @@ interface DesktopAPI {
     error?: string;
   }>;
   pickFiles?: (options?: { multiple?: boolean; accept?: string }) => Promise<File[]>;
+  saveFile?: (
+    filename: string,
+    dataB64: string,
+  ) => Promise<{
+    ok: boolean;
+    path?: string;
+    reason?: "cancelled" | "error";
+    error?: string;
+  }>;
   /** Validate that a path is an existing readable+writable directory.
    *  Mirrors the daemon's runtime check so the user sees errors before submit. */
   validateLocalDirectory: (

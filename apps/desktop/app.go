@@ -502,7 +502,7 @@ func (s *AppService) SetApp(app *application.App) {
 }
 
 var (
-	appVersion     = "0.13.22"
+	appVersion     = "0.13.23"
 	appProductName = "CodeOPC"
 )
 
@@ -810,6 +810,28 @@ func (s *AppService) PickDirectory(defaultPath string) (string, error) {
 		dialog.SetDirectory(defaultPath)
 	}
 	return dialog.PromptForSingleSelection()
+}
+
+// SaveFile shows a native OS save file dialog and writes base64-encoded content to the chosen path.
+func (s *AppService) SaveFile(filename, dataB64 string) (string, error) {
+	if s.app == nil {
+		return "", fmt.Errorf("application is not initialized")
+	}
+	data, err := base64.StdEncoding.DecodeString(dataB64)
+	if err != nil {
+		return "", fmt.Errorf("invalid file payload: %w", err)
+	}
+	dialog := s.app.Dialog.SaveFile().
+		SetFilename(filename).
+		CanCreateDirectories(true)
+	dest, err := dialog.PromptForSingleSelection()
+	if err != nil || dest == "" {
+		return dest, err
+	}
+	if err := os.WriteFile(dest, data, 0o644); err != nil {
+		return "", err
+	}
+	return dest, nil
 }
 
 // PickedFile represents a local file picked via the native OS open panel.

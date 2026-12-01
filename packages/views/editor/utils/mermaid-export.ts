@@ -173,7 +173,34 @@ export async function renderSvgToPngBlob(
   }
 }
 
+interface DesktopSaveFileAPI {
+  saveFile?: (
+    filename: string,
+    dataB64: string,
+  ) => Promise<{ ok: boolean; path?: string; reason?: string; error?: string }>;
+}
+
+async function blobToBase64(blob: Blob): Promise<string> {
+  const buf = await blob.arrayBuffer();
+  const bytes = new Uint8Array(buf);
+  let binary = "";
+  const chunkSize = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunkSize) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + chunkSize));
+  }
+  return btoa(binary);
+}
+
 export function downloadBlob(blob: Blob, filename: string): void {
+  const desktopAPI =
+    typeof window !== "undefined"
+      ? (window as unknown as { desktopAPI?: DesktopSaveFileAPI }).desktopAPI
+      : undefined;
+  if (typeof desktopAPI?.saveFile === "function") {
+    void blobToBase64(blob).then((b64) => desktopAPI.saveFile!(filename, b64));
+    return;
+  }
+
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;

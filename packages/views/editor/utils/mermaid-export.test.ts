@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { buildExportSvg, diagramFilenameStem } from "./mermaid-export";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { buildExportSvg, diagramFilenameStem, downloadBlob } from "./mermaid-export";
 
 const BASE_OPTIONS = {
   background: "rgb(240, 240, 240)",
@@ -118,5 +118,23 @@ describe("diagramFilenameStem", () => {
 
     expect(stem.length).toBeLessThanOrEqual(40);
     expect(stem.endsWith("-")).toBe(false);
+  });
+});
+
+describe("downloadBlob", () => {
+  afterEach(() => {
+    delete (window as unknown as { desktopAPI?: unknown }).desktopAPI;
+  });
+
+  it("uses desktopAPI.saveFile when running in desktop shell", async () => {
+    const saveFile = vi.fn().mockResolvedValue({ ok: true, path: "/tmp/chart.mmd" });
+    (window as unknown as { desktopAPI?: unknown }).desktopAPI = { saveFile };
+
+    const blob = new Blob(["graph TD\n  A-->B"], { type: "text/plain" });
+    downloadBlob(blob, "chart.mmd");
+
+    await vi.waitFor(() => {
+      expect(saveFile).toHaveBeenCalledWith("chart.mmd", btoa("graph TD\n  A-->B"));
+    });
   });
 });
