@@ -471,7 +471,8 @@ type Daemon struct {
 
 	// gitCALastErr is the last applyGitCACerts failure, so a persistent one
 	// (e.g. on Windows) is logged once rather than on every repo refresh.
-	gitCALastErr atomic.Pointer[string]
+	gitCALastErr     atomic.Pointer[string]
+	actualHealthPort atomic.Int32
 
 	// terminalReports is the durable outbox for complete/fail callbacks. The
 	// sender hook is production-wired through Client and overridable in focused
@@ -8751,8 +8752,8 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 					if browserSessionKey != "" {
 						envMap["CODEOPC_BROWSER_SESSION_KEY"] = browserSessionKey
 					}
-					if d.cfg.HealthPort > 0 {
-						envMap["CODEOPC_DAEMON_PORT"] = fmt.Sprintf("%d", d.cfg.HealthPort)
+					if healthPort := d.effectiveHealthPort(); healthPort > 0 {
+						envMap["CODEOPC_DAEMON_PORT"] = fmt.Sprintf("%d", healthPort)
 					}
 				}
 				codeopcMCP, _ := json.Marshal(map[string]any{

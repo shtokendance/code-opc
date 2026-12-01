@@ -472,9 +472,21 @@ func (d *Daemon) browserUseHandler() http.HandlerFunc {
 	}
 }
 
+// effectiveHealthPort returns the actual bound health server port when known,
+// falling back to the configured HealthPort (which may be 0 for ephemeral ports).
+func (d *Daemon) effectiveHealthPort() int {
+	if p := int(d.actualHealthPort.Load()); p > 0 {
+		return p
+	}
+	return d.cfg.HealthPort
+}
+
 // serveHealth runs the health HTTP server on the given listener.
 // Blocks until ctx is cancelled.
 func (d *Daemon) serveHealth(ctx context.Context, ln net.Listener, startedAt time.Time) {
+	if tcpAddr, ok := ln.Addr().(*net.TCPAddr); ok && tcpAddr.Port > 0 {
+		d.actualHealthPort.Store(int32(tcpAddr.Port))
+	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("/health", d.healthHandler(startedAt))
 	mux.HandleFunc("/shutdown", d.shutdownHandler())
