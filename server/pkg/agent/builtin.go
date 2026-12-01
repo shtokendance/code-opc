@@ -299,6 +299,9 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		}
 
 		tools := builtinToolDefinitions()
+		mcpRegistry := startBuiltinMCPRegistry(runCtx, opts.McpConfig, opts.Cwd, tools)
+		defer mcpRegistry.Close()
+		tools = append(tools, mcpRegistry.defs...)
 		usageTotal := TokenUsage{}
 		var finalOutput string
 
@@ -387,6 +390,8 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 							},
 						})
 					}
+				} else if mcpRegistry.HasTool(tc.Function.Name) {
+					output = mcpRegistry.CallTool(runCtx, tc.Function.Name, parsedArgs)
 				} else {
 					output = executeBuiltinTool(runCtx, opts, tc.Function.Name, parsedArgs)
 				}

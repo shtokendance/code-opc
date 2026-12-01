@@ -1,6 +1,8 @@
 package daemon
 
 import (
+	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -11,32 +13,33 @@ import (
 	"github.com/multica-ai/multica/server/internal/cli"
 )
 
-// daemonIDFileName is the file that stores this machine's stable daemon
-// identifier. Once created, the UUID inside is the daemon's identity forever
-// — hostname changes, .local suffix drift, profile switches and system
-// renames no longer mint a new identity.
 const daemonIDFileName = "daemon.id"
 
-// EnsureDaemonID returns a stable UUID for this daemon instance, persisting
-// it to disk on first call. Identity is machine-scoped: every profile on the
-// same machine shares one UUID stored at `~/.multica/daemon.id`. Profile
-// boundaries are about which backend/account a daemon is talking to, not
-// about the physical machine's identity, so a single host running both the
-// CLI-spawned daemon and the desktop-spawned daemon (or toggling profiles)
-// registers as one runtime everywhere rather than N.
+// codeopcDaemonNamespace is a fixed UUIDv5 namespace for deriving deterministic
+// daemon_id values from (hardware machine UUID + user ID).
+var codeopcDaemonNamespace = uuid.MustParse("7c6b9c8d-6f4a-4b2e-9a1d-3f8e2c4b5a61")
+
+// EnsureDaemonID returns a deterministic UUID for this machine + user without
+// relying on a mutable daemon.id file on disk.
 //
-// The `profile` argument is retained purely for one-time migration: if the
-// canonical file does not yet exist and the current profile has a leftover
-// per-profile daemon.id from the pre-#1220 layout, promote it in place so a
-// user who previously ran the daemon under a named profile keeps the same
-// UUID instead of a fresh mint + merge round-trip. Any OTHER leftover
-// per-profile daemon.id files are surfaced separately via LegacyDaemonUUIDs
-// so the server can merge their runtime rows into the canonical row at
-// register time.
+// When a hardware machine UUID is available (macOS IOPlatformUUID, Windows
+// MachineGuid, Linux /etc/machine-id), it hashes (machineUUID + ":" + userID)
+// with UUIDv5 so client upgrades, directory migrations (.multica -> .codeopc),
+// or deleted config directories never mint a new daemon_id.
 //
-// If the file exists but is corrupt (unparseable), it is regenerated so the
-// daemon can continue starting up instead of hard-failing.
+// Legacy daemon.id files under ~/.codeopc and ~/.multica are still surfaced via
+// LegacyDaemonUUIDs so the server merges existing runtimes/agents seamlessly.
+// If the OS provides no hardware UUID (e.g. a bare container), it falls back
+// to the persisted daemon.id file on disk.
 func EnsureDaemonID(profile string) (string, error) {
+	if hwUUID := machineHardwareUUID(); hwUUID != "" {
+		seed := hwUUID
+		if uid := resolveUserIDForProfile(profile); uid != "" {
+			seed = hwUUID + ":" + uid
+		}
+		return uuid.NewSHA1(codeopcDaemonNamespace, []byte(seed)).String(), nil
+	}
+
 	dir, err := cli.ProfileDir("")
 	if err != nil {
 		return "", err
@@ -72,6 +75,38 @@ func EnsureDaemonID(profile string) (string, error) {
 	}
 	return id.String(), nil
 }
+
+func resolveUserIDForProfile(profile string) string {
+	cfg, err := cli.LoadCLIConfigForProfile(profile)
+	if err != nil {
+		return ""
+	}
+	return extractUserIDFromToken(cfg.Token)
+}
+
+func extractUserIDFromToken(token string) string {
+	parts := strings.Split(strings.TrimSpace(token), ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims struct {
+		Sub    string `json:"sub"`
+		UserID string `json:"user_id"`
+	}
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return ""
+	}
+	if s := strings.TrimSpace(claims.Sub); s != "" {
+		return s
+	}
+	return strings.TrimSpace(claims.UserID)
+}
+
+var machineHardwareUUID = osMachineHardwareUUID
 
 // promoteProfileDaemonID copies a pre-change per-profile daemon.id into the
 // canonical machine-scoped location. Returns the promoted UUID and true on
@@ -198,29 +233,45 @@ func LegacyDaemonUUIDs() ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	profilesDir := filepath.Join(root, "profiles")
-	entries, err := os.ReadDir(profilesDir)
-	if err != nil {
-		if errors.Is(err, os.ErrNotExist) {
-			return nil, nil
+	roots := []string{root}
+	if home, herr := os.UserHomeDir(); herr == nil && home != "" {
+		legacyMulticaRoot := filepath.Join(home, ".multica")
+		if legacyMulticaRoot != root {
+			roots = append(roots, legacyMulticaRoot)
 		}
-		return nil, fmt.Errorf("read profiles dir: %w", err)
 	}
 
+	seen := make(map[string]struct{})
 	var ids []string
-	for _, entry := range entries {
-		if !entry.IsDir() {
-			continue
-		}
-		data, err := os.ReadFile(filepath.Join(profilesDir, entry.Name(), daemonIDFileName))
+	addIfValidUUID := func(path string) {
+		data, err := os.ReadFile(path)
 		if err != nil {
-			continue
+			return
 		}
 		id := strings.TrimSpace(string(data))
 		if _, err := uuid.Parse(id); err != nil {
+			return
+		}
+		if _, dup := seen[id]; dup {
+			return
+		}
+		seen[id] = struct{}{}
+		ids = append(ids, id)
+	}
+
+	for _, r := range roots {
+		addIfValidUUID(filepath.Join(r, daemonIDFileName))
+		profilesDir := filepath.Join(r, "profiles")
+		entries, err := os.ReadDir(profilesDir)
+		if err != nil {
 			continue
 		}
-		ids = append(ids, id)
+		for _, entry := range entries {
+			if !entry.IsDir() {
+				continue
+			}
+			addIfValidUUID(filepath.Join(profilesDir, entry.Name(), daemonIDFileName))
+		}
 	}
 	return ids, nil
 }

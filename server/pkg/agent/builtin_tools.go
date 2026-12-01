@@ -699,7 +699,7 @@ func toolBash(ctx context.Context, cwd string, args map[string]any) string {
 
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(runCtx, "cmd", "/C", command)
+		cmd = exec.CommandContext(runCtx, "cmd", "/C", "chcp 65001 >nul & "+command)
 	} else {
 		shell := os.Getenv("SHELL")
 		if shell == "" {

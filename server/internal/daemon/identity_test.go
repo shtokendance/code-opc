@@ -11,7 +11,15 @@ import (
 	"github.com/google/uuid"
 )
 
+func stubNoHardwareUUID(t *testing.T) {
+	t.Helper()
+	orig := machineHardwareUUID
+	machineHardwareUUID = func() string { return "" }
+	t.Cleanup(func() { machineHardwareUUID = orig })
+}
+
 func TestEnsureDaemonID_Persists(t *testing.T) {
+	stubNoHardwareUUID(t)
 	home := t.TempDir()
 	redirectTestHome(t, home)
 
@@ -66,6 +74,7 @@ func TestEnsureDaemonID_SharedAcrossProfiles(t *testing.T) {
 }
 
 func TestEnsureDaemonID_PromotesPreChangeProfileFile(t *testing.T) {
+	stubNoHardwareUUID(t)
 	home := t.TempDir()
 	redirectTestHome(t, home)
 
@@ -101,6 +110,7 @@ func TestEnsureDaemonID_PromotesPreChangeProfileFile(t *testing.T) {
 }
 
 func TestEnsureDaemonID_RegeneratesCorruptFile(t *testing.T) {
+	stubNoHardwareUUID(t)
 	home := t.TempDir()
 	redirectTestHome(t, home)
 
@@ -238,5 +248,63 @@ func TestLegacyDaemonIDs(t *testing.T) {
 				t.Fatalf("LegacyDaemonIDs(%q, %q) = %v, want %v", tc.hostname, tc.profile, got, tc.want)
 			}
 		})
+	}
+}
+
+func TestEnsureDaemonID_DeterministicHardwareAndUser(t *testing.T) {
+	orig := machineHardwareUUID
+	machineHardwareUUID = func() string { return "1e9375f1-71d4-5303-9e52-6c2bbd7b9722" }
+	t.Cleanup(func() { machineHardwareUUID = orig })
+
+	home := t.TempDir()
+	redirectTestHome(t, home)
+
+	id1, err := EnsureDaemonID("")
+	if err != nil {
+		t.Fatalf("EnsureDaemonID: %v", err)
+	}
+	id2, err := EnsureDaemonID("")
+	if err != nil {
+		t.Fatalf("EnsureDaemonID second: %v", err)
+	}
+	if id1 != id2 {
+		t.Fatalf("expected deterministic daemon ID, got %s vs %s", id1, id2)
+	}
+	// Must not require writing daemon.id when hardware UUID is present.
+	if _, err := os.Stat(filepath.Join(home, ".codeopc", "daemon.id")); !os.IsNotExist(err) {
+		t.Fatalf("did not expect daemon.id file to be created when hardware UUID is available")
+	}
+
+	if got := extractUserIDFromToken("eyJhbGciOiJub25lIn0.eyJzdWIiOiJ1c2VyLTEyMyJ9.sig"); got != "user-123" {
+		t.Fatalf("extractUserIDFromToken = %q, want user-123", got)
+	}
+}
+
+func TestLegacyDaemonUUIDs_IncludesMulticaRoot(t *testing.T) {
+	home := t.TempDir()
+	redirectTestHome(t, home)
+
+	oldMulticaID := uuid.Must(uuid.NewV7()).String()
+	multicaDir := filepath.Join(home, ".multica")
+	if err := os.MkdirAll(multicaDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(multicaDir, "daemon.id"), []byte(oldMulticaID+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	got, err := LegacyDaemonUUIDs()
+	if err != nil {
+		t.Fatalf("LegacyDaemonUUIDs: %v", err)
+	}
+	found := false
+	for _, id := range got {
+		if id == oldMulticaID {
+			found = true
+			break
+		}
+	}
+	if !found {
+		t.Fatalf("expected legacy ~/.multica/daemon.id %s in %v", oldMulticaID, got)
 	}
 }
