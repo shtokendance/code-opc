@@ -699,7 +699,11 @@ func toolBash(ctx context.Context, cwd string, args map[string]any) string {
 
 	var cmd *exec.Cmd
 	if runtime.GOOS == "windows" {
-		cmd = exec.CommandContext(runCtx, "cmd", "/C", "chcp 65001 >nul & "+command)
+		cmdExe := resolveWindowsCmdExe()
+		cmd = exec.CommandContext(runCtx, cmdExe, "/C", "chcp 65001 >nul & "+command)
+		if sysDir := filepath.Dir(cmdExe); filepath.IsAbs(sysDir) {
+			cmd.Env = ensurePathContainsDir(os.Environ(), sysDir)
+		}
 	} else {
 		shell := os.Getenv("SHELL")
 		if shell == "" {
@@ -724,4 +728,50 @@ func toolBash(ctx context.Context, cwd string, args map[string]any) string {
 		return "(command succeeded with no output)"
 	}
 	return out
+}
+
+func resolveWindowsCmdExe() string {
+	candidates := []string{strings.TrimSpace(os.Getenv("COMSPEC"))}
+	if sysRoot := strings.TrimSpace(os.Getenv("SystemRoot")); sysRoot != "" {
+		candidates = append(candidates, filepath.Join(sysRoot, "System32", "cmd.exe"))
+	}
+	if winDir := strings.TrimSpace(os.Getenv("WINDIR")); winDir != "" {
+		candidates = append(candidates, filepath.Join(winDir, "System32", "cmd.exe"))
+	}
+	candidates = append(candidates, `C:\Windows\System32\cmd.exe`)
+	for _, c := range candidates {
+		if c == "" {
+			continue
+		}
+		if info, err := os.Stat(c); err == nil && !info.IsDir() {
+			return c
+		}
+	}
+	return "cmd"
+}
+
+func ensurePathContainsDir(env []string, dir string) []string {
+	for i, kv := range env {
+		eq := strings.IndexByte(kv, '=')
+		if eq <= 0 {
+			continue
+		}
+		if !strings.EqualFold(kv[:eq], "PATH") {
+			continue
+		}
+		val := kv[eq+1:]
+		for _, part := range filepath.SplitList(val) {
+			if strings.EqualFold(strings.TrimSpace(part), dir) {
+				return env
+			}
+		}
+		out := append([]string(nil), env...)
+		if val == "" {
+			out[i] = kv[:eq+1] + dir
+		} else {
+			out[i] = kv[:eq+1] + dir + string(os.PathListSeparator) + val
+		}
+		return out
+	}
+	return append(append([]string(nil), env...), "PATH="+dir)
 }
