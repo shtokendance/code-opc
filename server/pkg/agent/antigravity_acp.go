@@ -48,7 +48,10 @@ func (b *antigravityBackend) executeACP(ctx context.Context, execPath, prompt st
 		prompt = opts.SkillInvocation.antigravityPrompt(false)
 	}
 
-	agyArgs := []string{"acp", "--dangerously-skip-permissions"}
+	agyArgs := []string{"acp"}
+	if !opts.RequireApproval {
+		agyArgs = append(agyArgs, "--dangerously-skip-permissions")
+	}
 	if opts.Cwd != "" {
 		agyArgs = append(agyArgs, "--add-dir", filepath.Clean(opts.Cwd))
 	}
@@ -104,10 +107,15 @@ func (b *antigravityBackend) executeACP(ctx context.Context, execPath, prompt st
 	activity := make(chan struct{}, 1)
 
 	c := &hermesClient{
-		cfg:          b.cfg,
-		stdin:        stdin,
-		pending:      make(map[int]*pendingRPC),
-		pendingTools: make(map[string]*pendingToolCall),
+		cfg:                   b.cfg,
+		stdin:                 stdin,
+		pending:               make(map[int]*pendingRPC),
+		pendingTools:          make(map[string]*pendingToolCall),
+		requireApproval:       opts.RequireApproval,
+		approvalTaskID:        opts.ApprovalTaskID,
+		approvalAgentName:     opts.ApprovalAgentName,
+		approvalInitiatorID:   opts.ApprovalInitiatorID,
+		approvalInitiatorName: opts.ApprovalInitiatorName,
 		acceptNotification: func(string) bool {
 			return streamingCurrentTurn.Load()
 		},

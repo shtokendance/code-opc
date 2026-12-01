@@ -47,6 +47,7 @@ import { useRenderedRouteStore } from "@/stores/rendered-route-store";
 import { TabBar } from "./tab-bar";
 import { TabContent } from "./tab-content";
 import { WindowOverlay } from "./window-overlay";
+import { GuestApprovalDialog } from "./guest-approval-dialog";
 import { WindowToolbar, WINDOW_TOOLBAR_CLEARANCE } from "./window-toolbar";
 
 const TOP_BAR_HEIGHT_CLASS = "h-10";
@@ -348,6 +349,7 @@ export function DesktopShell() {
         {slug && <ModalRegistry />}
         {slug && <SearchCommand />}
         <WindowOverlay />
+        <GuestApprovalDialog />
       </WorkspaceSlugProvider>
     </DesktopNavigationProvider>
   );

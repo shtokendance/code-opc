@@ -390,6 +390,17 @@ func (c *Client) claimTasksLegacy(ctx context.Context, runtimeIDs []string, maxT
 	return out, nil
 }
 
+// GetMe returns the authenticated user ID for the daemon's token via GET /api/me.
+func (c *Client) GetMe(ctx context.Context) (string, error) {
+	var me struct {
+		ID string `json:"id"`
+	}
+	if err := c.getJSON(ctx, "/api/me", &me); err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(me.ID), nil
+}
+
 // TransferStats records successful HTTP response-body bytes read by a logical
 // call. For a skill-bundle download it separates "the link never produced a
 // successful response" from "a 2xx body arrived but did not finish" — a

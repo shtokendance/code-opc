@@ -1210,7 +1210,12 @@ type hermesClient struct {
 	// permission policy. Reasonix uses this to reject user questions and
 	// fresh-human approvals that also happen to carry allow_once options.
 	// Nil preserves the shared ACP policy for existing backends.
-	selectPermission func(json.RawMessage) (optionID string, grant bool, ok bool)
+	selectPermission      func(json.RawMessage) (optionID string, grant bool, ok bool)
+	requireApproval       bool
+	approvalTaskID        string
+	approvalAgentName     string
+	approvalInitiatorID   string
+	approvalInitiatorName string
 	// onNotification observes every notification before the session/update
 	// gates below, so it also sees updates those gates drop. The callback must
 	// do its own method and lifecycle filtering.
@@ -1528,6 +1533,44 @@ func (c *hermesClient) handleAgentRequest(raw map[string]json.RawMessage) {
 		}
 		resp = map[string]any{"jsonrpc": "2.0", "id": json.RawMessage(rawID), "result": result}
 	case "session/request_permission":
+		if c.requireApproval {
+			rawIDCopy := make([]byte, len(rawID))
+			copy(rawIDCopy, rawID)
+			paramsCopy := make([]byte, len(raw["params"]))
+			copy(paramsCopy, raw["params"])
+			go func() {
+				optionID, grant, ok := resolveACPPermissionWithBroker(context.Background(), c, paramsCopy)
+				var asyncResp map[string]any
+				if ok {
+					asyncResp = map[string]any{
+						"jsonrpc": "2.0",
+						"id":      json.RawMessage(rawIDCopy),
+						"result": map[string]any{
+							"outcome": map[string]any{
+								"outcome":  "selected",
+								"optionId": optionID,
+							},
+						},
+					}
+					if grant && c.cfg.Logger != nil {
+						c.cfg.Logger.Info("host user approved guest agent permission request", "method", method, "optionId", optionID)
+					} else if !grant && c.cfg.Logger != nil {
+						c.cfg.Logger.Warn("host user denied guest agent permission request", "method", method, "optionId", optionID)
+					}
+				} else {
+					asyncResp = map[string]any{
+						"jsonrpc": "2.0",
+						"id":      json.RawMessage(rawIDCopy),
+						"error": map[string]any{
+							"code":    -32603,
+							"message": "permission denied by host user",
+						},
+					}
+				}
+				c.writeAgentRequestResponse(method, asyncResp)
+			}()
+			return
+		}
 		selector := c.selectPermission
 		if selector == nil {
 			selector = selectACPPermissionOption

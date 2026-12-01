@@ -408,6 +408,9 @@ func truncateToolOutput(s string) string {
 }
 
 func executeBuiltinTool(ctx context.Context, opts ExecOptions, name string, args map[string]any) string {
+	if err := checkToolApproval(ctx, opts, name, args); err != nil {
+		return "error: " + err.Error()
+	}
 	switch name {
 	case "read_file":
 		return toolReadFile(opts.Cwd, args)

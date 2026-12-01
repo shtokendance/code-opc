@@ -217,7 +217,8 @@
     "apps_count_other": "앱 {{count}}개",
     "apps_none": "없음",
     "apps_aria": "앱: {{value}}. 앱 보기",
-    "prop_browser": "브라우저 제어"
+    "prop_browser": "브라우저 제어",
+    "prop_guest_approval": "게스트 위험 작업 승인"
   },
   "pickers": {
     "concurrency_range": "최대 동시 실행 수({{min}}-{{max}})",

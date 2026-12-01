@@ -217,7 +217,8 @@
     "apps_count_other": "{{count}} 個應用",
     "apps_none": "無",
     "apps_aria": "應用程式：{{value}}。查看應用程式",
-    "prop_browser": "瀏覽器操控"
+    "prop_browser": "瀏覽器操控",
+    "prop_guest_approval": "訪客危險操作審批"
   },
   "pickers": {
     "concurrency_range": "最大並行執行數（{{min}}–{{max}}）",

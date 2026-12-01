@@ -36,6 +36,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/selfexec"
 	"github.com/multica-ai/multica/server/internal/util"
 	"github.com/multica-ai/multica/server/pkg/agent"
+	"github.com/multica-ai/multica/server/pkg/approval"
 	"github.com/multica-ai/multica/server/pkg/awakeclock"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 	"github.com/multica-ai/multica/server/pkg/redact"
@@ -473,6 +474,10 @@ type Daemon struct {
 	// (e.g. on Windows) is logged once rather than on every repo refresh.
 	gitCALastErr     atomic.Pointer[string]
 	actualHealthPort atomic.Int32
+
+	ownerUserIDMu       sync.Mutex
+	ownerUserID         string
+	ownerUserIDResolved bool
 
 	// terminalReports is the durable outbox for complete/fail callbacks. The
 	// sender hook is production-wired through Client and overridable in focused
@@ -7906,6 +7911,44 @@ func (d *Daemon) startTaskPrepareLeaseExtender(ctx context.Context, task Task, t
 // non-nil only when the run was cancelled while waiting for the prior env root,
 // and it carries the context's cause so the caller can end the task instead of
 // preparing an environment for work that no longer exists.
+func (d *Daemon) resolveOwnerUserID(ctx context.Context) string {
+	d.ownerUserIDMu.Lock()
+	if d.ownerUserIDResolved {
+		id := d.ownerUserID
+		d.ownerUserIDMu.Unlock()
+		return id
+	}
+	d.ownerUserIDMu.Unlock()
+
+	if d.client == nil {
+		return ""
+	}
+	lookupCtx, cancel := context.WithTimeout(ctx, 5*time.Second)
+	defer cancel()
+	id, err := d.client.GetMe(lookupCtx)
+	if err != nil {
+		return ""
+	}
+	d.ownerUserIDMu.Lock()
+	d.ownerUserID = id
+	d.ownerUserIDResolved = true
+	d.ownerUserIDMu.Unlock()
+	return id
+}
+
+func parseAgentGuestApprovalRequired(raw json.RawMessage) bool {
+	if len(strings.TrimSpace(string(raw))) == 0 {
+		return true
+	}
+	var cfg struct {
+		RequireOwnerApprovalForGuests *bool `json:"require_owner_approval_for_guests"`
+	}
+	if err := json.Unmarshal(raw, &cfg); err != nil || cfg.RequireOwnerApprovalForGuests == nil {
+		return true
+	}
+	return *cfg.RequireOwnerApprovalForGuests
+}
+
 func parseAgentBrowserEnabled(raw json.RawMessage) bool {
 	if len(raw) == 0 {
 		return false
@@ -8739,6 +8782,12 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	if browserSessionKey == "" {
 		browserSessionKey = task.AgentID
 	}
+	ownerUserID := d.resolveOwnerUserID(ctx)
+	isGuestInvocation := task.InitiatorID != "" && ownerUserID != "" && task.InitiatorID != ownerUserID
+	requireApproval := isGuestInvocation && (task.Agent == nil || parseAgentGuestApprovalRequired(task.Agent.RuntimeConfig))
+	if task.ID != "" && requireApproval {
+		defer approval.DefaultBroker.ClearTask(task.ID)
+	}
 	if provider != "builtin" && strings.TrimSpace(d.cfg.ServerBaseURL) != "" {
 		if token, tokErr := taskScopedAuthToken(task); tokErr == nil && token != "" {
 			if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
@@ -8751,6 +8800,18 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 				}
 				if task.ID != "" {
 					envMap["MULTICA_TASK_ID"] = task.ID
+				}
+				if requireApproval {
+					envMap["CODEOPC_REQUIRE_APPROVAL"] = "1"
+					if task.Agent != nil && task.Agent.Name != "" {
+						envMap["CODEOPC_AGENT_NAME"] = task.Agent.Name
+					}
+					if task.InitiatorID != "" {
+						envMap["CODEOPC_INITIATOR_ID"] = task.InitiatorID
+					}
+					if task.InitiatorName != "" {
+						envMap["CODEOPC_INITIATOR_NAME"] = task.InitiatorName
+					}
 				}
 				if browserEnabled {
 					envMap["CODEOPC_BROWSER_ENABLED"] = "1"
@@ -9722,6 +9783,11 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		ClaudeSettingsPath:     env.ClaudeSettingsPath,
 		QwenpawWorkspace:       env.QwenpawWorkspace,
 		WarmPoolBriefHash:      agent.HashWarmBrief(runtimeBrief),
+		RequireApproval:        requireApproval,
+		ApprovalTaskID:         task.ID,
+		ApprovalAgentName:      agentName,
+		ApprovalInitiatorID:    task.InitiatorID,
+		ApprovalInitiatorName:  task.InitiatorName,
 	}
 	// Some providers do not reliably load the per-task runtime config files we
 	// write into the task workdir:

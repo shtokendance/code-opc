@@ -22,6 +22,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/gorilla/websocket"
+	"github.com/multica-ai/multica/server/pkg/approval"
 	"github.com/multica-ai/multica/server/pkg/embeddeddaemon"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -498,7 +499,31 @@ func (s *AppService) SetApp(app *application.App) {
 			}
 		})
 		s.StartAutoUpdateLoop(context.Background())
+		approval.DefaultBroker.SetPrompter(approval.PrompterFunc(func(ctx context.Context, req approval.Request) (approval.Decision, error) {
+			ch := approval.DefaultBroker.RegisterPending(req.ID)
+			defer approval.DefaultBroker.UnregisterPending(req.ID)
+			if win := app.Window.Current(); win != nil {
+				win.Show()
+				win.Focus()
+			}
+			app.Event.Emit("approval:request", req)
+			select {
+			case dec := <-ch:
+				return dec, nil
+			case <-ctx.Done():
+				return approval.Decision{Allowed: false, Reason: "approval timed out"}, ctx.Err()
+			}
+		}))
 	}
+}
+
+// RespondApproval delivers the host user's decision for a pending guest
+// execution approval request.
+func (s *AppService) RespondApproval(id string, allowed bool, rememberForTask bool) bool {
+	return approval.DefaultBroker.Respond(id, approval.Decision{
+		Allowed:         allowed,
+		RememberForTask: rememberForTask,
+	})
 }
 
 var (

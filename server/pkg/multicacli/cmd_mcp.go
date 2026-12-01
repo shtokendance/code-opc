@@ -544,9 +544,14 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 
 func callDaemonBrowser(ctx context.Context, port, sessionKey, workDir string, args map[string]any) (string, bool) {
 	payload, err := json.Marshal(map[string]any{
-		"session_key": sessionKey,
-		"work_dir":    workDir,
-		"args":        args,
+		"session_key":      sessionKey,
+		"work_dir":         workDir,
+		"args":             args,
+		"require_approval": os.Getenv("CODEOPC_REQUIRE_APPROVAL") == "1",
+		"task_id":          firstNonEmptyEnv("MULTICA_TASK_ID", "CODEOPC_TASK_ID"),
+		"agent_name":       os.Getenv("CODEOPC_AGENT_NAME"),
+		"initiator_id":     os.Getenv("CODEOPC_INITIATOR_ID"),
+		"initiator_name":   os.Getenv("CODEOPC_INITIATOR_NAME"),
 	})
 	if err != nil {
 		return err.Error(), true

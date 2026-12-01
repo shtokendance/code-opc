@@ -15,6 +15,7 @@ import (
 
 	"github.com/multica-ai/multica/server/internal/daemon/repocache"
 	"github.com/multica-ai/multica/server/internal/util"
+	"github.com/multica-ai/multica/server/pkg/approval"
 	"github.com/multica-ai/multica/server/pkg/browser"
 )
 
@@ -454,13 +455,41 @@ func (d *Daemon) browserUseHandler() http.HandlerFunc {
 			return
 		}
 		var req struct {
-			SessionKey string         `json:"session_key"`
-			WorkDir    string         `json:"work_dir"`
-			Args       map[string]any `json:"args"`
+			SessionKey      string         `json:"session_key"`
+			WorkDir         string         `json:"work_dir"`
+			Args            map[string]any `json:"args"`
+			RequireApproval bool           `json:"require_approval"`
+			TaskID          string         `json:"task_id"`
+			AgentName       string         `json:"agent_name"`
+			InitiatorID     string         `json:"initiator_id"`
+			InitiatorName   string         `json:"initiator_name"`
 		}
 		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 			http.Error(w, "invalid json: "+err.Error(), http.StatusBadRequest)
 			return
+		}
+		if req.RequireApproval && approval.IsDangerousTool("use_browser", req.Args) {
+			summary, detail := approval.SummarizeAction("use_browser", req.Args)
+			dec, aErr := approval.DefaultBroker.Request(r.Context(), approval.Request{
+				TaskID:        req.TaskID,
+				AgentName:     req.AgentName,
+				InitiatorID:   req.InitiatorID,
+				InitiatorName: req.InitiatorName,
+				Tool:          "use_browser",
+				Summary:       summary,
+				Detail:        detail,
+			})
+			if aErr != nil || !dec.Allowed {
+				msg := "permission denied by host user"
+				if aErr != nil {
+					msg = "approval failed: " + aErr.Error()
+				} else if dec.Reason != "" {
+					msg = "permission denied by host user: " + dec.Reason
+				}
+				w.Header().Set("Content-Type", "application/json")
+				_ = json.NewEncoder(w).Encode(map[string]any{"output": msg, "is_error": true})
+				return
+			}
 		}
 		out, err := browser.DefaultPool.Get(req.SessionKey).UseBrowser(r.Context(), req.WorkDir, req.Args)
 		w.Header().Set("Content-Type", "application/json")

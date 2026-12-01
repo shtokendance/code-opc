@@ -805,6 +805,17 @@ export async function initWailsDesktopAPI(): Promise<void> {
     onSelectTabShortcut: (callback: (key: any) => void) =>
       wailsEventsOn("tab:select-shortcut", callback),
 
+    onApprovalRequest: (callback: (req: any) => void) =>
+      wailsEventsOn("approval:request", callback),
+
+    respondApproval: async (id: string, allowed: boolean, rememberForTask: boolean): Promise<boolean> => {
+      try {
+        return Boolean(await callAppService("RespondApproval", id, allowed, rememberForTask));
+      } catch {
+        return false;
+      }
+    },
+
     closeWindow: () => {
       void callAppService("CloseCurrentWindow");
     },

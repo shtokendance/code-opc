@@ -220,6 +220,31 @@ export function AgentPropertiesPanel({
           />
         </ObjectProperty>
 
+        <ObjectProperty label={t(($) => $.panel.prop_guest_approval)}>
+          <Switch
+            checked={
+              (agent.runtime_config as Record<string, unknown> | undefined)
+                ?.require_owner_approval_for_guests !== false
+            }
+            disabled={!canEdit}
+            aria-label={t(($) => $.panel.prop_guest_approval)}
+            onCheckedChange={(checked) => {
+              const prev =
+                agent.runtime_config &&
+                typeof agent.runtime_config === "object" &&
+                !Array.isArray(agent.runtime_config)
+                  ? (agent.runtime_config as Record<string, unknown>)
+                  : {};
+              void update({
+                runtime_config: {
+                  ...prev,
+                  require_owner_approval_for_guests: checked,
+                },
+              });
+            }}
+          />
+        </ObjectProperty>
+
         <ObjectProperty label={t(($) => $.panel.runs_7d)}>
           <Value>
             <span className="tabular-nums">{week.totalRuns}</span>

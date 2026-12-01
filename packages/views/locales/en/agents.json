@@ -231,7 +231,8 @@
     "apps_count_other": "{{count}} apps",
     "apps_none": "None",
     "apps_aria": "Apps: {{value}}. Show apps",
-    "prop_browser": "Browser"
+    "prop_browser": "Browser",
+    "prop_guest_approval": "Guest approval"
   },
   "pickers": {
     "concurrency_range": "Max concurrent runs ({{min}}–{{max}})",

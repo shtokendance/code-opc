@@ -217,6 +217,8 @@ interface DesktopAPI {
   onSelectTabShortcut: (
     callback: (key: TabSelectionShortcutKey) => void,
   ) => () => void;
+  onApprovalRequest?: (callback: (req: any) => void) => () => void;
+  respondApproval?: (id: string, allowed: boolean, rememberForTask: boolean) => Promise<boolean>;
   /** Ask the main process to close the window. */
   closeWindow: () => void;
   /** Open an issue-detail tab in a dedicated native window. */

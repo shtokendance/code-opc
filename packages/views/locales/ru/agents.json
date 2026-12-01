@@ -259,7 +259,8 @@
     "apps_count_other": "{{count}} приложения",
     "apps_none": "Нет",
     "apps_aria": "Приложения: {{value}}. Показать приложения",
-    "prop_browser": "Браузер"
+    "prop_browser": "Браузер",
+    "prop_guest_approval": "Одобрение гостя"
   },
   "pickers": {
     "concurrency_range": "Максимум одновременных запусков ({{min}}–{{max}})",

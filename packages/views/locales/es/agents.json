@@ -1086,7 +1086,8 @@
     "apps_count_other": "{{count}} aplicaciones",
     "apps_none": "Ninguna",
     "apps_aria": "Apps: {{value}}. Mostrar apps",
-    "prop_browser": "Navegador"
+    "prop_browser": "Navegador",
+    "prop_guest_approval": "Aprobación de invitado"
   },
   "intro": {
     "title": "Incorpora a tu primer compañero de IA",

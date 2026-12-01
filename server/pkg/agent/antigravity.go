@@ -421,7 +421,7 @@ func (b *antigravityBackend) Execute(ctx context.Context, prompt string, opts Ex
 		}
 	}
 
-	if hasManagedMcpConfig(opts.McpConfig) {
+	if hasManagedMcpConfig(opts.McpConfig) || opts.RequireApproval {
 		return b.executeACP(ctx, execPath, prompt, opts)
 	}
 
