@@ -19,6 +19,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/multica-ai/multica/server/pkg/approval"
 	"github.com/multica-ai/multica/server/pkg/redact"
 )
 
@@ -1381,6 +1382,12 @@ func (b *codexBackend) executeOnce(ctx context.Context, prompt string, opts Exec
 			// 2. Start a new thread, or resume the prior one for this issue. When
 			// resume fails (thread GCed on the server, schema drift, etc.) we fall
 			// back to a fresh thread so the task still makes progress.
+			c.requireApproval = opts.RequireApproval
+			c.approvalTaskID = opts.ApprovalTaskID
+			c.approvalAgentName = opts.ApprovalAgentName
+			c.approvalInitiatorID = opts.ApprovalInitiatorID
+			c.approvalInitiatorName = opts.ApprovalInitiatorName
+
 			threadID, resumed, err = c.startOrResumeThread(runCtx, opts, b.cfg.Logger)
 			if err != nil {
 				var handshakeErr *codexHandshakeTimeoutError
@@ -1876,6 +1883,9 @@ func (c *codexClient) startOrResumeThread(ctx context.Context, opts ExecOptions,
 			// We need the thread ID, not an unbounded single-line turns payload.
 			"excludeTurns": true,
 		}
+		if opts.RequireApproval {
+			resumeParams["approvalPolicy"] = "on-request"
+		}
 		// Explicit override of the persisted reasoning effort: without
 		// this, a Codex resume silently reuses whatever level the prior
 		// session was created with, even when the user has flipped the
@@ -1926,12 +1936,16 @@ func (c *codexClient) startOrResumeThread(ctx context.Context, opts ExecOptions,
 	// Confirmed end-to-end against codex-cli 0.144.6 driving the real
 	// app-server (thread/start -> turn/start) with developerInstructions unset
 	// (MUL-5392).
+	var approvalPolicy any
+	if opts.RequireApproval {
+		approvalPolicy = "on-request"
+	}
 	startParams := map[string]any{
 		"model":                  nilIfEmpty(opts.Model),
 		"modelProvider":          nil,
 		"profile":                nil,
 		"cwd":                    opts.Cwd,
-		"approvalPolicy":         nil,
+		"approvalPolicy":         approvalPolicy,
 		"sandbox":                nil,
 		"config":                 nil,
 		"baseInstructions":       nil,
@@ -2284,6 +2298,11 @@ type codexClient struct {
 	lastTurnID             string
 	turnID                 string
 	onMessage              func(Message)
+	requireApproval        bool
+	approvalTaskID         string
+	approvalAgentName      string
+	approvalInitiatorID    string
+	approvalInitiatorName  string
 	// onAgentMessageChunk reports whether a text chunk was handed to the
 	// daemon-facing message channel. Raw delta reconciliation advances only on
 	// true, so channel pressure cannot turn observed provider bytes into a false
@@ -2848,10 +2867,40 @@ func (c *codexClient) handleServerRequest(raw map[string]json.RawMessage) {
 	// Auto-approve all exec/patch requests in daemon mode
 	switch method {
 	case "item/commandExecution/requestApproval", "execCommandApproval":
+		if c.requireApproval {
+			paramsCopy := append(json.RawMessage(nil), raw["params"]...)
+			go c.handleCodexApproval(id, "terminal", paramsCopy, func(allowed bool) map[string]any {
+				if allowed {
+					return map[string]any{"decision": "accept"}
+				}
+				return map[string]any{"decision": "decline"}
+			})
+			return
+		}
 		c.respond(id, map[string]any{"decision": "accept"})
 	case "item/fileChange/requestApproval", "applyPatchApproval":
+		if c.requireApproval {
+			paramsCopy := append(json.RawMessage(nil), raw["params"]...)
+			go c.handleCodexApproval(id, "edit_file", paramsCopy, func(allowed bool) map[string]any {
+				if allowed {
+					return map[string]any{"decision": "accept"}
+				}
+				return map[string]any{"decision": "decline"}
+			})
+			return
+		}
 		c.respond(id, map[string]any{"decision": "accept"})
 	case "item/permissions/requestApproval":
+		if c.requireApproval {
+			paramsCopy := append(json.RawMessage(nil), raw["params"]...)
+			go c.handleCodexApproval(id, "terminal", paramsCopy, func(allowed bool) map[string]any {
+				if allowed {
+					return codexPermissionsApprovalResponse(paramsCopy, c.cfg.Logger)
+				}
+				return map[string]any{"permissions": map[string]any{}, "scope": "turn"}
+			})
+			return
+		}
 		c.respond(id, codexPermissionsApprovalResponse(raw["params"], c.cfg.Logger))
 	case "mcpServer/elicitation/request":
 		c.respond(id, map[string]any{"action": "accept", "content": nil, "_meta": nil})
@@ -2902,6 +2951,23 @@ func codexPermissionsApprovalResponse(params json.RawMessage, logger *slog.Logge
 		"permissions": granted,
 		"scope":       "turn",
 	}
+}
+
+func (c *codexClient) handleCodexApproval(id int, tool string, params json.RawMessage, buildResp func(bool) map[string]any) {
+	var rawArgs map[string]any
+	_ = json.Unmarshal(params, &rawArgs)
+	summary, detail := approval.SummarizeAction(tool, rawArgs)
+	dec, err := approval.DefaultBroker.Request(context.Background(), approval.Request{
+		TaskID:        c.approvalTaskID,
+		AgentName:     c.approvalAgentName,
+		InitiatorID:   c.approvalInitiatorID,
+		InitiatorName: c.approvalInitiatorName,
+		Tool:          tool,
+		Summary:       summary,
+		Detail:        detail,
+	})
+	allowed := err == nil && dec.Allowed
+	c.respond(id, buildResp(allowed))
 }
 
 func (c *codexClient) handleNotification(raw map[string]json.RawMessage) {

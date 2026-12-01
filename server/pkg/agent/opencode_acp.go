@@ -424,6 +424,7 @@ func (b *opencodeBackend) executeACP(ctx context.Context, execPath, prompt strin
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	readerDone := make(chan struct{})
 	go func() {

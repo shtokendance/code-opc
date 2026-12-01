@@ -209,6 +209,7 @@ func (b *reasonixBackend) Execute(ctx context.Context, prompt string, opts ExecO
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	// Start reading stdout in background.
 	readerDone := make(chan struct{})

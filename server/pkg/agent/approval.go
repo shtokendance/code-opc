@@ -9,6 +9,14 @@ import (
 	"github.com/multica-ai/multica/server/pkg/approval"
 )
 
+func (c *hermesClient) setApprovalOptions(opts ExecOptions) {
+	c.requireApproval = opts.RequireApproval
+	c.approvalTaskID = opts.ApprovalTaskID
+	c.approvalAgentName = opts.ApprovalAgentName
+	c.approvalInitiatorID = opts.ApprovalInitiatorID
+	c.approvalInitiatorName = opts.ApprovalInitiatorName
+}
+
 func checkToolApproval(ctx context.Context, opts ExecOptions, tool string, args map[string]any) error {
 	if !opts.RequireApproval || !approval.IsDangerousTool(tool, args) {
 		return nil
@@ -52,7 +60,9 @@ func resolveACPPermissionWithBroker(ctx context.Context, c *hermesClient, params
 	if toolName == "" {
 		toolName = strings.TrimSpace(p.ToolCall.Kind)
 	}
-	if !approval.IsDangerousTool(toolName, p.ToolCall.RawInput) {
+	dangerous := approval.IsDangerousTool(p.ToolCall.Kind, p.ToolCall.RawInput) ||
+		approval.IsDangerousTool(p.ToolCall.Title, p.ToolCall.RawInput)
+	if !dangerous {
 		if c.selectPermission != nil {
 			return c.selectPermission(params)
 		}

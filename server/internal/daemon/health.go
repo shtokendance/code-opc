@@ -501,6 +501,26 @@ func (d *Daemon) browserUseHandler() http.HandlerFunc {
 	}
 }
 
+func (d *Daemon) approvalRequestHandler() http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost {
+			http.Error(w, "method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		var req approval.Request
+		if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+			http.Error(w, "invalid json: "+err.Error(), http.StatusBadRequest)
+			return
+		}
+		dec, err := approval.DefaultBroker.Request(r.Context(), req)
+		if err != nil && dec.Reason == "" {
+			dec.Reason = err.Error()
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(dec)
+	}
+}
+
 // effectiveHealthPort returns the actual bound health server port when
 // serveHealth is listening, or 0 if no health server is active.
 func (d *Daemon) effectiveHealthPort() int {
@@ -522,6 +542,7 @@ func (d *Daemon) serveHealth(ctx context.Context, ln net.Listener, startedAt tim
 	mux.HandleFunc("/environments/list", d.environmentListHandler())
 	mux.HandleFunc("/environments/focus", d.environmentFocusHandler())
 	mux.HandleFunc("/browser/use", d.browserUseHandler())
+	mux.HandleFunc("/approval/request", d.approvalRequestHandler())
 
 	srv := &http.Server{Handler: mux}
 

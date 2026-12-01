@@ -278,6 +278,7 @@ func (b *dimBackend) Execute(ctx context.Context, prompt string, opts ExecOption
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	readerDone := make(chan struct{})
 	go func() {

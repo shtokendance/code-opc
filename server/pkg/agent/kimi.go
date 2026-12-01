@@ -148,6 +148,11 @@ func (b *kimiBackend) Execute(ctx context.Context, prompt string, opts ExecOptio
 		terminalCwd:     opts.Cwd,
 		terminalEnv:     buildEnv(b.cfg.Env),
 		terminals:       make(map[string]*acpTerminal),
+		requireApproval:       opts.RequireApproval,
+		approvalTaskID:        opts.ApprovalTaskID,
+		approvalAgentName:     opts.ApprovalAgentName,
+		approvalInitiatorID:   opts.ApprovalInitiatorID,
+		approvalInitiatorName: opts.ApprovalInitiatorName,
 		acceptNotification: func(string) bool {
 			return streamingCurrentTurn.Load()
 		},

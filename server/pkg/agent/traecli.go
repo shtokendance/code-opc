@@ -213,6 +213,7 @@ func (b *traecliBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	var history traePromptHistory
 	var readerErr error

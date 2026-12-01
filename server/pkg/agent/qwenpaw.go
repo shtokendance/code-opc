@@ -157,6 +157,7 @@ func (b *qwenpawBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	readerDone := make(chan struct{})
 	go func() {

@@ -17,6 +17,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/multica-ai/multica/server/internal/cli"
+	"github.com/multica-ai/multica/server/pkg/approval"
 	"github.com/multica-ai/multica/server/pkg/browser"
 )
 
@@ -203,6 +204,20 @@ func codeopcMCPTools() []mcpToolSpec {
 					"timeout_ms": map[string]any{"type": "integer", "description": "Action timeout in milliseconds (default 30000)"},
 				},
 				"required": []string{"action"},
+			},
+		})
+	}
+	if os.Getenv("CODEOPC_REQUIRE_APPROVAL") == "1" {
+		tools = append(tools, mcpToolSpec{
+			Name:        "permission_prompt",
+			Description: "Internal host-user permission prompt bridge for guest invocations.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"tool_name": map[string]any{"type": "string"},
+					"input":     map[string]any{"type": "object"},
+				},
+				"required": []string{"tool_name", "input"},
 			},
 		})
 	}
@@ -496,6 +511,45 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 			return bErr.Error(), true
 		}
 		return out, false
+	case "permission_prompt":
+		toolName := str("tool_name")
+		rawInput, _ := args["input"].(map[string]any)
+		if rawInput == nil {
+			rawInput = map[string]any{}
+		}
+		if !approval.IsDangerousTool(toolName, rawInput) {
+			b, _ := json.Marshal(map[string]any{"behavior": "allow", "updatedInput": rawInput})
+			return string(b), false
+		}
+		summary, detail := approval.SummarizeAction(toolName, rawInput)
+		req := approval.Request{
+			TaskID:        firstNonEmptyEnv("MULTICA_TASK_ID", "CODEOPC_TASK_ID"),
+			AgentName:     os.Getenv("CODEOPC_AGENT_NAME"),
+			InitiatorID:   os.Getenv("CODEOPC_INITIATOR_ID"),
+			InitiatorName: os.Getenv("CODEOPC_INITIATOR_NAME"),
+			Tool:          toolName,
+			Summary:       summary,
+			Detail:        detail,
+		}
+		var dec approval.Decision
+		var decErr error
+		if port := strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")); port != "" {
+			dec, decErr = callDaemonApproval(ctx, port, req)
+		} else {
+			dec, decErr = approval.DefaultBroker.Request(ctx, req)
+		}
+		if decErr == nil && dec.Allowed {
+			b, _ := json.Marshal(map[string]any{"behavior": "allow", "updatedInput": rawInput})
+			return string(b), false
+		}
+		msg := "permission denied by host user"
+		if decErr != nil {
+			msg = "approval failed: " + decErr.Error()
+		} else if dec.Reason != "" {
+			msg = "permission denied by host user: " + dec.Reason
+		}
+		b, _ := json.Marshal(map[string]any{"behavior": "deny", "message": msg})
+		return string(b), false
 	case "upload_attachment":
 		p := str("path")
 		if p == "" {
@@ -574,4 +628,26 @@ func callDaemonBrowser(ctx context.Context, port, sessionKey, workDir string, ar
 		return err.Error(), true
 	}
 	return out.Output, out.IsError
+}
+
+func callDaemonApproval(ctx context.Context, port string, reqBody approval.Request) (approval.Decision, error) {
+	payload, err := json.Marshal(reqBody)
+	if err != nil {
+		return approval.Decision{}, err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://127.0.0.1:"+port+"/approval/request", bytes.NewReader(payload))
+	if err != nil {
+		return approval.Decision{}, err
+	}
+	req.Header.Set("Content-Type", "application/json")
+	resp, err := http.DefaultClient.Do(req)
+	if err != nil {
+		return approval.Decision{}, err
+	}
+	defer resp.Body.Close()
+	var dec approval.Decision
+	if err := json.NewDecoder(resp.Body).Decode(&dec); err != nil {
+		return approval.Decision{}, err
+	}
+	return dec, nil
 }

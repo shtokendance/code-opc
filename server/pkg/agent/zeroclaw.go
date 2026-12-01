@@ -347,6 +347,7 @@ func (b *zeroclawBackend) Execute(ctx context.Context, prompt string, opts ExecO
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	readerDone := make(chan struct{})
 	go func() {

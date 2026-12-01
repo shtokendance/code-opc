@@ -316,6 +316,7 @@ func (b *grokBackend) Execute(ctx context.Context, prompt string, opts ExecOptio
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 	supplements.client = c
 
 	readerDone := make(chan struct{})

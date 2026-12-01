@@ -186,9 +186,9 @@ func (b *Broker) Request(ctx context.Context, req Request) (Decision, error) {
 // host user approval when triggered by a guest user.
 func IsDangerousTool(toolName string, args map[string]any) bool {
 	switch normalizeToolName(toolName) {
-	case "bash", "shell", "terminal", "run_command", "execute_command",
-		"write_file", "edit_file", "patch", "replace_file_content", "multi_replace_file_content",
-		"delete_file", "remove_file":
+	case "bash", "shell", "terminal", "run_command", "execute_command", "execute",
+		"write_file", "edit_file", "edit", "write", "patch", "replace_file_content", "multi_replace_file_content",
+		"delete_file", "remove_file", "delete":
 		return true
 	case "use_browser", "mcp_codeopc_use_browser":
 		if action, _ := args["action"].(string); strings.EqualFold(strings.TrimSpace(action), "snapshot") {

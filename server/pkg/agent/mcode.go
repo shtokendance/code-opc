@@ -175,6 +175,7 @@ func (b *mcodeBackend) Execute(ctx context.Context, prompt string, opts ExecOpti
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	readerDone := make(chan struct{})
 	go func() {

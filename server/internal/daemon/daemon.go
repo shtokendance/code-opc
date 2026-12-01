@@ -8818,6 +8818,8 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 					if browserSessionKey != "" {
 						envMap["CODEOPC_BROWSER_SESSION_KEY"] = browserSessionKey
 					}
+				}
+				if browserEnabled || requireApproval {
 					if healthPort := d.effectiveHealthPort(); healthPort > 0 {
 						envMap["CODEOPC_DAEMON_PORT"] = fmt.Sprintf("%d", healthPort)
 					}

@@ -287,6 +287,7 @@ func (b *kiroBackend) Execute(ctx context.Context, prompt string, opts ExecOptio
 			}
 		},
 	}
+	c.setApprovalOptions(opts)
 
 	supplements.client = c
 

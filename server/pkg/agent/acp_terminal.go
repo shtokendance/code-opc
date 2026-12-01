@@ -12,6 +12,8 @@ import (
 	"syscall"
 	"time"
 	"unicode/utf8"
+
+	"github.com/multica-ai/multica/server/pkg/approval"
 )
 
 const (
@@ -129,6 +131,24 @@ func (c *hermesClient) acpTerminalCreate(params json.RawMessage) (map[string]any
 	}
 	if strings.TrimSpace(p.Command) == "" {
 		return nil, fmt.Errorf("terminal/create requires command")
+	}
+
+	if c.requireApproval {
+		cmdSummary := p.Command
+		if len(p.Args) > 0 {
+			cmdSummary = p.Command + " " + strings.Join(p.Args, " ")
+		}
+		dec, aErr := approval.DefaultBroker.Request(c.terminalContext(), approval.Request{
+			TaskID:        c.approvalTaskID,
+			AgentName:     c.approvalAgentName,
+			InitiatorID:   c.approvalInitiatorID,
+			InitiatorName: c.approvalInitiatorName,
+			Tool:          "terminal",
+			Summary:       cmdSummary,
+		})
+		if aErr != nil || !dec.Allowed {
+			return nil, fmt.Errorf("permission denied by host user")
+		}
 	}
 
 	cwd := p.Cwd

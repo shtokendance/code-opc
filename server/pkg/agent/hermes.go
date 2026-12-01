@@ -582,6 +582,11 @@ func (b *hermesBackend) Execute(ctx context.Context, prompt string, opts ExecOpt
 		pending:                    make(map[int]*pendingRPC),
 		pendingTools:               make(map[string]*pendingToolCall),
 		toolStartCarriesFinalInput: b.cfg.BuiltinRuntime,
+		requireApproval:            opts.RequireApproval,
+		approvalTaskID:             opts.ApprovalTaskID,
+		approvalAgentName:          opts.ApprovalAgentName,
+		approvalInitiatorID:        opts.ApprovalInitiatorID,
+		approvalInitiatorName:      opts.ApprovalInitiatorName,
 		acceptNotification: func(string) bool {
 			return streamingCurrentTurn.Load()
 		},
