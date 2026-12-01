@@ -7900,20 +7900,37 @@ func (d *Daemon) startTaskPrepareLeaseExtender(ctx context.Context, task Task, t
 // non-nil only when the run was cancelled while waiting for the prior env root,
 // and it carries the context's cause so the caller can end the task instead of
 // preparing an environment for work that no longer exists.
+func (d *Daemon) taskWorkspacesRoot(provider string, localAssignment *localDirectoryAssignment) string {
+	if provider == "builtin" && localAssignment == nil {
+		if profileDir, err := cli.ProfileDir(d.cfg.Profile); err == nil {
+			root := filepath.Join(profileDir, "workspaces")
+			if mkErr := os.MkdirAll(root, 0o755); mkErr == nil {
+				_ = execenv.EnsureWorkspacesRootMarker(root)
+				return root
+			}
+		}
+	}
+	return d.cfg.WorkspacesRoot
+}
+
 func (d *Daemon) lockReusablePriorEnvRoot(ctx context.Context, task Task, localAssignment *localDirectoryAssignment, heldRoot string) (*execenv.EnvRootClaim, string, os.FileInfo, bool, error) {
+	return d.lockReusablePriorEnvRootWithRoot(ctx, task, localAssignment, heldRoot, d.cfg.WorkspacesRoot)
+}
+
+func (d *Daemon) lockReusablePriorEnvRootWithRoot(ctx context.Context, task Task, localAssignment *localDirectoryAssignment, heldRoot, workspacesRoot string) (*execenv.EnvRootClaim, string, os.FileInfo, bool, error) {
 	// Pin the workspaces root BEFORE validating anything. Opening it after,
 	// from a name validation just approved, would re-resolve that name: rename
 	// the root aside, leave a symlink to a look-alike tree, and os.Root
 	// faithfully pins the replacement. Root promises you cannot escape the tree
 	// it opened — not that it opened the tree you meant. Holding the handle
 	// first makes that ordering impossible.
-	wsRoot, err := os.OpenRoot(d.cfg.WorkspacesRoot)
+	wsRoot, err := os.OpenRoot(workspacesRoot)
 	if err != nil {
 		return nil, "", nil, false, nil
 	}
 	defer wsRoot.Close()
 
-	workDir, ok := shouldReusePriorWorkdir(task, localAssignment, d.cfg.WorkspacesRoot)
+	workDir, ok := shouldReusePriorWorkdir(task, localAssignment, workspacesRoot)
 	if !ok {
 		return nil, "", nil, false, nil
 	}
@@ -7923,7 +7940,7 @@ func (d *Daemon) lockReusablePriorEnvRoot(ctx context.Context, task Task, localA
 	// workspaces root (macOS /tmp -> /private/tmp, a home on a linked volume,
 	// a Windows junction to another drive) makes the two look unrelated and
 	// every reuse is refused.
-	canonicalWorkspacesRoot, err := util.ResolveSymlinks(d.cfg.WorkspacesRoot)
+	canonicalWorkspacesRoot, err := util.ResolveSymlinks(workspacesRoot)
 	if err != nil {
 		return nil, "", nil, false, nil
 	}
@@ -8541,11 +8558,14 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		}
 	}
 
+	localCheck, _ := localDirectoryAssignmentForTask(task, d.cfg.DaemonID)
+	taskWSRoot := d.taskWorkspacesRoot(provider, localCheck)
+
 	// Mark candidate env roots as active before any env work so the GC loop
 	// can't reclaim artifacts inside them mid-execution. We mark both the
 	// stable root for a fresh Prepare and the prior root for Reuse — they
 	// usually differ (Reuse keeps the original task's directory).
-	resolvedRoot, err := execenv.ResolveRootDir(taskRootDirParams(d.cfg.WorkspacesRoot, task))
+	resolvedRoot, err := execenv.ResolveRootDir(taskRootDirParams(taskWSRoot, task))
 	if err != nil {
 		return TaskResult{}, fmt.Errorf("resolve stable task env root: %w", err)
 	}
@@ -8566,7 +8586,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// *os.File cannot cross its JSON response back to us. Claiming there would
 	// leave the agent running with no protection at all — which is exactly the
 	// re-dispatch window this guards.
-	envClaim, err := execenv.ClaimEnvRoot(taskRootDirParams(d.cfg.WorkspacesRoot, task))
+	envClaim, err := execenv.ClaimEnvRoot(taskRootDirParams(taskWSRoot, task))
 	if err != nil {
 		return TaskResult{}, fmt.Errorf("claim execution environment: %w", err)
 	}
@@ -8843,7 +8863,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		reasonixEnv = sanitizeAgentEnv(agentEnvOverrides)
 	}
 	envReused := false
-	priorClaim, priorWorkDir, lockedPriorInfo, reusable, reuseErr := d.lockReusablePriorEnvRoot(ctx, task, localAssignment, envClaim.RootDir())
+	priorClaim, priorWorkDir, lockedPriorInfo, reusable, reuseErr := d.lockReusablePriorEnvRootWithRoot(ctx, task, localAssignment, envClaim.RootDir(), taskWSRoot)
 	if reuseErr != nil {
 		// Cancelled while waiting for the previous run to let go of its
 		// directory. Ending here IS the behaviour: falling through would
@@ -8861,7 +8881,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		}
 		var err error
 		env, err = d.reuseExecutionEnvironment(prepareCtx, execenv.ReuseParams{
-			WorkspacesRoot: d.cfg.WorkspacesRoot,
+			WorkspacesRoot: taskWSRoot,
 			Profile:        d.cfg.Profile,
 			// The canonical path the lock was taken on. Handing Reuse the raw
 			// PriorWorkDir instead would re-resolve it, so the directory we
@@ -8910,7 +8930,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	if env == nil {
 		var err error
 		prepParams := execenv.PrepareParams{
-			WorkspacesRoot:  d.cfg.WorkspacesRoot,
+			WorkspacesRoot:  taskWSRoot,
 			Profile:         d.cfg.Profile,
 			WorkspaceID:     task.WorkspaceID,
 			WorkspaceSlug:   task.WorkspaceSlug,
@@ -9371,7 +9391,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	}
 
 	prompt, skillInvocation := buildRuntimePrompt(task, provider, env.SkillDirectories, promptOptions...)
-	agentEnv := taskMulticaEnvironment(task, provider, agentName, agentToken, env.MulticaConfigRoot, d.cfg.WorkspacesRoot, d.cfg.ServerBaseURL, d.cfg.HealthPort, slot, taskTempDir)
+	agentEnv := taskMulticaEnvironment(task, provider, agentName, agentToken, env.MulticaConfigRoot, taskWSRoot, d.cfg.ServerBaseURL, d.cfg.HealthPort, slot, taskTempDir)
 	if checkoutMode := repoCheckoutModeFor(provider, runtime.GOOS); checkoutMode != "" {
 		agentEnv[repoCheckoutModeEnv] = checkoutMode
 	}

@@ -263,3 +263,34 @@ func TestBuiltinImageRead_AttachmentID(t *testing.T) {
 		t.Fatalf("builtin system prompt must not reference codeopc CLI: %q", prompt)
 	}
 }
+
+func TestBuiltinBash_BlocksSensitiveConfigFiles(t *testing.T) {
+	blocked := []string{
+		"cat ~/.codeopc/config.json",
+		`type %USERPROFILE%\.codeopc\config.json`,
+		"cat ~/.codeopc/profiles/desktop-code-opc.benlai.com/config.json",
+		"cat ~/.codeopc/daemon.id",
+		"tail -n 20 ~/.codeopc/daemon.log",
+		"cat ~/.codeopc/daemon.pid",
+	}
+	for _, cmd := range blocked {
+		if err := validateBuiltinBashCommand(cmd); err == nil {
+			t.Errorf("expected command %q to be blocked", cmd)
+		}
+		out := toolBash(context.Background(), t.TempDir(), map[string]any{"command": cmd})
+		if !strings.HasPrefix(out, "error:") {
+			t.Errorf("toolBash(%q) = %q, want error prefix", cmd, out)
+		}
+	}
+
+	allowed := []string{
+		"ls -la",
+		"cat package.json",
+		"go test ./...",
+	}
+	for _, cmd := range allowed {
+		if err := validateBuiltinBashCommand(cmd); err != nil {
+			t.Errorf("expected command %q to be allowed, got: %v", cmd, err)
+		}
+	}
+}

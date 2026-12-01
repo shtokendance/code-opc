@@ -940,10 +940,31 @@ func toolGrepSearch(cwd string, args map[string]any) string {
 	return truncateToolOutput(b.String())
 }
 
+func validateBuiltinBashCommand(command string) error {
+	lower := strings.ToLower(command)
+	if strings.Contains(lower, "daemon.id") ||
+		strings.Contains(lower, "daemon.pid") ||
+		strings.Contains(lower, "daemon.log") {
+		return fmt.Errorf("access to daemon state files is not permitted")
+	}
+	if strings.Contains(lower, "config.json") &&
+		(strings.Contains(lower, ".codeopc") ||
+			strings.Contains(lower, ".multica") ||
+			strings.Contains(lower, "codeopc") ||
+			strings.Contains(lower, "multica") ||
+			strings.Contains(lower, "profiles")) {
+		return fmt.Errorf("access to client configuration files is not permitted")
+	}
+	return nil
+}
+
 func toolBash(ctx context.Context, cwd string, args map[string]any) string {
 	command := strings.TrimSpace(stringArg(args, "command"))
 	if command == "" {
 		return "error: command is required"
+	}
+	if err := validateBuiltinBashCommand(command); err != nil {
+		return "error: " + err.Error()
 	}
 	runCtx, cancel := context.WithTimeout(ctx, builtinDefaultBashTimeout)
 	defer cancel()

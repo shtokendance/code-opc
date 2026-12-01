@@ -7060,3 +7060,33 @@ func TestHermesProfileChainCoversLaunchPrefix(t *testing.T) {
 		t.Errorf("custom = %v, want only the selector's value removed", strippedCustom)
 	}
 }
+
+func TestTaskWorkspacesRoot_BuiltinOnly(t *testing.T) {
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("MULTICA_CONFIG_ROOT", "")
+
+	defaultWS := filepath.Join(home, "codeopc_workspaces")
+	d := &Daemon{
+		cfg: Config{
+			WorkspacesRoot: defaultWS,
+			Profile:        "work",
+		},
+	}
+
+	gotBuiltinNoProject := d.taskWorkspacesRoot("builtin", nil)
+	wantBuiltinNoProject := filepath.Join(home, ".codeopc", "profiles", "work", "workspaces")
+	if gotBuiltinNoProject != wantBuiltinNoProject {
+		t.Errorf("builtin without project = %q, want %q", gotBuiltinNoProject, wantBuiltinNoProject)
+	}
+
+	assigned := &localDirectoryAssignment{AbsPath: filepath.Join(home, "my-repo")}
+	if got := d.taskWorkspacesRoot("builtin", assigned); got != defaultWS {
+		t.Errorf("builtin with assigned project = %q, want %q", got, defaultWS)
+	}
+
+	if got := d.taskWorkspacesRoot("claude", nil); got != defaultWS {
+		t.Errorf("external provider claude = %q, want %q", got, defaultWS)
+	}
+}
