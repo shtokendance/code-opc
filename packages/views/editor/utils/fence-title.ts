@@ -14,6 +14,27 @@ export function parseFenceTitle(meta: string | null | undefined): string | null 
   return title || null;
 }
 
+const LEADING_TITLE_LINE_RE =
+  /^\s*title\s*=\s*(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^\s\r\n]+))\s*(?:\r?\n|$)/;
+
+/**
+ * Extracts a standalone leading `title=...` line when an author or model
+ * placed the fence attribute on line 1 inside the block body instead of on
+ * the opening fence line. Only strips when there is remaining body content
+ * after that line.
+ */
+export function splitLeadingTitleLine(source: string): {
+  body: string;
+  inlineTitle: string | null;
+} {
+  const match = LEADING_TITLE_LINE_RE.exec(source);
+  if (!match) return { body: source, inlineTitle: null };
+  const rest = source.slice(match[0].length);
+  if (!rest.trim()) return { body: source, inlineTitle: null };
+  const inlineTitle = (match[1] ?? match[2] ?? match[3] ?? "").trim() || null;
+  return { body: rest, inlineTitle };
+}
+
 function quoteTitle(title: string): string {
   if (!title.includes('"')) return `"${title}"`;
   if (!title.includes("'")) return `'${title}'`;

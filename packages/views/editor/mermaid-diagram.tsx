@@ -50,6 +50,7 @@ import { useInlineZoom, type InlineZoom } from "./hooks/use-inline-zoom";
 import { useThemeVersion } from "./hooks/use-theme-version";
 import { MermaidViewer } from "./mermaid-viewer";
 import { hashSource } from "./utils/source-hash";
+import { splitLeadingTitleLine } from "./utils/fence-title";
 import type { Size } from "./utils/zoom-transform";
 
 type MermaidAPI = typeof import("mermaid").default;
@@ -396,6 +397,7 @@ export function MermaidDiagram({
     [reactId],
   );
   const themeVersion = useThemeVersion();
+  const normalizedChart = useMemo(() => splitLeadingTitleLine(chart).body, [chart]);
   // One object rather than parallel states: a half-applied re-render (new SVG,
   // old layout) would size the viewer's iframe against the wrong diagram.
   const [rendered, setRendered] = useState<RenderedDiagram | null>(null);
@@ -404,7 +406,7 @@ export function MermaidDiagram({
   // very first paint — eliminating the 0px → real-height shift that breaks
   // deep-link scroll positioning and ambient reading position.
   const [skeletonLayout, setSkeletonLayout] = useState<CachedLayout | null>(() =>
-    readCachedLayout(chart),
+    readCachedLayout(normalizedChart),
   );
   const [error, setError] = useState<string | null>(null);
   const [ownViewerOpen, setOwnViewerOpen] = useState(false);
@@ -424,7 +426,7 @@ export function MermaidDiagram({
         // closing it, and with it the user's zoom and position. Keeping the
         // previous diagram on screen until the new one is ready also removes
         // a flash of the loading skeleton on every theme toggle.
-        setSkeletonLayout(readCachedLayout(chart));
+        setSkeletonLayout(readCachedLayout(normalizedChart));
         const mermaid = await getMermaid();
         mermaid.initialize({
           startOnLoad: false,
@@ -443,13 +445,13 @@ export function MermaidDiagram({
           // pass over valid charts.
           suppressErrorRendering: true,
         });
-        const { svg: renderedSvg } = await mermaid.render(diagramId, chart);
+        const { svg: renderedSvg } = await mermaid.render(diagramId, normalizedChart);
         if (cancelled) return;
 
         const measured = getMermaidLayout(renderedSvg);
         const layout = measured ?? FALLBACK_LAYOUT;
         const exportStyle = getExportStyle(containerRef.current);
-        writeCachedLayout(chart, measured);
+        writeCachedLayout(normalizedChart, measured);
         setSkeletonLayout(measured);
         setRendered({
           svg: renderedSvg,
@@ -478,7 +480,7 @@ export function MermaidDiagram({
     return () => {
       cancelled = true;
     };
-  }, [chart, diagramId, themeVersion]);
+  }, [normalizedChart, diagramId, themeVersion]);
 
   useEffect(() => {
     onErrorChange?.(error);

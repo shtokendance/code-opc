@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { describe, expect, it } from "vitest";
-import { parseFenceTitle, withFenceTitle } from "./fence-title";
+import { parseFenceTitle, splitLeadingTitleLine, withFenceTitle } from "./fence-title";
 
 describe("parseFenceTitle", () => {
   it("accepts double, single and bare values", () => {
@@ -36,5 +36,37 @@ describe("withFenceTitle", () => {
 
   it("keeps the info string on one line and free of backticks", () => {
     expect(withFenceTitle(null, "Weekly\n`p95`")).toBe('title="Weekly p95"');
+  });
+});
+
+describe("splitLeadingTitleLine", () => {
+  it("extracts a leading title=... line and returns the remaining diagram body", () => {
+    const input = 'title="code-opc 线上服务拓扑"\nflowchart LR\n  U --> N';
+    expect(splitLeadingTitleLine(input)).toEqual({
+      inlineTitle: "code-opc 线上服务拓扑",
+      body: "flowchart LR\n  U --> N",
+    });
+  });
+
+  it("supports single-quoted and bare leading titles", () => {
+    expect(splitLeadingTitleLine("title='Flow'\r\ngraph TD\n  A --> B")).toEqual({
+      inlineTitle: "Flow",
+      body: "graph TD\n  A --> B",
+    });
+    expect(splitLeadingTitleLine("  title=Topology\nflowchart LR\n  A --> B")).toEqual({
+      inlineTitle: "Topology",
+      body: "flowchart LR\n  A --> B",
+    });
+  });
+
+  it("leaves normal diagrams and title-only input untouched", () => {
+    expect(splitLeadingTitleLine("flowchart LR\n  A --> B")).toEqual({
+      inlineTitle: null,
+      body: "flowchart LR\n  A --> B",
+    });
+    expect(splitLeadingTitleLine('title="Only title"')).toEqual({
+      inlineTitle: null,
+      body: 'title="Only title"',
+    });
   });
 });

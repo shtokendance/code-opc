@@ -22,6 +22,7 @@ import {
   framedMermaidBodyHeightPx,
   type MermaidFrameBinding,
 } from "./mermaid-diagram";
+import { splitLeadingTitleLine } from "./utils/fence-title";
 
 function blockHeightPx(bodyHeight: number): number {
   return DYNAMIC_BLOCK_CHROME_PX + Math.min(bodyHeight, DYNAMIC_BLOCK_COLLAPSE_AT_PX);
@@ -36,7 +37,7 @@ export const MERMAID_BLOCK_DEFAULT_RESERVED_PX = blockHeightPx(MERMAID_SKELETON_
  * during render; see framedMermaidBodyHeightPx.
  */
 export function reservedMermaidBlockHeightPx(chart: string): number {
-  return blockHeightPx(framedMermaidBodyHeightPx(chart));
+  return blockHeightPx(framedMermaidBodyHeightPx(splitLeadingTitleLine(chart).body));
 }
 
 export function MermaidBlock({
@@ -50,10 +51,15 @@ export function MermaidBlock({
   editing?: DynamicBlockEditing;
 }) {
   const [viewerOpen, setViewerOpen] = useState(false);
+  const { body: normalizedSource, inlineTitle } = useMemo(
+    () => splitLeadingTitleLine(source),
+    [source],
+  );
+  const effectiveTitle = title || inlineTitle;
   // While the editor shows the source, the hidden diagram is not redrawn on
   // every pause; it catches up when shown or opened in the viewer.
   const chart = useValueWhileVisible(
-    source,
+    normalizedSource,
     !editing || editing.view === "preview" || viewerOpen,
   );
   const [error, setError] = useState<string | null>(null);
@@ -72,7 +78,7 @@ export function MermaidBlock({
   return (
     <DynamicBlock
       kind="mermaid"
-      title={title}
+      title={effectiveTitle}
       source={source}
       error={error == null ? null : { message: error }}
       // A diagram that did not draw has nothing to blow up.
