@@ -502,7 +502,7 @@ func (s *AppService) SetApp(app *application.App) {
 }
 
 var (
-	appVersion     = "0.13.17"
+	appVersion     = "0.13.18"
 	appProductName = "CodeOPC"
 )
 
@@ -802,10 +802,10 @@ func (s *AppService) PickDirectory(defaultPath string) (string, error) {
 	if s.app == nil {
 		return "", fmt.Errorf("application is not initialized")
 	}
-	dialog := s.app.Dialog.OpenFile().CanChooseDirectories(true).CanChooseFiles(false)
-	if win := s.app.Window.Current(); win != nil {
-		dialog.AttachToWindow(win)
-	}
+	dialog := s.app.Dialog.OpenFile().
+		CanChooseDirectories(true).
+		CanChooseFiles(false).
+		CanCreateDirectories(true)
 	if defaultPath != "" {
 		dialog.SetDirectory(defaultPath)
 	}
