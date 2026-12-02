@@ -854,6 +854,12 @@ export async function initWailsDesktopAPI(): Promise<void> {
     browserCloseSession: (sessionKey: string) =>
       callAppService("BrowserCloseSession", sessionKey),
 
+    browserStopControl: (sessionKey: string) =>
+      callAppService("BrowserStopControl", sessionKey),
+
+    browserResumeControl: (sessionKey: string) =>
+      callAppService("BrowserResumeControl", sessionKey),
+
     closeWindow: () => {
       void callAppService("CloseCurrentWindow");
     },

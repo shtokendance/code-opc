@@ -17,6 +17,7 @@ export interface BrowserStateEvent {
   title: string;
   active_action?: string;
   is_agent_controlling: boolean;
+  user_taken_over?: boolean;
 }
 
 export interface BrowserFrameEvent {
@@ -51,6 +52,8 @@ type DesktopBrowserBridge = {
   ) => Promise<unknown>;
   browserInsertText?: (sessionKey: string, text: string) => Promise<unknown>;
   browserCloseSession?: (sessionKey: string) => Promise<unknown>;
+  browserStopControl?: (sessionKey: string) => Promise<unknown>;
+  browserResumeControl?: (sessionKey: string) => Promise<unknown>;
   openExternal?: (url: string) => void;
 };
 
@@ -60,6 +63,7 @@ interface SessionView {
   title: string;
   activeAction: string;
   isAgentControlling: boolean;
+  userTakenOver: boolean;
   frameDataUrl: string;
   frameWidth: number;
   frameHeight: number;
@@ -118,6 +122,7 @@ export function BrowserSidePane() {
             title: ev.title || cur?.title || "",
             activeAction: ev.active_action || "",
             isAgentControlling: Boolean(ev.is_agent_controlling),
+            userTakenOver: Boolean(ev.user_taken_over),
             frameDataUrl: cur?.frameDataUrl || "",
             frameWidth: cur?.frameWidth || 1280,
             frameHeight: cur?.frameHeight || 860,
@@ -142,6 +147,7 @@ export function BrowserSidePane() {
             title: cur?.title || "",
             activeAction: cur?.activeAction || "",
             isAgentControlling: cur?.isAgentControlling || false,
+            userTakenOver: cur?.userTakenOver || false,
             frameDataUrl: ev.data_url,
             frameWidth: ev.width > 0 ? ev.width : cur?.frameWidth || 1280,
             frameHeight: ev.height > 0 ? ev.height : cur?.frameHeight || 860,
@@ -378,20 +384,36 @@ export function BrowserSidePane() {
           </div>
         )}
 
-        {current.isAgentControlling && !pausedByUser && (
-          <div className="absolute bottom-3 left-1/2 z-10 -translate-x-1/2">
+        <div className="pointer-events-none-wrapper absolute bottom-3 left-1/2 z-10 -translate-x-1/2">
+          {current.userTakenOver ? (
+            <Button
+              type="button"
+              size="sm"
+              variant="secondary"
+              className="rounded-full border shadow-md"
+              onClick={() => {
+                setPausedByUser(false);
+                void getBridge()?.browserResumeControl?.(current.sessionKey);
+              }}
+            >
+              已接管 · 点击恢复 Agent 控制
+            </Button>
+          ) : (
             <Button
               type="button"
               size="sm"
               variant="destructive"
               className="rounded-full shadow-md"
-              onClick={() => setPausedByUser(true)}
+              onClick={() => {
+                setPausedByUser(true);
+                void getBridge()?.browserStopControl?.(current.sessionKey);
+              }}
             >
               <Square className="size-3 fill-current" />
-              接管操作
+              停止
             </Button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
     </aside>
   );

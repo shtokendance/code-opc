@@ -568,6 +568,14 @@ func (s *AppService) BrowserCloseSession(sessionKey string) {
 	browser.DefaultPool.CloseSession(sessionKey)
 }
 
+func (s *AppService) BrowserStopControl(sessionKey string) {
+	browser.DefaultPool.StopControl(sessionKey)
+}
+
+func (s *AppService) BrowserResumeControl(sessionKey string) {
+	browser.DefaultPool.ResumeControl(sessionKey)
+}
+
 var (
 	appVersion     = "0.13.33"
 	appProductName = "CodeOPC"

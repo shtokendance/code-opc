@@ -28,6 +28,7 @@ type StateEvent struct {
 	Title              string `json:"title"`
 	ActiveAction       string `json:"active_action,omitempty"`
 	IsAgentControlling bool   `json:"is_agent_controlling"`
+	UserTakenOver      bool   `json:"user_taken_over"`
 }
 
 // ViewerObserver receives real-time frame and state updates for embedded browser UIs.
@@ -75,34 +76,36 @@ func (m *Manager) attachScreencast(bctx context.Context) {
 	pool := m.pool
 	m.mu.Unlock()
 
-	_ = chromedp.Listen(bctx, func(ev any) {
-		switch e := ev.(type) {
-		case *page.EventScreencastFrame:
-			sid := e.SessionID
-			var w, h int64
-			if e.Metadata != nil {
-				w = int64(e.Metadata.DeviceWidth)
-				h = int64(e.Metadata.DeviceHeight)
+	go func() {
+		_ = chromedp.Listen(bctx, func(ev any) {
+			switch e := ev.(type) {
+			case *page.EventScreencastFrame:
+				sid := e.SessionID
+				var w, h int64
+				if e.Metadata != nil {
+					w = int64(e.Metadata.DeviceWidth)
+					h = int64(e.Metadata.DeviceHeight)
+				}
+				raw := e.Data
+				go func() {
+					_, _ = chromedp.Call(bctx, page.ScreencastFrameAck, page.ScreencastFrameAckParams{SessionID: sid})
+					pool.emitFrame(FrameEvent{
+						SessionKey: sessionKey,
+						DataURL:    "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(raw),
+						Width:      w,
+						Height:     h,
+					})
+				}()
+			case *page.EventFrameNavigated:
+				if e.Frame != nil && e.Frame.ParentID == "" {
+					m.mu.Lock()
+					m.lastURL = e.Frame.URL
+					m.mu.Unlock()
+					pool.emitState(m.snapshotState(false, ""))
+				}
 			}
-			raw := e.Data
-			go func() {
-				_, _ = chromedp.Call(bctx, page.ScreencastFrameAck, page.ScreencastFrameAckParams{SessionID: sid})
-				pool.emitFrame(FrameEvent{
-					SessionKey: sessionKey,
-					DataURL:    "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(raw),
-					Width:      w,
-					Height:     h,
-				})
-			}()
-		case *page.EventFrameNavigated:
-			if e.Frame != nil && e.Frame.ParentID == "" {
-				m.mu.Lock()
-				m.lastURL = e.Frame.URL
-				m.mu.Unlock()
-				pool.emitState(m.snapshotState(false, ""))
-			}
-		}
-	})
+		})
+	}()
 
 	q := int64(72)
 	_, _ = chromedp.Call(bctx, page.Enable, page.EnableParams{})
@@ -120,6 +123,7 @@ func (m *Manager) snapshotState(controlling bool, activeAction string) StateEven
 	key := m.sessionKey
 	u := m.lastURL
 	t := m.lastTitle
+	takenOver := m.userTakenOver
 	open := m.ctx != nil && m.ctx.Err() == nil
 	m.mu.Unlock()
 	return StateEvent{
@@ -129,6 +133,7 @@ func (m *Manager) snapshotState(controlling bool, activeAction string) StateEven
 		Title:              t,
 		ActiveAction:       activeAction,
 		IsAgentControlling: controlling,
+		UserTakenOver:      takenOver,
 	}
 }
 
@@ -320,6 +325,30 @@ func (p *Pool) InsertText(sessionKey, text string) error {
 	}
 	_, err := chromedp.Call(bctx, input.InsertText, input.InsertTextParams{Text: text})
 	return err
+}
+
+// StopControl cancels any in-flight agent browser action and marks the session
+// as manually taken over by the user.
+func (p *Pool) StopControl(sessionKey string) {
+	m := p.Get(sessionKey)
+	m.mu.Lock()
+	m.userTakenOver = true
+	cancel := m.activeCancel
+	m.mu.Unlock()
+	if cancel != nil {
+		cancel()
+	}
+	p.emitState(m.snapshotState(false, ""))
+}
+
+// ResumeControl releases manual user takeover so the agent may drive the
+// browser session again.
+func (p *Pool) ResumeControl(sessionKey string) {
+	m := p.Get(sessionKey)
+	m.mu.Lock()
+	m.userTakenOver = false
+	m.mu.Unlock()
+	p.emitState(m.snapshotState(false, ""))
 }
 
 // CloseSession tears down the specified session and notifies the UI.

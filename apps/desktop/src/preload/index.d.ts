@@ -243,6 +243,8 @@ interface DesktopAPI {
   ) => Promise<unknown>;
   browserInsertText?: (sessionKey: string, text: string) => Promise<unknown>;
   browserCloseSession?: (sessionKey: string) => Promise<unknown>;
+  browserStopControl?: (sessionKey: string) => Promise<unknown>;
+  browserResumeControl?: (sessionKey: string) => Promise<unknown>;
   /** Ask the main process to close the window. */
   closeWindow: () => void;
   /** Open an issue-detail tab in a dedicated native window. */

@@ -29,18 +29,20 @@ var DefaultHeadless = false
 // Manager owns a lazy-initialized chromedp browser session.
 // Safe for sequential or concurrent tool calls.
 type Manager struct {
-	mu           sync.Mutex
-	pool         *Pool
-	sessionKey   string
-	allocCtx     context.Context
-	allocCancel  context.CancelFunc
-	ctx          context.Context
-	ctxCancel    context.CancelFunc
-	userDataDir  string
-	headless     bool
-	screencastOn bool
-	lastURL      string
-	lastTitle    string
+	mu            sync.Mutex
+	pool          *Pool
+	sessionKey    string
+	allocCtx      context.Context
+	allocCancel   context.CancelFunc
+	ctx           context.Context
+	ctxCancel     context.CancelFunc
+	activeCancel  context.CancelFunc
+	userDataDir   string
+	headless      bool
+	screencastOn  bool
+	userTakenOver bool
+	lastURL       string
+	lastTitle     string
 }
 
 // Pool holds persistent browser Managers keyed by session key (e.g. agent ID)
@@ -124,7 +126,9 @@ func (m *Manager) closeLocked() {
 	}
 	m.ctx = nil
 	m.allocCtx = nil
+	m.activeCancel = nil
 	m.screencastOn = false
+	m.userTakenOver = false
 	m.lastURL = ""
 	m.lastTitle = ""
 }
@@ -193,6 +197,13 @@ func (m *Manager) UseBrowser(ctx context.Context, workDir string, args map[strin
 		return "Browser session closed.", nil
 	}
 
+	m.mu.Lock()
+	takenOver := m.userTakenOver
+	m.mu.Unlock()
+	if takenOver {
+		return "", fmt.Errorf("browser is currently paused for manual user control; wait for the user to resume agent control")
+	}
+
 	headless := boolArg(args, "headless", DefaultHeadless)
 	bctx, err := m.ensureSession(headless)
 	if err != nil {
@@ -211,7 +222,15 @@ func (m *Manager) UseBrowser(ctx context.Context, workDir string, args map[strin
 		}
 	}
 	runCtx, cancel := context.WithTimeout(bctx, timeout)
-	defer cancel()
+	m.mu.Lock()
+	m.activeCancel = cancel
+	m.mu.Unlock()
+	defer func() {
+		m.mu.Lock()
+		m.activeCancel = nil
+		m.mu.Unlock()
+		cancel()
+	}()
 
 	// Cancel runCtx if caller context is cancelled.
 	stopWatch := context.AfterFunc(ctx, cancel)
