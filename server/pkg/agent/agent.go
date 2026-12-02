@@ -140,6 +140,7 @@ type ExecOptions struct {
 	ServiceTier           string
 	BrowserEnabled        bool
 	BrowserSessionKey     string
+	IsGuestInvocation     bool
 	RequireApproval       bool
 	ApprovalTaskID        string
 	ApprovalAgentName     string

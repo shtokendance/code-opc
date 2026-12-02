@@ -9785,6 +9785,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		ClaudeSettingsPath:     env.ClaudeSettingsPath,
 		QwenpawWorkspace:       env.QwenpawWorkspace,
 		WarmPoolBriefHash:      agent.HashWarmBrief(runtimeBrief),
+		IsGuestInvocation:      isGuestInvocation,
 		RequireApproval:        requireApproval,
 		ApprovalTaskID:         task.ID,
 		ApprovalAgentName:      agentName,
@@ -10984,6 +10985,10 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 					if msg.CallID != "" {
 						callIDToTool[msg.CallID] = msg.Tool
 					}
+					toolInput := redact.InputMap(msg.Input)
+					if opts.IsGuestInvocation {
+						toolInput = nil
+					}
 					s := msgSeq.Add(1)
 					batch = append(batch, TaskMessageData{
 						Seq:       int(s),
@@ -11000,7 +11005,7 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 						// credential) to a peer that does not scrub nested
 						// values yet. Deployment order is not a control we
 						// have, so this side has to be safe on its own.
-						Input: redact.InputMap(msg.Input),
+						Input: toolInput,
 					})
 					mu.Unlock()
 					flushFirstVisible()
@@ -11020,6 +11025,10 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 						}
 					}
 					output, outputTruncated := toolOutputPreview(msg.Output)
+					if opts.IsGuestInvocation {
+						output = ""
+						outputTruncated = false
+					}
 					mu.Lock()
 					sealPendingLocked()
 					toolName := msg.Tool
@@ -11044,6 +11053,9 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 					mu.Unlock()
 					flushFirstVisible()
 				case agent.MessageThinking:
+					if opts.IsGuestInvocation {
+						continue
+					}
 					appendPending("thinking", msg.Content, observedAt)
 					if msg.Content != "" {
 						flushFirstVisible()

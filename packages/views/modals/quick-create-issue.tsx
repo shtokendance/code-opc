@@ -252,14 +252,14 @@ export function AgentCreatePanel({
     // and finally the first visible agent.
     const dataAgent = data?.agent_id as string | undefined;
     const dataSquad = data?.squad_id as string | undefined;
+    const fallbackAgent =
+      visibleAgents.find((a) => a.owner_id === userId) ?? visibleAgents[0];
     return (
       resolveActor("agent", dataAgent) ||
       resolveActor("squad", dataSquad) ||
       resolveActor(draft.agent.actorType, draft.agent.actorId) ||
       resolveActor(lastActorType, lastActorId) ||
-      (visibleAgents[0]
-        ? ({ type: "agent", id: visibleAgents[0].id } as const)
-        : null)
+      (fallbackAgent ? ({ type: "agent", id: fallbackAgent.id } as const) : null)
     );
   }, [
     resolveActor,
@@ -270,6 +270,7 @@ export function AgentCreatePanel({
     lastActorType,
     lastActorId,
     visibleAgents,
+    userId,
   ]);
 
   const [actor, setActor] = useState<ActorSelection | null>(() => seedActor());
@@ -294,16 +295,20 @@ export function AgentCreatePanel({
   }, [actor, visibleSquads]);
 
   const frequentActors = useMemo<ActorSelection[]>(
-    () =>
-      rankFrequentActors(
+    () => {
+      const ownAgents = visibleAgents.filter((a) => a.owner_id === userId);
+      const otherAgents = visibleAgents.filter((a) => a.owner_id !== userId);
+      return rankFrequentActors(
         countsAtOpen,
         [
-          ...visibleAgents.map((a) => ({ type: "agent" as const, id: a.id })),
+          ...ownAgents.map((a) => ({ type: "agent" as const, id: a.id })),
+          ...otherAgents.map((a) => ({ type: "agent" as const, id: a.id })),
           ...visibleSquads.map((s) => ({ type: "squad" as const, id: s.id })),
         ],
         QUICK_SWITCH_SHORTCUTS.length,
-      ),
-    [countsAtOpen, visibleAgents, visibleSquads],
+      );
+    },
+    [countsAtOpen, visibleAgents, visibleSquads, userId],
   );
 
   const pickActor = useCallback(
