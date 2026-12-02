@@ -5,6 +5,8 @@ import { AlertCircle, Brain, Check, ChevronRight, CirclePause, Clock3, CornerDow
 import { useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useWorkspaceId } from "@multica/core/hooks";
+import { useAuthStore } from "@multica/core/auth";
+import { agentListOptions } from "@multica/core/workspace/queries";
 import { useTraceIssueLabels } from "../../common/task-transcript/use-trace-issue-labels";
 import { useActorName } from "@multica/core/workspace/hooks";
 import { useTaskMessages } from "@multica/core/chat/queries";
@@ -168,12 +170,17 @@ export function InlineCommentRun({ run, className, viewState, showIdentity = fal
   const animationVisibility = useRunAnimationVisibility<HTMLDivElement>();
   const retry = useRetryIssueRun(task.issue_id);
   const regionId = useId();
+  const wsId = useWorkspaceId();
+  const currentUserId = useAuthStore((s) => s.user?.id);
+  const { data: agents = [] } = useQuery({ ...agentListOptions(wsId), enabled: Boolean(wsId) });
+  const agent = agents.find((a) => a.id === task.agent_id);
+  const canViewProcess = !agent?.owner_id || !currentUserId || agent.owner_id === currentUserId;
   // Keep one disclosure button mounted across queued, live, and historical states.
   // Historical, collapsed runs still don't fetch transcripts.
-  const loadTranscript = task.status === "running" || (presentation === "inline" && expanded) || fullLogOpen;
-  const { data, isPending, isError, refetch } = useTaskMessages(task.id, active, loadTranscript);
-  const items = useMemo(() => buildTimeline(data ?? []), [data]);
-  const formatText = useTraceIssueLabels(useWorkspaceId(), task.issue_id, items, loadTranscript);
+  const loadTranscript = canViewProcess && (task.status === "running" || (presentation === "inline" && expanded) || fullLogOpen);
+  const { data, isPending, isError, refetch } = useTaskMessages(task.id, active && canViewProcess, loadTranscript);
+  const items = useMemo(() => (canViewProcess ? buildTimeline(data ?? []) : []), [canViewProcess, data]);
+  const formatText = useTraceIssueLabels(wsId, task.issue_id, items, loadTranscript);
   const steps = useMemo(() => buildSteps(items), [items]);
   const rows = useMemo(() => groupSteps(steps), [steps]);
   // Messages that steered this turn, placed in its step list where it read them.
@@ -228,6 +235,7 @@ export function InlineCommentRun({ run, className, viewState, showIdentity = fal
   // Before the agent session starts there is no transcript to open.
   const hasTranscript = !PRE_RUN_STATUSES.includes(task.status);
   if (presentation === "header" && showCommentRunInHeader(run)) {
+    if (!canViewProcess) return null;
     return <span className="inline-flex shrink-0" data-comment-actions data-run-id={task.id}>
       {fullLogButton}
       {transcript}
@@ -264,22 +272,31 @@ export function InlineCommentRun({ run, className, viewState, showIdentity = fal
             <span className="truncate">{statusText}</span>
           </TruncatedTooltip>}
         </span>
-        <button type="button"
-          className={cn("flex min-w-0 items-center gap-1.5 rounded-xs py-1 text-left text-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-            showProgress ? "flex-1 text-body" : "ml-auto shrink-0",
-            showIdentity && !showProgress && "@max-[32rem]/run:min-w-7 @max-[32rem]/run:justify-center")}
-          aria-label={stepLabel ? `${activityLabel} · ${stepLabel}` : activityLabel}
-          aria-expanded={expanded} aria-controls={expanded ? regionId : undefined}
-          onClick={(event) => { state.disclosure.onTrigger(event); setExpanded(!expanded); }}>
-          {showProgress
-            ? <><RunActivityIndicator status={task.status} animate={animationVisibility.visible} />
-                <RunActivitySummary summary={summary} /></>
-            : <span className={cn(showIdentity && "@max-[32rem]/run:sr-only")}>{activityLabel}</span>}
-          {!showProgress && stepLabel && <span className="text-faint-foreground @max-[32rem]/run:hidden">· {stepLabel}</span>}
-          <ChevronRight ref={state.disclosure.chevronRef} aria-hidden className={cn("size-3.5 shrink-0", expanded && "rotate-90")} />
-        </button>
+        {canViewProcess ? (
+          <button type="button"
+            className={cn("flex min-w-0 items-center gap-1.5 rounded-xs py-1 text-left text-label text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+              showProgress ? "flex-1 text-body" : "ml-auto shrink-0",
+              showIdentity && !showProgress && "@max-[32rem]/run:min-w-7 @max-[32rem]/run:justify-center")}
+            aria-label={stepLabel ? `${activityLabel} · ${stepLabel}` : activityLabel}
+            aria-expanded={expanded} aria-controls={expanded ? regionId : undefined}
+            onClick={(event) => { state.disclosure.onTrigger(event); setExpanded(!expanded); }}>
+            {showProgress
+              ? <><RunActivityIndicator status={task.status} animate={animationVisibility.visible} />
+                  <RunActivitySummary summary={summary} /></>
+              : <span className={cn(showIdentity && "@max-[32rem]/run:sr-only")}>{activityLabel}</span>}
+            {!showProgress && stepLabel && <span className="text-faint-foreground @max-[32rem]/run:hidden">· {stepLabel}</span>}
+            <ChevronRight ref={state.disclosure.chevronRef} aria-hidden className={cn("size-3.5 shrink-0", expanded && "rotate-90")} />
+          </button>
+        ) : showProgress ? (
+          <span className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-body text-muted-foreground">
+            <RunActivityIndicator status={task.status} animate={animationVisibility.visible} />
+            <span className="truncate">{statusText}</span>
+          </span>
+        ) : (
+          <span className="ml-auto" />
+        )}
         <span className={cn("shrink-0 whitespace-nowrap text-label tabular-nums text-muted-foreground", showIdentity && !active && "@max-[32rem]/run:hidden")}>{elapsed}</span>
-        {hasTranscript && fullLogButton}
+        {canViewProcess && hasTranscript && fullLogButton}
         {stopButton}
         {(!hasReply || replacesFailureNotice) && ended && <Button
           size="xs" variant="outline" className={cn(showIdentity && "@max-[32rem]/run:size-6 @max-[32rem]/run:p-0")} disabled={retry.isPending || retry.isSuccess}
@@ -298,7 +315,7 @@ export function InlineCommentRun({ run, className, viewState, showIdentity = fal
             {rawError}
           </p>
         </TruncatedTooltip>}
-        {expanded && <div ref={state.disclosure.contentRef} id={regionId} className="mt-2 min-w-0 space-y-1">
+        {canViewProcess && expanded && <div ref={state.disclosure.contentRef} id={regionId} className="mt-2 min-w-0 space-y-1">
           {isPending && <p className="text-caption text-muted-foreground">{t(($) => $.inline_run.loading)}</p>}
           {isError && <div role="alert" className="text-caption text-destructive">{t(($) => $.inline_run.load_failed)}
             <button className="ml-2 underline" type="button" onClick={() => void refetch()}>{t(($) => $.inline_run.try_again)}</button></div>}

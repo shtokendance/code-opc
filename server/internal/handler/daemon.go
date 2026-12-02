@@ -6411,30 +6411,18 @@ func (h *Handler) ListTaskMessages(w http.ResponseWriter, r *http.Request) {
 
 	issueID := uuidToString(task.IssueID)
 
-	redactForNonOwner := false
 	if viewerID := requestUserID(r); viewerID != "" {
 		if ag, agErr := h.Queries.GetAgent(r.Context(), task.AgentID); agErr == nil && ag.OwnerID.Valid {
-			redactForNonOwner = uuidToString(ag.OwnerID) != viewerID
+			if uuidToString(ag.OwnerID) != viewerID {
+				writeJSON(w, http.StatusOK, []protocol.TaskMessagePayload{})
+				return
+			}
 		}
 	}
 
-	resp := make([]protocol.TaskMessagePayload, 0, len(messages))
-	for _, m := range messages {
-		if redactForNonOwner && m.Type == "thinking" {
-			continue
-		}
-		p := taskMessageToPayload(m, taskID, issueID)
-		if redactForNonOwner {
-			switch p.Type {
-			case "tool_use":
-				p.Input = nil
-			case "tool_result":
-				p.Output = ""
-				f := false
-				p.OutputTruncated = &f
-			}
-		}
-		resp = append(resp, p)
+	resp := make([]protocol.TaskMessagePayload, len(messages))
+	for i, m := range messages {
+		resp[i] = taskMessageToPayload(m, taskID, issueID)
 	}
 
 	writeJSON(w, http.StatusOK, resp)
@@ -6963,30 +6951,18 @@ func (h *Handler) ListTaskMessagesByUser(w http.ResponseWriter, r *http.Request)
 
 	issueID := uuidToString(task.IssueID)
 
-	redactForNonOwner := false
 	if viewerID := requestUserID(r); viewerID != "" {
 		if ag, agErr := h.Queries.GetAgent(r.Context(), task.AgentID); agErr == nil && ag.OwnerID.Valid {
-			redactForNonOwner = uuidToString(ag.OwnerID) != viewerID
+			if uuidToString(ag.OwnerID) != viewerID {
+				writeJSON(w, http.StatusOK, []protocol.TaskMessagePayload{})
+				return
+			}
 		}
 	}
 
-	resp := make([]protocol.TaskMessagePayload, 0, len(messages))
-	for _, m := range messages {
-		if redactForNonOwner && m.Type == "thinking" {
-			continue
-		}
-		p := taskMessageToPayload(m, taskID, issueID)
-		if redactForNonOwner {
-			switch p.Type {
-			case "tool_use":
-				p.Input = nil
-			case "tool_result":
-				p.Output = ""
-				f := false
-				p.OutputTruncated = &f
-			}
-		}
-		resp = append(resp, p)
+	resp := make([]protocol.TaskMessagePayload, len(messages))
+	for i, m := range messages {
+		resp[i] = taskMessageToPayload(m, taskID, issueID)
 	}
 
 	writeJSON(w, http.StatusOK, resp)
