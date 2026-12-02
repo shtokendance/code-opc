@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 const mockQuickCreateIssue = vi.hoisted(() => vi.fn());
@@ -1358,100 +1358,42 @@ describe("AgentCreatePanel", () => {
 
   // MUL-10012 — the three most used actors sit next to "Created by" as chips,
   // ranked by how many issues each has filed, and ⌥1–⌥3 pick them.
-  describe("quick-switch chips", () => {
-    const agent = (id: string, name: string) => ({ id, name, archived_at: null, runtime_id: "runtime-1" });
+  describe("single actor dropdown", () => {
+    const agent = (id: string, name: string, owner_id?: string) => ({
+      id,
+      name,
+      archived_at: null,
+      runtime_id: "runtime-1",
+      owner_id,
+    });
     const PROMPT_PLACEHOLDER =
       'Tell the agent what to do, e.g. "fix the slow inbox loading in the Web project"';
 
     beforeEach(() => {
       mockAgentsData.list = [
-        agent("agent-1", "Bohan"),
-        agent("agent-2", "Ada"),
-        agent("agent-3", "Cyd"),
-        agent("agent-4", "Dex"),
+        agent("agent-other", "OtherAgent", "user-other"),
+        agent("agent-own", "MyAgent", "user-1"),
       ];
-      mockQuickCreateStore.actorCreateCounts = { "agent:agent-3": 5, "agent:agent-4": 2 };
     });
 
-    const chips = () =>
-      within(screen.getByRole("group", { name: "Frequently used" })).getAllByRole("button");
-    const chipNames = () => chips().map((el) => el.textContent);
-    const pressedChip = () => chips().find((el) => el.getAttribute("aria-pressed") === "true");
-
-    it("ranks the chips by create count and fills the rest in list order", () => {
-      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
-
-      expect(chipNames()).toEqual(["Cyd", "Dex", "Bohan"]);
-      // With no draft or last pick, the default actor is the first agent.
-      expect(pressedChip()).toHaveTextContent("Bohan");
-    });
-
-    it("submits with the chip the user clicked", async () => {
+    it("defaults to the current user's own agent and switches via dropdown", async () => {
       const user = userEvent.setup();
       renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
 
-      await user.click(screen.getByRole("button", { name: "Dex", pressed: false }));
-      expect(pressedChip()).toHaveTextContent("Dex");
+      expect(screen.getByRole("button", { name: "MyAgent" })).toBeInTheDocument();
+      expect(screen.queryByRole("group", { name: "Frequently used" })).not.toBeInTheDocument();
 
-      await user.type(screen.getByPlaceholderText(PROMPT_PLACEHOLDER), " now");
+      await user.click(pickerRow(/OtherAgent/));
+      expect(screen.getByRole("button", { name: "OtherAgent" })).toBeInTheDocument();
+
+      await user.type(screen.getByPlaceholderText(PROMPT_PLACEHOLDER), " run");
       await user.click(screen.getByRole("button", { name: /^Create$/i }));
 
       await waitFor(() => {
         expect(mockQuickCreateIssue).toHaveBeenCalledWith(
-          expect.objectContaining({ agent_id: "agent-4" }),
+          expect.objectContaining({ agent_id: "agent-other" }),
         );
       });
-      expect(mockCountActorCreate).toHaveBeenCalledWith("agent", "agent-4");
-    });
-
-    it("picks a chip with ⌥ + its position, even from inside the prompt", () => {
-      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
-
-      const notPrevented = fireEvent.keyDown(screen.getByPlaceholderText(PROMPT_PLACEHOLDER), {
-        key: "2",
-        code: "Digit2",
-        altKey: true,
-      });
-
-      expect(notPrevented).toBe(false);
-      expect(pressedChip()).toHaveTextContent("Dex");
-      expect(mockIssueDraftStore.draft.agent).toEqual(
-        expect.objectContaining({ actorType: "agent", actorId: "agent-4" }),
-      );
-    });
-
-    it("leaves ⌥ + a digit past the chips to the editor", () => {
-      mockAgentsData.list = [agent("agent-1", "Bohan")];
-      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
-
-      const notPrevented = fireEvent.keyDown(screen.getByPlaceholderText(PROMPT_PLACEHOLDER), {
-        key: "2",
-        code: "Digit2",
-        altKey: true,
-      });
-
-      expect(notPrevented).toBe(true);
-    });
-
-    it("shows a pick from the full list as its own chip without moving the ranked ones", async () => {
-      const user = userEvent.setup();
-      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
-
-      await user.click(pickerRow(/Ada/));
-
-      expect(chipNames()).toEqual(["Cyd", "Dex", "Bohan", "Ada"]);
-      expect(pressedChip()).toHaveTextContent("Ada");
-    });
-
-    it("keeps the chip order fixed while the dialog stays open", async () => {
-      const user = userEvent.setup();
-      renderPanel({ onClose: vi.fn(), isExpanded: false, setIsExpanded: vi.fn() });
-
-      mockQuickCreateStore.actorCreateCounts = { "agent:agent-1": 50 };
-      // Any re-render reads the store again; the ranking must not.
-      await user.type(screen.getByPlaceholderText(PROMPT_PLACEHOLDER), "x");
-
-      expect(chipNames()).toEqual(["Cyd", "Dex", "Bohan"]);
     });
   });
 });

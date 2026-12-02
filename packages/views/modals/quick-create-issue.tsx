@@ -103,9 +103,6 @@ type ActorSelection =
   | { type: "agent"; id: string }
   | { type: "squad"; id: string };
 
-const sameActor = (a: ActorSelection | null, b: ActorSelection | null) =>
-  !!a && !!b && a.type === b.type && a.id === b.id;
-
 // ⌥1–⌥3 pick the quick-switch chips. Command/Ctrl+digit is not available:
 // browsers and the desktop tab strip own it (PRIMARY_RESERVED_VARIANTS).
 const QUICK_SWITCH_SHORTCUTS: readonly ShortcutChord[] = ["1", "2", "3"].map((key) =>
@@ -810,7 +807,6 @@ export function AgentCreatePanel({
         <div className="px-5 pt-1 pb-2 shrink-0">
           <ActorPicker
             actor={actor}
-            frequentActors={frequentActors}
             visibleAgents={visibleAgents}
             visibleSquads={visibleSquads}
             selectedAgent={selectedAgent}
@@ -1091,7 +1087,6 @@ export function AgentCreatePanel({
 // tuned for this one surface — promoting it would invite reuse pressure.
 function ActorPicker({
   actor,
-  frequentActors,
   visibleAgents,
   visibleSquads,
   selectedAgent,
@@ -1100,7 +1095,6 @@ function ActorPicker({
   t,
 }: {
   actor: ActorSelection | null;
-  frequentActors: ActorSelection[];
   visibleAgents: Agent[];
   visibleSquads: Squad[];
   selectedAgent: Agent | undefined;
@@ -1126,45 +1120,15 @@ function ActorPicker({
     : selectedAgent
       ? { type: "agent", id: selectedAgent.id }
       : null;
-  const pinnedActor =
-    displayActor && !frequentActors.some((a) => sameActor(a, displayActor)) ? displayActor : null;
   const nameOf = (a: ActorSelection) =>
     (a.type === "agent"
       ? visibleAgents.find((x) => x.id === a.id)?.name
       : visibleSquads.find((x) => x.id === a.id)?.name) ?? "";
   const allActorsLabel = t(($) => $.create_issue.agent.all_actors);
-  const hasChips = frequentActors.length > 0;
 
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1 text-caption">
       <span className="text-muted-foreground">{t(($) => $.create_issue.agent.created_by)}</span>
-      <div
-        role="group"
-        aria-label={t(($) => $.create_issue.agent.frequent_actors_aria)}
-        className="flex min-w-0 flex-wrap items-center gap-0.5"
-      >
-        {frequentActors.map((a, i) => (
-          <ActorChip
-            key={`${a.type}:${a.id}`}
-            actor={a}
-            name={nameOf(a)}
-            selected={sameActor(a, displayActor)}
-            shortcut={QUICK_SWITCH_SHORTCUTS[i]}
-            onClick={() => onPick(a)}
-          />
-        ))}
-        {pinnedActor && (
-          <>
-            <span aria-hidden="true" className="mx-1 h-3.5 w-px bg-border" />
-            <ActorChip
-              actor={pinnedActor}
-              name={nameOf(pinnedActor)}
-              selected
-              onClick={() => onPick(pinnedActor)}
-            />
-          </>
-        )}
-      </div>
       <PropertyPicker
         open={open}
         onOpenChange={(v: boolean) => {
@@ -1176,22 +1140,26 @@ function ActorPicker({
         searchable
         searchPlaceholder={t(($) => $.create_issue.agent.search_placeholder)}
         onSearchChange={setFilter}
-        tooltip={hasChips ? allActorsLabel : undefined}
+        tooltip={allActorsLabel}
         triggerRender={
           <button
             type="button"
-            aria-label={hasChips ? allActorsLabel : undefined}
-            className={cn(
-              "flex h-6 items-center justify-center rounded-md text-muted-foreground hover:bg-accent/60 hover:text-foreground data-popup-open:bg-accent data-popup-open:text-accent-foreground transition-colors cursor-pointer",
-              hasChips ? "w-6" : "px-1.5",
-            )}
+            aria-label={displayActor ? nameOf(displayActor) : allActorsLabel}
+            className="flex h-6 items-center gap-1.5 rounded-md bg-accent/60 px-2 text-foreground hover:bg-accent data-popup-open:bg-accent transition-colors cursor-pointer"
           />
         }
         trigger={
-          hasChips ? (
-            <ChevronDown className="size-3.5" />
+          displayActor ? (
+            <>
+              <ActorAvatar actorType={displayActor.type} actorId={displayActor.id} size="sm" />
+              <span className="max-w-44 truncate font-medium">{nameOf(displayActor)}</span>
+              <ChevronDown className="size-3.5 text-muted-foreground" />
+            </>
           ) : (
-            <span>{t(($) => $.create_issue.agent.pick_an_agent)}</span>
+            <>
+              <span className="text-muted-foreground">{t(($) => $.create_issue.agent.pick_an_agent)}</span>
+              <ChevronDown className="size-3.5 text-muted-foreground" />
+            </>
           )
         }
       >
@@ -1243,41 +1211,5 @@ function ActorPicker({
         )}
       </PropertyPicker>
     </div>
-  );
-}
-
-function ActorChip({
-  actor,
-  name,
-  selected,
-  shortcut,
-  onClick,
-}: {
-  actor: ActorSelection;
-  name: string;
-  selected: boolean;
-  shortcut?: ShortcutChord;
-  onClick: () => void;
-}) {
-  return (
-    <TooltipHint
-      label={name}
-      shortcut={shortcut ? <ShortcutKeycaps shortcut={shortcut} decorative /> : undefined}
-    >
-      <button
-        type="button"
-        aria-pressed={selected}
-        onClick={onClick}
-        className={cn(
-          "inline-flex h-6 min-w-0 max-w-36 items-center gap-1.5 rounded-md pr-2 pl-1 transition-colors cursor-pointer",
-          selected
-            ? "bg-surface-selected font-medium text-surface-selected-foreground"
-            : "text-muted-foreground hover:bg-accent/60 hover:text-foreground",
-        )}
-      >
-        <ActorAvatar actorType={actor.type} actorId={actor.id} size="xs" />
-        <span className="truncate">{name}</span>
-      </button>
-    </TooltipHint>
   );
 }
