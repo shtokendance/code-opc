@@ -527,7 +527,7 @@ func (s *AppService) RespondApproval(id string, allowed bool, rememberForTask bo
 }
 
 var (
-	appVersion     = "0.13.30"
+	appVersion     = "0.13.31"
 	appProductName = "CodeOPC"
 )
 

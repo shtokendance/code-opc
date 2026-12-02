@@ -384,7 +384,13 @@ function InlineSteer({ steer }: { steer: DeliveredSteer }) {
   </div>;
 }
 
-function InlineStep({ row, live, formatText }: { row: TraceRow; live: boolean; formatText: (text: string) => string }) {
+function hasCallContent(row: TraceCallStep): boolean {
+  const hasInput = Boolean(row.call?.input && Object.keys(row.call.input).length > 0);
+  const hasOutput = Boolean(row.result?.output && row.result.output.trim().length > 0);
+  return hasInput || hasOutput;
+}
+
+function InlineStep({ row, live, formatText }: { row: TraceCallStep | TraceRow; live: boolean; formatText: (text: string) => string }) {
   const { t } = useT("issues");
   const [open, setOpen] = useState(false);
   const disclosure = useRunDisclosureMotion(open);
@@ -406,6 +412,22 @@ function InlineStep({ row, live, formatText }: { row: TraceRow; live: boolean; f
     : row.kind === "thinking" ? thinkingPreview(row.item.content, formatText) || t(($) => $.inline_run.thinking)
     : t(($) => $.inline_run.error);
   const tooltip = call && toolSummary ? `${row.tool} · ${toolSummary}` : summary;
+  const expandable = grouped || !call || hasCallContent(row) || pending;
+  const rowHeader = (
+    <div className="flex items-center gap-2 rounded-xs py-1.5">
+      {pending ? <Loader2 aria-hidden className="size-3.5 shrink-0 animate-spin text-info motion-reduce:animate-none" />
+        : <Icon aria-hidden className={cn("size-3.5 shrink-0", error ? "text-destructive" : "text-muted-foreground")} />}
+      <span className={cn("min-w-0 flex-1 truncate", error && "text-destructive")}>{summary}</span>
+      {(grouped || call) && <span className="max-w-[40%] shrink-0 truncate text-micro text-muted-foreground">
+        {grouped ? t(($) => $.inline_run.steps, { count: row.steps.length }) : row.tool}
+      </span>}
+    </div>
+  );
+  if (!expandable) {
+    return <div className="min-w-0 text-caption">
+      <TruncatedTooltip content={tooltip}>{rowHeader}</TruncatedTooltip>
+    </div>;
+  }
   return <details className="min-w-0 text-caption" onToggle={onToggle}>
     <TruncatedTooltip content={tooltip}>
       <summary onClick={disclosure.onTrigger} className="flex cursor-pointer list-none items-center gap-2 rounded-xs py-1.5 hover:bg-accent/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
@@ -424,8 +446,8 @@ function InlineStep({ row, live, formatText }: { row: TraceRow; live: boolean; f
           {t(($) => $.inline_run.show_earlier, { count: row.steps.length - limit })}</button>}
         {row.steps.slice(-limit).map((step) => <InlineStep key={step.seq} row={step} live={live} formatText={formatText} />)}
       </> : call ? <>
-        {row.call && <StepBody item={row.call} />}
-        {row.result && <StepBody item={row.result} />}
+        {row.call?.input && Object.keys(row.call.input).length > 0 && <StepBody item={row.call} />}
+        {row.result?.output && row.result.output.trim().length > 0 && <StepBody item={row.result} />}
         {pending && <p className="text-muted-foreground">{t(($) => $.inline_run.waiting_result)}</p>}
       </> : <StepBody item={row.item} />}
     </div>}
