@@ -69,16 +69,33 @@ func resolveACPPermissionWithBroker(ctx context.Context, c *hermesClient, params
 		return selectACPPermissionOption(params)
 	}
 
+	canonicalTool := strings.TrimSpace(p.ToolCall.Kind)
+	if !approval.IsDangerousTool(canonicalTool, p.ToolCall.RawInput) {
+		canonicalTool = toolName
+	}
+	toolKey := approval.NormalizeToolName(canonicalTool)
+	if _, denied := c.deniedApprovalTools.Load(toolKey); denied {
+		for _, opt := range p.Options {
+			if opt.OptionID != "" && strings.EqualFold(strings.TrimSpace(opt.Kind), acpKindRejectOnce) {
+				return opt.OptionID, false, true
+			}
+		}
+		return "", false, false
+	}
+
 	summary, detail := approval.SummarizeAction(toolName, p.ToolCall.RawInput)
 	dec, err := approval.DefaultBroker.Request(ctx, approval.Request{
 		TaskID:        c.approvalTaskID,
 		AgentName:     c.approvalAgentName,
 		InitiatorID:   c.approvalInitiatorID,
 		InitiatorName: c.approvalInitiatorName,
-		Tool:          toolName,
+		Tool:          canonicalTool,
 		Summary:       summary,
 		Detail:        detail,
 	})
+	if err == nil && !dec.Allowed {
+		c.deniedApprovalTools.Store(toolKey, true)
+	}
 	if err == nil && dec.Allowed {
 		for _, opt := range p.Options {
 			if opt.OptionID != "" && strings.EqualFold(strings.TrimSpace(opt.Kind), acpKindAllowOnce) {

@@ -134,6 +134,9 @@ func (c *hermesClient) acpTerminalCreate(params json.RawMessage) (map[string]any
 	}
 
 	if c.requireApproval {
+		if _, denied := c.deniedApprovalTools.Load("terminal"); denied {
+			return nil, fmt.Errorf("permission denied by host user")
+		}
 		cmdSummary := p.Command
 		if len(p.Args) > 0 {
 			cmdSummary = p.Command + " " + strings.Join(p.Args, " ")
@@ -147,6 +150,9 @@ func (c *hermesClient) acpTerminalCreate(params json.RawMessage) (map[string]any
 			Summary:       cmdSummary,
 		})
 		if aErr != nil || !dec.Allowed {
+			if aErr == nil && !dec.Allowed {
+				c.deniedApprovalTools.Store("terminal", true)
+			}
 			return nil, fmt.Errorf("permission denied by host user")
 		}
 	}

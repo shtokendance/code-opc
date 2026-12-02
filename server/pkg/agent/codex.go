@@ -2303,6 +2303,7 @@ type codexClient struct {
 	approvalAgentName      string
 	approvalInitiatorID    string
 	approvalInitiatorName  string
+	deniedApprovalTools    sync.Map
 	// onAgentMessageChunk reports whether a text chunk was handed to the
 	// daemon-facing message channel. Raw delta reconciliation advances only on
 	// true, so channel pressure cannot turn observed provider bytes into a false
@@ -2954,6 +2955,11 @@ func codexPermissionsApprovalResponse(params json.RawMessage, logger *slog.Logge
 }
 
 func (c *codexClient) handleCodexApproval(id int, tool string, params json.RawMessage, buildResp func(bool) map[string]any) {
+	toolKey := approval.NormalizeToolName(tool)
+	if _, denied := c.deniedApprovalTools.Load(toolKey); denied {
+		c.respond(id, buildResp(false))
+		return
+	}
 	var rawArgs map[string]any
 	_ = json.Unmarshal(params, &rawArgs)
 	summary, detail := approval.SummarizeAction(tool, rawArgs)
@@ -2967,6 +2973,9 @@ func (c *codexClient) handleCodexApproval(id int, tool string, params json.RawMe
 		Detail:        detail,
 	})
 	allowed := err == nil && dec.Allowed
+	if err == nil && !dec.Allowed {
+		c.deniedApprovalTools.Store(toolKey, true)
+	}
 	c.respond(id, buildResp(allowed))
 }
 

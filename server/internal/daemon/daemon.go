@@ -7936,6 +7936,23 @@ func (d *Daemon) resolveOwnerUserID(ctx context.Context) string {
 	return id
 }
 
+// approvalScopeID returns the scope key used to remember host-user tool
+// approvals across turns within the same chat session or issue for a given
+// initiator, falling back to the single task ID when neither is present.
+func approvalScopeID(task Task) string {
+	scope := strings.TrimSpace(task.ChatSessionID)
+	if scope == "" {
+		scope = strings.TrimSpace(task.IssueID)
+	}
+	if scope == "" {
+		return strings.TrimSpace(task.ID)
+	}
+	if init := strings.TrimSpace(task.InitiatorID); init != "" {
+		return init + ":" + scope
+	}
+	return scope
+}
+
 func parseAgentGuestApprovalRequired(raw json.RawMessage) bool {
 	if len(strings.TrimSpace(string(raw))) == 0 {
 		return true
@@ -8785,7 +8802,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	ownerUserID := d.resolveOwnerUserID(ctx)
 	isGuestInvocation := task.InitiatorID != "" && ownerUserID != "" && task.InitiatorID != ownerUserID
 	requireApproval := isGuestInvocation && (task.Agent == nil || parseAgentGuestApprovalRequired(task.Agent.RuntimeConfig))
-	if task.ID != "" && requireApproval {
+	if task.ID != "" && task.ChatSessionID == "" && task.IssueID == "" && requireApproval {
 		defer approval.DefaultBroker.ClearTask(task.ID)
 	}
 	if provider != "builtin" && strings.TrimSpace(d.cfg.ServerBaseURL) != "" {
@@ -9787,7 +9804,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		WarmPoolBriefHash:      agent.HashWarmBrief(runtimeBrief),
 		IsGuestInvocation:      isGuestInvocation,
 		RequireApproval:        requireApproval,
-		ApprovalTaskID:         task.ID,
+		ApprovalTaskID:         approvalScopeID(task),
 		ApprovalAgentName:      agentName,
 		ApprovalInitiatorID:    task.InitiatorID,
 		ApprovalInitiatorName:  task.InitiatorName,

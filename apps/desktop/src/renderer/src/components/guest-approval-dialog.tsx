@@ -67,7 +67,7 @@ export function GuestApprovalDialog() {
 
   return (
     <Dialog open={Boolean(current)}>
-      <DialogContent className="sm:max-w-lg" showCloseButton={false}>
+      <DialogContent className="grid-cols-1 overflow-hidden sm:max-w-lg" showCloseButton={false}>
         <DialogHeader className="min-w-0">
           <DialogTitle>非本机用户调用 · 危险操作确认</DialogTitle>
           <DialogDescription className="break-words">
@@ -79,7 +79,7 @@ export function GuestApprovalDialog() {
 
         {current && (
           <div className="min-w-0 space-y-3 text-sm">
-            <div className="min-w-0 rounded-md border bg-muted/40 p-3">
+            <div className="max-h-32 min-w-0 overflow-y-auto rounded-md border bg-muted/40 p-3">
               <div className="mb-1 text-xs font-medium text-muted-foreground">
                 工具：{current.tool}
               </div>
@@ -101,7 +101,7 @@ export function GuestApprovalDialog() {
             拒绝
           </Button>
           <Button variant="secondary" onClick={() => handleRespond(true, true)}>
-            本任务内允许同类操作
+            本会话内允许同类操作
           </Button>
           <Button onClick={() => handleRespond(true, false)}>允许本次</Button>
         </DialogFooter>

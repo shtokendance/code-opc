@@ -1221,6 +1221,7 @@ type hermesClient struct {
 	approvalAgentName     string
 	approvalInitiatorID   string
 	approvalInitiatorName string
+	deniedApprovalTools   sync.Map
 	// onNotification observes every notification before the session/update
 	// gates below, so it also sees updates those gates drop. The callback must
 	// do its own method and lifecycle filtering.

@@ -243,18 +243,27 @@ func SummarizeAction(toolName string, args map[string]any) (string, string) {
 	return summary, detail
 }
 
+// NormalizeToolName maps tool aliases (bash, execute, terminal, etc.) to a
+// canonical category key so task-scoped grants and denials apply uniformly.
+func NormalizeToolName(name string) string {
+	return normalizeToolName(name)
+}
+
 func normalizeToolName(name string) string {
 	n := strings.ToLower(strings.TrimSpace(name))
 	if idx := strings.Index(n, ":"); idx > 0 {
 		n = strings.TrimSpace(n[:idx])
 	}
 	switch n {
-	case "run shell command", "run command":
+	case "bash", "shell", "terminal", "run_command", "execute_command", "execute",
+		"run shell command", "run command":
 		return "terminal"
-	case "write":
+	case "write", "write_file":
 		return "write_file"
-	case "edit":
+	case "edit", "edit_file", "patch", "replace_file_content", "multi_replace_file_content":
 		return "edit_file"
+	case "delete", "delete_file", "remove_file":
+		return "delete_file"
 	}
 	return n
 }
