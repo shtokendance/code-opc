@@ -66,9 +66,9 @@ export function PersonalAgentProvisioner() {
         name: `${displayName}的OPC助手`,
         description: "客户端内置个人随身智能体，直接调用平台模型并在本地工作区协作。",
         runtime_id: builtinRuntime.id,
-        visibility: "workspace",
-        permission_mode: "public_to",
-        invocation_targets: [{ target_type: "workspace" }],
+        visibility: "private",
+        permission_mode: "private",
+        invocation_targets: [],
       })
       .then(() => {
         return queryClient.invalidateQueries({ queryKey: agentListOptions(wsId).queryKey });
