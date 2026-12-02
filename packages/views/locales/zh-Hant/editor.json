@@ -112,7 +112,8 @@
     "group_current": "當前頁面",
     "group_recent": "最近瀏覽",
     "group_search": "搜尋結果",
-    "group_cancelled": "已取消"
+    "group_cancelled": "已取消",
+    "search_placeholder": "搜尋成員、智能體、任務..."
   },
   "slash_command": {
     "no_skills_configured": "暫無配置的技能",

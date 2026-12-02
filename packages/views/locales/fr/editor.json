@@ -116,7 +116,8 @@
     "group_current": "Page actuelle",
     "group_recent": "Consultés récemment",
     "group_search": "Résultats de recherche",
-    "group_cancelled": "Annulés"
+    "group_cancelled": "Annulés",
+    "search_placeholder": "Filtrer membres, agents, tickets..."
   },
   "slash_command": {
     "no_skills_configured": "Aucun skill configuré",

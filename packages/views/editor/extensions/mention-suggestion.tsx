@@ -40,7 +40,7 @@ import type {
   DocSummary,
   DocTree,
 } from "@multica/core/types";
-import { FileText, ListTodo } from "@multica/ui/icons";
+import { FileText, ListTodo, Search } from "@multica/ui/icons";
 import { ActorAvatar } from "../../common/actor-avatar";
 import { StatusIcon } from "../../issues/components/status-icon";
 import { ProjectIcon } from "../../projects/components/project-icon";
@@ -326,14 +326,16 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
     // order the popup renders (orderedItems). null means "no explicit pick yet"
     // → the first rendered row is highlighted by default.
     const [selectedKey, setSelectedKey] = useState<string | null>(null);
+    const [localQuery, setLocalQuery] = useState("");
     const [serverItems, setServerItems] = useState<MentionItem[]>([]);
     const [isSearching, setIsSearching] = useState(false);
     const [searchedQuery, setSearchedQuery] = useState("");
     const itemRefs = useRef<(HTMLButtonElement | null)[]>([]);
     const normalizedQuery = query.trim();
+    const effectiveQuery = localQuery.trim() || normalizedQuery;
 
     useEffect(() => {
-      const q = normalizedQuery;
+      const q = effectiveQuery;
       setServerItems([]);
 
       if (!q) {
@@ -399,19 +401,25 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         clearTimeout(timer);
         controller.abort();
       };
-    }, [contextSearch, normalizedQuery]);
+    }, [contextSearch, effectiveQuery]);
+
+    const filteredBaseItems = useMemo(() => {
+      const lq = localQuery.trim();
+      if (!lq) return items;
+      return items.filter((item) => matchesMentionQuery(item, lq));
+    }, [items, localQuery]);
 
     const displayItems = useMemo(() => {
-      const currentServerItems = searchedQuery === normalizedQuery ? serverItems : [];
+      const currentServerItems = searchedQuery === effectiveQuery ? serverItems : [];
       return truncateMentionItems(
         demoteCancelledItems(
-          mergeMentionItems(items, currentServerItems),
-          normalizedQuery,
+          mergeMentionItems(filteredBaseItems, currentServerItems),
+          effectiveQuery,
         ),
-        normalizedQuery,
+        effectiveQuery,
         selectedKey,
       );
-    }, [items, normalizedQuery, searchedQuery, selectedKey, serverItems]);
+    }, [filteredBaseItems, effectiveQuery, searchedQuery, selectedKey, serverItems]);
 
     // The single index space for selection. groupItems() re-buckets displayItems
     // (current → recent → search → users → issues); orderedItems is exactly what
@@ -419,8 +427,8 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
     // and scroll all index THIS, so the highlighted row always equals the
     // committed item — there is no second "data order" to drift against.
     const groups = useMemo(
-      () => groupItems(displayItems, normalizedQuery),
-      [displayItems, normalizedQuery],
+      () => groupItems(displayItems, effectiveQuery),
+      [displayItems, effectiveQuery],
     );
     const orderedItems = useMemo(() => groups.flatMap((g) => g.items), [groups]);
 
@@ -453,8 +461,8 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
       [command],
     );
 
-    useImperativeHandle(ref, () => ({
-      onKeyDown: ({ event }) => {
+    const handlePickerKeyDown = useCallback(
+      (event: KeyboardEvent): boolean => {
         // IME is composing — don't intercept Enter/Arrow as picker actions;
         // those keys belong to the IME (Enter commits composition, etc).
         if (isImeComposing(event)) return false;
@@ -496,24 +504,18 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         }
         return false;
       },
-    }));
+      [orderedItems, selectItem, selectedIndex],
+    );
 
-    if (orderedItems.length === 0) {
-      const isWaitingForServer =
-        normalizedQuery !== "" &&
-        (isSearching || searchedQuery !== normalizedQuery);
-
-      return (
-        <div className="rounded-md border bg-popover p-2 text-caption text-muted-foreground shadow-md">
-          {isWaitingForServer
-            ? t(($) => $.mention.searching)
-            : t(($) => $.mention.no_results)}
-        </div>
-      );
-    }
+    useImperativeHandle(ref, () => ({
+      onKeyDown: ({ event }) => handlePickerKeyDown(event),
+    }), [handlePickerKeyDown]);
 
     const hasContextGroups = orderedItems.some((item) => item.group === "current" || item.group === "recent");
     const contextLayout = hasContextGroups;
+    const isWaitingForServer =
+      effectiveQuery !== "" &&
+      (isSearching || searchedQuery !== effectiveQuery);
     const groupLabel = (label: string): string => {
       if (label === "Current") return t(($) => $.mention.group_current);
       if (label === "Recent") return t(($) => $.mention.group_recent);
@@ -561,26 +563,47 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         data-mc="editor-menu"
         data-kind="mention"
         className={cn(
-          "flex flex-col overflow-y-auto overscroll-contain border bg-popover py-1",
-          // Height budget: clamp to whichever is smaller — the design max or the
-          // viewport-aware `--suggestion-available-height` published by the
-          // floating-ui `size` middleware (suggestion-popup.tsx). The var falls
-          // back to the design max when the popup renders outside that
-          // controller. This is the single height authority; do not add a second
-          // fixed max-height above it or the list can overflow the viewport.
+          "flex flex-col overflow-hidden border bg-popover",
           contextLayout
             ? "max-h-[min(420px,var(--suggestion-available-height,420px))] w-96 rounded-lg shadow-xl"
             : "max-h-[min(300px,var(--suggestion-available-height,300px))] w-72 rounded-md shadow-md",
         )}
       >
-        {groups.map((group) => (
-          <div key={group.label}>
-            <div className="px-3 py-2 text-micro font-semibold uppercase tracking-wide text-muted-foreground">
-              {groupLabel(group.label)}
+        <div className="flex shrink-0 items-center gap-1.5 border-b px-2.5 py-1.5">
+          <Search className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+          <input
+            type="text"
+            value={localQuery}
+            onChange={(e) => setLocalQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (handlePickerKeyDown(e.nativeEvent)) {
+                e.preventDefault();
+                e.stopPropagation();
+              }
+            }}
+            placeholder={t(($) => $.mention.search_placeholder)}
+            aria-label={t(($) => $.mention.search_placeholder)}
+            className="w-full bg-transparent text-caption text-foreground placeholder:text-muted-foreground focus:outline-none"
+          />
+        </div>
+        <div className="flex-1 overflow-y-auto overscroll-contain py-1">
+          {orderedItems.length === 0 ? (
+            <div className="px-3 py-2 text-caption text-muted-foreground">
+              {isWaitingForServer
+                ? t(($) => $.mention.searching)
+                : t(($) => $.mention.no_results)}
             </div>
-            {renderRows(group)}
-          </div>
-        ))}
+          ) : (
+            groups.map((group) => (
+              <div key={group.label}>
+                <div className="px-3 py-2 text-micro font-semibold uppercase tracking-wide text-muted-foreground">
+                  {groupLabel(group.label)}
+                </div>
+                {renderRows(group)}
+              </div>
+            ))
+          )}
+        </div>
       </div>
     );
   },
@@ -887,8 +910,14 @@ export function createMentionSuggestion(
         ? [{ id: "all", label: "All members", type: "all" as const }]
         : [];
 
+    const seenMemberIds = new Set<string>();
     const memberItems: MentionItem[] = members
-      .filter((m) => !(options.hideGuests && m.role === "guest"))
+      .filter((m) => {
+        if (options.hideGuests && m.role === "guest") return false;
+        if (seenMemberIds.has(m.user_id)) return false;
+        seenMemberIds.add(m.user_id);
+        return true;
+      })
       .filter((m) => m.name.toLowerCase().includes(q) || matchesPinyin(m.name, q))
       .map((m) => ({
         id: m.user_id,

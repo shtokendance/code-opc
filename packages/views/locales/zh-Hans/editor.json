@@ -112,7 +112,8 @@
     "group_current": "当前页面",
     "group_recent": "最近浏览",
     "group_search": "搜索结果",
-    "group_cancelled": "已取消"
+    "group_cancelled": "已取消",
+    "search_placeholder": "搜索成员、智能体、任务..."
   },
   "slash_command": {
     "no_skills_configured": "暂无配置的 skill",
