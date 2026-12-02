@@ -297,14 +297,16 @@ export function AgentCreatePanel({
   const frequentActors = useMemo<ActorSelection[]>(
     () => {
       const ownAgents = visibleAgents.filter((a) => a.owner_id === userId);
-      const otherAgents = visibleAgents.filter((a) => a.owner_id !== userId);
+      const pool =
+        ownAgents.length > 0
+          ? ownAgents.map((a) => ({ type: "agent" as const, id: a.id }))
+          : [
+              ...visibleAgents.map((a) => ({ type: "agent" as const, id: a.id })),
+              ...visibleSquads.map((s) => ({ type: "squad" as const, id: s.id })),
+            ];
       return rankFrequentActors(
         countsAtOpen,
-        [
-          ...ownAgents.map((a) => ({ type: "agent" as const, id: a.id })),
-          ...otherAgents.map((a) => ({ type: "agent" as const, id: a.id })),
-          ...visibleSquads.map((s) => ({ type: "squad" as const, id: s.id })),
-        ],
+        pool,
         QUICK_SWITCH_SHORTCUTS.length,
       );
     },
