@@ -219,6 +219,30 @@ interface DesktopAPI {
   ) => () => void;
   onApprovalRequest?: (callback: (req: any) => void) => () => void;
   respondApproval?: (id: string, allowed: boolean, rememberForTask: boolean) => Promise<boolean>;
+  onBrowserFrame?: (callback: (ev: any) => void) => () => void;
+  onBrowserState?: (callback: (ev: any) => void) => () => void;
+  browserNavigate?: (sessionKey: string, url: string) => Promise<unknown>;
+  browserHistory?: (sessionKey: string, op: "back" | "forward" | "reload") => Promise<unknown>;
+  browserMouse?: (
+    sessionKey: string,
+    typ: string,
+    button: string,
+    x: number,
+    y: number,
+    deltaX?: number,
+    deltaY?: number,
+    clickCount?: number,
+  ) => Promise<unknown>;
+  browserKey?: (
+    sessionKey: string,
+    typ: string,
+    key: string,
+    code: string,
+    text?: string,
+    modifiers?: number,
+  ) => Promise<unknown>;
+  browserInsertText?: (sessionKey: string, text: string) => Promise<unknown>;
+  browserCloseSession?: (sessionKey: string) => Promise<unknown>;
   /** Ask the main process to close the window. */
   closeWindow: () => void;
   /** Open an issue-detail tab in a dedicated native window. */

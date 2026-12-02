@@ -23,6 +23,7 @@ import (
 
 	"github.com/gorilla/websocket"
 	"github.com/multica-ai/multica/server/pkg/approval"
+	"github.com/multica-ai/multica/server/pkg/browser"
 	"github.com/multica-ai/multica/server/pkg/embeddeddaemon"
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
@@ -499,6 +500,7 @@ func (s *AppService) SetApp(app *application.App) {
 			}
 		})
 		s.StartAutoUpdateLoop(context.Background())
+		browser.DefaultPool.SetObserver(&wailsBrowserObserver{app: app})
 		approval.DefaultBroker.SetPrompter(approval.PrompterFunc(func(ctx context.Context, req approval.Request) (approval.Decision, error) {
 			ch := approval.DefaultBroker.RegisterPending(req.ID)
 			defer approval.DefaultBroker.UnregisterPending(req.ID)
@@ -526,8 +528,48 @@ func (s *AppService) RespondApproval(id string, allowed bool, rememberForTask bo
 	})
 }
 
+type wailsBrowserObserver struct {
+	app *application.App
+}
+
+func (o *wailsBrowserObserver) OnBrowserFrame(ev browser.FrameEvent) {
+	if o.app != nil {
+		o.app.Event.Emit("browser:frame", ev)
+	}
+}
+
+func (o *wailsBrowserObserver) OnBrowserState(ev browser.StateEvent) {
+	if o.app != nil {
+		o.app.Event.Emit("browser:state", ev)
+	}
+}
+
+func (s *AppService) BrowserNavigate(sessionKey, rawURL string) error {
+	return browser.DefaultPool.Navigate(sessionKey, rawURL)
+}
+
+func (s *AppService) BrowserHistory(sessionKey, op string) error {
+	return browser.DefaultPool.HistoryAction(sessionKey, op)
+}
+
+func (s *AppService) BrowserMouse(sessionKey, typ, button string, x, y, deltaX, deltaY float64, clickCount int64) error {
+	return browser.DefaultPool.DispatchMouse(sessionKey, typ, button, x, y, deltaX, deltaY, clickCount)
+}
+
+func (s *AppService) BrowserKey(sessionKey, typ, key, code, text string, modifiers int64) error {
+	return browser.DefaultPool.DispatchKey(sessionKey, typ, key, code, text, modifiers)
+}
+
+func (s *AppService) BrowserInsertText(sessionKey, text string) error {
+	return browser.DefaultPool.InsertText(sessionKey, text)
+}
+
+func (s *AppService) BrowserCloseSession(sessionKey string) {
+	browser.DefaultPool.CloseSession(sessionKey)
+}
+
 var (
-	appVersion     = "0.13.32"
+	appVersion     = "0.13.33"
 	appProductName = "CodeOPC"
 )
 

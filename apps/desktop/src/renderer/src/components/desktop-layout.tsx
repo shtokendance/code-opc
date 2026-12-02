@@ -48,6 +48,7 @@ import { TabBar } from "./tab-bar";
 import { TabContent } from "./tab-content";
 import { WindowOverlay } from "./window-overlay";
 import { GuestApprovalDialog } from "./guest-approval-dialog";
+import { BrowserSidePane } from "./browser-side-pane";
 import { WindowToolbar, WINDOW_TOOLBAR_CLEARANCE } from "./window-toolbar";
 
 const TOP_BAR_HEIGHT_CLASS = "h-10";
@@ -342,6 +343,7 @@ export function DesktopShell() {
                   </MainCanvas>
                   {slug && <AppBottomBar />}
                 </div>
+                <BrowserSidePane />
               </ShellRouteDataPrefetch>
             </AppShellProvider>
           </SidebarProvider>

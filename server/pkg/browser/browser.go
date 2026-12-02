@@ -22,16 +22,25 @@ const (
 	maxInteractiveItems  = 60
 )
 
+// DefaultHeadless controls whether browser sessions default to headless mode
+// (true when an embedded desktop viewer renders screencast frames).
+var DefaultHeadless = false
+
 // Manager owns a lazy-initialized chromedp browser session.
 // Safe for sequential or concurrent tool calls.
 type Manager struct {
-	mu          sync.Mutex
-	allocCtx    context.Context
-	allocCancel context.CancelFunc
-	ctx         context.Context
-	ctxCancel   context.CancelFunc
-	userDataDir string
-	headless    bool
+	mu           sync.Mutex
+	pool         *Pool
+	sessionKey   string
+	allocCtx     context.Context
+	allocCancel  context.CancelFunc
+	ctx          context.Context
+	ctxCancel    context.CancelFunc
+	userDataDir  string
+	headless     bool
+	screencastOn bool
+	lastURL      string
+	lastTitle    string
 }
 
 // Pool holds persistent browser Managers keyed by session key (e.g. agent ID)
@@ -40,6 +49,7 @@ type Manager struct {
 type Pool struct {
 	mu       sync.Mutex
 	sessions map[string]*Manager
+	observer ViewerObserver
 }
 
 // DefaultPool is the process-wide browser session pool shared by the daemon,
@@ -62,7 +72,7 @@ func (p *Pool) Get(key string) *Manager {
 	if m, ok := p.sessions[k]; ok {
 		return m
 	}
-	m := NewManager()
+	m := &Manager{pool: p, sessionKey: k}
 	p.sessions[k] = m
 	return m
 }
@@ -90,8 +100,13 @@ func NewManager() *Manager {
 // Close tears down the active browser session if one was started.
 func (m *Manager) Close() {
 	m.mu.Lock()
-	defer m.mu.Unlock()
+	pool := m.pool
+	key := m.sessionKey
 	m.closeLocked()
+	m.mu.Unlock()
+	if pool != nil && key != "" {
+		pool.emitState(StateEvent{SessionKey: key, Open: false})
+	}
 }
 
 func (m *Manager) closeLocked() {
@@ -109,6 +124,9 @@ func (m *Manager) closeLocked() {
 	}
 	m.ctx = nil
 	m.allocCtx = nil
+	m.screencastOn = false
+	m.lastURL = ""
+	m.lastTitle = ""
 }
 
 func (m *Manager) ensureSession(headless bool) (context.Context, error) {
@@ -175,10 +193,14 @@ func (m *Manager) UseBrowser(ctx context.Context, workDir string, args map[strin
 		return "Browser session closed.", nil
 	}
 
-	headless := boolArg(args, "headless", false)
+	headless := boolArg(args, "headless", DefaultHeadless)
 	bctx, err := m.ensureSession(headless)
 	if err != nil {
 		return "", err
+	}
+	m.attachScreencast(bctx)
+	if m.pool != nil {
+		m.pool.emitState(m.snapshotState(true, summarizeBrowserAction(action, args)))
 	}
 
 	timeout := defaultActionTimeout
@@ -194,6 +216,13 @@ func (m *Manager) UseBrowser(ctx context.Context, workDir string, args map[strin
 	// Cancel runCtx if caller context is cancelled.
 	stopWatch := context.AfterFunc(ctx, cancel)
 	defer stopWatch()
+
+	defer func() {
+		if m.pool != nil {
+			m.refreshMeta(bctx)
+			m.pool.emitState(m.snapshotState(false, ""))
+		}
+	}()
 
 	switch action {
 	case "open":

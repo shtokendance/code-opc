@@ -436,7 +436,7 @@ export async function initWailsDesktopAPI(): Promise<void> {
   }
 
   let appInfo: { version: string; os: "macos" | "windows" | "linux" | "unknown" } = {
-    version: "0.13.32",
+    version: "0.13.33",
     os: "macos",
   };
   let runtimeConfig: RuntimeConfigResult = {
@@ -815,6 +815,44 @@ export async function initWailsDesktopAPI(): Promise<void> {
         return false;
       }
     },
+
+    onBrowserFrame: (callback: (ev: any) => void) =>
+      wailsEventsOn("browser:frame", callback),
+
+    onBrowserState: (callback: (ev: any) => void) =>
+      wailsEventsOn("browser:state", callback),
+
+    browserNavigate: (sessionKey: string, url: string) =>
+      callAppService("BrowserNavigate", sessionKey, url),
+
+    browserHistory: (sessionKey: string, op: "back" | "forward" | "reload") =>
+      callAppService("BrowserHistory", sessionKey, op),
+
+    browserMouse: (
+      sessionKey: string,
+      typ: string,
+      button: string,
+      x: number,
+      y: number,
+      deltaX = 0,
+      deltaY = 0,
+      clickCount = 0,
+    ) => callAppService("BrowserMouse", sessionKey, typ, button, x, y, deltaX, deltaY, clickCount),
+
+    browserKey: (
+      sessionKey: string,
+      typ: string,
+      key: string,
+      code: string,
+      text = "",
+      modifiers = 0,
+    ) => callAppService("BrowserKey", sessionKey, typ, key, code, text, modifiers),
+
+    browserInsertText: (sessionKey: string, text: string) =>
+      callAppService("BrowserInsertText", sessionKey, text),
+
+    browserCloseSession: (sessionKey: string) =>
+      callAppService("BrowserCloseSession", sessionKey),
 
     closeWindow: () => {
       void callAppService("CloseCurrentWindow");
