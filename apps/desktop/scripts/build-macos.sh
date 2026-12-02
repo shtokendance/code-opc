@@ -6,7 +6,23 @@ DESKTOP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 APP_NAME="CodeOPC"
 BUNDLE_ID="ai.codeopc.desktop"
 VERSION="$(node -p "require('${DESKTOP_DIR}/package.json').version")"
-ARCH="$(uname -m)"
+RAW_ARCH="${MAC_ARCH:-$(uname -m)}"
+case "${RAW_ARCH}" in
+    arm64|aarch64)
+        ARCH="arm64"
+        GOARCH_VAL="arm64"
+        C_ARCH="arm64"
+        ;;
+    x64|amd64|x86_64)
+        ARCH="mac-x64"
+        GOARCH_VAL="amd64"
+        C_ARCH="x86_64"
+        ;;
+    *)
+        echo "Error: Unsupported MAC_ARCH '${RAW_ARCH}'. Expected arm64 or x64." >&2
+        exit 1
+        ;;
+esac
 DESKTOP_ENV="${DESKTOP_ENV:-prod}"
 if [ -z "${DIST_DIR:-}" ]; then
     if [ "${DESKTOP_ENV}" = "prod" ]; then
@@ -42,8 +58,8 @@ RESOURCES_DIR="${CONTENTS_DIR}/Resources"
 rm -rf "${APP_BUNDLE}" "${DIST_DIR}/${APP_NAME}-${VERSION}-${ARCH}.zip" "${DIST_DIR}/${APP_NAME}-${VERSION}-${ARCH}.dmg" "${DIST_DIR}/dmg-staging"
 mkdir -p "${MACOS_DIR}" "${RESOURCES_DIR}"
 
-echo "==> [3/6] Compiling native Go binary..."
-CGO_ENABLED=1 go build -trimpath -ldflags="-s -w -X main.appVersion=${VERSION} -X main.appProductName=${APP_NAME} -X main.defaultAPIURL=${DEFAULT_API_URL} -X main.defaultAppURL=${DEFAULT_APP_URL} -X main.defaultPlatformURL=${DEFAULT_PLATFORM_URL}" -o "${MACOS_DIR}/${APP_NAME}" .
+echo "==> [3/6] Compiling native Go binary (${GOARCH_VAL})..."
+CGO_ENABLED=1 GOOS=darwin GOARCH="${GOARCH_VAL}" CGO_CFLAGS="-arch ${C_ARCH}" CGO_LDFLAGS="-arch ${C_ARCH}" go build -trimpath -ldflags="-s -w -X main.appVersion=${VERSION} -X main.appProductName=${APP_NAME} -X main.defaultAPIURL=${DEFAULT_API_URL} -X main.defaultAppURL=${DEFAULT_APP_URL} -X main.defaultPlatformURL=${DEFAULT_PLATFORM_URL}" -o "${MACOS_DIR}/${APP_NAME}" .
 chmod +x "${MACOS_DIR}/${APP_NAME}"
 
 echo "==> [4/6] Copying resources and generating metadata..."
@@ -106,9 +122,13 @@ if command -v codesign &>/dev/null; then
     if [ -f "${DESKTOP_DIR}/build/entitlements.mac.plist" ]; then
         ENTITLEMENTS_ARGS=(--entitlements "${DESKTOP_DIR}/build/entitlements.mac.plist")
     fi
+    TIMESTAMP_ARGS=(--timestamp)
+    if [ "${APPLE_CODESIGN_TIMESTAMP:-}" = "none" ]; then
+        TIMESTAMP_ARGS=(--timestamp=none)
+    fi
     if [ -n "${SIGN_IDENTITY}" ]; then
         echo "==> [5/6] Signing .app bundle with '${SIGN_IDENTITY}'..."
-        codesign --force --deep --options runtime --timestamp --sign "${SIGN_IDENTITY}" "${ENTITLEMENTS_ARGS[@]}" "${APP_BUNDLE}"
+        codesign --force --deep --options runtime "${TIMESTAMP_ARGS[@]}" --sign "${SIGN_IDENTITY}" "${ENTITLEMENTS_ARGS[@]}" "${APP_BUNDLE}"
         codesign --verify --deep --strict --verbose=2 "${APP_BUNDLE}"
     elif [ "${REQUIRE_APPLE_SIGNING:-0}" = "1" ]; then
         echo "Error: Developer ID Application certificate is required for production release signing." >&2
@@ -213,7 +233,7 @@ rm -rf "${DMG_STAGING}"
 
 if [ -n "${SIGN_IDENTITY:-}" ] && command -v codesign &>/dev/null; then
     echo "==> Signing DMG with '${SIGN_IDENTITY}'..."
-    codesign --force --timestamp --sign "${SIGN_IDENTITY}" "${DMG_NAME}"
+    codesign --force "${TIMESTAMP_ARGS[@]}" --sign "${SIGN_IDENTITY}" "${DMG_NAME}"
     codesign --verify --strict --verbose=2 "${DMG_NAME}"
     if [ ${#NOTARY_AUTH_ARGS[@]} -gt 0 ]; then
         echo "==> Notarizing DMG..."

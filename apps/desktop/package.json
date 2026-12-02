@@ -26,6 +26,7 @@
     "build:wails": "electron-vite build",
     "build:wails-app": "~/go/bin/wails build",
     "package:mac": "bash scripts/build-macos.sh",
+    "package:mac:intel": "MAC_ARCH=x64 bash scripts/build-macos.sh",
     "package:mac:test": "DESKTOP_ENV=test bash scripts/build-macos.sh",
     "package:win": "bash scripts/build-windows.sh",
     "package:win:test": "DESKTOP_ENV=test bash scripts/build-windows.sh",
