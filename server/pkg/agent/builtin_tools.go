@@ -61,12 +61,12 @@ func builtinToolDefinitions(browserEnabled bool) []builtinToolDef {
 			Type: "function",
 			Function: builtinToolFunction{
 				Name:        "read_image",
-				Description: "Load an image (png, jpg, jpeg, webp, gif) from a local workspace path or a Multica attachment ID so the vision model can inspect its contents.",
+				Description: "Load an image (png, jpg, jpeg, webp, gif) from a local workspace path or a CodeOPC attachment ID so the vision model can inspect its contents.",
 				Parameters: map[string]any{
 					"type": "object",
 					"properties": map[string]any{
 						"path":          map[string]any{"type": "string", "description": "Relative or absolute image path within the workspace"},
-						"attachment_id": map[string]any{"type": "string", "description": "Multica attachment ID to fetch directly from the server when the image is not on disk"},
+						"attachment_id": map[string]any{"type": "string", "description": "CodeOPC attachment ID to fetch directly from the server when the image is not on disk"},
 					},
 				},
 			},

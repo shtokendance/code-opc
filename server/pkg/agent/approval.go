@@ -36,9 +36,9 @@ func checkToolApproval(ctx context.Context, opts ExecOptions, tool string, args 
 	}
 	if !dec.Allowed {
 		if dec.Reason != "" {
-			return fmt.Errorf("permission denied by host user: %s", dec.Reason)
+			return fmt.Errorf("permission denied by host user (%s) — do not retry this tool or try alternative commands for this task; inform the user directly", dec.Reason)
 		}
-		return fmt.Errorf("permission denied by host user")
+		return fmt.Errorf("permission denied by host user — do not retry this tool or try alternative commands for this task; inform the user directly")
 	}
 	return nil
 }

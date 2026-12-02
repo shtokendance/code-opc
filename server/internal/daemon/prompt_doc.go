@@ -11,7 +11,7 @@ import (
 // never reply under an earlier discussion's --parent.
 func buildDocCommentPrompt(task Task) string {
 	var b strings.Builder
-	b.WriteString("You are running as a local coding agent for a Multica workspace.\n\n")
+	b.WriteString("You are running as a local coding agent for a CodeOPC workspace.\n\n")
 	fmt.Fprintf(&b, "You were asked for in a discussion on the doc %q (doc ID: %s, discussion ID: %s).\n\n", task.DocTitle, task.DocID, task.DocThreadID)
 	if quote := strings.TrimSpace(task.DocThreadQuote); quote != "" {
 		b.WriteString("The discussion is about this text in the doc (it may have changed since):\n\n")
@@ -29,11 +29,11 @@ func buildDocCommentPrompt(task Task) string {
 	}
 
 	b.WriteString("Workflow:\n\n")
-	fmt.Fprintf(&b, "1. Read the doc: `multica doc get %s --output content`.\n", task.DocID)
-	fmt.Fprintf(&b, "2. Read the whole discussion: `multica doc comment list %s --thread %s --output json`.\n", task.DocID, task.DocThreadID)
-	b.WriteString("3. Do what the comment asks. When it asks for a change to the doc, or changing the doc is clearly the best answer, make the change yourself: `multica doc edit` for targeted changes, `multica doc update` only to rewrite the whole doc (see `multica doc --help`). Every change is kept in the doc's history and can be restored.\n")
+	fmt.Fprintf(&b, "1. Read the doc: `codeopc doc get %s --output content`.\n", task.DocID)
+	fmt.Fprintf(&b, "2. Read the whole discussion: `codeopc doc comment list %s --thread %s --output json`.\n", task.DocID, task.DocThreadID)
+	b.WriteString("3. Do what the comment asks. When it asks for a change to the doc, or changing the doc is clearly the best answer, make the change yourself: `codeopc doc edit` for targeted changes, `codeopc doc update` only to rewrite the whole doc (see `codeopc doc --help`). Every change is kept in the doc's history and can be restored.\n")
 	b.WriteString("4. Reply in this discussion before you exit — this step is mandatory. Write the reply to a UTF-8 file in your working directory, then post it:\n\n")
-	fmt.Fprintf(&b, "    multica doc comment add %s --parent %s --content-file ./reply.md --output table && rm ./reply.md\n\n", task.DocID, task.DocThreadID)
+	fmt.Fprintf(&b, "    codeopc doc comment add %s --parent %s --content-file ./reply.md --output table && rm ./reply.md\n\n", task.DocID, task.DocThreadID)
 	b.WriteString("Post one reply with your result, not progress updates. You can only reply in this discussion: starting a new one, resolving it and deleting comments are left to people.\n")
 	return b.String()
 }

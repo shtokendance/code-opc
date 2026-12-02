@@ -67,10 +67,10 @@ export function GuestApprovalDialog() {
 
   return (
     <Dialog open={Boolean(current)}>
-      <DialogContent className="max-w-lg" showCloseButton={false}>
-        <DialogHeader>
+      <DialogContent className="sm:max-w-lg" showCloseButton={false}>
+        <DialogHeader className="min-w-0">
           <DialogTitle>非本机用户调用 · 危险操作确认</DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="break-words">
             {current?.initiator_name || current?.initiator_id || "其他用户"} 正在通过{" "}
             <span className="font-medium text-foreground">{current?.agent_name || "智能体"}</span>{" "}
             请求在本机执行高风险操作（{remainingSec}s 后自动拒绝）。
@@ -78,8 +78,8 @@ export function GuestApprovalDialog() {
         </DialogHeader>
 
         {current && (
-          <div className="space-y-3 text-sm">
-            <div className="rounded-md border bg-muted/40 p-3">
+          <div className="min-w-0 space-y-3 text-sm">
+            <div className="min-w-0 rounded-md border bg-muted/40 p-3">
               <div className="mb-1 text-xs font-medium text-muted-foreground">
                 工具：{current.tool}
               </div>
@@ -89,14 +89,14 @@ export function GuestApprovalDialog() {
             </div>
 
             {current.detail && (
-              <pre className="max-h-48 overflow-auto rounded-md border bg-muted/30 p-2.5 font-mono text-xs text-muted-foreground">
+              <pre className="max-h-48 w-full min-w-0 overflow-auto whitespace-pre-wrap break-all rounded-md border bg-muted/30 p-2.5 font-mono text-xs text-muted-foreground">
                 {current.detail}
               </pre>
             )}
           </div>
         )}
 
-        <DialogFooter className="gap-2 sm:justify-end">
+        <DialogFooter className="min-w-0 flex-wrap gap-2 sm:justify-end">
           <Button variant="outline" onClick={() => handleRespond(false, false)}>
             拒绝
           </Button>

@@ -198,7 +198,7 @@ func saveBuiltinSession(sessionID string, messages []builtinChatMessage) {
 
 func buildBuiltinSystemPrompt(opts ExecOptions) string {
 	var parts []string
-	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use the built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`, `read_image`) for workspace, project, issue, and image operations. Never run `multica` or `codeopc` CLI commands in `bash`.")
+	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use the built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`, `read_image`) for workspace, project, issue, and image operations. Never run `codeopc` CLI commands in `bash`.")
 	if opts.BrowserEnabled {
 		parts = append(parts, "You also have `use_browser` enabled to automate web pages in a visible browser window (`open`, `snapshot`, `click`, `type`, `select`, `scroll`, `wait`, `eval`, `screenshot`, `close`). Keep the browser window open after finishing your response so the user can continue with follow-up actions; only call `action=\"close\"` when the user explicitly asks to close the browser.")
 	}
@@ -308,6 +308,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		tools = append(tools, mcpRegistry.defs...)
 		usageTotal := TokenUsage{}
 		var finalOutput string
+		deniedTools := make(map[string]bool)
 
 		for turn := 0; maxTurns <= 0 || turn < maxTurns; turn++ {
 			// Drain any pending steering instructions before the next model turn.
@@ -404,8 +405,13 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 					}
 				} else if mcpRegistry.HasTool(tc.Function.Name) {
 					output = mcpRegistry.CallTool(runCtx, tc.Function.Name, parsedArgs)
+				} else if deniedTools[tc.Function.Name] {
+					output = "error: permission denied by host user — this tool was already rejected by the host user for this task. Do not retry; inform the user directly."
 				} else {
 					output = executeBuiltinTool(runCtx, opts, tc.Function.Name, parsedArgs)
+					if strings.HasPrefix(output, "error: permission denied by host user") {
+						deniedTools[tc.Function.Name] = true
+					}
 				}
 				messagesCh <- Message{
 					Type:   MessageToolResult,
