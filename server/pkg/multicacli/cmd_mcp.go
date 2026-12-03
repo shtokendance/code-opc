@@ -165,6 +165,19 @@ func codeopcMCPTools() []mcpToolSpec {
 			InputSchema: map[string]any{"type": "object", "properties": map[string]any{}},
 		},
 		{
+			Name:        "squad_activity",
+			Description: "Record a squad leader evaluation decision (action, no_action, or failed) on an issue timeline.",
+			InputSchema: map[string]any{
+				"type": "object",
+				"properties": map[string]any{
+					"issue_id": map[string]any{"type": "string", "description": "Issue ID or identifier (e.g. ENG-42)"},
+					"outcome":  map[string]any{"type": "string", "enum": []string{"action", "no_action", "failed"}, "description": "Evaluation outcome"},
+					"reason":   map[string]any{"type": "string", "description": "Short explanation for the evaluation decision"},
+				},
+				"required": []string{"issue_id", "outcome"},
+			},
+		},
+		{
 			Name:        "upload_attachment",
 			Description: "Upload a local file as a CodeOPC attachment and return its attachment ID and markdown snippet.",
 			InputSchema: map[string]any{
@@ -495,6 +508,24 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 		err = client.GetJSON(ctx, "/api/workspaces/"+url.PathEscape(wsID)+"/members", &rawOut)
 	case "list_agents":
 		err = client.GetJSON(ctx, "/api/agents", &rawOut)
+	case "squad_activity":
+		issueID := str("issue_id")
+		outcome := str("outcome")
+		if issueID == "" || outcome == "" {
+			return "issue_id and outcome are required", true
+		}
+		if outcome != "action" && outcome != "no_action" && outcome != "failed" {
+			return fmt.Sprintf("invalid outcome %q; valid values: action, no_action, failed", outcome), true
+		}
+		issueRef, resolveErr := resolveIssueRef(ctx, client, issueID)
+		if resolveErr != nil {
+			return fmt.Sprintf("resolve issue: %v", resolveErr), true
+		}
+		payload := map[string]any{
+			"outcome": outcome,
+			"reason":  str("reason"),
+		}
+		err = client.PostJSON(ctx, "/api/issues/"+url.PathEscape(issueRef.ID)+"/squad-evaluated", payload, &rawOut)
 	case "use_browser":
 		if os.Getenv("CODEOPC_BROWSER_ENABLED") != "1" {
 			return "use_browser is disabled for this agent", true

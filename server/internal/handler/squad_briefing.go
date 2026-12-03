@@ -65,6 +65,7 @@ Your responsibilities, in order:
 3. **Record your evaluation.** After every trigger — whether you delegated,
    decided no action is needed, or encountered an error — record it:
    ` + "`" + `codeopc squad activity <issue-id> <outcome> --reason "<short reason>"` + "`" + `
+   (or call the ` + "`" + `squad_activity` + "`" + ` MCP tool when CLI is unavailable)
    Outcome values: ` + "`" + `action` + "`" + ` (you delegated or acted),
    ` + "`" + `no_action` + "`" + ` (you evaluated and decided nothing is needed),
    ` + "`" + `failed` + "`" + ` (you hit an error).
@@ -231,7 +232,7 @@ const squadOperatingProtocolHardRules = `Hard rules:
 - If the squad has no member capable of the task, post a comment
   explaining the gap (and @mention the issue's reporter if possible)
   rather than silently doing the work.
-- ALWAYS call ` + "`" + `codeopc squad activity` + "`" + ` before ending your turn —
+- ALWAYS call ` + "`" + `codeopc squad activity` + "`" + ` (or the ` + "`" + `squad_activity` + "`" + ` MCP tool) before ending your turn —
   even when the outcome is no_action. If it errors on a turn where you
   posted no comment, leave one short comment instead; never let an
   evaluation end with no record at all, and never post a second comment

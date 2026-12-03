@@ -71,7 +71,7 @@ func dispatchCustomProtocolURL(app *application.App, rawURL string) {
 	if err != nil {
 		return
 	}
-	if u.Scheme != "codeopc" && u.Scheme != "onepc" && u.Scheme != "codeopc" {
+	if u.Scheme != "codeopc" && u.Scheme != "onepc" {
 		return
 	}
 	// codeopc://auth/callback?token=<jwt>
@@ -160,7 +160,15 @@ func main() {
 	if runtime.GOOS == "darwin" {
 		menu.AddRole(application.AppMenu)
 	}
-	menu.AddRole(application.FileMenu)
+	fileMenu := menu.AddSubmenu("File")
+	fileMenu.Add("获取daemon日志").OnClick(func(ctx *application.Context) {
+		go service.ExportDaemonLogs()
+	})
+	fileMenu.AddSeparator()
+	fileMenu.AddRole(application.CloseWindow)
+	if runtime.GOOS != "darwin" {
+		fileMenu.AddRole(application.Quit)
+	}
 	menu.AddRole(application.EditMenu)
 	menu.AddRole(application.WindowMenu)
 	app.Menu.SetApplicationMenu(menu)
