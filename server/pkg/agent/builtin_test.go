@@ -340,3 +340,56 @@ func TestBuiltinGracefulWrapUpOnMaxTurns(t *testing.T) {
 		t.Fatalf("LLM calls = %d, want 2 (1 tool turn + 1 wrap-up turn)", calls)
 	}
 }
+
+func TestBuiltinChatCompletion_SendsWeComUserAndCodeOPCTeam(t *testing.T) {
+	var gotPayload map[string]any
+	var gotHeaders http.Header
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHeaders = r.Header.Clone()
+		if err := json.NewDecoder(r.Body).Decode(&gotPayload); err != nil {
+			t.Fatalf("decode request body: %v", err)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"ok\"}}]}\n\n"))
+		_, _ = w.Write([]byte("data: [DONE]\n\n"))
+	}))
+	defer srv.Close()
+
+	// JWT payload: {"sub":"2f2e8c97-5f2a-4d7d-a7e4-899181ba317b","wecom_id":"fangmin"}
+	jwtToken := "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIyZjJlOGM5Ny01ZjJhLTRkN2QtYTdlNC04OTkxODFiYTMxN2IiLCJ3ZWNvbV9pZCI6ImZhbmdtaW4ifQ.sig"
+	t.Setenv("CODEOPC_BUILTIN_LLM_BASE_URL", srv.URL)
+	t.Setenv("CODEOPC_BUILTIN_LLM_API_KEY", "test-key")
+	t.Setenv("CODEOPC_BUILTIN_LLM_MODEL", "test-model")
+	t.Setenv("CODEOPC_USER_TOKEN", jwtToken)
+
+	backend, err := ResolveBackend("builtin", Config{})
+	if err != nil {
+		t.Fatalf("ResolveBackend failed: %v", err)
+	}
+	sess, err := backend.Execute(context.Background(), "hello", ExecOptions{
+		Cwd:      t.TempDir(),
+		MaxTurns: 1,
+	})
+	if err != nil {
+		t.Fatalf("Execute failed: %v", err)
+	}
+	for range sess.Messages {
+	}
+	res := <-sess.Result
+	if res.Status != "completed" {
+		t.Fatalf("Status = %q, want completed (error=%q)", res.Status, res.Error)
+	}
+	if gotPayload["user"] != "fangmin" {
+		t.Fatalf("payload.user = %v, want fangmin", gotPayload["user"])
+	}
+	meta, _ := gotPayload["metadata"].(map[string]any)
+	if meta["user_id"] != "fangmin" || meta["team_id"] != "codeopc" {
+		t.Fatalf("payload.metadata = %v, want user_id=fangmin team_id=codeopc", meta)
+	}
+	if gotHeaders.Get("x-from") != "codeopc" || gotHeaders.Get("x-team-id") != "codeopc" || gotHeaders.Get("x-litellm-customer-team-id") != "codeopc" {
+		t.Fatalf("unexpected team headers: %v", gotHeaders)
+	}
+	if gotHeaders.Get("x-user-id") != "fangmin" || gotHeaders.Get("x-litellm-customer-member-id") != "fangmin" {
+		t.Fatalf("unexpected user headers: %v", gotHeaders)
+	}
+}

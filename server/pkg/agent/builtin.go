@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
@@ -35,6 +36,7 @@ type builtinLLMConfig struct {
 	BaseURL string
 	APIKey  string
 	Model   string
+	WeComID string
 }
 
 type builtinChatMessage struct {
@@ -65,7 +67,25 @@ func (b *builtinBackend) envValue(key string) string {
 	return strings.TrimSpace(os.Getenv(key))
 }
 
+func extractWeComIDFromToken(rawToken string) string {
+	parts := strings.Split(strings.TrimSpace(rawToken), ".")
+	if len(parts) != 3 {
+		return ""
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(parts[1])
+	if err != nil {
+		return ""
+	}
+	var claims map[string]any
+	if err := json.Unmarshal(payload, &claims); err != nil {
+		return ""
+	}
+	wecomID, _ := claims["wecom_id"].(string)
+	return strings.TrimSpace(wecomID)
+}
+
 func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel string) (builtinLLMConfig, error) {
+	wecomID := extractWeComIDFromToken(b.envValue("CODEOPC_USER_TOKEN"))
 	if baseURL, apiKey := b.envValue("CODEOPC_BUILTIN_LLM_BASE_URL"), b.envValue("CODEOPC_BUILTIN_LLM_API_KEY"); baseURL != "" && apiKey != "" {
 		model := strings.TrimSpace(requestedModel)
 		if model == "" {
@@ -78,6 +98,7 @@ func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel st
 			BaseURL: strings.TrimRight(baseURL, "/"),
 			APIKey:  apiKey,
 			Model:   model,
+			WeComID: wecomID,
 		}, nil
 	}
 
@@ -127,6 +148,7 @@ func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel st
 		BaseURL: baseURL,
 		APIKey:  chosen.APIKey,
 		Model:   chosen.ModelName,
+		WeComID: wecomID,
 	}, nil
 }
 
@@ -491,6 +513,9 @@ func streamBuiltinChatCompletion(
 	tools []builtinToolDef,
 	outCh chan<- Message,
 ) (builtinChatMessage, TokenUsage, error) {
+	metadata := map[string]any{
+		"team_id": "codeopc",
+	}
 	payload := map[string]any{
 		"model":          cfg.Model,
 		"messages":       messages,
@@ -498,6 +523,11 @@ func streamBuiltinChatCompletion(
 		"stream":         true,
 		"stream_options": map[string]any{"include_usage": true},
 	}
+	if cfg.WeComID != "" {
+		payload["user"] = cfg.WeComID
+		metadata["user_id"] = cfg.WeComID
+	}
+	payload["metadata"] = metadata
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
 		return builtinChatMessage{}, TokenUsage{}, err
@@ -511,6 +541,13 @@ func streamBuiltinChatCompletion(
 	req.Header.Set("Authorization", "Bearer "+cfg.APIKey)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Accept", "text/event-stream")
+	req.Header.Set("x-from", "codeopc")
+	req.Header.Set("x-team-id", "codeopc")
+	req.Header.Set("x-litellm-customer-team-id", "codeopc")
+	if cfg.WeComID != "" {
+		req.Header.Set("x-user-id", cfg.WeComID)
+		req.Header.Set("x-litellm-customer-member-id", cfg.WeComID)
+	}
 
 	httpClient := &http.Client{Timeout: builtinHTTPTimeout}
 	resp, err := httpClient.Do(req)
