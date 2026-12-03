@@ -52,6 +52,7 @@ func (c *Client) ListLLMModels(ctx context.Context, userBearerToken string) (*Li
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	req.Header.Set("Accept", "application/json")
+	req.Header.Set("x-from", "codeopc")
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {

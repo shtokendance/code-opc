@@ -17,6 +17,9 @@ func TestListLLMModels(t *testing.T) {
 		if got := r.Header.Get("Authorization"); got != "Bearer user-jwt-123" {
 			t.Fatalf("unexpected Authorization header: %q", got)
 		}
+		if got := r.Header.Get("x-from"); got != "codeopc" {
+			t.Fatalf("unexpected x-from header: %q", got)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(ListLLMModelsResponse{
 			Configured:       true,

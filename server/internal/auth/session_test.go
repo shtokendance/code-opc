@@ -417,3 +417,33 @@ func TestParseSessionToken_StillEnforcesExpiryAfterTheSplit(t *testing.T) {
 		t.Error("SessionIDFromToken must still read the same token")
 	}
 }
+
+func TestRenewSessionToken_PreservesWeComAndDeptClaims(t *testing.T) {
+	claims := jwt.MapClaims{
+		"sub":             "2f2e8c97-5f2a-4d7d-a7e4-899181ba317b",
+		"email":           "fangmin@benlai.com",
+		"name":            "方敏",
+		"sid":             "sid-wecom-1",
+		"wecom_id":        "fangmin",
+		"dept_code":       "D100",
+		"dept_name":       "技术中心",
+		"is_dept_manager": true,
+	}
+	tok, _, err := RenewSessionToken(claims)
+	if err != nil {
+		t.Fatalf("RenewSessionToken: %v", err)
+	}
+	parsed, err := ParseSessionToken(tok)
+	if err != nil {
+		t.Fatalf("ParseSessionToken: %v", err)
+	}
+	if parsed["wecom_id"] != "fangmin" {
+		t.Errorf("wecom_id = %v, want fangmin", parsed["wecom_id"])
+	}
+	if parsed["dept_code"] != "D100" || parsed["dept_name"] != "技术中心" {
+		t.Errorf("dept = (%v, %v), want (D100, 技术中心)", parsed["dept_code"], parsed["dept_name"])
+	}
+	if parsed["is_dept_manager"] != true {
+		t.Errorf("is_dept_manager = %v, want true", parsed["is_dept_manager"])
+	}
+}

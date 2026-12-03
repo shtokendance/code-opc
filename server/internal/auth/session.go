@@ -246,6 +246,14 @@ func RenewSessionToken(claims jwt.MapClaims) (string, time.Time, error) {
 	if name, ok := claims["name"].(string); ok && name != "" {
 		next["name"] = name
 	}
+	for _, k := range []string{"wecom_id", "dept_code", "dept_name"} {
+		if v, ok := claims[k].(string); ok && v != "" {
+			next[k] = v
+		}
+	}
+	if v, ok := claims["is_dept_manager"].(bool); ok {
+		next["is_dept_manager"] = v
+	}
 
 	signed, err := jwt.NewWithClaims(jwt.SigningMethodHS256, next).SignedString(JWTSecret())
 	if err != nil {
