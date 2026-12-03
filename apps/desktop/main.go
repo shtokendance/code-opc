@@ -161,7 +161,7 @@ func main() {
 		menu.AddRole(application.AppMenu)
 	}
 	fileMenu := menu.AddSubmenu("File")
-	fileMenu.Add("获取daemon日志").OnClick(func(ctx *application.Context) {
+	fileMenu.Add("诊断日志").OnClick(func(ctx *application.Context) {
 		go service.ExportDaemonLogs()
 	})
 	fileMenu.AddSeparator()

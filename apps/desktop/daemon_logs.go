@@ -98,7 +98,7 @@ func (s *AppService) ExportDaemonLogs() {
 	zipBytes, _, err := buildDaemonLogsZip(configDir)
 	if err != nil {
 		s.app.Dialog.Error().
-			SetTitle("获取daemon日志").
+			SetTitle("诊断日志").
 			SetMessage(err.Error()).
 			Show()
 		return
@@ -111,7 +111,7 @@ func (s *AppService) ExportDaemonLogs() {
 		PromptForSingleSelection()
 	if err != nil {
 		s.app.Dialog.Error().
-			SetTitle("获取daemon日志").
+			SetTitle("诊断日志").
 			SetMessage(fmt.Sprintf("打开保存对话框失败: %v", err)).
 			Show()
 		return
@@ -121,7 +121,7 @@ func (s *AppService) ExportDaemonLogs() {
 	}
 	if err := os.WriteFile(dest, zipBytes, 0o644); err != nil {
 		s.app.Dialog.Error().
-			SetTitle("获取daemon日志").
+			SetTitle("诊断日志").
 			SetMessage(fmt.Sprintf("保存日志失败: %v", err)).
 			Show()
 		return
