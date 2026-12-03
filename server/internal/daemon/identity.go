@@ -31,13 +31,23 @@ var codeopcDaemonNamespace = uuid.MustParse("7c6b9c8d-6f4a-4b2e-9a1d-3f8e2c4b5a6
 // LegacyDaemonUUIDs so the server merges existing runtimes/agents seamlessly.
 // If the OS provides no hardware UUID (e.g. a bare container), it falls back
 // to the persisted daemon.id file on disk.
+// DeriveHardwareDaemonID computes the deterministic UUIDv5 daemon identifier
+// from a machine hardware UUID and an optional canonical user ID.
+func DeriveHardwareDaemonID(hwUUID, userID string) string {
+	hwUUID = strings.TrimSpace(hwUUID)
+	if hwUUID == "" {
+		return ""
+	}
+	seed := hwUUID
+	if uid := strings.TrimSpace(userID); uid != "" {
+		seed = hwUUID + ":" + uid
+	}
+	return uuid.NewSHA1(codeopcDaemonNamespace, []byte(seed)).String()
+}
+
 func EnsureDaemonID(profile string) (string, error) {
 	if hwUUID := machineHardwareUUID(); hwUUID != "" {
-		seed := hwUUID
-		if uid := resolveUserIDForProfile(profile); uid != "" {
-			seed = hwUUID + ":" + uid
-		}
-		return uuid.NewSHA1(codeopcDaemonNamespace, []byte(seed)).String(), nil
+		return DeriveHardwareDaemonID(hwUUID, resolveUserIDForProfile(profile)), nil
 	}
 
 	dir, err := cli.ProfileDir("")

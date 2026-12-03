@@ -1,6 +1,9 @@
 package daemon
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -306,5 +309,55 @@ func TestLegacyDaemonUUIDs_IncludesMulticaRoot(t *testing.T) {
 	}
 	if !found {
 		t.Fatalf("expected legacy ~/.multica/daemon.id %s in %v", oldMulticaID, got)
+	}
+}
+
+func TestDeriveHardwareDaemonID_AndReconcileCanonicalDaemonID(t *testing.T) {
+	orig := machineHardwareUUID
+	hw := "1e9375f1-71d4-5303-9e52-6c2bbd7b9722"
+	machineHardwareUUID = func() string { return hw }
+	t.Cleanup(func() { machineHardwareUUID = orig })
+
+	jwtSub := "1aac9dd7-8a04-536b-b53b-5190dc4129ac"
+	canonicalUID := "2f2e8c97-5f2a-4d7d-a7e4-899181ba317b"
+
+	jwtDerivedID := DeriveHardwareDaemonID(hw, jwtSub)
+	canonicalID := DeriveHardwareDaemonID(hw, canonicalUID)
+	if jwtDerivedID == "" || canonicalID == "" || jwtDerivedID == canonicalID {
+		t.Fatalf("expected distinct non-empty IDs, got jwt=%q canonical=%q", jwtDerivedID, canonicalID)
+	}
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/api/me" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"id":"` + canonicalUID + `"}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	d := &Daemon{
+		cfg: Config{
+			DaemonID:        jwtDerivedID,
+			LegacyDaemonIDs: []string{"legacy-1"},
+		},
+		client: NewClient(srv.URL),
+	}
+
+	d.reconcileCanonicalDaemonID(context.Background())
+
+	if d.cfg.DaemonID != canonicalID {
+		t.Fatalf("DaemonID = %q, want %q", d.cfg.DaemonID, canonicalID)
+	}
+	wantLegacy := []string{"legacy-1", jwtDerivedID}
+	if !reflect.DeepEqual(d.cfg.LegacyDaemonIDs, wantLegacy) {
+		t.Fatalf("LegacyDaemonIDs = %v, want %v", d.cfg.LegacyDaemonIDs, wantLegacy)
+	}
+
+	// Second call is idempotent and does not duplicate LegacyDaemonIDs.
+	d.reconcileCanonicalDaemonID(context.Background())
+	if !reflect.DeepEqual(d.cfg.LegacyDaemonIDs, wantLegacy) {
+		t.Fatalf("LegacyDaemonIDs after idempotent call = %v, want %v", d.cfg.LegacyDaemonIDs, wantLegacy)
 	}
 }

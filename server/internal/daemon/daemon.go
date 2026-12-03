@@ -4234,6 +4234,7 @@ const DefaultTokenRenewalInterval = 3 * 24 * time.Hour
 // register runtimes once one appears.
 func (d *Daemon) preflightAuth(ctx context.Context) error {
 	d.tryRenewToken(ctx)
+	d.reconcileCanonicalDaemonID(ctx)
 	err := d.syncWorkspacesFromAPI(ctx, false)
 	if d.startupMayProceedWithoutRuntimes(err) {
 		d.logger.Warn("starting with no runtimes registered: an automatic DSH runtime profile install is still running; " +
@@ -7934,6 +7935,40 @@ func (d *Daemon) resolveOwnerUserID(ctx context.Context) string {
 	d.ownerUserIDResolved = true
 	d.ownerUserIDMu.Unlock()
 	return id
+}
+
+// reconcileCanonicalDaemonID ensures d.cfg.DaemonID is derived strictly from
+// hwUUID + ":" + canonicalUserID (via /api/me) rather than a JWT sub or local
+// profile fallback, preserving any prior ID in LegacyDaemonIDs for server merge.
+func (d *Daemon) reconcileCanonicalDaemonID(ctx context.Context) {
+	hwUUID := machineHardwareUUID()
+	if hwUUID == "" {
+		return
+	}
+	uid := d.resolveOwnerUserID(ctx)
+	if uid == "" {
+		return
+	}
+	canonicalID := DeriveHardwareDaemonID(hwUUID, uid)
+	if canonicalID == "" || canonicalID == d.cfg.DaemonID {
+		return
+	}
+	if prev := strings.TrimSpace(d.cfg.DaemonID); prev != "" {
+		seen := false
+		for _, legacy := range d.cfg.LegacyDaemonIDs {
+			if legacy == prev {
+				seen = true
+				break
+			}
+		}
+		if !seen {
+			d.cfg.LegacyDaemonIDs = append(d.cfg.LegacyDaemonIDs, prev)
+		}
+	}
+	d.cfg.DaemonID = canonicalID
+	if d.logger != nil {
+		d.logger.Info("resolved canonical daemon id from server user", "daemon_id", canonicalID, "user_id", uid)
+	}
 }
 
 // approvalScopeID returns the scope key used to remember host-user tool
