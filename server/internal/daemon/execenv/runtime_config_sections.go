@@ -257,9 +257,9 @@ func sanitizeBriefCodeToken(s string) string {
 // comment-list bullet so the slim brief preserves the same agent
 // behaviour as the legacy brief on that path.
 func writeAvailableCommands(b *strings.Builder, ctx TaskContextForEnv) {
-	b.WriteString("## Execution Mode (Desktop Integrated — No CLI)\n\n")
-	b.WriteString("- **Do NOT run `codeopc` CLI commands in the terminal** (no `codeopc issue get`, `codeopc issue comment list`, `codeopc issue status`, `codeopc issue comment add`, etc.).\n")
+	b.WriteString("## Execution Mode (Desktop Integrated + Embedded CLI)\n\n")
 	b.WriteString("- The CodeOPC desktop client preloads issue details and discussion history directly into your prompt, automatically manages issue status transitions (`in_progress` -> `in_review`), and automatically publishes your final assistant response as a comment on the issue.\n")
+	b.WriteString("- The embedded `codeopc` CLI is available on `PATH` and pre-authenticated via your task environment for any platform actions you need (`codeopc squad activity`, `codeopc issue`, `codeopc project`, `codeopc repo checkout`, etc.).\n")
 	b.WriteString("- Work directly in your current working directory and output your final result or deliverable directly in your response.\n\n")
 	b.WriteString("Commits use the user's configured Git identity; keep it unless asked. For a requested override in a managed checkout use `git config --worktree user.name` / `git config --worktree user.email` — plain or `--local` config can leak into a shared cache; never change the global identity.\n\n")
 	// refs/stash belongs to the shared repository cache, not to a worktree, so
@@ -595,11 +595,15 @@ func writeWorkflowHeader(b *strings.Builder) {
 func writeWorkflowChat(b *strings.Builder, provider string) {
 	b.WriteString("**You are in chat mode.**\n\n")
 	b.WriteString("- Respond conversationally and helpfully to the user's message\n")
-	b.WriteString("- Use the CodeOPC platform tools (`get_workspace`, `list_projects`, `get_project`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`) for workspace, project, and issue operations\n")
 	if provider == "builtin" {
 		b.WriteString("- Use `read_image` to inspect images or attachments\n")
 	}
-	b.WriteString("- Do NOT run `codeopc` or `codeopc` CLI commands in the terminal\n")
+	b.WriteString("- You have full access to the `codeopc` CLI on `PATH` (pre-authenticated via your task environment) to look up issues, workspace info, members, agents, etc.\n")
+	b.WriteString("- If asked about issues, use `codeopc issue list --output json` or `codeopc issue get <id> --output json`\n")
+	b.WriteString("- If asked about the workspace, use `codeopc workspace get --output json`\n")
+	b.WriteString("- If asked to perform actions (create issues, update status, etc.), use the appropriate `codeopc` CLI commands\n")
+	b.WriteString("- If the task requires code changes, use `codeopc repo checkout <url>` to get the code first. Use `--ref <branch-or-sha>` when you need an exact revision\n")
+	b.WriteString("- When you act toward someone else for the user (ask a person or agent something, hand off work, request a review, send an email or message), decide from the user's request whether they want the outcome back. If they asked for a decision, an answer, a review or work to be done, create a chat wakeup before you reply (`codeopc chat wakeup create --help`) so they never have to ask you to report back, and say what you are waiting for and until when. If they only wanted someone told, don't; when unsure, ask in your reply. Also create one whenever you promise to report back later (at a time they named, or while you watch something). For recurring work (every morning, every Friday), suggest an Autopilot instead\n")
 	b.WriteString("- Keep responses concise and direct\n\n")
 }
 
@@ -826,10 +830,10 @@ func writeAttachments(b *strings.Builder) {
 	b.WriteString("Issue and comment attachments are automatically downloaded by the CodeOPC desktop client into `./attachments/` inside your working directory (listed under `[Preloaded Issue Context]` -> `### Preloaded Attachments`). Read them directly from those local paths — do NOT run `codeopc attachment` CLI commands or `curl` CodeOPC URLs.\n\n")
 }
 
-// writeAlwaysUseCLI documents the CodeOPC MCP tools and preloaded context contract.
+// writeAlwaysUseCLI documents the embedded CLI and preloaded context contract.
 func writeAlwaysUseCLI(b *strings.Builder) {
-	b.WriteString("## CodeOPC MCP Tools & Desktop Client Integration\n\n")
-	b.WriteString("Issue details, discussion history, and attachments are preloaded into your prompt and `./attachments/` by the CodeOPC desktop client, so you do not need to re-fetch them. For platform management actions (such as `get_workspace`, `list_projects`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`), use the pre-configured `codeopc` MCP server tools — do NOT run `codeopc` or `codeopc` CLI commands in the terminal.\n\n")
+	b.WriteString("## CodeOPC CLI & Desktop Client Integration\n\n")
+	b.WriteString("Issue details, discussion history, and attachments are preloaded into your prompt and `./attachments/` by the CodeOPC desktop client, so you do not need to re-fetch them. For platform management actions (such as `codeopc squad activity`, `codeopc project resource`, issue updates, or comments when needed), the embedded `codeopc` CLI is available on `PATH` and pre-authenticated via your task environment.\n\n")
 }
 
 // writeDeliveryInvariant emits the always-on delivery contract, shared by every

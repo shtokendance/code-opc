@@ -174,6 +174,10 @@ func Execute(args []string) int {
 		agent.RunCursorHookRelay(os.Stdin, os.Stdout, os.Getenv)
 		return 0
 	}
+	if err := agent.ApplyTaskEnvFileOverlay(); err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		return 1
+	}
 	cli.CleanupStaleUpdateArtifacts()
 	rootCmd.SetArgs(args)
 	if err := rootCmd.Execute(); err != nil {

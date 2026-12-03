@@ -2,12 +2,10 @@
 name: codeopc-platform
 description: "Use for CodeOPC actions the runtime brief does not fully cover: issue and PR contracts, sub-issues, batch changes, saved views, comment charts and files, mentions, inbox, docs, agents, squads, autopilots, projects, runtimes, local environments, skill import, themes. Not for product code you are working on."
 user-invocable: false
-allowed-tools: mcp__codeopc__*, Bash(git *), Bash(gh *)
+allowed-tools: Bash(codeopc *), Bash(git *), Bash(gh *)
 ---
 
 # Operating CodeOPC
-
-Use the pre-configured **`codeopc` MCP server tools** (`get_workspace`, `list_projects`, `get_project`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`) for CodeOPC platform operations. **Do NOT run `codeopc` or `codeopc` CLI commands in the terminal.**
 
 Your runtime brief owns the per-turn workflow: which issue you are on, when to
 comment, what status to write. This skill owns the platform contracts behind

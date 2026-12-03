@@ -220,7 +220,7 @@ func saveBuiltinSession(sessionID string, messages []builtinChatMessage) {
 
 func buildBuiltinSystemPrompt(opts ExecOptions) string {
 	var parts []string
-	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use the built-in platform tools (`get_workspace`, `list_projects`, `list_issues`, `get_issue`, `create_issue`, `read_image`) for workspace, project, issue, and image operations. Never run `codeopc` CLI commands in `bash`.")
+	parts = append(parts, "You are the user's personal CodeOPC companion agent running natively inside their desktop client. Be concise, accurate, and action-oriented. Use the provided workspace tools to inspect files, edit code, and run commands when needed, and use `read_image` for images/attachments or the `codeopc` CLI on `PATH` (or built-in platform tools) for workspace, project, and issue operations.")
 	if opts.BrowserEnabled {
 		parts = append(parts, "You also have `use_browser` enabled to automate web pages in a visible browser window (`open`, `snapshot`, `click`, `type`, `select`, `scroll`, `wait`, `eval`, `screenshot`, `close`). Keep the browser window open after finishing your response so the user can continue with follow-up actions; only call `action=\"close\"` when the user explicitly asks to close the browser.")
 	}

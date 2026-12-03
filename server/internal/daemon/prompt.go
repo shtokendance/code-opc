@@ -486,7 +486,7 @@ func buildPromptBodyWithOptions(task Task, provider string, opts promptOpts) str
 		}
 		b.WriteString("\n")
 	}
-	b.WriteString("The issue details and discussion history are preloaded in your context below by the CodeOPC desktop client. Do NOT run any `codeopc` CLI commands in the terminal — status updates and final comment delivery are handled automatically by the desktop client. Complete the task and output your final deliverable directly in your response.\n")
+	b.WriteString("The issue details and discussion history are preloaded in your context below by the CodeOPC desktop client, and status updates and final comment delivery are handled automatically by the desktop client. The `codeopc` CLI is available on `PATH` (pre-authenticated via your task environment) for any platform actions you need (such as `codeopc squad activity` or `codeopc issue` commands). Complete the task and output your final deliverable directly in your response.\n")
 	return b.String()
 }
 
@@ -714,7 +714,7 @@ func buildCommentPromptWithOptions(task Task, provider string, opts promptOpts) 
 	if block := explicitSkillSelectionBlock(task, opts.chatSkillRefs, opts.skillDirectories); block != "" {
 		b.WriteString(block)
 	}
-	b.WriteString("The issue details and discussion history are preloaded directly in your context below by the CodeOPC desktop client. Do NOT run any `codeopc` CLI commands in the terminal (no `codeopc issue get`, `codeopc issue comment list`, `codeopc issue status`, or `codeopc issue comment add`). Status transitions and comment delivery are handled automatically by the desktop client.\n\n")
+	b.WriteString("The issue details and discussion history are preloaded directly in your context below by the CodeOPC desktop client, and status transitions and comment delivery are handled automatically by the desktop client. The `codeopc` CLI is available on `PATH` (pre-authenticated via your task environment) when platform actions are needed (such as `codeopc squad activity`).\n\n")
 	b.WriteString("Provide your complete, well-formatted final reply directly in your output — it will automatically be posted to the triggering comment thread.\n")
 	return b.String()
 }
