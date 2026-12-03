@@ -38,7 +38,11 @@ pnpm exec electron-vite build
 
 echo "==> [2/5] Compiling Windows PE resources (manifest, icons, version)..."
 cd "${DESKTOP_DIR}"
-go run github.com/tc-hib/go-winres@latest make
+if command -v go-winres >/dev/null 2>&1; then
+  go-winres make
+else
+  go run github.com/tc-hib/go-winres@v0.3.3 make
+fi
 
 echo "==> [3/5] Preparing Windows distribution directory..."
 WIN_STAGING="${DIST_DIR}/${APP_NAME}-${VERSION}-win-${ARCH_LABEL}"
