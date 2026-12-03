@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	pathMarker         = "__MULTICA_PATH__"
+	pathMarker         = "__CODEOPC_PATH__"
 	shellPathTimeout   = 5 * time.Second
 	shellPathWaitDelay = 500 * time.Millisecond
 )

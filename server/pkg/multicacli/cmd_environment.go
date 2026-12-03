@@ -19,16 +19,16 @@ var environmentCmd = &cobra.Command{
 	Use:     "environment",
 	Aliases: []string{"env"},
 	Short:   "Start and stop the environments a repository declares",
-	Long: "Runs the environments declared in the repository's .multica/environments.toml under the daemon, " +
+	Long: "Runs the environments declared in the repository's .codeopc/environments.toml under the daemon, " +
 		"so they keep running after the task ends and show in the issue sidebar.\n\n" +
-		"Each environment gets a port block of its own: MULTICA_PORT through MULTICA_PORT+9. " +
+		"Each environment gets a port block of its own: CODEOPC_PORT through CODEOPC_PORT+9. " +
 		"Its output goes to a log file the daemon keeps, and it is stopped when its TTL runs out.\n\n" +
-		"Example .multica/environments.toml:\n\n" +
+		"Example .codeopc/environments.toml:\n\n" +
 		"  [environments.web]\n" +
 		"  label = \"Web app\"\n" +
-		"  start = \"pnpm dev --port $MULTICA_PORT\"\n" +
-		"  # url defaults to http://localhost:$MULTICA_PORT; url = \"\" for none\n" +
-		"  # ready = \"http://localhost:$MULTICA_PORT/health\"\n" +
+		"  start = \"pnpm dev --port $CODEOPC_PORT\"\n" +
+		"  # url defaults to http://localhost:$CODEOPC_PORT; url = \"\" for none\n" +
+		"  # ready = \"http://localhost:$CODEOPC_PORT/health\"\n" +
 		"  # stop = \"docker compose down\"\n" +
 		"  ttl = \"24h\"\n\n" +
 		"These commands run inside a daemon task; they use the task's credential.",
@@ -37,7 +37,7 @@ var environmentCmd = &cobra.Command{
 var environmentStartCmd = &cobra.Command{
 	Use:   "start <name>",
 	Short: "Start a declared environment, or return it if it is already running",
-	Long: "Starts the named environment from the .multica/environments.toml found in the current directory or a parent. " +
+	Long: "Starts the named environment from the .codeopc/environments.toml found in the current directory or a parent. " +
 		"Starting one that is already running on this issue returns it unchanged. " +
 		"By default the command waits until the environment answers at its ready URL with a status below 500 and prints its URL.",
 	Args: exactArgs(1),
@@ -174,7 +174,7 @@ func environmentStartSummary(env daemonEnvironment) string {
 	if env.ExpiresAt != nil {
 		fmt.Fprintf(&b, " It stops at %s", env.ExpiresAt.Local().Format(time.RFC3339))
 	}
-	fmt.Fprintf(&b, "; stop it sooner with `multica env stop %s`.", env.Name)
+	fmt.Fprintf(&b, "; stop it sooner with `codeopc env stop %s`.", env.Name)
 	return b.String()
 }
 
@@ -214,13 +214,13 @@ func runEnvironmentList(cmd *cobra.Command, _ []string) error {
 }
 
 func callDaemonEnvironment(parent context.Context, path string, body, out any, timeout time.Duration) error {
-	daemonPort := os.Getenv("MULTICA_DAEMON_PORT")
+	daemonPort := os.Getenv("CODEOPC_DAEMON_PORT")
 	if daemonPort == "" {
-		return fmt.Errorf("MULTICA_DAEMON_PORT not set (this command is intended to be run by an agent inside a daemon task)")
+		return fmt.Errorf("CODEOPC_DAEMON_PORT not set (this command is intended to be run by an agent inside a daemon task)")
 	}
-	taskToken := os.Getenv("MULTICA_TOKEN")
+	taskToken := os.Getenv("CODEOPC_TOKEN")
 	if taskToken == "" {
-		return fmt.Errorf("MULTICA_TOKEN not set (environment commands require the active task credential)")
+		return fmt.Errorf("CODEOPC_TOKEN not set (environment commands require the active task credential)")
 	}
 	data, err := json.Marshal(body)
 	if err != nil {
@@ -247,7 +247,7 @@ func callDaemonEnvironment(parent context.Context, path string, body, out any, t
 		return fmt.Errorf("read daemon response: %w", err)
 	}
 	if resp.StatusCode == http.StatusNotFound && strings.HasPrefix(string(respBody), "404 page not found") {
-		return fmt.Errorf("this daemon does not support environments yet; update it with `multica update`")
+		return fmt.Errorf("this daemon does not support environments yet; update it with `codeopc update`")
 	}
 	if resp.StatusCode == http.StatusUnauthorized {
 		httpErr := &cli.HTTPError{

@@ -85,7 +85,7 @@ func seedReconcilerFixture(t *testing.T, pool *pgxpool.Pool) reconcilerFixture {
 
 	var userID, runtimeID, agentID string
 	if err := pool.QueryRow(ctx, `INSERT INTO "user" (name, email) VALUES ($1, $2) RETURNING id`,
-		"Reconciler test", fmt.Sprintf("media-reconciler-%d@multica.test", suffix)).Scan(&userID); err != nil {
+		"Reconciler test", fmt.Sprintf("media-reconciler-%d@codeopc.test", suffix)).Scan(&userID); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
 	if err := pool.QueryRow(ctx, `INSERT INTO workspace (name, slug, description) VALUES ($1, $2, '') RETURNING id`,

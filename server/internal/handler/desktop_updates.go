@@ -39,7 +39,7 @@ type DesktopUpdateCheckResponse struct {
 }
 
 func (h *Handler) getReleasesDir() string {
-	if dir := os.Getenv("MULTICA_RELEASES_DIR"); dir != "" {
+	if dir := os.Getenv("CODEOPC_RELEASES_DIR"); dir != "" {
 		return dir
 	}
 	candidates := []string{
@@ -131,7 +131,7 @@ func compareSemver(v1, v2 string) int {
 // - platform: windows | darwin | linux
 // - arch: amd64 | arm64
 // - version: current client version (e.g. 0.11.3)
-// - product: optional product name (e.g. CodeOPC or Multica)
+// - product: optional product name (e.g. CodeOPC or CodeOPC)
 func (h *Handler) CheckDesktopUpdate(w http.ResponseWriter, r *http.Request) {
 	platform := strings.TrimSpace(r.URL.Query().Get("platform"))
 	arch := strings.TrimSpace(r.URL.Query().Get("arch"))

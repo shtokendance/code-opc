@@ -40,11 +40,11 @@ func TestInboxListFiltersAndCommentAnchors(t *testing.T) {
 		]`))
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_inbox-test")
-	t.Setenv("MULTICA_AGENT_ID", "agent-1")
-	t.Setenv("MULTICA_TASK_ID", "task-1")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_inbox-test")
+	t.Setenv("CODEOPC_AGENT_ID", "agent-1")
+	t.Setenv("CODEOPC_TASK_ID", "task-1")
 
 	for _, tc := range []struct {
 		name  string
@@ -112,9 +112,9 @@ func TestInboxListTableAndDeniedRequest(t *testing.T) {
 		_, _ = w.Write([]byte(`[{"id":"n1","type":"mentioned","title":"` + longTitle + `","issue_id":"i1","issue_project_id":"p1","read":true,"details":{"comment_id":"c1"}}]`))
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_inbox-test")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_inbox-test")
 	out, err := runInboxListTest(t, nil)
 	if err != nil {
 		t.Fatal(err)
@@ -198,11 +198,11 @@ func TestInboxListResolvesProjectID(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "mat_inbox-test")
-			t.Setenv("MULTICA_AGENT_ID", "agent-1")
-			t.Setenv("MULTICA_TASK_ID", "task-1")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "mat_inbox-test")
+			t.Setenv("CODEOPC_AGENT_ID", "agent-1")
+			t.Setenv("CODEOPC_TASK_ID", "task-1")
 			out, err := runInboxListTest(t, map[string]string{"project": tc.input, "type": "mentioned", "output": "json"})
 			if tc.wantError != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.wantError) || out != "" {

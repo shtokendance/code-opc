@@ -39,9 +39,9 @@ func bootWecomScanInstall(t *testing.T, withKey bool) (*handler.Handler, string)
 		if _, err := rand.Read(key); err != nil {
 			t.Fatalf("generate a wecom secretbox key: %v", err)
 		}
-		t.Setenv("MULTICA_WECOM_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
+		t.Setenv("CODEOPC_WECOM_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
 	} else {
-		t.Setenv("MULTICA_WECOM_SECRET_KEY", "")
+		t.Setenv("CODEOPC_WECOM_SECRET_KEY", "")
 	}
 	_, h := NewRouterWithOptions(nil, realtime.NewHub(), events.New(), analytics.NoopClient{}, nil, RouterOptions{})
 	return h, logged.String()

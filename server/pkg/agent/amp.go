@@ -96,7 +96,7 @@ func (b *ampBackend) Execute(ctx context.Context, prompt string, opts ExecOption
 		execPath = "amp"
 	}
 	if _, err := exec.LookPath(execPath); err != nil {
-		return nil, fmt.Errorf("amp executable not found at %q; install Amp or set MULTICA_AMP_PATH: %w", execPath, err)
+		return nil, fmt.Errorf("amp executable not found at %q; install Amp or set CODEOPC_AMP_PATH: %w", execPath, err)
 	}
 	key := os.Getenv("AMP_API_KEY")
 	if configured, ok := b.cfg.Env["AMP_API_KEY"]; ok {

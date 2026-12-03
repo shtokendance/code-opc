@@ -60,8 +60,8 @@ INSERT INTO "user" (name, email) VALUES ('DingTalk non-member', $1) RETURNING id
 
 func dingTalkAgentPermissionCases(t *testing.T, prefix, agentOwnerID, memberID string) []dingTalkAgentPermissionCase {
 	t.Helper()
-	adminID := createPermissionTestAdmin(t, prefix+"-admin@multica.test")
-	nonMemberID := createDingTalkNonMember(t, prefix+"-non-member@multica.test")
+	adminID := createPermissionTestAdmin(t, prefix+"-admin@codeopc.test")
+	nonMemberID := createDingTalkNonMember(t, prefix+"-non-member@codeopc.test")
 	return []dingTalkAgentPermissionCase{
 		{name: "workspace owner, not agent owner", userID: testUserID},
 		{name: "workspace owner, agent owner", userID: testUserID, ownsAgent: true},
@@ -125,9 +125,9 @@ func TestListDingTalkGroupsForAgent_FollowsAgentViewPermissionMatrix(t *testing.
 		t.Skip("database not available")
 	}
 	agentID, ownerID, unrelatedMemberID := privateAgentTestFixture(t)
-	adminID := createPermissionTestAdmin(t, "dingtalk-view-admin@multica.test")
-	targetMemberID := createPermissionTestMember(t, "dingtalk-view-target@multica.test")
-	nonMemberID := createDingTalkNonMember(t, "dingtalk-view-non-member@multica.test")
+	adminID := createPermissionTestAdmin(t, "dingtalk-view-admin@codeopc.test")
+	targetMemberID := createPermissionTestMember(t, "dingtalk-view-target@codeopc.test")
+	nonMemberID := createDingTalkNonMember(t, "dingtalk-view-non-member@codeopc.test")
 	t.Cleanup(func() {
 		_, _ = testPool.Exec(context.Background(), `DELETE FROM agent_invocation_target WHERE agent_id = $1`, agentID)
 	})
@@ -213,9 +213,9 @@ func TestListDingTalkGroupsForAgent_FollowsAgentViewPermissionMatrix(t *testing.
 func TestListDingTalkSettingsData_FollowsAgentViewPermissionMatrix(t *testing.T) {
 	wireDingTalkInstallService(t)
 	agentID, ownerID, unrelatedMemberID := privateAgentTestFixture(t)
-	adminID := createPermissionTestAdmin(t, "dingtalk-settings-view-admin@multica.test")
-	targetMemberID := createPermissionTestMember(t, "dingtalk-settings-view-target@multica.test")
-	nonMemberID := createDingTalkNonMember(t, "dingtalk-settings-view-non-member@multica.test")
+	adminID := createPermissionTestAdmin(t, "dingtalk-settings-view-admin@codeopc.test")
+	targetMemberID := createPermissionTestMember(t, "dingtalk-settings-view-target@codeopc.test")
+	nonMemberID := createDingTalkNonMember(t, "dingtalk-settings-view-non-member@codeopc.test")
 	installationID := dbfx.Insert(t, "channel_installation", testutil.Cols{
 		"workspace_id":      testWorkspaceID,
 		"agent_id":          agentID,
@@ -710,8 +710,8 @@ func TestRevokeDingTalkInstallation_AuthorizesAgentOwnerAndAdmins(t *testing.T) 
 func TestRevokeDingTalkInstallation_OrphanCleanableByAdminNotMember(t *testing.T) {
 	wireDingTalkInstallService(t)
 	_, _, memberID := privateAgentTestFixture(t)
-	adminID := createPermissionTestAdmin(t, "dingtalk-orphan-admin@multica.test")
-	nonMemberID := createDingTalkNonMember(t, "dingtalk-orphan-non-member@multica.test")
+	adminID := createPermissionTestAdmin(t, "dingtalk-orphan-admin@codeopc.test")
+	nonMemberID := createDingTalkNonMember(t, "dingtalk-orphan-non-member@codeopc.test")
 	const orphanAgentID = "d1473000-0000-4000-8000-0000000000aa"
 
 	seedOrphan := func(appID string) string {

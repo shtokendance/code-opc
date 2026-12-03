@@ -312,22 +312,22 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_DB: multica
-          POSTGRES_USER: multica
-          POSTGRES_PASSWORD: multica
+          POSTGRES_DB: codeopc
+          POSTGRES_USER: codeopc
+          POSTGRES_PASSWORD: codeopc
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U multica -d multica"
+          --health-cmd "pg_isready -U codeopc -d codeopc"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
     env:
-      DATABASE_URL: postgres://multica:multica@localhost:5432/multica?sslmode=disable
+      DATABASE_URL: postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable
       PORT: "8080"
       FRONTEND_PORT: "3000"
       FRONTEND_ORIGIN: http://localhost:3000
-      MULTICA_APP_URL: http://localhost:3000
+      CODEOPC_APP_URL: http://localhost:3000
       PLAYWRIGHT_BASE_URL: http://localhost:3000
       NEXT_TELEMETRY_DISABLED: "1"
       # With Docs off the palette never searches docs, so a guest's refused
@@ -490,13 +490,13 @@ jobs:
       postgres:
         image: pgvector/pgvector:pg17
         env:
-          POSTGRES_DB: multica
-          POSTGRES_USER: multica
-          POSTGRES_PASSWORD: multica
+          POSTGRES_DB: codeopc
+          POSTGRES_USER: codeopc
+          POSTGRES_PASSWORD: codeopc
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U multica -d multica"
+          --health-cmd "pg_isready -U codeopc -d codeopc"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 20
@@ -510,7 +510,7 @@ jobs:
           --health-timeout 5s
           --health-retries 10
     env:
-      DATABASE_URL: postgres://multica:multica@localhost:5432/multica?sslmode=disable
+      DATABASE_URL: postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable
       # Wires up the RedisLocalSkill*_test.go suite. Distinct from REDIS_URL
       # (which would flip the server binary itself onto the Redis-backed
       # realtime relay + request stores); the tests talk to this Redis
@@ -774,8 +774,8 @@ jobs:
       - name: Test Windows Git Bash temp lifecycle
         working-directory: server
         run: |
-          $env:MULTICA_TEST_GIT_BASH = "$env:ProgramFiles\Git\usr\bin\bash.exe"
-          if (-not (Test-Path -LiteralPath $env:MULTICA_TEST_GIT_BASH)) { throw "Git for Windows is required" }
+          $env:CODEOPC_TEST_GIT_BASH = "$env:ProgramFiles\Git\usr\bin\bash.exe"
+          if (-not (Test-Path -LiteralPath $env:CODEOPC_TEST_GIT_BASH)) { throw "Git for Windows is required" }
           go test -tags=gitbashintegration ./internal/daemon -v -run '^(TestWindowsGitBashTaskTempLifecycle|TestTaskMulticaEnvironment.*|TestTaskTempBaseDir)$' -count=1 -timeout=5m
 
       - name: Test Windows agent launcher argv/stdin handling
@@ -886,14 +886,14 @@ jobs:
         # junction test pins that gap deliberately, records the observations it
         # rests on, and fails with instructions if the platform ever starts
         # resolving them.
-        # cmd/multica has no Windows job otherwise, so these windows-tagged
+        # cmd/codeopc has no Windows job otherwise, so these windows-tagged
         # tests run nowhere else. It matters twice over on a non-admin host,
         # where the package's cross-platform cases skip for want of the symlink
         # privilege; the ubuntu backend job covers those shapes instead.
         # The attachment regression covers both bare names and drive-letter file URLs.
         # -v so a silent skip (or a -run pattern that stops matching) is visible
         # in the log instead of passing as "ok".
-        run: go test ./cmd/multica -v -run '^Test(FileWithinWorkingDirWindows|RewriteAttachmentLinksCaseInsensitiveOnWindows$)' -count=1 -timeout=5m
+        run: go test ./cmd/codeopc -v -run '^Test(FileWithinWorkingDirWindows|RewriteAttachmentLinksCaseInsensitiveOnWindows$)' -count=1 -timeout=5m
 
       - name: Test Windows link-target classification in internal/util
         if: ${{ needs.changes.outputs.backend == 'true' }}
@@ -991,7 +991,7 @@ jobs:
 
       - name: Build Windows CLI helper entrypoint
         working-directory: server
-        run: go build ./cmd/multica
+        run: go build ./cmd/codeopc
 
       - name: Test Windows Cursor background ownership
         working-directory: server
@@ -1064,7 +1064,7 @@ jobs:
           go test -race ./pkg/agent -v -run '^TestPiCleanup' -count=1 -timeout=10m
           go test -race ./internal/daemon -v -run '^TestPiCleanup' -count=1 -timeout=10m
           go test -race ./internal/daemon/localenv -v -count=1 -timeout=10m
-          go test -race ./cmd/multica -v -run 'Autostart|LaunchAgent' -count=1 -timeout=10m
+          go test -race ./cmd/codeopc -v -run 'Autostart|LaunchAgent' -count=1 -timeout=10m
 
   # MUL-9162: Darwin's kill(-pgid) skips group members that are exiting or
   # zombies and returns EPERM instead of ESRCH while the group drains, so

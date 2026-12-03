@@ -225,9 +225,9 @@ func codeopcMCPTools() []mcpToolSpec {
 }
 
 func runMCPServer(cmd *cobra.Command, _ []string) error {
-	serverURL := firstNonEmptyEnv("MULTICA_SERVER_URL", "CODEOPC_SERVER_URL")
-	token := firstNonEmptyEnv("MULTICA_TOKEN", "CODEOPC_TASK_TOKEN", "CODEOPC_USER_TOKEN")
-	wsID := firstNonEmptyEnv("MULTICA_WORKSPACE_ID", "CODEOPC_WORKSPACE_ID")
+	serverURL := firstNonEmptyEnv("CODEOPC_SERVER_URL", "CODEOPC_SERVER_URL")
+	token := firstNonEmptyEnv("CODEOPC_TOKEN", "CODEOPC_TASK_TOKEN", "CODEOPC_USER_TOKEN")
+	wsID := firstNonEmptyEnv("CODEOPC_WORKSPACE_ID", "CODEOPC_WORKSPACE_ID")
 
 	var client *cli.APIClient
 	if serverURL != "" && token != "" {
@@ -523,7 +523,7 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 		}
 		summary, detail := approval.SummarizeAction(toolName, rawInput)
 		req := approval.Request{
-			TaskID:        firstNonEmptyEnv("MULTICA_TASK_ID", "CODEOPC_TASK_ID"),
+			TaskID:        firstNonEmptyEnv("CODEOPC_TASK_ID", "CODEOPC_TASK_ID"),
 			AgentName:     os.Getenv("CODEOPC_AGENT_NAME"),
 			InitiatorID:   os.Getenv("CODEOPC_INITIATOR_ID"),
 			InitiatorName: os.Getenv("CODEOPC_INITIATOR_NAME"),
@@ -563,12 +563,12 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 		if readErr != nil {
 			return readErr.Error(), true
 		}
-		taskID := firstNonEmptyEnv("MULTICA_TASK_ID", "CODEOPC_TASK_ID")
+		taskID := firstNonEmptyEnv("CODEOPC_TASK_ID", "CODEOPC_TASK_ID")
 		if taskID == "" {
 			taskID = client.TaskID
 		}
 		if taskID == "" {
-			return "MULTICA_TASK_ID is required to upload an attachment", true
+			return "CODEOPC_TASK_ID is required to upload an attachment", true
 		}
 		att, upErr := client.UploadChatAttachment(ctx, data, absPath, taskID)
 		if upErr != nil {
@@ -602,7 +602,7 @@ func callDaemonBrowser(ctx context.Context, port, sessionKey, workDir string, ar
 		"work_dir":         workDir,
 		"args":             args,
 		"require_approval": os.Getenv("CODEOPC_REQUIRE_APPROVAL") == "1",
-		"task_id":          firstNonEmptyEnv("MULTICA_TASK_ID", "CODEOPC_TASK_ID"),
+		"task_id":          firstNonEmptyEnv("CODEOPC_TASK_ID", "CODEOPC_TASK_ID"),
 		"agent_name":       os.Getenv("CODEOPC_AGENT_NAME"),
 		"initiator_id":     os.Getenv("CODEOPC_INITIATOR_ID"),
 		"initiator_name":   os.Getenv("CODEOPC_INITIATOR_NAME"),

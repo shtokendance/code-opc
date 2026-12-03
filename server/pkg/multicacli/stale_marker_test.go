@@ -71,9 +71,9 @@ func refusalPaths() map[string]func() error {
 
 func clearDaemonEnvSignals(t *testing.T) {
 	t.Helper()
-	t.Setenv("MULTICA_AGENT_ID", "")
-	t.Setenv("MULTICA_TASK_ID", "")
-	t.Setenv("MULTICA_DAEMON_PORT", "")
+	t.Setenv("CODEOPC_AGENT_ID", "")
+	t.Setenv("CODEOPC_TASK_ID", "")
+	t.Setenv("CODEOPC_DAEMON_PORT", "")
 	t.Setenv(cli.TaskConfigRootEnv, "")
 	t.Setenv(devEnvNameEnv, "")
 }
@@ -108,7 +108,7 @@ func requireLiveTaskMarkerRefusals(t *testing.T, markerPath, owner string) {
 // TestLiveTaskMarkerUnderWorkspacesRootNotReportedAsLeftover is the MUL-8857
 // regression test. A managed task workdir sits under the workspaces root, and a
 // process that lost the task's identity there is the task's own — a sandbox, or
-// a tool that strips MULTICA_* on purpose. Telling it to remove the marker turns
+// a tool that strips CODEOPC_* on purpose. Telling it to remove the marker turns
 // off its own guard, and would not even lift the refusal: the root marker above
 // still refuses.
 func TestLiveTaskMarkerUnderWorkspacesRootNotReportedAsLeftover(t *testing.T) {
@@ -130,8 +130,8 @@ func TestLiveTaskMarkerUnderWorkspacesRootNotReportedAsLeftover(t *testing.T) {
 	}
 	t.Chdir(nested)
 	clearDaemonEnvSignals(t)
-	t.Setenv("MULTICA_TOKEN", "")
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:8080")
+	t.Setenv("CODEOPC_TOKEN", "")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:8080")
 
 	requireLiveTaskMarkerRefusals(t, markerPath, "daemon workspaces root "+root)
 }
@@ -145,8 +145,8 @@ func TestLiveTaskMarkerUnderDevEnvNotReportedAsLeftover(t *testing.T) {
 	setup := func(t *testing.T) string {
 		markerPath := seedDaemonTaskMarker(t)
 		clearDaemonEnvSignals(t)
-		t.Setenv("MULTICA_TOKEN", "")
-		t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:8080")
+		t.Setenv("CODEOPC_TOKEN", "")
+		t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:8080")
 		t.Setenv(devEnvHomeEnv, t.TempDir())
 		writeDevEnvManifest(t, "probe", "NAME=probe\nBACKEND_PORT=18081\nPROFILE=dev-probe\n")
 		return markerPath
@@ -183,8 +183,8 @@ func TestLeftoverMarkerReportedIdenticallyOnEveryRefusalPath(t *testing.T) {
 		t.Run(marker.name, func(t *testing.T) {
 			markerPath := seedMarker(t, marker.body)
 			clearDaemonEnvSignals(t)
-			t.Setenv("MULTICA_TOKEN", "")
-			t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:8080")
+			t.Setenv("CODEOPC_TOKEN", "")
+			t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:8080")
 
 			for name, refuse := range refusalPaths() {
 				err := refuse()
@@ -217,8 +217,8 @@ func TestLeftoverMarkerReportedIdenticallyOnEveryRefusalPath(t *testing.T) {
 func TestWorkspacesRootMarkerNeverReportedAsLeftover(t *testing.T) {
 	markerPath := seedMarker(t, workspacesRootMarker())
 	clearDaemonEnvSignals(t)
-	t.Setenv("MULTICA_TOKEN", "")
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:8080")
+	t.Setenv("CODEOPC_TOKEN", "")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:8080")
 
 	if got := leftoverDaemonTaskMarkerPath(); got != "" {
 		t.Fatalf("leftoverDaemonTaskMarkerPath() = %q; want \"\" for the workspaces root marker", got)
@@ -245,10 +245,10 @@ func TestWorkspacesRootMarkerNeverReportedAsLeftover(t *testing.T) {
 // as a stale file to delete.
 func TestLeftoverMarkerNotReportedUnderRealTaskIdentity(t *testing.T) {
 	for _, tc := range []struct{ name, env, value string }{
-		{name: "agent id", env: "MULTICA_AGENT_ID", value: "agent-1"},
-		{name: "task id", env: "MULTICA_TASK_ID", value: "task-1"},
+		{name: "agent id", env: "CODEOPC_AGENT_ID", value: "agent-1"},
+		{name: "task id", env: "CODEOPC_TASK_ID", value: "task-1"},
 		{name: "task config root", env: cli.TaskConfigRootEnv, value: "/tmp/task-multica"},
-		{name: "daemon port", env: "MULTICA_DAEMON_PORT", value: "20032"},
+		{name: "daemon port", env: "CODEOPC_DAEMON_PORT", value: "20032"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			markerPath := seedDaemonTaskMarker(t)
@@ -258,7 +258,7 @@ func TestLeftoverMarkerNotReportedUnderRealTaskIdentity(t *testing.T) {
 			if got := leftoverDaemonTaskMarkerPath(); got != "" {
 				t.Fatalf("leftoverDaemonTaskMarkerPath() = %q; want \"\" under real task identity", got)
 			}
-			// MULTICA_DAEMON_PORT alone is not task identity, so it does not by
+			// CODEOPC_DAEMON_PORT alone is not task identity, so it does not by
 			// itself make a human-local command fail; the others do, and when
 			// they do the message must stay the plain one.
 			if err := requireHumanLocalCommand("daemon stop"); err != nil {

@@ -25,11 +25,11 @@ The chain is:
 ## CLI
 
 ```bash
-multica runtime list --output json
-multica runtime usage <runtime-id> --output json
-multica runtime activity <runtime-id> --output json
-multica runtime update <runtime-id> --target-version <version> --output json
-multica runtime delete <runtime-id>
+codeopc runtime list --output json
+codeopc runtime usage <runtime-id> --output json
+codeopc runtime activity <runtime-id> --output json
+codeopc runtime update <runtime-id> --target-version <version> --output json
+codeopc runtime delete <runtime-id>
 codeopc repo checkout <url>
 codeopc repo checkout <url> --ref <branch-or-sha>
 codeopc repo checkout <url> --fresh
@@ -58,7 +58,7 @@ those agents and cancels their queued/running tasks before deleting the runtime.
 Unbinding keeps the agents and everything they own — instructions, skills,
 chats, labels, channel installations, autopilots and task history — and only
 clears the agent's runtime binding; an unbound agent cannot run until it is
-bound again (`multica agent update <id> --runtime-id <runtime-id>`), and every
+bound again (`codeopc agent update <id> --runtime-id <runtime-id>`), and every
 trigger path refuses it with `agent_runtime_required`.
 
 `repo checkout` creates a dedicated branch in the task working directory. Most
@@ -93,8 +93,8 @@ holding unpushed commits, so those commits stay on the old branch:
 Push any commits you still need before using `--fresh`. This needs a daemon
 that includes the change; older daemons always start over.
 
-`repo checkout` requires both `MULTICA_DAEMON_PORT` and the injected task-scoped
-`MULTICA_TOKEN`; it is intended to run inside the active daemon task and from
+`repo checkout` requires both `CODEOPC_DAEMON_PORT` and the injected task-scoped
+`CODEOPC_TOKEN`; it is intended to run inside the active daemon task and from
 that task's workdir (or a descendant). The local daemon authenticates the token
 against its active-task registry, derives workspace/task/agent identity itself,
 and rejects a caller-supplied workdir outside that task. If either variable is
@@ -127,13 +127,13 @@ context:
   `daemon probe-runtimes` — are unavailable. `daemon stop` in particular would
   terminate the daemon running this task and every sibling task on it.
 
-`MULTICA_DAEMON_PORT` alone is a weak, defense-in-depth signal for task-safe API
+`CODEOPC_DAEMON_PORT` alone is a weak, defense-in-depth signal for task-safe API
 and profile resolution, not task identity for human/local command rejection.
-Genuine tasks also carry `MULTICA_AGENT_ID` / `MULTICA_TASK_ID`,
-`MULTICA_TASK_CONFIG_ROOT`, or a daemon-managed workdir marker. When the port is
+Genuine tasks also carry `CODEOPC_AGENT_ID` / `CODEOPC_TASK_ID`,
+`CODEOPC_TASK_CONFIG_ROOT`, or a daemon-managed workdir marker. When the port is
 the only signal, `daemon status` uses the selected host profile's derived health
 port; ordinary API and profile-resolving commands still fail closed. Host
-operators should not export `MULTICA_DAEMON_PORT`; the daemon derives its host
+operators should not export `CODEOPC_DAEMON_PORT`; the daemon derives its host
 health port from the selected profile and injects the variable into tasks
 itself.
 
@@ -150,7 +150,7 @@ Check in this order:
 1. Was a task supposed to be created? Inspect issue/comment/autopilot context.
 2. Is the assignee an agent or squad? A squad routes to its leader.
 3. Is the agent archived or bound to a runtime the actor cannot use?
-4. Is the runtime online? `multica runtime list --output json`.
+4. Is the runtime online? `codeopc runtime list --output json`.
 5. Did the daemon heartbeat recently? Runtime `last_seen_at` is the visible clue.
 6. Did the task get claimed or is it stuck pending/running/waiting for local directory?
 7. If repo checkout failed, classify it after checking whether repo context was
@@ -185,7 +185,7 @@ on Qoder. Local-directory resources and CodeOPC execution overrides are rejected
 
 Each run's session ID is pinned to the CodeOPC run. A follow-up run on the same
 issue continues the agent's previous session when it is idle; otherwise a fresh
-session starts. The prompt asks the agent to push a `multica/<identifier>-<slug>`
+session starts. The prompt asks the agent to push a `codeopc/<identifier>-<slug>`
 branch and prefix the pull request title with the issue identifier, so the GitHub
 integration links the pull request. The service needs persistent state for
 restart recovery. Cancel from CodeOPC to stop remote
@@ -208,7 +208,7 @@ Qoder Cloud bridge repository runs require `github_token_files` in its private J
 
 Workspace admins may also configure one managed Qoder Cloud Agents connection in **Runtimes →
 Add → Cloud services → Qoder Cloud Agents** (web and desktop). The server prerequisite is
-`MULTICA_VCS_SECRET_KEY`. The server
+`CODEOPC_VCS_SECRET_KEY`. The server
 supervises the bridge, encrypts credentials in the database, and supports idle
 stop/restart. Active tasks must finish or be cancelled before configuration
 changes. `GET/PUT /api/workspaces/{id}/qoder`, `POST .../qoder/check`, and

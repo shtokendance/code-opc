@@ -50,7 +50,7 @@ test("a member can share a project view from All views and make it private from 
 
     await page.addInitScript((token) => {
       localStorage.setItem("multica_token", token!);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, creator.getToken());
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`/${slug}/views`);
@@ -76,7 +76,7 @@ test("a member can share a project view from All views and make it private from 
 
     await readerContext.addInitScript((token) => {
       localStorage.setItem("multica_token", token!);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, reader.getToken());
     const readerPage = await readerContext.newPage();
     const baseUrl = new URL(page.url()).origin;

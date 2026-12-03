@@ -35,7 +35,7 @@ vi.mock("@multica/core/api", async () => {
   return {
     ...actual,
     api: {
-      getBaseUrl: () => "https://multica.ai",
+      getBaseUrl: () => "https://codeopc.ai",
       createIssue: (...args: unknown[]) => mockCreateIssue(...args),
     },
   };

@@ -80,7 +80,7 @@ func TestEnvironmentSetupFailurePreservesMessage(t *testing.T) {
 // order. Preparation is one phase with several known causes, and three of them
 // already have their own reason. The generic bucket is what is left over, so it
 // has to be checked last — a run that died on the OpenClaw CLI deadline still
-// needs the copy naming MULTICA_OPENCLAW_CLI_TIMEOUT, and one that ran out of
+// needs the copy naming CODEOPC_OPENCLAW_CLI_TIMEOUT, and one that ran out of
 // skill downloads still needs to be retryable.
 func TestTaskRunFailureReasonPrefersSpecificPreparationSentinels(t *testing.T) {
 	cases := map[string]struct {

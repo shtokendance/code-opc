@@ -3,7 +3,7 @@ import { buildAiVisitRecord, reportAiVisit, type AiVisitFormat } from "@multica/
 import { LOCALE_COOKIE, type SupportedLocale } from "@multica/core/i18n";
 import {
   isSupportedLocale,
-  MULTICA_LOCALE_HEADER,
+  CODEOPC_LOCALE_HEADER,
   resolveLocaleFromSignals,
 } from "./lib/locale-routing";
 import {
@@ -47,7 +47,7 @@ function resolveLocale(req: NextRequest): SupportedLocale {
 // request — without it the value would only sit on the response.
 function nextWithLocale(req: NextRequest, locale = resolveLocale(req)): NextResponse {
   const headers = new Headers(req.headers);
-  headers.set(MULTICA_LOCALE_HEADER, locale);
+  headers.set(CODEOPC_LOCALE_HEADER, locale);
   return NextResponse.next({ request: { headers } });
 }
 
@@ -68,7 +68,7 @@ function routeLandingLocale(
     const url = req.nextUrl.clone();
     url.pathname = prefixed.path;
     const headers = new Headers(req.headers);
-    headers.set(MULTICA_LOCALE_HEADER, prefixed.locale);
+    headers.set(CODEOPC_LOCALE_HEADER, prefixed.locale);
     return NextResponse.rewrite(url, { request: { headers } });
   }
   if (!isLandingPath(pathname)) return null;
@@ -162,7 +162,7 @@ function routeRequest(req: NextRequest): NextResponse {
 
   // --- Root path: redirect logged-in users to their last workspace ---
   // The official cloud host also serves the public marketing site. Visiting
-  // https://multica.ai/ must remain a public-site navigation even when a local
+  // https://codeopc.ai/ must remain a public-site navigation even when a local
   // desktop/runtime session has fresh auth cookies; explicit app routes such
   // as /acme/issues and legacy /issues still route to the workspace app.
   if (

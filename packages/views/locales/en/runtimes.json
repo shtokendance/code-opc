@@ -550,7 +550,7 @@
     "title": "Qoder Cloud Agents runtime",
     "description": "Connect Qoder Cloud Agents. CodeOPC manages execution and stores credentials encrypted. Workspace administrators can change this configuration.",
     "loading": "Loading...",
-    "unavailable": "Qoder Cloud Agents isn't enabled on this server yet. A server administrator needs to configure credential encryption (MULTICA_VCS_SECRET_KEY).",
+    "unavailable": "Qoder Cloud Agents isn't enabled on this server yet. A server administrator needs to configure credential encryption (CODEOPC_VCS_SECRET_KEY).",
     "online": "Online",
     "error": "Connection error",
     "starting": "Starting",
@@ -694,7 +694,7 @@
       },
       "remote": {
         "title": "Another machine, two commands",
-        "description": "Install the CLI on a server or another computer, then run multica setup to connect it."
+        "description": "Install the CLI on a server or another computer, then run codeopc setup to connect it."
       },
       "cloud": {
         "title": "Or use a cloud node",

@@ -24,7 +24,7 @@ vi.mock("../../i18n", () => ({
 }));
 
 const WINDOWS_CMD =
-  "irm https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.ps1 | iex";
+  "irm https://raw.githubusercontent.com/multica-ai/codeopc/main/scripts/install.ps1 | iex";
 
 describe("CliSection", () => {
   // The switch itself is covered in @multica/views; this checks the landing
@@ -36,6 +36,6 @@ describe("CliSection", () => {
     await user.click(screen.getByRole("tab", { name: "Windows" }));
 
     expect(screen.getByText(WINDOWS_CMD)).toBeInTheDocument();
-    expect(screen.getByText("multica setup")).toBeInTheDocument();
+    expect(screen.getByText("codeopc setup")).toBeInTheDocument();
   });
 });

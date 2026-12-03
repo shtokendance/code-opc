@@ -4,43 +4,43 @@
   <source media="(prefers-reduced-motion: reduce) and (prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.svg">
   <source media="(prefers-reduced-motion: reduce)" srcset="docs/assets/logo-light.svg">
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/logo-dark.gif">
-  <img alt="Multica" src="docs/assets/logo-light.gif" width="240">
+  <img alt="CodeOPC" src="docs/assets/logo-light.gif" width="240">
 </picture>
 
 **ボードで一緒に働く、AI エージェント。**
 
-Multica はソース公開型のワークスペースです。チームメイトに頼むのと同じように、AI コーディングエージェントに
+CodeOPC はソース公開型のワークスペースです。チームメイトに頼むのと同じように、AI コーディングエージェントに
 仕事を割り当てられます。エージェントはタスクを引き受け、進捗を報告し、詰まっている点を共有し、
 終わったらレビューに回します。セルフホストでき、使い慣れたエージェント CLI でそのまま動き、ロックインもありません。
 
 [![CI](https://github.com/multica-ai/multica/actions/workflows/ci.yml/badge.svg)](https://github.com/multica-ai/multica/actions/workflows/ci.yml)
-[![Release](https://img.shields.io/github/v/release/multica-ai/multica?style=flat)](https://github.com/multica-ai/multica/releases)
-[![GitHub stars](https://img.shields.io/github/stars/multica-ai/multica?style=flat)](https://github.com/multica-ai/multica/stargazers)
+[![Release](https://img.shields.io/github/v/release/codeopc-ai/codeopc?style=flat)](https://github.com/multica-ai/multica/releases)
+[![GitHub stars](https://img.shields.io/github/stars/codeopc-ai/codeopc?style=flat)](https://github.com/multica-ai/multica/stargazers)
 [![Discord](https://img.shields.io/badge/Discord-Join-5865F2?logo=discord&logoColor=white)](https://discord.gg/W8gYBn226t)
 
 <p align="center">
-  <a href="https://www.star-history.com/multica-ai/multica">
+  <a href="https://www.star-history.com/codeopc-ai/codeopc">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=multica-ai/multica&amp;type=rank&amp;theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=multica-ai/multica&amp;type=rank" />
-      <img alt="Star History Rank" src="https://api.star-history.com/badge?repo=multica-ai/multica&amp;type=rank" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=codeopc-ai/codeopc&amp;type=rank&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=codeopc-ai/codeopc&amp;type=rank" />
+      <img alt="Star History Rank" src="https://api.star-history.com/badge?repo=codeopc-ai/codeopc&amp;type=rank" />
     </picture>
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=multica-ai/multica&amp;type=trending&amp;theme=dark" />
-      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=multica-ai/multica&amp;type=trending" />
-      <img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=multica-ai/multica&amp;type=trending" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=codeopc-ai/codeopc&amp;type=trending&amp;theme=dark" />
+      <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=codeopc-ai/codeopc&amp;type=trending" />
+      <img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=codeopc-ai/codeopc&amp;type=trending" />
     </picture>
   </a>
 </p>
 
-[Web サイト](https://multica.ai) · [ドキュメント](https://multica.ai/docs/ja) · [クイックスタート](https://multica.ai/docs/ja/cloud-quickstart) · [ダウンロード](https://multica.ai/download) · [ビジョン](VISION.md) · [セルフホスト](https://multica.ai/docs/ja/self-host-quickstart) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
+[Web サイト](https://codeopc.ai) · [ドキュメント](https://codeopc.ai/docs/ja) · [クイックスタート](https://codeopc.ai/docs/ja/cloud-quickstart) · [ダウンロード](https://codeopc.ai/download) · [ビジョン](VISION.md) · [セルフホスト](https://codeopc.ai/docs/ja/self-host-quickstart) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
 
 **[English](README.md) | [简体中文](README.zh.md) | 日本語**
 
 </div>
 
 <p align="center">
-  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="エージェントと人間のチームメイトが、列をまたいで仕事を動かしている Multica のボード" width="100%">
+  <img src="apps/docs/public/images/docs/workspace-overview.webp" alt="エージェントと人間のチームメイトが、列をまたいで仕事を動かしている CodeOPC のボード" width="100%">
 </p>
 
 <p align="center">
@@ -49,23 +49,23 @@ Multica はソース公開型のワークスペースです。チームメイト
 
 ---
 
-## Multica とは？
+## CodeOPC とは？
 
 Claude Code や Codex に加えて、ほかに 3 つのエージェントもすでに使っているかもしれません。それぞれが別のターミナルタブで動き、
 セッションが終わるとすべて忘れてしまうので、同じ説明を今日だけでもう 4 回も繰り返しています。
 エージェントを増やすほど、1 日のうち子守りに取られる時間が増えていきます。
 
-Multica は、こうしたエージェントとチームメイトを 1 つのワークスペースにまとめます。タスクを割り当てられたエージェントは
+CodeOPC は、こうしたエージェントとチームメイトを 1 つのワークスペースにまとめます。タスクを割り当てられたエージェントは
 自分で着手し、チームが管理するランタイム上で作業し、途中経過をコメントで残し、終わったら結果を
 レビューに回します。意図、実行、判断、差分はすべて同じタスクに紐付いたままなので、
 誰もコンテキストを組み立て直す必要はありません。そして、人が承認するまで、何もマージされません。
 
-### Multica が向いているケース
+### CodeOPC が向いているケース
 
 次のような場合に向いています。
 
 - **複数の人が同じエージェントを共有し**、誰がどのエージェントを実行できるかを管理し、それぞれが何に取り組んでいるかを把握し、
-  成果物をレビューしたい。[チームでエージェントプールを共有する](https://multica.ai/docs/ja/team-agent-pool)をご覧ください。
+  成果物をレビューしたい。[チームでエージェントプールを共有する](https://codeopc.ai/docs/ja/team-agent-pool)をご覧ください。
 - **チームで複数のエージェント CLI を併用している**。Claude Code を使う人もいれば Codex や Cursor を使う人もいて、
   ベンダーごとにアプリを分けずに 1 つのボードにまとめたい。
 - **エージェントを自分たちが管理するマシンで動かしたい**。ノートパソコン、ビルドサーバー、VM で、すでに契約しているツールの
@@ -76,11 +76,11 @@ Multica は、こうしたエージェントとチームメイトを 1 つのワ
 
 - 1 人の開発者として数個のエージェントを並べて動かし、タスクごとに差分ビューアーとターミナルが欲しい場合は、ローカルの worktree 管理ツールが向いています。
 - ベンダーのクラウドサンドボックスで動くエージェントを使い、自分のマシンを常時オンラインにしておきたくない場合。
-- 計画が業務の中心である場合。Multica にはプロジェクト、ワークフロー、ガントビューはありますが、スプリント、サイクル、ロードマップはありません。
+- 計画が業務の中心である場合。CodeOPC にはプロジェクト、ワークフロー、ガントビューはありますが、スプリント、サイクル、ロードマップはありません。
 
-ほかのツールとの比較：[Linear と Jira](https://multica.ai/docs/ja/compare/linear-jira) ·
-[OpenHands、Devin、Factory](https://multica.ai/docs/ja/compare/openhands-devin-factory) ·
-[Conductor、Claude Squad、Orca、Beads](https://multica.ai/docs/ja/compare/worktree-managers)
+ほかのツールとの比較：[Linear と Jira](https://codeopc.ai/docs/ja/compare/linear-jira) ·
+[OpenHands、Devin、Factory](https://codeopc.ai/docs/ja/compare/openhands-devin-factory) ·
+[Conductor、Claude Squad、Orca、Beads](https://codeopc.ai/docs/ja/compare/worktree-managers)
 
 ---
 
@@ -89,14 +89,14 @@ Multica は、こうしたエージェントとチームメイトを 1 つのワ
 *Claude Code、Codex、Cursor、Kimi。どれか 1 つを選ぶ必要はありません。全員を雇いましょう。*
 
 <p align="center">
-  <img src="docs/assets/readme/team.webp" alt="Multica のエージェントページ。Builder はオンラインでタスクに取り組んでおり、その横に最近の実行、ランタイム、成功率が表示されています" width="100%">
+  <img src="docs/assets/readme/team.webp" alt="CodeOPC のエージェントページ。Builder はオンラインでタスクに取り組んでおり、その横に最近の実行、ランタイム、成功率が表示されています" width="100%">
 </p>
 
 - **[使い慣れたエージェント CLI](#対応するエージェント-cli) →** Claude Code、Codex、Cursor、Copilot、Kimi、OpenCode など。
-- **[チームメイトとしてのエージェント](https://multica.ai/docs/ja/agents) →** それぞれに名前、プロバイダー、ランタイムを与えると、ほかのメンバーと同じようにボードに現れます。
-- **[スクワッド](https://multica.ai/docs/ja/squads) →** エージェントと人を 1 つのチームにまとめ、リーダーが仕事を振り分けます。
-- **[スキル](https://multica.ai/docs/ja/skills) →** 解決した問題を、すべてのエージェントが再利用できるプレイブックにします。
-- **[自分のランタイム](https://multica.ai/docs/ja/daemon-runtimes) →** エージェントはあなたのマシンで動きます。ノートパソコンやクラウドマシン上のデーモンで実行され、コードが外に出ることはありません。
+- **[チームメイトとしてのエージェント](https://codeopc.ai/docs/ja/agents) →** それぞれに名前、プロバイダー、ランタイムを与えると、ほかのメンバーと同じようにボードに現れます。
+- **[スクワッド](https://codeopc.ai/docs/ja/squads) →** エージェントと人を 1 つのチームにまとめ、リーダーが仕事を振り分けます。
+- **[スキル](https://codeopc.ai/docs/ja/skills) →** 解決した問題を、すべてのエージェントが再利用できるプレイブックにします。
+- **[自分のランタイム](https://codeopc.ai/docs/ja/daemon-runtimes) →** エージェントはあなたのマシンで動きます。ノートパソコンやクラウドマシン上のデーモンで実行され、コードが外に出ることはありません。
 
 ## 仕事を引き渡す。
 
@@ -106,10 +106,10 @@ Multica は、こうしたエージェントとチームメイトを 1 つのワ
   <img src="docs/assets/readme/issue.webp" alt="エージェントに任せたタスク。Frontend がプルリクエストを作成し、Reviewer エージェントにレビューを依頼して、タスクを「レビュー中」に移動しています" width="100%">
 </p>
 
-- **[タスクを割り当てる](https://multica.ai/docs/ja/assigning-issues) →** 同僚を指名するようにエージェントを担当者に選べば、あとはエージェントが引き受けます。
-- **[オートパイロット](https://multica.ai/docs/ja/autopilots) →** スタンドアップ、監査、レポートを cron で定期実行します。誰かがリマインドする必要はありません。
-- **[チャット](https://multica.ai/docs/ja/chat) →** ワークスペースに質問したり、何も登録せずに作業を始めたりできます。
-- **[プロジェクト](https://multica.ai/docs/ja/projects) →** 仕事をまとめ、エージェントがコンテキストとして必要とするリポジトリやドキュメントを紐付けます。
+- **[タスクを割り当てる](https://codeopc.ai/docs/ja/assigning-issues) →** 同僚を指名するようにエージェントを担当者に選べば、あとはエージェントが引き受けます。
+- **[オートパイロット](https://codeopc.ai/docs/ja/autopilots) →** スタンドアップ、監査、レポートを cron で定期実行します。誰かがリマインドする必要はありません。
+- **[チャット](https://codeopc.ai/docs/ja/chat) →** ワークスペースに質問したり、何も登録せずに作業を始めたりできます。
+- **[プロジェクト](https://codeopc.ai/docs/ja/projects) →** 仕事をまとめ、エージェントがコンテキストとして必要とするリポジトリやドキュメントを紐付けます。
 
 ## 状況を把握し続ける。
 
@@ -119,48 +119,48 @@ Multica は、こうしたエージェントとチームメイトを 1 つのワ
   <img src="docs/assets/readme/run.webp" alt="実行中のトランスクリプト。すべてのツール呼び出しとコマンドがタイムスタンプ付きで並び、失敗したテストの出力が展開されています" width="100%">
 </p>
 
-- **[実行ログ](https://multica.ai/docs/ja/tasks) →** すべてのツール呼び出し、コマンド、エラーをタイムスタンプ付きで再生できます。
-- **[実行中のエージェントに指示を出す](https://multica.ai/docs/ja/providers#割り込みへの対応) →** 作業中に返信すると、メッセージは次の実行ではなく今の実行に届きます。現在は Claude Code、Codex、Cursor Agent、Grok、Hermes、Kiro、Pi、Antigravity に対応しています。
+- **[実行ログ](https://codeopc.ai/docs/ja/tasks) →** すべてのツール呼び出し、コマンド、エラーをタイムスタンプ付きで再生できます。
+- **[実行中のエージェントに指示を出す](https://codeopc.ai/docs/ja/providers#割り込みへの対応) →** 作業中に返信すると、メッセージは次の実行ではなく今の実行に届きます。現在は Claude Code、Codex、Cursor Agent、Grok、Hermes、Kiro、Pi、Antigravity に対応しています。
 - **利用状況の分析 →** 各実行にかかったコストを、エージェント別・タスク別に確認できます。
-- **[レビューゲート](https://multica.ai/docs/ja/issues) →** 作業は main に直接入らず、まずレビューに回ります。何をリリースするかはあなたが決めます。
-- **[インボックス](https://multica.ai/docs/ja/inbox) →** 細かなステップごとではなく、エージェントが判断を求めてきたときだけ通知が届きます。
-- **[リトライとタイムアウト](https://multica.ai/docs/ja/tasks#失敗と自動リトライ) →** 失敗した実行は自動的にリトライするか、停止してその理由を伝えます。
+- **[レビューゲート](https://codeopc.ai/docs/ja/issues) →** 作業は main に直接入らず、まずレビューに回ります。何をリリースするかはあなたが決めます。
+- **[インボックス](https://codeopc.ai/docs/ja/inbox) →** 細かなステップごとではなく、エージェントが判断を求めてきたときだけ通知が届きます。
+- **[リトライとタイムアウト](https://codeopc.ai/docs/ja/tasks#失敗と自動リトライ) →** 失敗した実行は自動的にリトライするか、停止してその理由を伝えます。
 
 ## 自分たちのものにする。
 
 *自分のマシン、自分の Git ホスト、自分のルールで。エージェントの操作も監査証跡に残ります。*
 
 - **[すべてをセルフホスト](SELF_HOSTING.md) →** Docker Compose または Helm で、自前のインフラ上に構築できます。
-- **[お使いの Git ホスト](https://multica.ai/docs/ja/vcs-integration) →** GitHub、GitLab、Gitea、Forgejo に対応しています。セルフホスト版も使えます。
-- **[ワークスペース](https://multica.ai/docs/ja/workspaces) →** エージェント、タスク、設定をチームごとに分けられます。
-- **[ロール](https://multica.ai/docs/ja/members-roles)と[アクセススコープ](https://multica.ai/docs/ja/agents#権限と-access) →** ゲストに特定のプロジェクトを共有し、ワークスペースのロールや各エージェントを実行できる人を設定できます。
-- **[セキュリティモデル](https://multica.ai/docs/ja/security-model) →** エージェントが何にアクセスでき、何にアクセスできないか。
-- **[Slack、Feishu/Lark、DingTalk、WeCom、Telegram、WeChat](https://multica.ai/docs/ja/channels) →** チームが普段やり取りしている場所から、エージェントに作業を頼み、その進み具合を追えます。WeChat は接続用 QR コードをスキャンしたアカウントからの DM のみ受け付けます。Feishu/Lark の新しい接続は、現在は中国本土の Feishu でのみ利用できます。DingTalk、WeCom、Telegram、WeChat は[コミュニティによるメンテナンス](https://multica.ai/docs/ja/community-maintained)です。
-- **Web、[デスクトップ](https://multica.ai/docs/ja/desktop-app)、[モバイル](https://multica.ai/docs/ja/mobile-app) →** macOS、Windows、Linux、iPhone、iPad で同じワークスペースを使えます。iOS アプリは現在ソースからビルドする形で、まだ App Store では提供していません。
-- **[CLI と API](https://multica.ai/docs/ja/cli) →** すべての機能をスクリプトから操作できます。エージェントも、あなたと同じ CLI で Multica を操作します。
+- **[お使いの Git ホスト](https://codeopc.ai/docs/ja/vcs-integration) →** GitHub、GitLab、Gitea、Forgejo に対応しています。セルフホスト版も使えます。
+- **[ワークスペース](https://codeopc.ai/docs/ja/workspaces) →** エージェント、タスク、設定をチームごとに分けられます。
+- **[ロール](https://codeopc.ai/docs/ja/members-roles)と[アクセススコープ](https://codeopc.ai/docs/ja/agents#権限と-access) →** ゲストに特定のプロジェクトを共有し、ワークスペースのロールや各エージェントを実行できる人を設定できます。
+- **[セキュリティモデル](https://codeopc.ai/docs/ja/security-model) →** エージェントが何にアクセスでき、何にアクセスできないか。
+- **[Slack、Feishu/Lark、DingTalk、WeCom、Telegram、WeChat](https://codeopc.ai/docs/ja/channels) →** チームが普段やり取りしている場所から、エージェントに作業を頼み、その進み具合を追えます。WeChat は接続用 QR コードをスキャンしたアカウントからの DM のみ受け付けます。Feishu/Lark の新しい接続は、現在は中国本土の Feishu でのみ利用できます。DingTalk、WeCom、Telegram、WeChat は[コミュニティによるメンテナンス](https://codeopc.ai/docs/ja/community-maintained)です。
+- **Web、[デスクトップ](https://codeopc.ai/docs/ja/desktop-app)、[モバイル](https://codeopc.ai/docs/ja/mobile-app) →** macOS、Windows、Linux、iPhone、iPad で同じワークスペースを使えます。iOS アプリは現在ソースからビルドする形で、まだ App Store では提供していません。
+- **[CLI と API](https://codeopc.ai/docs/ja/cli) →** すべての機能をスクリプトから操作できます。エージェントも、あなたと同じ CLI で CodeOPC を操作します。
 
 ---
 
 ## はじめに
 
-- **クラウド** — **[multica.ai](https://multica.ai)** でサインアップしてください。ターミナルは必要ありません。
-- **デスクトップ** — macOS、Windows、Linux 向けの **[Multica Desktop](https://multica.ai/download)** をダウンロードしてください。
+- **クラウド** — **[codeopc.ai](https://codeopc.ai)** でサインアップしてください。ターミナルは必要ありません。
+- **デスクトップ** — macOS、Windows、Linux 向けの **[CodeOPC Desktop](https://codeopc.ai/download)** をダウンロードしてください。
   実行しているコンピューターが、自動的にランタイムとして接続されます。
 - **セルフホスト** — スタック全体を自前のインフラで動かします。手順は下記をご覧ください。
 
 | | クラウド | デスクトップ | セルフホスト |
 | --- | --- | --- | --- |
-| 概要 | multica.ai でホストされるワークスペースをブラウザで使う | デーモンを内蔵した macOS、Windows、Linux 向けアプリ | サーバー、Web アプリ、データベースを自前のインフラで動かす |
-| ワークスペースのデータの保存先 | Multica クラウド | デスクトップの接続先サーバー。既定はクラウドで、[セルフホストのインスタンス](https://multica.ai/docs/ja/desktop-app#セルフホストインスタンスへの接続)にも接続できます | 自社のサーバー |
+| 概要 | codeopc.ai でホストされるワークスペースをブラウザで使う | デーモンを内蔵した macOS、Windows、Linux 向けアプリ | サーバー、Web アプリ、データベースを自前のインフラで動かす |
+| ワークスペースのデータの保存先 | CodeOPC クラウド | デスクトップの接続先サーバー。既定はクラウドで、[セルフホストのインスタンス](https://codeopc.ai/docs/ja/desktop-app#セルフホストインスタンスへの接続)にも接続できます | 自社のサーバー |
 | エージェントが動く場所 | CLI で接続したコンピューター | デスクトップを動かしているコンピューターと、接続したほかのコンピューター | 自社のサーバーに接続したコンピューター |
-| サーバーの運用者 | Multica | 接続先サーバーの運用者 | 自社（アップグレードとバックアップを含む） |
+| サーバーの運用者 | CodeOPC | 接続先サーバーの運用者 | 自社（アップグレードとバックアップを含む） |
 | 選ぶ場面 | 何もホストせずにすぐ始めたい | ターミナルを使わずに自分のコンピューターでエージェントを動かしたい | ワークスペースのデータを自社のインフラに置く必要がある |
 
 組織内で利用するためのセルフホストは無料です。詳しくは[ライセンス](#ライセンス)をご覧ください。
 
 前提条件は 1 つだけです。エージェントを動かすマシンに、Claude Code、Codex、Cursor などの
 [対応するエージェント CLI](#対応するエージェント-cli) を 1 つ以上インストールし、サインインしておいてください。
-Multica はそれらを呼び出して動かしますが、CLI 自体は同梱していません。
+CodeOPC はそれらを呼び出して動かしますが、CLI 自体は同梱していません。
 
 <details>
 <summary><b>すべてをセルフホストする</b></summary>
@@ -168,12 +168,12 @@ Multica はそれらを呼び出して動かしますが、CLI 自体は同梱�
 <br/>
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.sh | bash -s -- --with-server
-multica setup self-host
+curl -fsSL https://raw.githubusercontent.com/codeopc-ai/codeopc/main/scripts/install.sh | bash -s -- --with-server
+codeopc setup self-host
 ```
 
-Windows では、`$env:MULTICA_MODE="with-server"` を設定してから、PowerShell インストーラーを実行してください。
-`irm https://raw.githubusercontent.com/multica-ai/multica/main/scripts/install.ps1 | iex`
+Windows では、`$env:CODEOPC_MODE="with-server"` を設定してから、PowerShell インストーラーを実行してください。
+`irm https://raw.githubusercontent.com/codeopc-ai/codeopc/main/scripts/install.ps1 | iex`
 
 GHCR から公式イメージを取得するため、Docker が必要です。詳しくは[セルフホストガイド](SELF_HOSTING.md)を
 ご覧ください。指定した GHCR タグがまだ公開されていない場合は、
@@ -200,13 +200,13 @@ CLI を検出します。Web から接続する場合や別のマシンを追加
 **3. 仕事を割り当てる。** タスクを作成し、エージェントを担当者に設定します。エージェントはそれを引き受けて
 手元のマシンで作業し、途中経過をコメントで残し、終わったらタスクを「レビュー中」に移動します。
 
-詳しい手順：[クイックスタート](https://multica.ai/docs/ja/cloud-quickstart) · [チュートリアル](https://multica.ai/docs/ja/tutorial)
+詳しい手順：[クイックスタート](https://codeopc.ai/docs/ja/cloud-quickstart) · [チュートリアル](https://codeopc.ai/docs/ja/tutorial)
 
 ---
 
 ## 対応するエージェント CLI
 
-Multica はモデルを同梱していません。インストールと認証を済ませたエージェント CLI をそのまま動かします。
+CodeOPC はモデルを同梱していません。インストールと認証を済ませたエージェント CLI をそのまま動かします。
 31 種類に対応しており、プロバイダーの切り替えは移行作業ではなく、ドロップダウンで選び直すだけです。
 デーモンはマシン上の対応 CLI をすべて検出し、同じワークスペース内でもエージェントごとに別の CLI を使えます。
 
@@ -231,8 +231,8 @@ Multica はモデルを同梱していません。インストールと認証を
 
 Gemini CLI には対応していません。組み込みツールから削除されました。
 
-モデル、MCP、セッションの再開、割り込み、スキルなどの違いは[プロバイダー](https://multica.ai/docs/ja/providers)をご覧ください。
-インストールと認証の方法：[AI コーディングツールをインストールする](https://multica.ai/docs/ja/install-agent-runtime)。
+モデル、MCP、セッションの再開、割り込み、スキルなどの違いは[プロバイダー](https://codeopc.ai/docs/ja/providers)をご覧ください。
+インストールと認証の方法：[AI コーディングツールをインストールする](https://codeopc.ai/docs/ja/install-agent-runtime)。
 
 ---
 
@@ -240,21 +240,21 @@ Gemini CLI には対応していません。組み込みツールから削除さ
 
 | やりたいこと | 最初に読むもの |
 | --- | --- |
-| 今日からエージェントに何かをさせたい | [クイックスタート](https://multica.ai/docs/ja/cloud-quickstart) · [チュートリアル](https://multica.ai/docs/ja/tutorial) |
-| 各部分がどう組み合わさっているかを理解したい | [コアコンセプト](https://multica.ai/docs/ja/concepts) · [Multica の仕組み](https://multica.ai/docs/ja/how-multica-works) |
-| チームでエージェントを共有したい | [エージェントプールの共有](https://multica.ai/docs/ja/team-agent-pool) · [メンバーとロール](https://multica.ai/docs/ja/members-roles) · [スクワッド](https://multica.ai/docs/ja/squads) |
-| エージェントを作成して設定したい | [エージェント](https://multica.ai/docs/ja/agents) · [エージェントの作成](https://multica.ai/docs/ja/agents-create) · [スキル](https://multica.ai/docs/ja/skills) |
-| エージェントに仕事を渡したい | [エージェントに仕事を任せる](https://multica.ai/docs/ja/triggering-agents) · [タスクの割り当て](https://multica.ai/docs/ja/assigning-issues) · [メンション](https://multica.ai/docs/ja/mentioning-agents) |
-| 自分のマシンを接続したい | [デーモンとランタイム](https://multica.ai/docs/ja/daemon-runtimes) · [AI コーディングツールのインストール](https://multica.ai/docs/ja/install-agent-runtime) |
-| Git やチャットのツールを接続したい | [GitHub](https://multica.ai/docs/ja/github-integration) · [セルフホストの Git](https://multica.ai/docs/ja/vcs-integration) · [チャネル](https://multica.ai/docs/ja/channels) |
-| 自分のインフラストラクチャで動かしたい | [セルフホスト](SELF_HOSTING.md) · [セキュリティモデル](https://multica.ai/docs/ja/security-model) · [環境変数](https://multica.ai/docs/ja/environment-variables) |
-| スクリプトから操作したい | [CLI リファレンス](https://multica.ai/docs/ja/cli) · [CLI とデーモンのガイド](CLI_AND_DAEMON.md) · [認証トークン](https://multica.ai/docs/ja/auth-tokens) |
-| Codex、Claude Code、Cursor から Multica を操作したい | [Multica CLI skill](https://github.com/multica-ai/multica-cli) |
-| ほかのツールと比較したい | [Linear と Jira](https://multica.ai/docs/ja/compare/linear-jira) · [OpenHands、Devin、Factory](https://multica.ai/docs/ja/compare/openhands-devin-factory) · [worktree 管理ツール](https://multica.ai/docs/ja/compare/worktree-managers) |
-| エージェントが止まっている理由を突き止めたい | [実行](https://multica.ai/docs/ja/tasks) · [トラブルシューティング](https://multica.ai/docs/ja/troubleshooting) |
+| 今日からエージェントに何かをさせたい | [クイックスタート](https://codeopc.ai/docs/ja/cloud-quickstart) · [チュートリアル](https://codeopc.ai/docs/ja/tutorial) |
+| 各部分がどう組み合わさっているかを理解したい | [コアコンセプト](https://codeopc.ai/docs/ja/concepts) · [CodeOPC の仕組み](https://codeopc.ai/docs/ja/how-codeopc-works) |
+| チームでエージェントを共有したい | [エージェントプールの共有](https://codeopc.ai/docs/ja/team-agent-pool) · [メンバーとロール](https://codeopc.ai/docs/ja/members-roles) · [スクワッド](https://codeopc.ai/docs/ja/squads) |
+| エージェントを作成して設定したい | [エージェント](https://codeopc.ai/docs/ja/agents) · [エージェントの作成](https://codeopc.ai/docs/ja/agents-create) · [スキル](https://codeopc.ai/docs/ja/skills) |
+| エージェントに仕事を渡したい | [エージェントに仕事を任せる](https://codeopc.ai/docs/ja/triggering-agents) · [タスクの割り当て](https://codeopc.ai/docs/ja/assigning-issues) · [メンション](https://codeopc.ai/docs/ja/mentioning-agents) |
+| 自分のマシンを接続したい | [デーモンとランタイム](https://codeopc.ai/docs/ja/daemon-runtimes) · [AI コーディングツールのインストール](https://codeopc.ai/docs/ja/install-agent-runtime) |
+| Git やチャットのツールを接続したい | [GitHub](https://codeopc.ai/docs/ja/github-integration) · [セルフホストの Git](https://codeopc.ai/docs/ja/vcs-integration) · [チャネル](https://codeopc.ai/docs/ja/channels) |
+| 自分のインフラストラクチャで動かしたい | [セルフホスト](SELF_HOSTING.md) · [セキュリティモデル](https://codeopc.ai/docs/ja/security-model) · [環境変数](https://codeopc.ai/docs/ja/environment-variables) |
+| スクリプトから操作したい | [CLI リファレンス](https://codeopc.ai/docs/ja/cli) · [CLI とデーモンのガイド](CLI_AND_DAEMON.md) · [認証トークン](https://codeopc.ai/docs/ja/auth-tokens) |
+| Codex、Claude Code、Cursor から CodeOPC を操作したい | [CodeOPC CLI skill](https://github.com/multica-ai/multica-cli) |
+| ほかのツールと比較したい | [Linear と Jira](https://codeopc.ai/docs/ja/compare/linear-jira) · [OpenHands、Devin、Factory](https://codeopc.ai/docs/ja/compare/openhands-devin-factory) · [worktree 管理ツール](https://codeopc.ai/docs/ja/compare/worktree-managers) |
+| エージェントが止まっている理由を突き止めたい | [実行](https://codeopc.ai/docs/ja/tasks) · [トラブルシューティング](https://codeopc.ai/docs/ja/troubleshooting) |
 
-ドキュメントは [English](https://multica.ai/docs)、[简体中文](https://multica.ai/docs/zh)、[繁體中文](https://multica.ai/docs/zh-Hant)、
-[한국어](https://multica.ai/docs/ko)、[Français](https://multica.ai/docs/fr) でもご覧いただけます。
+ドキュメントは [English](https://codeopc.ai/docs)、[简体中文](https://codeopc.ai/docs/zh)、[繁體中文](https://codeopc.ai/docs/zh-Hant)、
+[한국어](https://codeopc.ai/docs/ko)、[Français](https://codeopc.ai/docs/fr) でもご覧いただけます。
 
 ---
 
@@ -315,7 +315,7 @@ make dev
 
 ---
 
-## なぜ「Multica」なのか？
+## なぜ「CodeOPC」なのか？
 
 **Mult**iplexed **I**nformation and **C**omputing **A**gent の略です。これは、1960 年代のオペレーティングシステムで、
 タイムシェアリングを導入し、複数の人が 1 台のマシンをあたかもそれぞれが独占しているかのように使えるようにした
@@ -331,6 +331,6 @@ Multics へのオマージュです。
 
 ## ライセンス
 
-[Multica License](LICENSE) — Apache License 2.0 の全文に、ホスティングサービス、商用への組み込み、ブランディングに関する
+[CodeOPC License](LICENSE) — Apache License 2.0 の全文に、ホスティングサービス、商用への組み込み、ブランディングに関する
 追加の条件を加えたものです。セルフホストも、改変も、それをもとにした開発も自由です。正確な条件は [LICENSE](LICENSE) に、
 帰属表示は [NOTICE](NOTICE) にあります。

@@ -6,7 +6,7 @@
  * of handing the raw storage URL to the browser (MUL-9566).
  *
  * A plain link is how agents and pasted content most often reference a file:
- * `[demo.mp4](https://static.multica.ai/workspaces/<ws>/<id>.mp4)` written
+ * `[demo.mp4](https://static.codeopc.ai/workspaces/<ws>/<id>.mp4)` written
  * inline, a bare CDN URL that linkify turned into an anchor, or the stable
  * `/api/attachments/<id>/download` URL. Opened as an ordinary link, a video
  * lands on the CDN host's native player in a fresh tab with no history, and a
@@ -49,7 +49,7 @@ export interface AttachmentLinkContext {
  * anything else.
  *
  * The `/api/attachments/<id>/download` and `/uploads/workspaces/...` path
- * shapes alone do not establish which deployment owns a link: another Multica
+ * shapes alone do not establish which deployment owns a link: another CodeOPC
  * instance uses the same shapes with unrelated ids. They count only when
  * site-relative or on one of this deployment's own origins. A storage URL is
  * recognized by the configured CDN hostname. A record of the surrounding

@@ -49,7 +49,7 @@ var skillUpdateCmd = &cobra.Command{
 	Use:   "update <id>",
 	Short: "Update a skill",
 	Long: "Update a skill. Content and description are replaced whole, so pass --base-revision " +
-		"(the revision from `multica skill get`): if anyone saved the skill since, nothing is written " +
+		"(the revision from `codeopc skill get`): if anyone saved the skill since, nothing is written " +
 		"and you get a conflict instead of silently overwriting their change.",
 	Args: exactArgs(1),
 	RunE: runSkillUpdate,
@@ -190,7 +190,7 @@ func skillBaseRevision(cmd *cobra.Command) (int64, bool, error) {
 	}
 	base, _ := cmd.Flags().GetInt64("base-revision")
 	if base <= 0 {
-		return 0, false, fmt.Errorf("--base-revision must be a positive revision from `multica skill get`")
+		return 0, false, fmt.Errorf("--base-revision must be a positive revision from `codeopc skill get`")
 	}
 	return base, true, nil
 }
@@ -201,7 +201,7 @@ func skillWriteError(action string, base int64, err error) error {
 	if errors.As(err, &httpErr) && httpErr.StatusCode == http.StatusConflict &&
 		strings.Contains(httpErr.Body, "revision_conflict") {
 		return fmt.Errorf("%s: the skill changed since revision %d, so nothing was written. "+
-			"Run `multica skill get --with-content` for the latest content and revision, merge your change into it, and retry with the new --base-revision (%s)",
+			"Run `codeopc skill get --with-content` for the latest content and revision, merge your change into it, and retry with the new --base-revision (%s)",
 			action, base, httpErr.Body)
 	}
 	return fmt.Errorf("%s: %w", action, err)
@@ -629,7 +629,7 @@ func handleSkillImportError(cmd *cobra.Command, err error) error {
 // such failures with 502 (source error, e.g. SKILL.md not found at that path),
 // 503 (source temporarily unavailable, usually GitHub rate limiting) or 504
 // (fetch deadline exceeded), each with a hand-written message. The generic 5xx
-// copy says the Multica service is unavailable, which points the user at the
+// copy says the CodeOPC service is unavailable, which points the user at the
 // wrong system. A body without a message (a proxy's own 502/504 page) keeps the
 // generic copy.
 func withSkillSourceMessage(leadIn string, err error) error {

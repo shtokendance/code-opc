@@ -47,7 +47,7 @@ func TestAppToolCallsGateIsAMonthlyBudget(t *testing.T) {
 	}
 }
 
-// Cloud and Multica deploy independently. A Cloud that does not send
+// Cloud and CodeOPC deploy independently. A Cloud that does not send
 // app_tool_calls yet, or sends it malformed, leaves the gate off without
 // touching the autopilot quota in the same policy.
 func TestAppToolCallsGateFailsOpenAlone(t *testing.T) {

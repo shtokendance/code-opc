@@ -47,7 +47,7 @@ describe("clearClientSessionData", () => {
       // A workspace-scoped draft, through the registry.
       "multica_comment_drafts:acme": '{"issue-1":"A private draft"}',
       // A non-draft workspace-scoped key.
-      "multica:chat:activeSessionId:acme": "session-1",
+      "codeopc:chat:activeSessionId:acme": "session-1",
       // Desktop tab layout, whose paths carry slugs and issue ids.
       multica_tabs: '[{"path":"/acme/issues/secret-issue"}]',
       // Untouched: not owned by the session.
@@ -127,7 +127,7 @@ describe("clearClientSessionData", () => {
   it("clears workspace-scoped keys even with no workspace list to enumerate", () => {
     const storage = makeStorage({
       "multica_comment_drafts:acme": '{"issue-1":"A private draft"}',
-      "multica:chat:activeSessionId:acme": "session-1",
+      "codeopc:chat:activeSessionId:acme": "session-1",
       multica_tabs: "[]",
     });
     registerDraftCleanup({

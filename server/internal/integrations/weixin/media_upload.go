@@ -188,7 +188,7 @@ func (o *Outbound) attachment(ctx context.Context, api *apiClient, userID string
 	}
 	key := o.objects.KeyFromURL(row.Url)
 	if key == "" {
-		return messageItem{}, errors.New("weixin: attachment is not in Multica object storage")
+		return messageItem{}, errors.New("weixin: attachment is not in CodeOPC object storage")
 	}
 	data, err := o.readAttachment(ctx, key)
 	if err != nil {

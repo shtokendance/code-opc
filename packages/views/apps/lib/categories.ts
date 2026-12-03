@@ -167,7 +167,7 @@ const UPPERCASE_WORDS = new Set([
 ]);
 const LOWERCASE_WORDS = new Set(["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to", "via", "with"]);
 
-/** Title-cases a category name Multica has no label for. */
+/** Title-cases a category name CodeOPC has no label for. */
 export function formatCategoryName(name: string): string {
   return name
     .trim()

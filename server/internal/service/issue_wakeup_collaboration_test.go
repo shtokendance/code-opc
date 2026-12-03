@@ -157,7 +157,7 @@ func TestIssueWakeupCollaborationTransactionAndActor(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer tx.Rollback(ctx)
-		if _, err = tx.Exec(ctx, "SELECT set_config('multica.source_task_id',$1,true),set_config('multica.actor_type','agent',true),set_config('multica.actor_id',$2,true)", run, agent); err != nil {
+		if _, err = tx.Exec(ctx, "SELECT set_config('codeopc.source_task_id',$1,true),set_config('codeopc.actor_type','agent',true),set_config('codeopc.actor_id',$2,true)", run, agent); err != nil {
 			t.Fatal(err)
 		}
 		if own {

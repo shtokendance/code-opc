@@ -19,7 +19,7 @@ import (
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
 )
 
-const remoteTestBase = "https://api.multica.test"
+const remoteTestBase = "https://api.codeopc.test"
 
 // remoteFakeUpstream is a remote MCP app and its authorization server.
 type remoteFakeUpstream struct {

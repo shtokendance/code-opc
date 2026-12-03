@@ -60,11 +60,11 @@ func TestCommentReplyReceipt(t *testing.T) {
 				}))
 				defer srv.Close()
 				setCLITestServerEnv(t, srv.URL)
-				t.Setenv("MULTICA_TOKEN", "mat_test-token")
+				t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 				cmd := newIssueCommentAddTestCmd()
 				var flags []string
 				for _, line := range strings.Split(execenv.BuildCommentReplyInstructions("claude", issueID, parentID, false), "\n") {
-					if strings.HasPrefix(strings.TrimSpace(line), "multica issue comment add "+issueID+" ") {
+					if strings.HasPrefix(strings.TrimSpace(line), "codeopc issue comment add "+issueID+" ") {
 						flags = strings.Fields(line)[5:]
 					}
 				}

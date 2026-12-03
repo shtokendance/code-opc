@@ -49,7 +49,7 @@ func newWaitlistRequest(userID string, body map[string]string) *http.Request {
 }
 
 func TestJoinCloudWaitlistRecordsEmailAndReason(t *testing.T) {
-	userID := newWaitlistTestUser(t, "waitlist-ok@multica.ai")
+	userID := newWaitlistTestUser(t, "waitlist-ok@codeopc.ai")
 
 	w := httptest.NewRecorder()
 	req := newWaitlistRequest(userID, map[string]string{
@@ -88,7 +88,7 @@ func TestJoinCloudWaitlistRecordsEmailAndReason(t *testing.T) {
 }
 
 func TestJoinCloudWaitlistAllowsEmptyReason(t *testing.T) {
-	userID := newWaitlistTestUser(t, "waitlist-noreason@multica.ai")
+	userID := newWaitlistTestUser(t, "waitlist-noreason@codeopc.ai")
 
 	w := httptest.NewRecorder()
 	req := newWaitlistRequest(userID, map[string]string{
@@ -111,7 +111,7 @@ func TestJoinCloudWaitlistAllowsEmptyReason(t *testing.T) {
 }
 
 func TestJoinCloudWaitlistMissingEmailReturns400(t *testing.T) {
-	userID := newWaitlistTestUser(t, "waitlist-missing@multica.ai")
+	userID := newWaitlistTestUser(t, "waitlist-missing@codeopc.ai")
 
 	cases := []map[string]string{
 		{},               // empty body
@@ -131,7 +131,7 @@ func TestJoinCloudWaitlistMissingEmailReturns400(t *testing.T) {
 }
 
 func TestJoinCloudWaitlistRejectsOverlongReason(t *testing.T) {
-	userID := newWaitlistTestUser(t, "waitlist-long@multica.ai")
+	userID := newWaitlistTestUser(t, "waitlist-long@codeopc.ai")
 
 	w := httptest.NewRecorder()
 	req := newWaitlistRequest(userID, map[string]string{
@@ -145,7 +145,7 @@ func TestJoinCloudWaitlistRejectsOverlongReason(t *testing.T) {
 }
 
 func TestJoinCloudWaitlistSecondCallOverwrites(t *testing.T) {
-	userID := newWaitlistTestUser(t, "waitlist-overwrite@multica.ai")
+	userID := newWaitlistTestUser(t, "waitlist-overwrite@codeopc.ai")
 
 	// First submission.
 	w := httptest.NewRecorder()
@@ -241,7 +241,7 @@ func patchOnboardingAs(t *testing.T, h *Handler, userID, questionnaire string) {
 // must move exactly once when source resolves later via the workspace
 // backfill prompt.
 func TestPatchOnboardingSplitsQuestionnaireAndSourceEvents(t *testing.T) {
-	userID := newWaitlistTestUser(t, "onboarding-event-split@multica.ai")
+	userID := newWaitlistTestUser(t, "onboarding-event-split@codeopc.ai")
 
 	m := obsmetrics.NewBusinessMetrics()
 	h := *testHandler
@@ -293,7 +293,7 @@ func TestPatchOnboardingSplitsQuestionnaireAndSourceEvents(t *testing.T) {
 // role and use_case skip markers; a backfill Skip writes source's) is
 // a resolution too: both counters move exactly once.
 func TestPatchOnboardingAllSkippedResolvesBothCounters(t *testing.T) {
-	userID := newWaitlistTestUser(t, "onboarding-source-skip@multica.ai")
+	userID := newWaitlistTestUser(t, "onboarding-source-skip@codeopc.ai")
 
 	m := obsmetrics.NewBusinessMetrics()
 	h := *testHandler

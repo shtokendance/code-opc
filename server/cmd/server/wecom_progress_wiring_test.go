@@ -57,7 +57,7 @@ func TestWecomProgressSubscribesOnTheRealBootPath(t *testing.T) {
 	withoutWecom := events.New()
 	NewRouter(nil, realtime.NewHub(), withoutWecom, analytics.NoopClient{}, nil)
 
-	t.Setenv("MULTICA_WECOM_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
+	t.Setenv("CODEOPC_WECOM_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
 	withWecom := events.New()
 	NewRouter(nil, realtime.NewHub(), withWecom, analytics.NoopClient{}, nil)
 
@@ -104,7 +104,7 @@ func TestWecomRelayHandsProgressToTheTypingIndicatorOnTheRealBootPath(t *testing
 	if _, err := rand.Read(key); err != nil {
 		t.Fatalf("generate a wecom secretbox key: %v", err)
 	}
-	t.Setenv("MULTICA_WECOM_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
+	t.Setenv("CODEOPC_WECOM_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
 
 	const warning = "nothing here shows them"
 	frame := []byte(`{"kind":"progress","installation_id":"11111111-1111-1111-1111-111111111111",` +

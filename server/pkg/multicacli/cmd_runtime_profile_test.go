@@ -77,8 +77,8 @@ func newProfileUnsetPathTestCmd() *cobra.Command {
 
 func TestRunRuntimeProfileList(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
 
 	var gotMethod, gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -92,7 +92,7 @@ func TestRunRuntimeProfileList(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newProfileListTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -109,9 +109,9 @@ func TestRunRuntimeProfileList(t *testing.T) {
 
 func TestRunRuntimeProfileCreate(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
-	t.Setenv("MULTICA_DAEMON_ID", "local-machine")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_DAEMON_ID", "local-machine")
 
 	var gotMethod, gotPath string
 	var gotBody map[string]any
@@ -123,7 +123,7 @@ func TestRunRuntimeProfileCreate(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "prof-1", "display_name": "Company Codex"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newProfileCreateTestCmd()
 	_ = cmd.Flags().Set("protocol-family", "codex")
@@ -184,8 +184,8 @@ func TestRunRuntimeProfileCreateRequiresFlags(t *testing.T) {
 
 func TestRunRuntimeProfileUpdateOnlySendsChangedFlags(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
 
 	var gotMethod, gotPath string
 	var gotBody map[string]any
@@ -197,7 +197,7 @@ func TestRunRuntimeProfileUpdateOnlySendsChangedFlags(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "prof-1"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newProfileUpdateTestCmd()
 	_ = cmd.Flags().Set("command-name", "new-codex")
@@ -238,9 +238,9 @@ func TestRunRuntimeProfileUpdateOnlySendsChangedFlags(t *testing.T) {
 
 func TestRunRuntimeProfileUpdateNoFieldsErrors(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:0")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:0")
 
 	cmd := newProfileUpdateTestCmd()
 	if err := runRuntimeProfileUpdate(cmd, []string{"prof-1"}); err == nil {
@@ -250,8 +250,8 @@ func TestRunRuntimeProfileUpdateNoFieldsErrors(t *testing.T) {
 
 func TestRunRuntimeProfileDeleteSuccess(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
 
 	var gotMethod, gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -260,7 +260,7 @@ func TestRunRuntimeProfileDeleteSuccess(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newProfileDeleteTestCmd()
 	if err := runRuntimeProfileDelete(cmd, []string{"prof-1"}); err != nil {
@@ -276,15 +276,15 @@ func TestRunRuntimeProfileDeleteSuccess(t *testing.T) {
 
 func TestRunRuntimeProfileDeleteConflictSurfacesServerMessage(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
 		_, _ = w.Write([]byte("2 active agents are bound to this profile"))
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newProfileDeleteTestCmd()
 	err := runRuntimeProfileDelete(cmd, []string{"prof-1"})
@@ -342,7 +342,7 @@ func TestRunRuntimeProfileSetPathPreservesExistingConfig(t *testing.T) {
 	redirectTestHome(t, home)
 
 	// Seed an existing config with unrelated fields.
-	seed := cli.CLIConfig{ServerURL: "https://api.multica.ai", WorkspaceID: "ws-123", Token: "mul_xyz"}
+	seed := cli.CLIConfig{ServerURL: "https://api.codeopc.ai", WorkspaceID: "ws-123", Token: "mul_xyz"}
 	if err := cli.SaveCLIConfig(seed); err != nil {
 		t.Fatal(err)
 	}
@@ -357,7 +357,7 @@ func TestRunRuntimeProfileSetPathPreservesExistingConfig(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.ServerURL != "https://api.multica.ai" || cfg.WorkspaceID != "ws-123" || cfg.Token != "mul_xyz" {
+	if cfg.ServerURL != "https://api.codeopc.ai" || cfg.WorkspaceID != "ws-123" || cfg.Token != "mul_xyz" {
 		t.Errorf("set-path clobbered existing config: %#v", cfg)
 	}
 	if cfg.ProfileCommandOverrides["prof-1"] != "/opt/bin/company-codex" {
@@ -368,9 +368,9 @@ func TestRunRuntimeProfileSetPathPreservesExistingConfig(t *testing.T) {
 func TestRuntimeProfilePathMutationFailsClosedInTaskContext(t *testing.T) {
 	ownerHome := t.TempDir()
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -400,8 +400,8 @@ func TestRuntimeProfilePathMutationFailsClosedInTaskContext(t *testing.T) {
 
 func TestRunRuntimeProfileCreateOmpTarget(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-123")
 	var body map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_ = json.NewDecoder(r.Body).Decode(&body)
@@ -409,7 +409,7 @@ func TestRunRuntimeProfileCreateOmpTarget(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "prof-1"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 	cmd := newProfileCreateTestCmd()
 	_ = cmd.Flags().Set("runtime-type", "omp")
 	_ = cmd.Flags().Set("command-name", "wrapper")

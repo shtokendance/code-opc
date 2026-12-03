@@ -20,7 +20,7 @@ func TestChatThreadJSONPassesSourceMetadata(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	cmd := &cobra.Command{Use: "thread"}
 	cmd.Flags().Int("limit", 5, "")
 	cmd.Flags().String("before", "101.000000", "")

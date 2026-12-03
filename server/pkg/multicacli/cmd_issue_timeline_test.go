@@ -293,9 +293,9 @@ func TestRunIssueTimelineReportsTruncationOnStderr(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueTimelineTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -342,9 +342,9 @@ func TestRunIssueTimelineSilentWhenNotTruncated(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueTimelineTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -404,9 +404,9 @@ func TestRunIssueTimelineRequestsFlatShapeAndFilters(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueTimelineTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -455,9 +455,9 @@ func TestRunIssueTimelineEmptyResultPrintsEmptyJSONArray(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueTimelineTestCmd()
 	_ = cmd.Flags().Set("output", "json")

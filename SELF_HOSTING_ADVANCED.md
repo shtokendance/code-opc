@@ -1,6 +1,6 @@
 # Self-Hosting — Advanced Configuration
 
-This document covers advanced configuration for self-hosted Multica deployments. For the quick start guide, see [SELF_HOSTING.md](SELF_HOSTING.md).
+This document covers advanced configuration for self-hosted CodeOPC deployments. For the quick start guide, see [SELF_HOSTING.md](SELF_HOSTING.md).
 
 ## Configuration
 
@@ -10,7 +10,7 @@ All configuration is done via environment variables. Copy `.env.example` as a st
 
 | Variable | Description | Example |
 |----------|-------------|---------|
-| `DATABASE_URL` | PostgreSQL connection string | `postgres://multica:multica@localhost:5432/multica?sslmode=disable` |
+| `DATABASE_URL` | PostgreSQL connection string | `postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable` |
 | `JWT_SECRET` | **Required — no safe default.** Secret key for signing JWT tokens. A production backend refuses to boot if this is empty or a known placeholder. Generate with `openssl rand -hex 32`. | `openssl rand -hex 32` |
 | `FRONTEND_ORIGIN` | URL where the frontend is served (used for CORS) | `https://app.example.com` |
 
@@ -30,14 +30,14 @@ Budget the sum of primary and replica pool limits across every API pod against t
 
 ### Email (Required for Authentication)
 
-Multica supports two email backends. `SMTP_HOST` takes priority when set; otherwise `RESEND_API_KEY` is used. With neither configured, verification codes are printed to the server log — copy them from there to log in.
+CodeOPC supports two email backends. `SMTP_HOST` takes priority when set; otherwise `RESEND_API_KEY` is used. With neither configured, verification codes are printed to the server log — copy them from there to log in.
 
 #### Option A: Resend (recommended for cloud deployments)
 
 | Variable | Description |
 |----------|-------------|
 | `RESEND_API_KEY` | Your Resend API key |
-| `RESEND_FROM_EMAIL` | Sender email address (default: `noreply@multica.ai`) |
+| `RESEND_FROM_EMAIL` | Sender email address (default: `noreply@codeopc.ai`) |
 
 #### Option B: SMTP relay (for self-hosted / on-premise deployments)
 
@@ -55,7 +55,7 @@ Use this option when your deployment cannot reach the public internet or you alr
 
 STARTTLS is used automatically when advertised by the server. Port 465 (SMTPS / implicit TLS) is supported and auto-enables implicit TLS; set `SMTP_TLS=implicit` (aliases `smtps`, `ssl`) to force it on a non-standard port.
 
-> **Note:** If neither Resend nor SMTP is configured, generated verification codes are printed to backend logs — copy them from there to log in. A fixed local testing code (e.g. `888888`) is **opt-in only**: set `MULTICA_DEV_VERIFICATION_CODE=888888` in `.env` and keep `APP_ENV` non-production. The Docker self-host stack pins `APP_ENV=production`, so the shortcut is ignored there. **Never enable a fixed code on a publicly reachable instance.**
+> **Note:** If neither Resend nor SMTP is configured, generated verification codes are printed to backend logs — copy them from there to log in. A fixed local testing code (e.g. `888888`) is **opt-in only**: set `CODEOPC_DEV_VERIFICATION_CODE=888888` in `.env` and keep `APP_ENV` non-production. The Docker self-host stack pins `APP_ENV=production`, so the shortcut is ignored there. **Never enable a fixed code on a publicly reachable instance.**
 
 ### Google OAuth (Optional)
 
@@ -238,9 +238,9 @@ Docs (`FF_DOCS_V1=true`, see [Feature Flags](#feature-flags-optional)) work with
 | `COLLAB_SECRET` | backend, collab | Shared secret that signs editor tickets and authenticates the backend and collab to each other. Generate with `openssl rand -hex 32`. In `docker-compose.selfhost.yml`, setting it is also what points the backend at the collab service. |
 | `COMPOSE_PROFILES` | Compose | Add `collab` to start the collab service (`COMPOSE_PROFILES=collab`). |
 | `COLLAB_INTERNAL_URL` | backend | Where the backend reaches collab. Compose derives `http://collab:8095` from `COLLAB_SECRET`; set it only when collab runs elsewhere. Live editing is off whenever this or `COLLAB_SECRET` is empty. |
-| `MULTICA_API_URL` | collab | Where collab reaches the backend to load and store docs. Compose sets `http://backend:8080`. |
-| `MULTICA_CDN_DOMAIN` | collab | Must equal the CDN domain the backend reports, so links to uploaded files become the same nodes the editor makes. That is `CLOUDFRONT_DOMAIN` with S3 storage, and the host of `LOCAL_UPLOAD_BASE_URL` with local uploads (empty when that is unset). Compose fills it from `CLOUDFRONT_DOMAIN`. |
-| `MULTICA_COLLAB_IMAGE` | Compose | Image repository; the tag follows `MULTICA_IMAGE_TAG`. |
+| `CODEOPC_API_URL` | collab | Where collab reaches the backend to load and store docs. Compose sets `http://backend:8080`. |
+| `CODEOPC_CDN_DOMAIN` | collab | Must equal the CDN domain the backend reports, so links to uploaded files become the same nodes the editor makes. That is `CLOUDFRONT_DOMAIN` with S3 storage, and the host of `LOCAL_UPLOAD_BASE_URL` with local uploads (empty when that is unset). Compose fills it from `CLOUDFRONT_DOMAIN`. |
+| `CODEOPC_COLLAB_IMAGE` | Compose | Image repository; the tag follows `CODEOPC_IMAGE_TAG`. |
 
 Turn it on with both lines in `.env`, then `make selfhost` (or `docker compose -f docker-compose.selfhost.yml up -d`):
 
@@ -255,7 +255,7 @@ Set them together. A secret with no running collab service leaves every editor w
 
 The backend checks the TLS certificates of the HTTPS services it calls against
 the system trust store in its image. A service whose certificate comes from an
-internal CA — for example a [self-hosted Gitea, Forgejo, or GitLab](https://multica.ai/docs/vcs-integration)
+internal CA — for example a [self-hosted Gitea, Forgejo, or GitLab](https://codeopc.ai/docs/vcs-integration)
 — fails until the backend trusts that CA. Connecting such a Git provider reports
 that its certificate is signed by a certificate authority the server does not
 trust.
@@ -266,18 +266,18 @@ plus every PEM file in the directories listed in `SSL_CERT_DIR`. Mount the CA
 into its own read-only directory and list it after the system directory:
 
 ```
-SSL_CERT_DIR=/etc/ssl/certs:/etc/multica/ca-certs
+SSL_CERT_DIR=/etc/ssl/certs:/etc/codeopc/ca-certs
 ```
 
 **Kubernetes (Helm):** create a ConfigMap whose keys are PEM files, then point
 `backend.extraCACerts.configMap` at it. The chart mounts it at
-`/etc/multica/ca-certs` and sets `SSL_CERT_DIR` as above.
+`/etc/codeopc/ca-certs` and sets `SSL_CERT_DIR` as above.
 
 ```bash
-kubectl -n multica create configmap multica-extra-ca --from-file=internal-ca.crt
-helm upgrade multica oci://ghcr.io/multica-ai/charts/multica \
-  --version <chart-version> -n multica --reuse-values \
-  --set backend.extraCACerts.configMap=multica-extra-ca
+kubectl -n codeopc create configmap codeopc-extra-ca --from-file=internal-ca.crt
+helm upgrade codeopc oci://ghcr.io/codeopc-ai/charts/codeopc \
+  --version <chart-version> -n codeopc --reuse-values \
+  --set backend.extraCACerts.configMap=codeopc-extra-ca
 ```
 
 **Docker Compose:** put the PEM files in a directory next to
@@ -288,9 +288,9 @@ helm upgrade multica oci://ghcr.io/multica-ai/charts/multica \
 services:
   backend:
     environment:
-      SSL_CERT_DIR: /etc/ssl/certs:/etc/multica/ca-certs
+      SSL_CERT_DIR: /etc/ssl/certs:/etc/codeopc/ca-certs
     volumes:
-      - ./ca-certs:/etc/multica/ca-certs:ro
+      - ./ca-certs:/etc/codeopc/ca-certs:ro
 ```
 
 ```bash
@@ -304,7 +304,7 @@ recreates the backend without the CA.
 Things to know:
 
 - **The backend reads the CA only when it starts.** After you add or replace a
-  CA file, restart the backend: `kubectl -n multica rollout restart deploy/multica-backend`,
+  CA file, restart the backend: `kubectl -n codeopc rollout restart deploy/codeopc-backend`,
   or `docker compose -f docker-compose.selfhost.yml -f docker-compose.ca.yml restart backend`.
   With Compose, `up -d` is not enough here: the container's configuration has
   not changed, so Compose keeps the running container. With Helm, a
@@ -347,7 +347,7 @@ Things to know:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MULTICA_WECOM_TRACE` | empty (off) | `1` records every WeCom frame the backend reads and writes, including the first 120 runes of each message body. Anything else is off. |
+| `CODEOPC_WECOM_TRACE` | empty (off) | `1` records every WeCom frame the backend reads and writes, including the first 120 runes of each message body. Anything else is off. |
 
 Turn it on for a debugging session and unset it when the session ends. Before
 you do:
@@ -373,17 +373,17 @@ These are configured on each user's machine, not on the server:
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `MULTICA_SERVER_URL` | `ws://localhost:8080/ws` | WebSocket URL for daemon → server connection |
-| `MULTICA_APP_URL` | `http://localhost:3000` | Frontend URL for CLI login flow |
-| `MULTICA_DAEMON_POLL_INTERVAL` | `30s` | Catch-up poll for tasks; WebSocket wake signals normally deliver work sooner |
-| `MULTICA_DAEMON_WS_CLAIM_POLL_INTERVAL` | `3m` | Upper bound for healthy WebSocket claim safety polls, configured independently of `MULTICA_DAEMON_POLL_INTERVAL`; downward jitter keeps normal polls at `2m30s`–`2m45s`, while old servers and uncertain claims retain the ordinary poll interval |
-| `MULTICA_DAEMON_HEARTBEAT_INTERVAL` | `15s` | Heartbeat frequency |
+| `CODEOPC_SERVER_URL` | `ws://localhost:8080/ws` | WebSocket URL for daemon → server connection |
+| `CODEOPC_APP_URL` | `http://localhost:3000` | Frontend URL for CLI login flow |
+| `CODEOPC_DAEMON_POLL_INTERVAL` | `30s` | Catch-up poll for tasks; WebSocket wake signals normally deliver work sooner |
+| `CODEOPC_DAEMON_WS_CLAIM_POLL_INTERVAL` | `3m` | Upper bound for healthy WebSocket claim safety polls, configured independently of `CODEOPC_DAEMON_POLL_INTERVAL`; downward jitter keeps normal polls at `2m30s`–`2m45s`, while old servers and uncertain claims retain the ordinary poll interval |
+| `CODEOPC_DAEMON_HEARTBEAT_INTERVAL` | `15s` | Heartbeat frequency |
 
 Browser login callbacks accept only `localhost`, `127.0.0.1`, and RFC 1918
 IPv4 addresses. If route detection selects an unsupported virtual-adapter
 address (for example `198.18.0.1`), login stops before opening the browser.
 When the browser and CLI run on the same machine, retry with
-`multica login --callback-host 127.0.0.1`. For a browser on another LAN machine,
+`codeopc login --callback-host 127.0.0.1`. For a browser on another LAN machine,
 use `--callback-host <CLI-machine-LAN-IPv4>`; SSH-only machines can use token
 login or the printed SSH tunnel instructions. The login page reports invalid
 callback links instead of treating them as ordinary web sign-ins.
@@ -392,31 +392,31 @@ Agent-specific overrides:
 
 | Variable | Description |
 |----------|-------------|
-| `MULTICA_CLAUDE_PATH` | Custom path to the `claude` binary |
-| `MULTICA_CLAUDE_MODEL` | Override the Claude model used |
-| `MULTICA_CODEX_PATH` | Custom path to the `codex` binary |
-| `MULTICA_CODEX_MODEL` | Override the Codex model used |
-| `MULTICA_COPILOT_PATH` | Custom path to the `copilot` (GitHub Copilot CLI) binary |
-| `MULTICA_COPILOT_MODEL` | Override the Copilot model used (note: GitHub Copilot routes models through your account entitlement, so this may not be honoured) |
-| `MULTICA_OPENCODE_PATH` | Custom path to the `opencode` binary |
-| `MULTICA_OPENCODE_MODEL` | Override the OpenCode model used |
-| `MULTICA_CODEARTS_PATH` | Custom path to the `codearts` launcher or binary |
-| `MULTICA_CODEARTS_MODEL` | Override the CodeArts model used |
-| `MULTICA_OPENCLAW_PATH` | Custom path to the `openclaw` binary |
-| `MULTICA_OPENCLAW_MODEL` | Select the registered OpenClaw agent ID used by default; the agent's `runtime_config.model_override` persistently overrides its underlying model for all newly claimed runs until changed or cleared |
-| `MULTICA_OPENCLAW_CLI_TIMEOUT` | Deadline for each `openclaw config ...` call during task preparation (default 30s; accepts `45s` or `45`). Raise it when the local CLI is slow to start; the daemon also reads it from `backends.openclaw.cli_timeout` in the CLI config |
-| `MULTICA_HERMES_PATH` | Custom path to the `hermes` binary |
-| `MULTICA_HERMES_MODEL` | Override the Hermes model used |
-| `MULTICA_PI_PATH` | Custom path to the `pi` binary |
-| `MULTICA_PI_MODEL` | Override the Pi model used |
-| `MULTICA_CURSOR_PATH` | Custom path to the `cursor-agent` binary |
-| `MULTICA_CURSOR_MODEL` | Override the Cursor Agent model used |
-| `MULTICA_GROK_PATH` | Custom path to the `grok` binary |
-| `MULTICA_GROK_MODEL` | Override the Grok model used (e.g. `grok-4.5`) |
+| `CODEOPC_CLAUDE_PATH` | Custom path to the `claude` binary |
+| `CODEOPC_CLAUDE_MODEL` | Override the Claude model used |
+| `CODEOPC_CODEX_PATH` | Custom path to the `codex` binary |
+| `CODEOPC_CODEX_MODEL` | Override the Codex model used |
+| `CODEOPC_COPILOT_PATH` | Custom path to the `copilot` (GitHub Copilot CLI) binary |
+| `CODEOPC_COPILOT_MODEL` | Override the Copilot model used (note: GitHub Copilot routes models through your account entitlement, so this may not be honoured) |
+| `CODEOPC_OPENCODE_PATH` | Custom path to the `opencode` binary |
+| `CODEOPC_OPENCODE_MODEL` | Override the OpenCode model used |
+| `CODEOPC_CODEARTS_PATH` | Custom path to the `codearts` launcher or binary |
+| `CODEOPC_CODEARTS_MODEL` | Override the CodeArts model used |
+| `CODEOPC_OPENCLAW_PATH` | Custom path to the `openclaw` binary |
+| `CODEOPC_OPENCLAW_MODEL` | Select the registered OpenClaw agent ID used by default; the agent's `runtime_config.model_override` persistently overrides its underlying model for all newly claimed runs until changed or cleared |
+| `CODEOPC_OPENCLAW_CLI_TIMEOUT` | Deadline for each `openclaw config ...` call during task preparation (default 30s; accepts `45s` or `45`). Raise it when the local CLI is slow to start; the daemon also reads it from `backends.openclaw.cli_timeout` in the CLI config |
+| `CODEOPC_HERMES_PATH` | Custom path to the `hermes` binary |
+| `CODEOPC_HERMES_MODEL` | Override the Hermes model used |
+| `CODEOPC_PI_PATH` | Custom path to the `pi` binary |
+| `CODEOPC_PI_MODEL` | Override the Pi model used |
+| `CODEOPC_CURSOR_PATH` | Custom path to the `cursor-agent` binary |
+| `CODEOPC_CURSOR_MODEL` | Override the Cursor Agent model used |
+| `CODEOPC_GROK_PATH` | Custom path to the `grok` binary |
+| `CODEOPC_GROK_MODEL` | Override the Grok model used (e.g. `grok-4.5`) |
 
 ## Database Setup
 
-Multica requires PostgreSQL 17. It does **not** use pgvector — no migration
+CodeOPC requires PostgreSQL 17. It does **not** use pgvector — no migration
 declares a `vector` column or runs `CREATE EXTENSION vector`. The bundled image
 is named `pgvector/pgvector:pg17` for historical reasons only; a stock
 PostgreSQL 17 is sufficient.
@@ -514,7 +514,7 @@ docker compose -f docker-compose.selfhost.yml exec backend \
   ./backfill_task_usage_hourly --sleep-between-slices=2s
 
 # Kubernetes
-kubectl -n multica exec deploy/multica-backend -- \
+kubectl -n codeopc exec deploy/codeopc-backend -- \
   ./backfill_task_usage_hourly --sleep-between-slices=2s
 ```
 
@@ -573,7 +573,7 @@ In production, put a reverse proxy in front of both the backend and frontend to 
 **Single-domain layout** — frontend and backend served on the same hostname (this is what `docker-compose.selfhost.yml` defaults to):
 
 ```
-multica.example.com {
+codeopc.example.com {
     # WebSocket route — must come before the catch-all
     @multica_ws path /ws /ws/* /collab
     handle @multica_ws {
@@ -587,7 +587,7 @@ multica.example.com {
 }
 ```
 
-> Even on a single domain, set `FRONTEND_ORIGIN` / `CORS_ALLOWED_ORIGINS` to that public origin (e.g. `https://multica.example.com`) on the backend. The backend's default origin allowlist is `localhost` only, so without this it rejects the WebSocket upgrade from the public URL with `403` and real-time updates silently stop working. See [LAN / Non-localhost Access](#lan--non-localhost-access).
+> Even on a single domain, set `FRONTEND_ORIGIN` / `CORS_ALLOWED_ORIGINS` to that public origin (e.g. `https://codeopc.example.com`) on the backend. The backend's default origin allowlist is `localhost` only, so without this it rejects the WebSocket upgrade from the public URL with `403` and real-time updates silently stop working. See [LAN / Non-localhost Access](#lan--non-localhost-access).
 
 **Separate-domain layout** — frontend and backend on different hostnames:
 
@@ -748,7 +748,7 @@ This keeps cookies, CORS, and the WebSocket origin check on a single origin. It 
 
 ## LAN / Non-localhost Access
 
-By default, Multica works on `localhost`. If you access it from another machine on the LAN (e.g. `http://192.168.1.100:3000`), you need to tell the backend to accept that origin:
+By default, CodeOPC works on `localhost`. If you access it from another machine on the LAN (e.g. `http://192.168.1.100:3000`), you need to tell the backend to accept that origin:
 
 ```bash
 # .env — replace with your server's LAN IP
@@ -780,7 +780,7 @@ HTTP requests (issues, comments, file uploads) work on LAN out of the box — th
 
    `NEXT_PUBLIC_WS_URL` is a build-time variable (see `Dockerfile.web`), so setting it only in `environment:` on the pre-built image has no effect — you must use the `selfhost.build.yml` override that rebuilds the image.
 
-**Also required: allowlist the browser origin.** The two options above fix the WebSocket *upgrade proxying*, but a second, independent setting gates the connection: the backend validates the WebSocket `Origin` header against an allowlist that defaults to `localhost` only. When you open Multica from any other origin — a LAN IP **or a public domain behind a reverse proxy** — set `CORS_ALLOWED_ORIGINS` (or `FRONTEND_ORIGIN`) on the backend to that exact origin and restart, exactly as shown under [LAN / Non-localhost Access](#lan--non-localhost-access) above. Otherwise the upgrade is refused with `403`: the backend logs `websocket: request origin not allowed by Upgrader.CheckOrigin` and the browser console loops `disconnected, reconnecting in 3s`, while HTTP requests (and manual page refreshes) keep working because they are same-origin to the page. The single value covers both HTTP CORS and the WebSocket origin check.
+**Also required: allowlist the browser origin.** The two options above fix the WebSocket *upgrade proxying*, but a second, independent setting gates the connection: the backend validates the WebSocket `Origin` header against an allowlist that defaults to `localhost` only. When you open CodeOPC from any other origin — a LAN IP **or a public domain behind a reverse proxy** — set `CORS_ALLOWED_ORIGINS` (or `FRONTEND_ORIGIN`) on the backend to that exact origin and restart, exactly as shown under [LAN / Non-localhost Access](#lan--non-localhost-access) above. Otherwise the upgrade is refused with `403`: the backend logs `websocket: request origin not allowed by Upgrader.CheckOrigin` and the browser console loops `disconnected, reconnecting in 3s`, while HTTP requests (and manual page refreshes) keep working because they are same-origin to the page. The single value covers both HTTP CORS and the WebSocket origin check.
 
 > **Note:** If you need to hard-code a different public API / WebSocket endpoint into the web image for any other reason, use the same source-build override: `docker compose -f docker-compose.selfhost.yml -f docker-compose.selfhost.build.yml up -d --build`.
 
@@ -861,5 +861,5 @@ docker compose -f docker-compose.selfhost.yml pull
 docker compose -f docker-compose.selfhost.yml up -d
 ```
 
-Pin `MULTICA_IMAGE_TAG` in `.env` to an exact release like `v0.2.4` if you want to stay on a specific version. Migrations run automatically on backend startup. They are idempotent — running them multiple times has no effect.
+Pin `CODEOPC_IMAGE_TAG` in `.env` to an exact release like `v0.2.4` if you want to stay on a specific version. Migrations run automatically on backend startup. They are idempotent — running them multiple times has no effect.
 If the selected GHCR tag has not been published yet, fall back to `docker compose -f docker-compose.selfhost.yml -f docker-compose.selfhost.build.yml up -d --build`.

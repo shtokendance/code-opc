@@ -1,7 +1,7 @@
 // Package dingtalk is the DingTalk integration for the channel-agnostic engine.
 // It uses the bring-your-own-app (BYO) model: an agent owner or workspace admin
 // creates a DingTalk Stream-mode robot and pastes its AppKey (client id) and
-// AppSecret (client secret) into Multica. Each channel_installation carries its
+// AppSecret (client secret) into CodeOPC. Each channel_installation carries its
 // OWN AppSecret and gets its OWN Stream-mode connection, supervised
 // per-installation by the engine like Feishu and Slack (dingtalk_channel.go) —
 // so several agents can each have a distinct bot identity in one DingTalk
@@ -16,7 +16,7 @@
 //
 // Maintenance: this package is COMMUNITY-MAINTAINED. Its maintainers, the
 // support boundary and the retirement rule are published at
-// https://multica.ai/docs/community-maintained
+// https://codeopc.ai/docs/community-maintained
 // (apps/docs/content/docs/community-maintained.mdx, four locales). That page
 // is the single source of truth — record ownership changes there, not here.
 // Changing the shared channel engine? Keep this adapter building, and loop in

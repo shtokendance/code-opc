@@ -10,7 +10,7 @@ import (
 // withAgentContext makes inAgentExecutionContext() report true for one test.
 func withAgentContext(t *testing.T) {
 	t.Helper()
-	t.Setenv("MULTICA_TASK_ID", "task-1")
+	t.Setenv("CODEOPC_TASK_ID", "task-1")
 }
 
 // withWorkdir chdirs into a fresh temp dir so workdir-prefix classification has
@@ -233,11 +233,11 @@ func TestGuardLocalPathLinksOnlyFiresInAgentContext(t *testing.T) {
 	body := "[screenshot](" + shot + ")"
 
 	t.Run("human PAT context is never linted", func(t *testing.T) {
-		// No MULTICA_AGENT_ID / MULTICA_TASK_ID: a person running the CLI. Their
+		// No CODEOPC_AGENT_ID / CODEOPC_TASK_ID: a person running the CLI. Their
 		// links are their own business — they may well have a path the reader
 		// really can open.
-		t.Setenv("MULTICA_AGENT_ID", "")
-		t.Setenv("MULTICA_TASK_ID", "")
+		t.Setenv("CODEOPC_AGENT_ID", "")
+		t.Setenv("CODEOPC_TASK_ID", "")
 		if err := guardLocalPathLinks(body, "comment body", "hint"); err != nil {
 			t.Errorf("expected no error outside agent context, got: %v", err)
 		}
@@ -274,16 +274,16 @@ func TestGuardLocalPathLinksHintIsPerCommand(t *testing.T) {
 	err := guardLocalPathLinks(
 		"[screenshot]("+shot+")",
 		"issue description",
-		"Attach the file with `multica issue update <issue-id> --attachment <path>` and drop the local-path link.",
+		"Attach the file with `codeopc issue update <issue-id> --attachment <path>` and drop the local-path link.",
 	)
 	if err == nil {
 		t.Fatal("expected a hard failure")
 	}
 	msg := err.Error()
-	if !strings.Contains(msg, "multica issue update <issue-id> --attachment <path>") {
+	if !strings.Contains(msg, "codeopc issue update <issue-id> --attachment <path>") {
 		t.Errorf("update hint missing, got: %v", msg)
 	}
-	if strings.Contains(msg, "multica issue comment add") {
+	if strings.Contains(msg, "codeopc issue comment add") {
 		t.Errorf("update hint must not redirect to comment add, got: %v", msg)
 	}
 }

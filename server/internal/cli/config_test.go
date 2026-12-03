@@ -23,8 +23,8 @@ func TestCLIConfig_BackwardCompat_OldFileLoadsWithNilBackends(t *testing.T) {
 		t.Fatal(err)
 	}
 	historical := `{
-  "server_url": "https://api.multica.ai",
-  "app_url": "https://multica.ai",
+  "server_url": "https://api.codeopc.ai",
+  "app_url": "https://codeopc.ai",
   "workspace_id": "ws-123",
   "token": "mul_abcdef"
 }`
@@ -37,7 +37,7 @@ func TestCLIConfig_BackwardCompat_OldFileLoadsWithNilBackends(t *testing.T) {
 		t.Fatalf("LoadCLIConfig on historical file: %v", err)
 	}
 
-	if cfg.ServerURL != "https://api.multica.ai" {
+	if cfg.ServerURL != "https://api.codeopc.ai" {
 		t.Errorf("ServerURL: got %q, want historical value", cfg.ServerURL)
 	}
 	if cfg.Token != "mul_abcdef" {
@@ -58,7 +58,7 @@ func TestCLIConfig_BackwardCompat_NilBackendsOmittedFromJSON(t *testing.T) {
 	redirectTestHome(t, tmp)
 
 	cfg := CLIConfig{
-		ServerURL: "https://api.multica.ai",
+		ServerURL: "https://api.codeopc.ai",
 		Token:     "mul_xyz",
 	}
 	if err := SaveCLIConfig(cfg); err != nil {
@@ -90,7 +90,7 @@ func TestCLIConfig_OpenClawOverride_RoundTrip(t *testing.T) {
 	redirectTestHome(t, tmp)
 
 	original := CLIConfig{
-		ServerURL: "https://api.multica.ai",
+		ServerURL: "https://api.codeopc.ai",
 		Token:     "mul_xyz",
 		Backends: &BackendOverrides{
 			OpenClaw: &OpenClawOverride{
@@ -131,7 +131,7 @@ func TestCLIConfig_OpenClawOverride_PartialFieldsOmitted(t *testing.T) {
 	redirectTestHome(t, tmp)
 
 	cfg := CLIConfig{
-		ServerURL: "https://api.multica.ai",
+		ServerURL: "https://api.codeopc.ai",
 		Token:     "mul_xyz",
 		Backends: &BackendOverrides{
 			OpenClaw: &OpenClawOverride{
@@ -176,8 +176,8 @@ func TestCLIConfig_ProfileCommandOverrides_RoundTrip(t *testing.T) {
 	redirectTestHome(t, tmp)
 
 	original := CLIConfig{
-		ServerURL:   "https://api.multica.ai",
-		AppURL:      "https://multica.ai",
+		ServerURL:   "https://api.codeopc.ai",
+		AppURL:      "https://codeopc.ai",
 		WorkspaceID: "ws-123",
 		Token:       "mul_xyz",
 		Backends: &BackendOverrides{
@@ -234,7 +234,7 @@ func TestCLIConfig_ProfileCommandOverrides_OmittedWhenEmpty(t *testing.T) {
 	tmp := t.TempDir()
 	redirectTestHome(t, tmp)
 
-	cfg := CLIConfig{ServerURL: "https://api.multica.ai", Token: "mul_xyz"}
+	cfg := CLIConfig{ServerURL: "https://api.codeopc.ai", Token: "mul_xyz"}
 	if err := SaveCLIConfig(cfg); err != nil {
 		t.Fatal(err)
 	}
@@ -272,7 +272,7 @@ func TestCLIConfig_UnknownFieldsArePreserved(t *testing.T) {
 		t.Fatal(err)
 	}
 	withFutureField := `{
-  "server_url": "https://api.multica.ai",
+  "server_url": "https://api.codeopc.ai",
   "token": "mul_xyz",
   "backends": {
     "openclaw": {"state_dir": "/x"},
@@ -341,7 +341,7 @@ func TestCLIConfig_TaskRootOverridesOwnerHome(t *testing.T) {
 	ownerHome := t.TempDir()
 	taskRoot := filepath.Join(t.TempDir(), "task-multica")
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", taskRoot)
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", taskRoot)
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -402,7 +402,7 @@ func TestCLIConfig_TaskRootOverridesOwnerHome(t *testing.T) {
 func TestCLIConfig_NoTaskRootKeepsInteractiveHomeResolution(t *testing.T) {
 	home := t.TempDir()
 	redirectTestHome(t, home)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", "")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", "")
 
 	path, err := CLIConfigPathForProfile("dev")
 	if err != nil {
@@ -415,7 +415,7 @@ func TestCLIConfig_NoTaskRootKeepsInteractiveHomeResolution(t *testing.T) {
 }
 
 func TestCLIConfig_TaskRootRejectsProfilePathTraversal(t *testing.T) {
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
 
 	for _, profile := range []string{".", "..", "../owner", "nested/profile", filepath.Join(string(filepath.Separator), "owner")} {
 		if path, err := CLIConfigPathForProfile(profile); err == nil {
@@ -428,7 +428,7 @@ func TestCLIConfig_TaskRootRejectsProfilePathTraversal(t *testing.T) {
 }
 
 func TestCLIConfig_TaskRootMustBeAbsolute(t *testing.T) {
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", "relative/task-multica")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", "relative/task-multica")
 
 	if _, err := CLIConfigPath(); err == nil || !strings.Contains(err.Error(), "must be an absolute path") {
 		t.Fatalf("CLIConfigPath error = %v, want absolute path validation", err)
@@ -444,7 +444,7 @@ func TestCLIConfig_OpenClawCLITimeout_RoundTrip(t *testing.T) {
 	redirectTestHome(t, tmp)
 
 	original := CLIConfig{
-		ServerURL: "https://api.multica.ai",
+		ServerURL: "https://api.codeopc.ai",
 		Token:     "mul_xyz",
 		Backends: &BackendOverrides{
 			OpenClaw: &OpenClawOverride{CLITimeout: "45s"},

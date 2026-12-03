@@ -154,8 +154,8 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
 if (-not $env:USERPROFILE) { $env:USERPROFILE = [System.IO.Path]::GetTempPath() }
-$env:MULTICA_INSTALL_DIR = $WorkDir
-$env:MULTICA_SELFHOST_REF = "main"
+$env:CODEOPC_INSTALL_DIR = $WorkDir
+$env:CODEOPC_SELFHOST_REF = "main"
 
 $source = Get-Content -Raw -Path $InstallerPath
 $index = $source.IndexOf("# Entry point")
@@ -201,7 +201,7 @@ function docker {
     $args_ = @($args)
     if ($args_.Count -ge 1 -and $args_[0] -eq "info") { return }
     if ($args_.Count -ge 1 -and $args_[0] -eq "compose") {
-        if ($env:MULTICA_TEST_NO_COMPOSE) {
+        if ($env:CODEOPC_TEST_NO_COMPOSE) {
             $global:LASTEXITCODE = 1
             return
         }
@@ -212,7 +212,7 @@ function docker {
         if ($args_ -contains "config" -and $args_ -contains "--quiet") {
             # The installer's validation step. An old Compose rejects the
             # file's top-level `name:` here (#1401).
-            if ($env:MULTICA_TEST_COMPOSE_REJECTS_NAME) {
+            if ($env:CODEOPC_TEST_COMPOSE_REJECTS_NAME) {
                 $global:LASTEXITCODE = 1
                 return "(root) Additional property name is not allowed"
             }
@@ -220,7 +220,7 @@ function docker {
         }
         if ($args_ -contains "config") {
             # Opt-in, so the port matrix never probes real host ports.
-            if (-not $env:MULTICA_TEST_COMPOSE_CONFIG) {
+            if (-not $env:CODEOPC_TEST_COMPOSE_CONFIG) {
                 $global:LASTEXITCODE = 1
                 return
             }
@@ -235,7 +235,7 @@ function docker {
         if ($args_ -contains "port") {
             # Nothing is published until `up`, unless the case models this
             # installation's own stack already running (an upgrade re-run).
-            if (-not $script:StubStackUp -and -not $env:MULTICA_TEST_STACK_RUNNING) {
+            if (-not $script:StubStackUp -and -not $env:CODEOPC_TEST_STACK_RUNNING) {
                 $global:LASTEXITCODE = 1
                 return
             }
@@ -245,7 +245,7 @@ function docker {
             return
         }
         if ($args_ -contains "version") {
-            if ($env:MULTICA_TEST_COMPOSE_REJECTS_NAME) { return "Docker Compose version v2.2.3" }
+            if ($env:CODEOPC_TEST_COMPOSE_REJECTS_NAME) { return "Docker Compose version v2.2.3" }
             return "2.30.0"
         }
     }
@@ -287,7 +287,7 @@ function Invoke-InstallerCase {
         "# SERVER_PORT=8080"
         "FRONTEND_PORT=3000"
         "JWT_SECRET=change-me-in-production"
-        "POSTGRES_PASSWORD=multica"
+        "POSTGRES_PASSWORD=codeopc"
     )
     if ($Case.Mutation) {
         foreach ($key in $Case.Mutation.Keys) {
@@ -307,7 +307,7 @@ function Invoke-InstallerCase {
     # Control the ambient environment explicitly so a CI runner's own PORT
     # cannot leak into the matrix. Absent must mean absent: an empty string is a
     # different input, and the chain treats it as "set but no value".
-    $caseVars = @("PORT", "BACKEND_PORT", "API_PORT", "SERVER_PORT", "FRONTEND_PORT", "MULTICA_TEST_COMPOSE_CONFIG", "MULTICA_TEST_STACK_RUNNING", "MULTICA_TEST_COMPOSE_REJECTS_NAME", "MULTICA_TEST_NO_COMPOSE")
+    $caseVars = @("PORT", "BACKEND_PORT", "API_PORT", "SERVER_PORT", "FRONTEND_PORT", "CODEOPC_TEST_COMPOSE_CONFIG", "CODEOPC_TEST_STACK_RUNNING", "CODEOPC_TEST_COMPOSE_REJECTS_NAME", "CODEOPC_TEST_NO_COMPOSE")
     $previous = @{}
     foreach ($key in $caseVars) {
         $previous[$key] = [System.Environment]::GetEnvironmentVariable($key)
@@ -374,10 +374,10 @@ try {
     $held = "$($listener.LocalEndpoint.Port)"
 
     $occupiedCases = @(
-        @{ Label = "env-file PORT"; Env = @{ MULTICA_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ PORT = $held }; Setting = "PORT=<free port>" }
-        @{ Label = "ambient PORT beats .env"; Env = @{ MULTICA_TEST_COMPOSE_CONFIG = "1"; PORT = $held }; Mutation = $null; Setting = "PORT=<free port>" }
-        @{ Label = "env-file BACKEND_PORT"; Env = @{ MULTICA_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ BACKEND_PORT = $held }; Setting = "PORT=<free port>" }
-        @{ Label = "env-file FRONTEND_PORT"; Env = @{ MULTICA_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ FRONTEND_PORT = $held }; Setting = "FRONTEND_PORT=<free port>" }
+        @{ Label = "env-file PORT"; Env = @{ CODEOPC_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ PORT = $held }; Setting = "PORT=<free port>" }
+        @{ Label = "ambient PORT beats .env"; Env = @{ CODEOPC_TEST_COMPOSE_CONFIG = "1"; PORT = $held }; Mutation = $null; Setting = "PORT=<free port>" }
+        @{ Label = "env-file BACKEND_PORT"; Env = @{ CODEOPC_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ BACKEND_PORT = $held }; Setting = "PORT=<free port>" }
+        @{ Label = "env-file FRONTEND_PORT"; Env = @{ CODEOPC_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ FRONTEND_PORT = $held }; Setting = "FRONTEND_PORT=<free port>" }
     )
     foreach ($case in $occupiedCases) {
         $result = Invoke-InstallerCase -Case $case
@@ -390,7 +390,7 @@ try {
             Write-Host $result.Output
             Fail-Test "[$($case.Label)] expected an actionable occupied-port error naming $held and $($case.Setting)"
         }
-        if ($result.Probes.Count -gt 0 -or $result.Output -match "Starting Multica services") {
+        if ($result.Probes.Count -gt 0 -or $result.Output -match "Starting CodeOPC services") {
             Write-Host $result.Output
             Fail-Test "[$($case.Label)] installer started the stack despite the occupied port"
         }
@@ -398,7 +398,7 @@ try {
 
     # Re-running over this installation's own running stack: the port is busy
     # only because Compose already publishes it for us, which is not a conflict.
-    $ownStack = @{ Label = "own running stack"; Env = @{ MULTICA_TEST_COMPOSE_CONFIG = "1"; MULTICA_TEST_STACK_RUNNING = "1" }; Mutation = @{ PORT = $held }; Backend = $held; Frontend = "3000" }
+    $ownStack = @{ Label = "own running stack"; Env = @{ CODEOPC_TEST_COMPOSE_CONFIG = "1"; CODEOPC_TEST_STACK_RUNNING = "1" }; Mutation = @{ PORT = $held }; Backend = $held; Frontend = "3000" }
     Assert-PublishedPorts -Case $ownStack -Result (Invoke-InstallerCase -Case $ownStack)
 } finally {
     $listener.Stop()
@@ -409,7 +409,7 @@ $probe = New-Object System.Net.Sockets.TcpListener ([System.Net.IPAddress]::Loop
 $probe.Start()
 $free = "$($probe.LocalEndpoint.Port)"
 $probe.Stop()
-$freeCase = @{ Label = "free port"; Env = @{ MULTICA_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ PORT = $free }; Backend = $free; Frontend = "3000" }
+$freeCase = @{ Label = "free port"; Env = @{ CODEOPC_TEST_COMPOSE_CONFIG = "1" }; Mutation = @{ PORT = $free }; Backend = $free; Frontend = "3000" }
 Assert-PublishedPorts -Case $freeCase -Result (Invoke-InstallerCase -Case $freeCase)
 
 # ---------------------------------------------------------------------------
@@ -418,8 +418,8 @@ Assert-PublishedPorts -Case $freeCase -Result (Invoke-InstallerCase -Case $freeC
 #    started, with an error that says what to upgrade (#1401).
 # ---------------------------------------------------------------------------
 $composeCases = @(
-    @{ Label = "old compose"; Env = @{ MULTICA_TEST_COMPOSE_REJECTS_NAME = "1" }; Mutation = $null; Expect = @("Your Docker Compose is too old", "Found: Docker Compose version v2.2.3", "Additional property name is not allowed") }
-    @{ Label = "no compose v2"; Env = @{ MULTICA_TEST_NO_COMPOSE = "1" }; Mutation = $null; Expect = @("Docker Compose v2 is required") }
+    @{ Label = "old compose"; Env = @{ CODEOPC_TEST_COMPOSE_REJECTS_NAME = "1" }; Mutation = $null; Expect = @("Your Docker Compose is too old", "Found: Docker Compose version v2.2.3", "Additional property name is not allowed") }
+    @{ Label = "no compose v2"; Env = @{ CODEOPC_TEST_NO_COMPOSE = "1" }; Mutation = $null; Expect = @("Docker Compose v2 is required") }
 )
 foreach ($case in $composeCases) {
     $result = Invoke-InstallerCase -Case $case
@@ -433,7 +433,7 @@ foreach ($case in $composeCases) {
             Fail-Test "[$($case.Label)] expected the error to contain: $text"
         }
     }
-    if ($result.Probes.Count -gt 0 -or $result.Output -match "Pulling official Multica images") {
+    if ($result.Probes.Count -gt 0 -or $result.Output -match "Pulling official CodeOPC images") {
         Write-Host $result.Output
         Fail-Test "[$($case.Label)] installer pulled or started the stack despite an unusable Docker Compose"
     }

@@ -32,7 +32,7 @@ func TestRunTaskDroidResumeRecovery(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			redirectTestHome(t, t.TempDir())
-			t.Setenv("MULTICA_TASK_CONFIG_ROOT", "")
+			t.Setenv("CODEOPC_TASK_CONFIG_ROOT", "")
 			dir := t.TempDir()
 			attemptFile := filepath.Join(dir, "attempts")
 			fakeBin := filepath.Join(dir, "droid")

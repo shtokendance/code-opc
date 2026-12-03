@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	dshProfile = "multica"
+	dshProfile = "codeopc"
 	// DshProtocolVersion is the DSH stdio protocol this backend speaks. Exported
 	// because the daemon's profile probe accepts or rejects a runtime profile on
 	// this exact number, and a second copy of it there is a copy that can drift.
@@ -25,10 +25,10 @@ const (
 	dshTerminateGrace  = 2 * time.Second
 )
 
-// dshBackend drives the Multica DSH bundle over its versioned JSONL
+// dshBackend drives the CodeOPC DSH bundle over its versioned JSONL
 // stdio protocol. The adapter is intentionally independent of ACP: DSH owns
 // the agent loop, session store, model catalog, tools, and MCP clients, while
-// this package only translates those events into Multica's Backend contract.
+// this package only translates those events into CodeOPC's Backend contract.
 type dshBackend struct {
 	cfg Config
 }

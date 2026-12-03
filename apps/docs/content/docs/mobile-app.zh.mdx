@@ -1,14 +1,14 @@
 ---
 title: 移动 App（iOS）
-description: 从源码把 Multica 安装到 iPhone，并连接 Cloud 或自托管实例。
+description: 从源码把 CodeOPC 安装到 iPhone，并连接 Cloud 或自托管实例。
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 
-Multica iOS 客户端目前还没有上架 App Store。你可以在 Mac 上从公开的源码仓库构建 Release 版本，再安装到自己的 iPhone。Android 客户端暂未提供。
+CodeOPC iOS 客户端目前还没有上架 App Store。你可以在 Mac 上从公开的源码仓库构建 Release 版本，再安装到自己的 iPhone。Android 客户端暂未提供。
 
-安装后的 App 默认连接 Multica Cloud，用已有账号登录即可。工作区、任务、评论和执行记录都保存在服务端，不需要从 Web 或 Desktop 同步。
+安装后的 App 默认连接 CodeOPC Cloud，用已有账号登录即可。工作区、任务、评论和执行记录都保存在服务端，不需要从 Web 或 Desktop 同步。
 
 ## 准备工作
 
@@ -30,7 +30,7 @@ Xcode 或真机开发环境未配置时，先完成 Expo 的 [iOS Device 环境�
 
 ```bash
 git clone https://code-opc.benlai.com.git
-cd multica
+cd codeopc
 pnpm install
 ```
 </Step>
@@ -59,11 +59,11 @@ Apple Developer Program 账号签名的有效期更长，也可以用于 TestFli
 如果 Xcode 提示 `No matching provisioning profiles found`，默认 bundle identifier 可能不属于你的 Apple ID。换成自己控制的反向域名后重新构建：
 
 ```bash
-export EXPO_BUNDLE_IDENTIFIER_PROD=com.yourname.multica
+export EXPO_BUNDLE_IDENTIFIER_PROD=com.yourname.codeopc
 pnpm ios:mobile:device:prod:release
 ```
 
-这个值只需要在你的 Apple Developer team 中可用，不影响 Multica 账号或工作区。
+这个值只需要在你的 Apple Developer team 中可用，不影响 CodeOPC 账号或工作区。
 
 ## 更新
 
@@ -77,7 +77,7 @@ pnpm ios:mobile:device:prod:release
 
 ## 连接自托管实例
 
-Release 构建会把 API 地址写入 App。`apps/mobile/.env.production` 已随仓库提交，默认指向 multica.ai 的公开后端，干净克隆即可构建生产版本。
+Release 构建会把 API 地址写入 App。`apps/mobile/.env.production` 已随仓库提交，默认指向 codeopc.ai 的公开后端，干净克隆即可构建生产版本。
 
 要连接自托管实例：
 
@@ -90,7 +90,7 @@ EXPO_PUBLIC_API_URL=https://api.example.com
 EXPO_PUBLIC_WEB_URL=https://app.example.com
 ```
 
-`.local` 文件按 key 覆盖提交的默认值，且已被 gitignore，个人 API 地址不会进入仓库。`EXPO_PUBLIC_API_URL` 必填；`EXPO_PUBLIC_WEB_URL` 用于 "Copy link"、"Open on web" 等入口。两个都要设置：没写的 key 会沿用 multica.ai 的默认值，这些入口就会打开 multica.ai，而不是你的实例。
+`.local` 文件按 key 覆盖提交的默认值，且已被 gitignore，个人 API 地址不会进入仓库。`EXPO_PUBLIC_API_URL` 必填；`EXPO_PUBLIC_WEB_URL` 用于 "Copy link"、"Open on web" 等入口。两个都要设置：没写的 key 会沿用 codeopc.ai 的默认值，这些入口就会打开 codeopc.ai，而不是你的实例。
 </Step>
 <Step>
 重新运行构建命令 `pnpm ios:mobile:device:prod:release`。iPhone 必须能访问这个 API 地址；使用局域网地址时不要写 `localhost`，它在 iPhone 上指向手机本身。

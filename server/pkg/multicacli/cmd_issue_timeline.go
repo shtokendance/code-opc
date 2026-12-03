@@ -57,13 +57,13 @@ read, because the transition you are looking for may be the one that fell off.
 
 Examples:
   # How long has MUL-123 been in its current status?
-  multica issue timeline MUL-123 --action status_changed
+  codeopc issue timeline MUL-123 --action status_changed
 
   # Every state change, no comment bodies
-  multica issue timeline MUL-123 --activity-only --output json
+  codeopc issue timeline MUL-123 --activity-only --output json
 
   # What changed since yesterday?
-  multica issue timeline MUL-123 --since 2026-08-19T00:00:00Z`,
+  codeopc issue timeline MUL-123 --since 2026-08-19T00:00:00Z`,
 	Args: exactArgs(1),
 	RunE: runIssueTimeline,
 }

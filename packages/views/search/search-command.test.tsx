@@ -83,7 +83,7 @@ const {
     ),
     mockPush: vi.fn(),
     mockPathname: { current: "/ws-test/issues" },
-    mockGetShareableUrl: vi.fn((p: string) => `https://app.multica/${p}`),
+    mockGetShareableUrl: vi.fn((p: string) => `https://app.codeopc/${p}`),
     mockRecentItems: { current: [] as Array<{ id: string; visitedAt: number }> },
     mockOpenModal: vi.fn(),
     mockToast: toast,
@@ -390,7 +390,7 @@ describe("SearchCommand", () => {
     configStore.getState().setFeatureFlags({ [DOCS_V1_FLAG]: true });
     mockPush.mockReset();
     mockPathname.current = "/ws-test/issues";
-    mockGetShareableUrl.mockReset().mockImplementation((p: string) => `https://app.multica/${p}`);
+    mockGetShareableUrl.mockReset().mockImplementation((p: string) => `https://app.codeopc/${p}`);
     mockRecentItems.current = [];
     mockOpenModal.mockReset();
     mockToast.mockReset();
@@ -560,7 +560,7 @@ describe("SearchCommand", () => {
       fireEvent.click(await screen.findByText("Settings"), { metaKey: true });
 
       expect(open).toHaveBeenCalledWith(
-        "https://app.multica//ws-test/settings",
+        "https://app.codeopc//ws-test/settings",
         "_blank",
         "noopener,noreferrer",
       );
@@ -578,7 +578,7 @@ describe("SearchCommand", () => {
       fireEvent.keyDown(input(), { key: "Enter", metaKey: true });
 
       expect(open).toHaveBeenCalledWith(
-        "https://app.multica//ws-test/settings",
+        "https://app.codeopc//ws-test/settings",
         "_blank",
         "noopener,noreferrer",
       );
@@ -1036,7 +1036,7 @@ describe("SearchCommand", () => {
       fireEvent.click(await rowText("Open bugs"), { metaKey: true });
 
       expect(open).toHaveBeenCalledWith(
-        "https://app.multica//ws-test/issues?view=view-bugs",
+        "https://app.codeopc//ws-test/issues?view=view-bugs",
         "_blank",
         "noopener,noreferrer",
       );
@@ -1163,7 +1163,7 @@ describe("SearchCommand", () => {
       await user.type(input(), "copy");
       await user.click(await rowText("Copy issue link"));
 
-      await waitFor(() => expect(writeSpy).toHaveBeenCalledWith("https://app.multica//ws-test/issues/MUL-42"));
+      await waitFor(() => expect(writeSpy).toHaveBeenCalledWith("https://app.codeopc//ws-test/issues/MUL-42"));
 
       act(() => useSearchStore.setState({ open: true }));
       await user.type(input(), "copy");

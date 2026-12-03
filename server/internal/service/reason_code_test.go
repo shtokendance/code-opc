@@ -123,7 +123,7 @@ func TestAgentReadinessVerdict(t *testing.T) {
 	// the user to reinstall a CLI that runs perfectly.
 	profile := runtimeVerdict(db.AgentRuntime{
 		Status:   "offline",
-		Metadata: []byte(`{"offline_reason":{"code":"dsh_profile","detail":"the Multica runtime profile is not installed","repair":{"package":"DeepSeek Harness runtime profile"}}}`),
+		Metadata: []byte(`{"offline_reason":{"code":"dsh_profile","detail":"the CodeOPC runtime profile is not installed","repair":{"package":"DeepSeek Harness runtime profile"}}}`),
 	}, db.Agent{OwnerID: ownerA})
 	if !profile.Blocked() || profile.Reason != dispatch.ReasonRuntimeProfileMissing {
 		t.Fatalf("missing DSH profile: got %+v, want blocked/runtime_profile_missing", profile)
@@ -236,7 +236,7 @@ func TestRuntimeUnusableNotice(t *testing.T) {
 func TestRuntimeProfileNoticeIncludesManualMigrationPath(t *testing.T) {
 	verdict := runtimeVerdict(db.AgentRuntime{
 		Status:   "offline",
-		Metadata: []byte(`{"offline_reason":{"code":"dsh_profile","detail":"the multica DSH profile needs manual migration","installing":false}}`),
+		Metadata: []byte(`{"offline_reason":{"code":"dsh_profile","detail":"the codeopc DSH profile needs manual migration","installing":false}}`),
 	}, db.Agent{})
 	if !verdict.Blocked() || verdict.Reason != dispatch.ReasonRuntimeProfileMissing {
 		t.Fatalf("migration must refuse the trigger with the existing profile reason: %+v", verdict)

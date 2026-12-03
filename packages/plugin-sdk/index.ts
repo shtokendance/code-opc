@@ -2,7 +2,7 @@
  * @multica/plugin-sdk — what a plugin surface imports.
  *
  * A surface is an ordinary script running in a sandboxed iframe. It holds no
- * credential and cannot reach Multica's API directly: every call here becomes a
+ * credential and cannot reach CodeOPC's API directly: every call here becomes a
  * message to the host page, which performs the call on the signed-in user's own
  * session and sends the result back. That indirection is the whole security
  * story — a plugin can never do more than the person looking at it, and there
@@ -164,7 +164,7 @@ class Bridge {
     return new Promise<T>((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
-        reject(new MulticaPluginError(408, `Multica did not answer ${method} ${path} in time`));
+        reject(new MulticaPluginError(408, `CodeOPC did not answer ${method} ${path} in time`));
       }, DEFAULT_TIMEOUT_MS);
       this.pending.set(id, { resolve: resolve as (value: unknown) => void, reject, timer });
       this.port?.postMessage(request);
@@ -201,7 +201,7 @@ function storageApi(scope: "workspace" | "user") {
 
 let cachedContext: PluginContext | null = null;
 
-export const multica = {
+export const codeopc = {
   context: {
     /** Who is looking, where, and which issue this surface is mounted on. */
     async get(force = false): Promise<PluginContext> {
@@ -254,7 +254,7 @@ export const multica = {
      * `ui` trigger.
      */
     async invoke(hookKey: string, input?: unknown): Promise<HookResult> {
-      const issue = (await multica.context.get()).issue;
+      const issue = (await codeopc.context.get()).issue;
       return bridge.request<HookResult>("POST", `/hooks/${encodeURIComponent(hookKey)}`, {
         trigger: "ui",
         issue_id: issue?.id,
@@ -276,11 +276,11 @@ export const multica = {
 };
 
 async function requireIssueId(): Promise<string> {
-  const context = await multica.context.get();
+  const context = await codeopc.context.get();
   if (!context.issue) {
     throw new MulticaPluginError(400, "This surface is not mounted on an issue; pass an issue id explicitly.");
   }
   return context.issue.id;
 }
 
-export default multica;
+export default codeopc;

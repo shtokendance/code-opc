@@ -24,12 +24,12 @@ func TestNotification_SquadResult(t *testing.T) {
 	bus := newNotificationBus(t, queries)
 	fx := newSquadHandoffFixture(t)
 
-	mutedEmail := "notif-squad-result-muted@multica.ai"
+	mutedEmail := "notif-squad-result-muted@codeopc.ai"
 	mutedID := createNotificationMember(t, mutedEmail)
 	t.Cleanup(func() { cleanupTestUser(t, mutedEmail) })
 	setNotificationPref(t, mutedID, inbox.SquadHandoffsPref, "muted")
 
-	defaultEmail := "notif-squad-result-default@multica.ai"
+	defaultEmail := "notif-squad-result-default@codeopc.ai"
 	defaultID := createNotificationMember(t, defaultEmail)
 	t.Cleanup(func() { cleanupTestUser(t, defaultEmail) })
 
@@ -131,7 +131,7 @@ func TestNotification_SquadResult(t *testing.T) {
 }
 
 // leaderWakeup records a one-time wakeup the leader run left on issueID, the
-// way `multica issue wakeup create` does from inside that run.
+// way `codeopc issue wakeup create` does from inside that run.
 func leaderWakeup(t *testing.T, fx squadHandoffFixture, issueID, leaderTask string, enabled bool) {
 	t.Helper()
 	fx.f.Insert(t, "issue_wakeup", testutil.Cols{

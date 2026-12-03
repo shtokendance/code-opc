@@ -408,7 +408,7 @@ func TestCreateAutopilot_OrderingHumanMustBeAWorkspaceMember(t *testing.T) {
 	dbfx.QueryRow(t, `SELECT id FROM agent WHERE workspace_id = $1 LIMIT 1`, testWorkspaceID).Scan(&agentID)
 	// A user of the platform, but not of THIS workspace — the shape an
 	// originator has after leaving it.
-	stranger := dbfx.User(t, "Autopilot Stranger", fmt.Sprintf("autopilot-stranger-%d@multica.test", time.Now().UnixNano()))
+	stranger := dbfx.User(t, "Autopilot Stranger", fmt.Sprintf("autopilot-stranger-%d@codeopc.test", time.Now().UnixNano()))
 	title := fmt.Sprintf("acting member create stranger %d", time.Now().UnixNano())
 
 	caller := actingCaller{

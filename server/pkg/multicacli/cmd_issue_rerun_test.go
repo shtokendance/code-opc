@@ -54,9 +54,9 @@ func TestRunIssueRerunTask(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 			cmd := &cobra.Command{Use: "rerun-task"}
 			cmd.Flags().String("output", "json", "")
 			cmd.Flags().String("issue", tc.scope, "")
@@ -89,9 +89,9 @@ func TestRunIssueRerunLegacyBody(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "new-run"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	cmd := &cobra.Command{Use: "rerun"}
 	cmd.Flags().String("output", "json", "")
 	if _, err := captureStdout(t, func() error { return runIssueRerun(cmd, []string{issueID}) }); err != nil {

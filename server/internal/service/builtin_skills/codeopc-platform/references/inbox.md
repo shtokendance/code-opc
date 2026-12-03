@@ -1,7 +1,7 @@
 # Inbox
 
 The inbox holds a workspace member's notifications: assignments, mentions,
-comments, status changes, failed runs. `multica inbox` reads and changes the
+comments, status changes, failed runs. `codeopc inbox` reads and changes the
 same inbox the app shows, so every change appears in the member's open
 windows right away.
 
@@ -22,11 +22,11 @@ from agent credentials. Archive instead; it is reversible.
 ## Read first
 
 ```bash
-multica inbox count --output json                  # unread in this run's workspace only
-multica inbox list --unread --output json          # active notifications
-multica inbox list --since 1d --issue MUL-123 --output json
-multica inbox list --archived --output json        # archived instead
-multica inbox list --snoozed --output json         # snoozed issues instead
+codeopc inbox count --output json                  # unread in this run's workspace only
+codeopc inbox list --unread --output json          # active notifications
+codeopc inbox list --since 1d --issue MUL-123 --output json
+codeopc inbox list --archived --output json        # archived instead
+codeopc inbox list --snoozed --output json         # snoozed issues instead
 ```
 
 Each row has the notification `id` (the handle every write takes), `type`,
@@ -44,13 +44,13 @@ still found by `--issue`.
 ## Change
 
 ```bash
-multica inbox read <id>...                  # and the rest of each issue
-multica inbox read --issue MUL-123          # every notification on one issue, unless it is snoozed
-multica inbox unread <id>...                # only that notification
-multica inbox archive <id>...               # and the rest of each issue
-multica inbox unarchive <id>...
-multica inbox snooze <id>... --until 3h     # RFC 3339, 30m, 3h, 1d, 1w, tomorrow
-multica inbox unsnooze <id>...
+codeopc inbox read <id>...                  # and the rest of each issue
+codeopc inbox read --issue MUL-123          # every notification on one issue, unless it is snoozed
+codeopc inbox unread <id>...                # only that notification
+codeopc inbox archive <id>...               # and the rest of each issue
+codeopc inbox unarchive <id>...
+codeopc inbox snooze <id>... --until 3h     # RFC 3339, 30m, 3h, 1d, 1w, tomorrow
+codeopc inbox unsnooze <id>...
 ```
 
 Ids must be full UUIDs from `list --output json`. Every id is checked before
@@ -71,10 +71,10 @@ fails, an app asks for their action, or all its sub-issues finish. A day or more
 ## Bulk changes
 
 ```bash
-multica inbox read --all --yes          # mark everything read
-multica inbox archive --read --yes      # issues whose newest notification is read
-multica inbox archive --completed --yes # issues in a done or closed status
-multica inbox archive --all --yes       # everything
+codeopc inbox read --all --yes          # mark everything read
+codeopc inbox archive --read --yes      # issues whose newest notification is read
+codeopc inbox archive --completed --yes # issues in a done or closed status
+codeopc inbox archive --all --yes       # everything
 ```
 
 Without `--yes` they ask for confirmation, and a run, which cannot answer,

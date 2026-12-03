@@ -160,7 +160,7 @@ func newTeamConnectService(t *testing.T, h *Handler) (*composio.Service, *teamCo
 	t.Helper()
 	fake := &teamConnectSDK{}
 	svc, err := composio.NewService(fake, h.Queries, composio.Config{
-		StateSecret: []byte("team-connect-test-secret"), CallbackBaseURL: "https://multica.ai", FrontendBaseURL: "https://multica.ai",
+		StateSecret: []byte("team-connect-test-secret"), CallbackBaseURL: "https://codeopc.ai", FrontendBaseURL: "https://codeopc.ai",
 	})
 	if err != nil {
 		t.Fatalf("composio.NewService: %v", err)

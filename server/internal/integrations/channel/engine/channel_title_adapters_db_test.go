@@ -40,7 +40,7 @@ func TestChannelStartTitleCommandMappingDB(t *testing.T) {
 		t.Run(platform, func(t *testing.T) {
 			fx := dbfx.New(pool, "", "")
 			suffix := uuid.NewString()
-			fx.UserID = fx.User(t, "Title tester", "title-"+suffix+"@multica.test")
+			fx.UserID = fx.User(t, "Title tester", "title-"+suffix+"@codeopc.test")
 			fx.WorkspaceID = fx.Workspace(t, "Title workspace", "title-"+suffix)
 			fx.Member(t, fx.WorkspaceID, fx.UserID, "owner")
 			agent := fx.Agent(t, "Title agent", "")

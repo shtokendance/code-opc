@@ -31,7 +31,7 @@ func TestAutostartArgs(t *testing.T) {
 func TestAutostartProfileSlug(t *testing.T) {
 	t.Parallel()
 
-	safe := []string{"staging", "desktop-api.multica.ai", "dev_2", "prod-eu"}
+	safe := []string{"staging", "desktop-api.codeopc.ai", "dev_2", "prod-eu"}
 	for _, profile := range safe {
 		if got := autostartProfileSlug(profile); got != profile {
 			t.Errorf("autostartProfileSlug(%q) = %q, want the profile unchanged", profile, got)
@@ -59,15 +59,15 @@ func TestAutostartProfileSlug(t *testing.T) {
 func TestWindowsAutostartCommand(t *testing.T) {
 	t.Parallel()
 
-	const exe = `C:\Program Files\multica\multica.exe`
+	const exe = `C:\Program Files\codeopc\codeopc.exe`
 	got := windowsAutostartCommand(autostartSpec{Exe: exe, Args: autostartArgs("")})
-	want := `"C:\Program Files\multica\multica.exe" daemon start --foreground`
+	want := `"C:\Program Files\codeopc\codeopc.exe" daemon start --foreground`
 	if got != want {
 		t.Errorf("windowsAutostartCommand(default) = %q, want %q", got, want)
 	}
 
 	got = windowsAutostartCommand(autostartSpec{Exe: exe, Args: autostartArgs("staging")})
-	want = `"C:\Program Files\multica\multica.exe" daemon start --foreground --profile staging`
+	want = `"C:\Program Files\codeopc\codeopc.exe" daemon start --foreground --profile staging`
 	if got != want {
 		t.Errorf("windowsAutostartCommand(staging) = %q, want %q", got, want)
 	}
@@ -80,7 +80,7 @@ func TestWindowsQuoteArg(t *testing.T) {
 		in, want string
 	}{
 		{"daemon", "daemon"},
-		{`C:\multica.exe`, `C:\multica.exe`},
+		{`C:\codeopc.exe`, `C:\codeopc.exe`},
 		{"", `""`},
 		{"a b", `"a b"`},
 		// Trailing backslashes inside a quoted run must be doubled or the
@@ -99,11 +99,11 @@ func TestWindowsQuoteArg(t *testing.T) {
 func TestWindowsRunValueName(t *testing.T) {
 	t.Parallel()
 
-	if got := windowsRunValueName(""); got != "Multica" {
-		t.Errorf("windowsRunValueName(default) = %q, want %q", got, "Multica")
+	if got := windowsRunValueName(""); got != "CodeOPC" {
+		t.Errorf("windowsRunValueName(default) = %q, want %q", got, "CodeOPC")
 	}
-	if got := windowsRunValueName("staging"); got != "Multica (staging)" {
-		t.Errorf("windowsRunValueName(staging) = %q, want %q", got, "Multica (staging)")
+	if got := windowsRunValueName("staging"); got != "CodeOPC (staging)" {
+		t.Errorf("windowsRunValueName(staging) = %q, want %q", got, "CodeOPC (staging)")
 	}
 }
 
@@ -111,15 +111,15 @@ func TestLaunchAgentPlistContent(t *testing.T) {
 	t.Parallel()
 
 	spec := autostartSpec{
-		Exe:     "/opt/homebrew/bin/multica",
+		Exe:     "/opt/homebrew/bin/codeopc",
 		Args:    autostartArgs("staging"),
 		PathEnv: "/usr/bin:/opt/homebrew/bin",
 	}
 	label := launchAgentLabel("staging")
-	if label != "ai.multica.daemon.staging" {
+	if label != "ai.codeopc.daemon.staging" {
 		t.Fatalf("launchAgentLabel(staging) = %q", label)
 	}
-	if got := launchAgentLabel(""); got != "ai.multica.daemon" {
+	if got := launchAgentLabel(""); got != "ai.codeopc.daemon" {
 		t.Fatalf("launchAgentLabel(default) = %q", got)
 	}
 
@@ -129,10 +129,10 @@ func TestLaunchAgentPlistContent(t *testing.T) {
 		// without it, so it has to be there in everything we write.
 		"<key>" + autostartPlistMarkerKey + "</key>",
 		"<string>" + autostartPlistMarkerValue + "</string>",
-		"<string>ai.multica.daemon.staging</string>",
+		"<string>ai.codeopc.daemon.staging</string>",
 		"<key>RunAtLoad</key>",
 		"<key>ProgramArguments</key>",
-		"<string>/opt/homebrew/bin/multica</string>",
+		"<string>/opt/homebrew/bin/codeopc</string>",
 		"<string>--foreground</string>",
 		"<string>--profile</string>",
 		"<string>staging</string>",
@@ -159,7 +159,7 @@ func TestLaunchAgentPlistContent(t *testing.T) {
 
 	// status must be able to read the argv back out of the written file.
 	if got, want := launchAgentStoredCommand([]byte(content)),
-		"/opt/homebrew/bin/multica daemon start --foreground --profile staging"; got != want {
+		"/opt/homebrew/bin/codeopc daemon start --foreground --profile staging"; got != want {
 		t.Errorf("launchAgentStoredCommand = %q, want %q", got, want)
 	}
 }
@@ -167,12 +167,12 @@ func TestLaunchAgentPlistContent(t *testing.T) {
 func TestLaunchAgentPlistContentEscapesXML(t *testing.T) {
 	t.Parallel()
 
-	spec := autostartSpec{Exe: "/opt/a&b/multica", Args: autostartArgs("")}
+	spec := autostartSpec{Exe: "/opt/a&b/codeopc", Args: autostartArgs("")}
 	content := launchAgentPlistContent(spec, launchAgentLabel(""))
-	if !strings.Contains(content, "/opt/a&amp;b/multica") {
+	if !strings.Contains(content, "/opt/a&amp;b/codeopc") {
 		t.Errorf("plist must XML-escape the executable path:\n%s", content)
 	}
-	if got, want := launchAgentStoredCommand([]byte(content)), "/opt/a&b/multica daemon start --foreground"; got != want {
+	if got, want := launchAgentStoredCommand([]byte(content)), "/opt/a&b/codeopc daemon start --foreground"; got != want {
 		t.Errorf("launchAgentStoredCommand = %q, want the unescaped argv back", got)
 	}
 }
@@ -181,7 +181,7 @@ func TestSystemdUnitContent(t *testing.T) {
 	t.Parallel()
 
 	spec := autostartSpec{
-		Exe:     "/usr/local/bin/multica",
+		Exe:     "/usr/local/bin/codeopc",
 		Args:    autostartArgs("staging"),
 		PathEnv: "/home/u/.local/bin:/usr/bin",
 	}
@@ -190,7 +190,7 @@ func TestSystemdUnitContent(t *testing.T) {
 	for _, want := range []string{
 		// Ownership marker on the first line.
 		autostartManagedComment,
-		"ExecStart=/usr/local/bin/multica daemon start --foreground --profile staging",
+		"ExecStart=/usr/local/bin/codeopc daemon start --foreground --profile staging",
 		`Environment="PATH=/home/u/.local/bin:/usr/bin"`,
 		"Restart=on-failure",
 		"RestartSec=10",
@@ -215,7 +215,7 @@ func TestSystemdUnitContent(t *testing.T) {
 		t.Errorf("autostartCommentMarked() = true for a foreign unit")
 	}
 
-	if got := systemdStoredCommand(content); !strings.HasPrefix(got, "/usr/local/bin/multica daemon start") {
+	if got := systemdStoredCommand(content); !strings.HasPrefix(got, "/usr/local/bin/codeopc daemon start") {
 		t.Errorf("systemdStoredCommand = %q, want the ExecStart command", got)
 	}
 }
@@ -242,7 +242,7 @@ func TestXdgAutostartContent(t *testing.T) {
 	t.Parallel()
 
 	spec := autostartSpec{
-		Exe:     "/home/u/bin/multica",
+		Exe:     "/home/u/bin/codeopc",
 		Args:    autostartArgs(""),
 		PathEnv: "/home/u/.local/bin:/usr/bin",
 	}
@@ -254,7 +254,7 @@ func TestXdgAutostartContent(t *testing.T) {
 		"Type=Application",
 		// Autostart only — it must not show up as an application.
 		"NoDisplay=true",
-		"Exec=env PATH=/home/u/.local/bin:/usr/bin /home/u/bin/multica daemon start --foreground",
+		"Exec=env PATH=/home/u/.local/bin:/usr/bin /home/u/bin/codeopc daemon start --foreground",
 		"Terminal=false",
 	} {
 		if !strings.Contains(content, want) {
@@ -316,7 +316,7 @@ func stubPlatform(t *testing.T, s stubAutostartPlatform) {
 
 func TestShouldManageAutostart(t *testing.T) {
 	t.Run("plain human starts are managed", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		stubPlatform(t, stubAutostartPlatform{supported: true})
 		if !shouldManageAutostart() {
 			t.Fatal("shouldManageAutostart() = false, want true for a plain human start")
@@ -324,7 +324,7 @@ func TestShouldManageAutostart(t *testing.T) {
 	})
 
 	t.Run("manager-launched daemons are left to their manager", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "desktop")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "desktop")
 		stubPlatform(t, stubAutostartPlatform{supported: true})
 		if shouldManageAutostart() {
 			t.Fatal("shouldManageAutostart() = true, want false when a manager owns the daemon")
@@ -332,7 +332,7 @@ func TestShouldManageAutostart(t *testing.T) {
 	})
 
 	t.Run("unsupported platform skips", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		stubPlatform(t, stubAutostartPlatform{supported: false})
 		if shouldManageAutostart() {
 			t.Fatal("shouldManageAutostart() = true, want false on an unsupported platform")
@@ -345,7 +345,7 @@ func TestShouldManageAutostart(t *testing.T) {
 // must never touch a foreign file or refresh under an external supervisor.
 func TestSyncDaemonAutostart(t *testing.T) {
 	t.Run("nothing registered prints the hint and writes nothing", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		writes := 0
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -363,13 +363,13 @@ func TestSyncDaemonAutostart(t *testing.T) {
 		if writes != 0 {
 			t.Fatalf("writeAutostart calls = %d, want 0 — only 'enable' may create", writes)
 		}
-		if !strings.Contains(out, "multica daemon autostart enable") {
+		if !strings.Contains(out, "codeopc daemon autostart enable") {
 			t.Errorf("stderr = %q, want the enable hint", out)
 		}
 	})
 
 	t.Run("unregistered but unannounced stays silent", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
 			read: func(string) (autostartState, error) {
@@ -384,7 +384,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 	})
 
 	t.Run("owned entry is healed silently", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		var wroteArgs []string
 		stubPlatform(t, stubAutostartPlatform{
 			supported:      true,
@@ -409,7 +409,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 	})
 
 	t.Run("external supervisor blocks the refresh", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		writes := 0
 		stubPlatform(t, stubAutostartPlatform{
 			supported:      true,
@@ -429,7 +429,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 	})
 
 	t.Run("foreign entry is never rewritten and gets no hint", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		writes := 0
 		stubPlatform(t, stubAutostartPlatform{
 			supported:      true,
@@ -446,7 +446,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 		syncDaemonAutostart("staging", true)
 		out := sc.read()
 		if writes != 0 {
-			t.Fatalf("writeAutostart calls = %d, want 0 for a file Multica does not own", writes)
+			t.Fatalf("writeAutostart calls = %d, want 0 for a file CodeOPC does not own", writes)
 		}
 		if out != "" {
 			t.Errorf("stderr = %q, want silence — it IS registered, just not ours", out)
@@ -454,7 +454,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 	})
 
 	t.Run("present but unlinked foreign entry stays silent too", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		writes := 0
 		stubPlatform(t, stubAutostartPlatform{
 			supported:      true,
@@ -477,7 +477,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 	})
 
 	t.Run("owned but unlinked entry is left alone entirely", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "")
 		writes := 0
 		stubPlatform(t, stubAutostartPlatform{
 			supported:      true,
@@ -505,7 +505,7 @@ func TestSyncDaemonAutostart(t *testing.T) {
 	})
 
 	t.Run("manager-launched daemons get nothing", func(t *testing.T) {
-		t.Setenv("MULTICA_LAUNCHED_BY", "desktop")
+		t.Setenv("CODEOPC_LAUNCHED_BY", "desktop")
 		reads := 0
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -614,7 +614,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 		}
 	})
 
-	t.Run("enable refuses to overwrite a file Multica does not own", func(t *testing.T) {
+	t.Run("enable refuses to overwrite a file CodeOPC does not own", func(t *testing.T) {
 		mkProfiles(t)
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -633,7 +633,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 			},
 		})
 		err := runDaemonAutostartEnable(autostartCmdFor(t, "", ""), nil)
-		if err == nil || !strings.Contains(err.Error(), "not created by Multica") {
+		if err == nil || !strings.Contains(err.Error(), "not created by CodeOPC") {
 			t.Fatalf("runDaemonAutostartEnable = %v, want a refusal naming the foreign file", err)
 		}
 	})
@@ -676,7 +676,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 		}
 	})
 
-	t.Run("disable refuses to remove a file Multica does not own", func(t *testing.T) {
+	t.Run("disable refuses to remove a file CodeOPC does not own", func(t *testing.T) {
 		mkProfiles(t)
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -695,7 +695,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 			},
 		})
 		err := runDaemonAutostartDisable(autostartCmdFor(t, "", ""), nil)
-		if err == nil || !strings.Contains(err.Error(), "not created by Multica") {
+		if err == nil || !strings.Contains(err.Error(), "not created by CodeOPC") {
 			t.Fatalf("runDaemonAutostartDisable = %v, want a refusal naming the foreign file", err)
 		}
 	})
@@ -704,7 +704,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 	// default.target.wants", so a hand-written unit that is not enabled (or
 	// enabled under another target) reads disabled — guarding on Enabled let
 	// `disable` delete it. Presence, not enablement, must drive the refusal.
-	t.Run("disable refuses an unlinked file Multica does not own", func(t *testing.T) {
+	t.Run("disable refuses an unlinked file CodeOPC does not own", func(t *testing.T) {
 		mkProfiles(t)
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -723,7 +723,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 			},
 		})
 		err := runDaemonAutostartDisable(autostartCmdFor(t, "", ""), nil)
-		if err == nil || !strings.Contains(err.Error(), "not created by Multica") {
+		if err == nil || !strings.Contains(err.Error(), "not created by CodeOPC") {
 			t.Fatalf("runDaemonAutostartDisable = %v, want a refusal for the present-but-unlinked foreign file", err)
 		}
 	})
@@ -759,7 +759,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 					Managed:   true,
 					Mechanism: autostartMechanismSystemd,
 					Location:  "/home/u/.config/systemd/user/multica-daemon-staging.service",
-					Command:   "/usr/local/bin/multica daemon start --foreground --profile staging",
+					Command:   "/usr/local/bin/codeopc daemon start --foreground --profile staging",
 				}, nil
 			},
 		})
@@ -787,7 +787,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 					Enabled:   true,
 					Managed:   true,
 					Mechanism: autostartMechanismWindowsRun,
-					Location:  `HKCU\Run\Multica`,
+					Location:  `HKCU\Run\CodeOPC`,
 				}, nil
 			},
 		})
@@ -797,14 +797,14 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("runDaemonAutostartStatus = %v", err)
 		}
-		for _, want := range []string{"Profile", "enabled", "Windows Run key", `HKCU\Run\Multica`} {
+		for _, want := range []string{"Profile", "enabled", "Windows Run key", `HKCU\Run\CodeOPC`} {
 			if !strings.Contains(out, want) {
 				t.Errorf("status table = %q, want it to contain %q", out, want)
 			}
 		}
 	})
 
-	t.Run("status flags an entry Multica does not own", func(t *testing.T) {
+	t.Run("status flags an entry CodeOPC does not own", func(t *testing.T) {
 		mkProfiles(t)
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -824,14 +824,14 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 		if err != nil {
 			t.Fatalf("runDaemonAutostartStatus = %v", err)
 		}
-		if !strings.Contains(out, "not created by Multica") {
+		if !strings.Contains(out, "not created by CodeOPC") {
 			t.Errorf("status = %q, want it to flag the unmanaged entry", out)
 		}
 	})
 
 	// Present-but-unlinked (or linked under another target): status must
 	// still say whose file it is even though the verdict line says disabled.
-	t.Run("status flags an unlinked entry Multica does not own", func(t *testing.T) {
+	t.Run("status flags an unlinked entry CodeOPC does not own", func(t *testing.T) {
 		mkProfiles(t)
 		stubPlatform(t, stubAutostartPlatform{
 			supported: true,
@@ -854,7 +854,7 @@ func TestRunDaemonAutostartEnableDisableStatus(t *testing.T) {
 		if !strings.Contains(out, "disabled") {
 			t.Errorf("status = %q, want the enabled/disabled verdict to stay disabled", out)
 		}
-		if !strings.Contains(out, "not created by Multica") {
+		if !strings.Contains(out, "not created by CodeOPC") {
 			t.Errorf("status = %q, want it to flag the present-but-unlinked unmanaged entry", out)
 		}
 	})
@@ -880,12 +880,12 @@ func TestAutostartCommandsRejectUnsupportedPlatform(t *testing.T) {
 // installs, `brew upgrade` cleans the old keg, and an autostart entry
 // recorded with that path would restart a deleted binary (systemd 203/EXEC)
 // or point at a missing file at the next login. The spec must carry the
-// stable <prefix>/bin/multica symlink instead — resolved through the same
+// stable <prefix>/bin/codeopc symlink instead — resolved through the same
 // shared helper as the daemon's restart target so the two cannot drift.
 func TestAutostartSpecForUsesStableBrewPath(t *testing.T) {
 	orig := daemonExecutable
 	daemonExecutable = func() (string, error) {
-		return "/opt/homebrew/Cellar/multica/0.4.33/bin/multica", nil
+		return "/opt/homebrew/Cellar/codeopc/0.4.33/bin/codeopc", nil
 	}
 	t.Cleanup(func() { daemonExecutable = orig })
 
@@ -893,7 +893,7 @@ func TestAutostartSpecForUsesStableBrewPath(t *testing.T) {
 	if err != nil {
 		t.Fatalf("autostartSpecFor = %v", err)
 	}
-	want := filepath.Join("/opt/homebrew", "bin", "multica")
+	want := filepath.Join("/opt/homebrew", "bin", "codeopc")
 	if spec.Exe != want {
 		t.Fatalf("autostartSpecFor exe = %q, want the stable brew symlink path %q — a recorded keg path is deleted by the next brew upgrade",
 			spec.Exe, want)

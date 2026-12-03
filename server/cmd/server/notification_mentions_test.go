@@ -25,8 +25,8 @@ func TestNotification_MalformedMemberMentionPreservesValidRecipients(t *testing.
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := workspaceFixture(t)
-			recipientID := fx.User(t, "Mention recipient", "mention-recipient@multica.ai")
-			mutedID := fx.User(t, "Muted recipient", "mention-muted@multica.ai")
+			recipientID := fx.User(t, "Mention recipient", "mention-recipient@codeopc.ai")
+			mutedID := fx.User(t, "Muted recipient", "mention-muted@codeopc.ai")
 			fx.Member(t, testWorkspaceID, recipientID, "member")
 			fx.Member(t, testWorkspaceID, mutedID, "member")
 			fx.Insert(t, "notification_preference", testutil.Cols{

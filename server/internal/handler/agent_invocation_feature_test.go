@@ -108,7 +108,7 @@ func TestAgentInvocationMembersCreateUnderEachAction(t *testing.T) {
 	if testHandler == nil {
 		t.Skip("database not available")
 	}
-	member := createPermissionTestMember(t, "aim-create-"+uuid.NewString()[:8]+"@multica.test")
+	member := createPermissionTestMember(t, "aim-create-"+uuid.NewString()[:8]+"@codeopc.test")
 	runtimeID := handlerTestRuntimeID(t)
 	for _, tc := range featureCases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -157,9 +157,9 @@ func TestAgentInvocationMembersEnforcedKeepsExistingAndAllowsReductions(t *testi
 		t.Skip("database not available")
 	}
 	ctx := context.Background()
-	a := createPermissionTestMember(t, "aim-a-"+uuid.NewString()[:8]+"@multica.test")
-	b := createPermissionTestMember(t, "aim-b-"+uuid.NewString()[:8]+"@multica.test")
-	c := createPermissionTestMember(t, "aim-c-"+uuid.NewString()[:8]+"@multica.test")
+	a := createPermissionTestMember(t, "aim-a-"+uuid.NewString()[:8]+"@codeopc.test")
+	b := createPermissionTestMember(t, "aim-b-"+uuid.NewString()[:8]+"@codeopc.test")
+	c := createPermissionTestMember(t, "aim-c-"+uuid.NewString()[:8]+"@codeopc.test")
 	var created AgentResponse
 	createAgentWithAccessAs(t, testUserID, handlerTestRuntimeID(t), "aim enforced "+uuid.NewString()[:8], "public_to", memberTargets(a, b)).
 		Want(http.StatusCreated).JSON(&created)
@@ -208,8 +208,8 @@ func TestAgentInvocationMembersObservedUpdateIsRecorded(t *testing.T) {
 	if testHandler == nil {
 		t.Skip("database not available")
 	}
-	a := createPermissionTestMember(t, "aim-obs-a-"+uuid.NewString()[:8]+"@multica.test")
-	b := createPermissionTestMember(t, "aim-obs-b-"+uuid.NewString()[:8]+"@multica.test")
+	a := createPermissionTestMember(t, "aim-obs-a-"+uuid.NewString()[:8]+"@codeopc.test")
+	b := createPermissionTestMember(t, "aim-obs-b-"+uuid.NewString()[:8]+"@codeopc.test")
 	var created AgentResponse
 	createAgentWithAccessAs(t, testUserID, handlerTestRuntimeID(t), "aim observe "+uuid.NewString()[:8], "public_to", memberTargets(a)).
 		Want(http.StatusCreated).JSON(&created)
@@ -227,8 +227,8 @@ func TestAgentInvocationMembersPermissionChecksComeFirst(t *testing.T) {
 	if testHandler == nil {
 		t.Skip("database not available")
 	}
-	owner := createPermissionTestMember(t, "aim-owner-"+uuid.NewString()[:8]+"@multica.test")
-	other := createPermissionTestMember(t, "aim-other-"+uuid.NewString()[:8]+"@multica.test")
+	owner := createPermissionTestMember(t, "aim-owner-"+uuid.NewString()[:8]+"@codeopc.test")
+	other := createPermissionTestMember(t, "aim-other-"+uuid.NewString()[:8]+"@codeopc.test")
 	usePaidFeatureOn(t, testHandler, entitlement.FeatureAgentInvocationMembers, enforced())
 
 	// A workspace admin who does not own the agent may not change its access.

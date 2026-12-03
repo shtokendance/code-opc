@@ -146,8 +146,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/multica-backend
           labels: |
-            org.opencontainers.image.title=Multica Backend
-            org.opencontainers.image.description=Multica self-hosted backend
+            org.opencontainers.image.title=CodeOPC Backend
+            org.opencontainers.image.description=CodeOPC self-hosted backend
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -263,8 +263,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/multica-web
           labels: |
-            org.opencontainers.image.title=Multica Web
-            org.opencontainers.image.description=Multica self-hosted web frontend
+            org.opencontainers.image.title=CodeOPC Web
+            org.opencontainers.image.description=CodeOPC self-hosted web frontend
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -380,8 +380,8 @@ jobs:
         with:
           images: ghcr.io/${{ github.repository_owner }}/multica-collab
           labels: |
-            org.opencontainers.image.title=Multica Collab
-            org.opencontainers.image.description=Multica live co-editing service for Workspace Docs
+            org.opencontainers.image.title=CodeOPC Collab
+            org.opencontainers.image.description=CodeOPC live co-editing service for Workspace Docs
 
       - name: Setup Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -477,7 +477,7 @@ jobs:
       group: release-helm-chart-${{ github.ref }}
       cancel-in-progress: true
     env:
-      CHART_DIR: deploy/helm/multica
+      CHART_DIR: deploy/helm/codeopc
       OCI_REGISTRY: oci://ghcr.io/${{ github.repository_owner }}/charts
     steps:
       - name: Checkout
@@ -508,7 +508,7 @@ jobs:
         run: helm push ".chart-packages/multica-${CHART_VERSION}.tgz" "$OCI_REGISTRY"
 
       - name: Verify published chart
-        run: helm show chart "$OCI_REGISTRY/multica" --version "$CHART_VERSION"
+        run: helm show chart "$OCI_REGISTRY/codeopc" --version "$CHART_VERSION"
 
   # Build the Desktop installers for Linux and Windows and upload them to
   # the GitHub Release that the `release` job above just published. macOS

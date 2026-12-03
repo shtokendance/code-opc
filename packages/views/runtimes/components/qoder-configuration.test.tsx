@@ -72,7 +72,7 @@ it("explains missing server encryption setup without offering credential submiss
   mocks.getQoderConnection.mockResolvedValue({ available: false, configured: false });
   const client = mount();
   expect(
-    await screen.findByText("Qoder Cloud Agents isn't enabled on this server yet. A server administrator needs to configure credential encryption (MULTICA_VCS_SECRET_KEY)."),
+    await screen.findByText("Qoder Cloud Agents isn't enabled on this server yet. A server administrator needs to configure credential encryption (CODEOPC_VCS_SECRET_KEY)."),
   ).toBeInTheDocument();
   expect(screen.queryByPlaceholderText("pt-…")).not.toBeInTheDocument();
   expect(mocks.saveQoderConnection).not.toHaveBeenCalled();

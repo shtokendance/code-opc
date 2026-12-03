@@ -1,7 +1,7 @@
 /**
  * MUL-5208 — a dedicated issue window must answer content-link navigation.
  *
- * `multica:navigate` is fired by the shared link handler for every in-app
+ * `codeopc:navigate` is fired by the shared link handler for every in-app
  * destination, including an absolute URL on this deployment's own origin. Only
  * the main shell listened for it, so a link clicked inside an issue window did
  * nothing at all. This window hosts exactly one issue route: another issue opens
@@ -68,7 +68,7 @@ function navigate(path: string) {
   // state update it triggers.
   act(() => {
     window.dispatchEvent(
-      new CustomEvent("multica:navigate", { detail: { path } }),
+      new CustomEvent("codeopc:navigate", { detail: { path } }),
     );
   });
 }

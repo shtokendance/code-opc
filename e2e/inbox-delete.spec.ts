@@ -24,7 +24,7 @@ test("delete a failed inbox entry with confirmation, retry, and cross-session re
     const id = seeded.rows[0].id;
     await context.addInitScript((token) => {
       localStorage.setItem("multica_token", token!);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, api.getToken());
     // Compact viewport renders InboxPage's own InboxList (with right-click
     // Delete); at desktop widths the live list lives in the Work panel.
@@ -104,7 +104,7 @@ test("deleting active issue notifications restores archived history with explici
     );
     await context.addInitScript((token) => {
       localStorage.setItem("multica_token", token!);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, api.getToken());
     await page.setViewportSize({ width: 640, height: 850 });
     await page.goto(`/${workspace.slug}/inbox`, { waitUntil: "domcontentloaded" });

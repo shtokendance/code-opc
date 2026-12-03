@@ -1,13 +1,13 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest, type NextFetchEvent } from "next/server";
-import { MULTICA_LOCALE_HEADER } from "./lib/locale-routing";
+import { CODEOPC_LOCALE_HEADER } from "./lib/locale-routing";
 import { config, proxy } from "./proxy";
 
 function makeRequest(
   path: string,
   cookies: Record<string, string> = {},
-  host = "app.multica.test",
+  host = "app.codeopc.test",
 ) {
   const cookieHeader = Object.entries(cookies)
     .map(([key, value]) => `${key}=${value}`)
@@ -73,7 +73,7 @@ describe("proxy legacy workspace route redirects", () => {
     "redirects legacy /%s URLs through the last workspace slug",
     (segment, expectedPath) => {
       expect(redirectLocation(`/${segment}?tab=all`, sessionCookies)).toBe(
-        `https://app.multica.test${expectedPath}?tab=all`,
+        `https://app.codeopc.test${expectedPath}?tab=all`,
       );
     },
   );
@@ -81,12 +81,12 @@ describe("proxy legacy workspace route redirects", () => {
   it("preserves nested legacy paths and query strings", () => {
     expect(
       redirectLocation("/squads/squad-123?view=members", sessionCookies),
-    ).toBe("https://app.multica.test/acme/squads/squad-123?view=members");
+    ).toBe("https://app.codeopc.test/acme/squads/squad-123?view=members");
   });
 
   it("sends logged-out legacy URLs to login", () => {
     expect(redirectLocation("/usage?tab=billing")).toBe(
-      "https://app.multica.test/login?tab=billing",
+      "https://app.codeopc.test/login?tab=billing",
     );
   });
 
@@ -98,10 +98,10 @@ describe("proxy legacy workspace route redirects", () => {
     // back through `next` would return here and loop.
     expect(
       redirectLocation("/squads?view=members", { multica_logged_in: "1" }),
-    ).toBe("https://app.multica.test/login");
+    ).toBe("https://app.codeopc.test/login");
   });
 
-  it.each(["multica.ai", "www.multica.ai"])(
+  it.each(["codeopc.ai", "www.codeopc.ai"])(
     "resolves a slugless session off the marketing host %s instead of stranding it",
     (host) => {
       expect(
@@ -116,11 +116,11 @@ describe("proxy legacy workspace route redirects", () => {
 
   it("redirects app-host root URLs to the last workspace", () => {
     expect(redirectLocation("/", sessionCookies)).toBe(
-      "https://app.multica.test/acme/issues",
+      "https://app.codeopc.test/acme/issues",
     );
   });
 
-  it.each(["multica.ai", "www.multica.ai"])(
+  it.each(["codeopc.ai", "www.codeopc.ai"])(
     "does not redirect public marketing root on %s",
     (host) => {
       expect(redirectLocation("/", sessionCookies, host)).toBeNull();
@@ -128,8 +128,8 @@ describe("proxy legacy workspace route redirects", () => {
   );
 
   it("still redirects explicit legacy app routes on the public marketing host", () => {
-    expect(redirectLocation("/issues/ABC-123", sessionCookies, "multica.ai")).toBe(
-      "https://multica.ai/acme/issues/ABC-123",
+    expect(redirectLocation("/issues/ABC-123", sessionCookies, "codeopc.ai")).toBe(
+      "https://codeopc.ai/acme/issues/ABC-123",
     );
   });
 });
@@ -146,7 +146,7 @@ describe("proxy runtime upstream rewrites", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("x-middleware-rewrite")).toBeNull();
       expect(
-        res.headers.get(`x-middleware-request-${MULTICA_LOCALE_HEADER}`),
+        res.headers.get(`x-middleware-request-${CODEOPC_LOCALE_HEADER}`),
       ).toBe("en");
     });
   });
@@ -167,7 +167,7 @@ describe("proxy runtime upstream rewrites", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("x-middleware-rewrite")).toBeNull();
       expect(
-        res.headers.get(`x-middleware-request-${MULTICA_LOCALE_HEADER}`),
+        res.headers.get(`x-middleware-request-${CODEOPC_LOCALE_HEADER}`),
       ).toBe("en");
     });
   });
@@ -256,7 +256,7 @@ describe("proxy runtime upstream rewrites", () => {
       expect(res.status).toBe(200);
       expect(res.headers.get("x-middleware-rewrite")).toBeNull();
       expect(
-        res.headers.get(`x-middleware-request-${MULTICA_LOCALE_HEADER}`),
+        res.headers.get(`x-middleware-request-${CODEOPC_LOCALE_HEADER}`),
       ).toBe("en");
     } finally {
       restoreEnv("REMOTE_API_URL", previous);
@@ -275,7 +275,7 @@ describe("proxy root and locale handling", () => {
 
     expect(res.status).toBe(307);
     expect(res.headers.get("location")).toBe(
-      "https://app.multica.test/acme/issues",
+      "https://app.codeopc.test/acme/issues",
     );
   });
 
@@ -285,15 +285,15 @@ describe("proxy root and locale handling", () => {
     expect(res.status).toBe(200);
     expect(res.headers.get("location")).toBeNull();
     expect(
-      res.headers.get(`x-middleware-request-${MULTICA_LOCALE_HEADER}`),
+      res.headers.get(`x-middleware-request-${CODEOPC_LOCALE_HEADER}`),
     ).toBe("zh-Hans");
   });
 });
 
 describe("proxy marketing-site language URLs", () => {
-  const localeOf = (res: Response) => res.headers.get(`x-middleware-request-${MULTICA_LOCALE_HEADER}`);
+  const localeOf = (res: Response) => res.headers.get(`x-middleware-request-${CODEOPC_LOCALE_HEADER}`);
   const withAcceptLanguage = (path: string, acceptLanguage: string) =>
-    new NextRequest(`https://www.multica.ai${path}`, { headers: { "accept-language": acceptLanguage } });
+    new NextRequest(`https://www.codeopc.ai${path}`, { headers: { "accept-language": acceptLanguage } });
 
   it.each([
     ["/zh", "/", "zh-Hans"],
@@ -304,7 +304,7 @@ describe("proxy marketing-site language URLs", () => {
     const res = proxy(makeRequest(path, { "multica-locale": "en" }));
 
     expect(res.headers.get("location")).toBeNull();
-    expect(res.headers.get("x-middleware-rewrite")).toBe(`https://app.multica.test${page}`);
+    expect(res.headers.get("x-middleware-rewrite")).toBe(`https://app.codeopc.test${page}`);
     expect(localeOf(res)).toBe(locale);
   });
 
@@ -328,7 +328,7 @@ describe("proxy marketing-site language URLs", () => {
     ["/download?started=mac", { "multica-locale": "ko" }, "/ko/download?started=mac"],
     ["/about", { "multica-locale": "zh-Hant" }, "/zh/about"],
   ])("sends %s to the language the visitor picked", (path, cookies, location) => {
-    expect(redirectLocation(path, cookies, "www.multica.ai")).toBe(`https://www.multica.ai${location}`);
+    expect(redirectLocation(path, cookies, "www.codeopc.ai")).toBe(`https://www.codeopc.ai${location}`);
   });
 
   it("leaves app routes under a language-like slug to the app", () => {
@@ -360,7 +360,7 @@ describe("upload route bypasses the buffering proxy", () => {
 
 describe("proxy AI visit log", () => {
   const CLAUDE_BOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; ClaudeBot/1.0; +claudebot@anthropic.com)";
-  const visit = (path: string, headers: Record<string, string>, host = "www.multica.ai") =>
+  const visit = (path: string, headers: Record<string, string>, host = "www.codeopc.ai") =>
     proxy(new NextRequest(`https://${host}${path}`, { headers }));
   const loggedLines = (info: { mock: { calls: unknown[][] } }) =>
     info.mock.calls.map((call) => JSON.parse(String(call[0])) as Record<string, unknown>);
@@ -393,7 +393,7 @@ describe("proxy AI visit log", () => {
 
   it("trusts the Host header over the address the server is bound to", () => {
     const info = vi.spyOn(console, "info").mockImplementation(() => {});
-    visit("/llms.txt", { "user-agent": CLAUDE_BOT, host: "multica.ai" }, "localhost:3000");
+    visit("/llms.txt", { "user-agent": CLAUDE_BOT, host: "codeopc.ai" }, "localhost:3000");
     visit("/llms.txt", { "user-agent": CLAUDE_BOT, host: "localhost:3000" }, "localhost:3000");
     expect(loggedLines(info)).toEqual([expect.objectContaining({ path: "/llms.txt", agent: "ClaudeBot" })]);
   });
@@ -404,7 +404,7 @@ describe("proxy AI visit log", () => {
     const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response("{}"));
     const waitUntil = vi.fn();
     try {
-      const req = new NextRequest("https://www.multica.ai/llms.txt", { headers: { "user-agent": CLAUDE_BOT } });
+      const req = new NextRequest("https://www.codeopc.ai/llms.txt", { headers: { "user-agent": CLAUDE_BOT } });
       proxy(req, { waitUntil } as unknown as NextFetchEvent);
     } finally {
       vi.unstubAllEnvs();
@@ -427,7 +427,7 @@ describe("proxy AI visit log", () => {
     });
     visit("/acme/issues", { "user-agent": CLAUDE_BOT });
     visit("/docs/agents", { "user-agent": CLAUDE_BOT });
-    visit("/download", { "user-agent": CLAUDE_BOT }, "app.multica.test");
+    visit("/download", { "user-agent": CLAUDE_BOT }, "app.codeopc.test");
     expect(info).not.toHaveBeenCalled();
   });
 });

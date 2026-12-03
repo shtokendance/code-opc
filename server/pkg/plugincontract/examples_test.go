@@ -28,7 +28,7 @@ func TestShippedExamplesParseAndInstallOnThisHost(t *testing.T) {
 		if !entry.IsDir() {
 			continue
 		}
-		path := filepath.Join(root, entry.Name(), "multica.plugin.json")
+		path := filepath.Join(root, entry.Name(), "codeopc.plugin.json")
 		raw, err := os.ReadFile(path)
 		if os.IsNotExist(err) {
 			continue

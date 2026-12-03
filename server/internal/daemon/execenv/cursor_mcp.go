@@ -24,14 +24,14 @@ const (
 	// CursorMcpAuthSourceEnv is an agent custom_env key the daemon consumes
 	// before launching cursor-agent. When set, it must point at an explicit
 	// mcp-auth.json file, or at a Cursor project data directory containing one.
-	// The key is intentionally not MULTICA_* because custom_env blocks those
+	// The key is intentionally not CODEOPC_* because custom_env blocks those
 	// from being set by users.
 	CursorMcpAuthSourceEnv = "CURSOR_MCP_AUTH_SOURCE"
 
 	cursorWorkspaceTrustedFile = ".workspace-trusted"
 	cursorMcpAuthFile          = "mcp-auth.json"
 
-	// cursorMcpAuthStoreRoot is the directory under the daemon's Multica
+	// cursorMcpAuthStoreRoot is the directory under the daemon's CodeOPC
 	// profile dir that holds each agent's persistent Cursor MCP OAuth state.
 	cursorMcpAuthStoreRoot = "cursor-mcp-auth"
 
@@ -68,7 +68,7 @@ func CursorUserDataDir() string {
 }
 
 // CursorMcpAuthStorePath returns the agent's persistent Cursor mcp-auth.json on
-// this machine, or "" when there is no agent to key on or the Multica profile
+// this machine, or "" when there is no agent to key on or the CodeOPC profile
 // dir cannot be resolved.
 //
 // Cursor keys MCP OAuth state by project directory, and every task runs in a

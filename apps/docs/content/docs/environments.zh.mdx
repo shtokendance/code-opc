@@ -1,6 +1,6 @@
 ---
 title: 环境
-description: 在任务侧栏里看到任务的运行启动了哪些开发服务和 App；在 .multica/environments.toml 里声明它们，成员就能在侧栏里启动、停止和查看日志。
+description: 在任务侧栏里看到任务的运行启动了哪些开发服务和 App；在 .codeopc/environments.toml 里声明它们，成员就能在侧栏里启动、停止和查看日志。
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
@@ -12,7 +12,7 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 | | 自动识别 | 声明式 |
 |---|---|---|
-| 从哪里来 | 守护进程发现某次运行的目录里有服务在监听端口 | 仓库在 `.multica/environments.toml` 里描述，智能体用 `multica env start` 启动 |
+| 从哪里来 | 守护进程发现某次运行的目录里有服务在监听端口 | 仓库在 `.codeopc/environments.toml` 里描述，智能体用 `codeopc env start` 启动 |
 | 需要配置 | 不需要 | 在仓库里加这个文件 |
 | 运行结束后 | 进程还在就一直显示 | 由守护进程托管，直到被停止或 TTL 到期 |
 | 在侧栏里可以 | 打开、复制地址、停止 | 打开、复制地址、启动、停止、重启、查看日志 |
@@ -39,12 +39,12 @@ import { Tab, Tabs } from "fumadocs-ui/components/tabs";
 
 ## 声明环境 [#declare]
 
-在仓库根目录添加 `.multica/environments.toml`，并提交到运行会检出的分支上。侧栏只在检出代码的根目录或下一级目录里查找这个文件，文件有错误时会跳过；`multica env start` 会报告具体哪里有问题。每个 `[environments.<name>]` 表是一个环境：
+在仓库根目录添加 `.codeopc/environments.toml`，并提交到运行会检出的分支上。侧栏只在检出代码的根目录或下一级目录里查找这个文件，文件有错误时会跳过；`codeopc env start` 会报告具体哪里有问题。每个 `[environments.<name>]` 表是一个环境：
 
 ```toml
 [environments.web]
 label = "Web app"
-start = "npm ci && npx vite --port $MULTICA_PORT --strictPort"
+start = "npm ci && npx vite --port $CODEOPC_PORT --strictPort"
 ttl = "24h"
 ```
 
@@ -56,9 +56,9 @@ ttl = "24h"
 
 | 字段 | 必填 | 默认值 | 含义 |
 |---|---|---|---|
-| `start` | 是 | | 启动环境的 shell 命令。在 `.multica/` 所在的目录里用 `/bin/sh -c` 执行。 |
+| `start` | 是 | | 启动环境的 shell 命令。在 `.codeopc/` 所在的目录里用 `/bin/sh -c` 执行。 |
 | `label` | 否 | 环境名 | 侧栏里显示的名字。 |
-| `url` | 否 | `http://localhost:$MULTICA_PORT` | 成员打开它的地址。没有页面的环境（例如后台 worker 或桌面 App）设为 `url = ""`。 |
+| `url` | 否 | `http://localhost:$CODEOPC_PORT` | 成员打开它的地址。没有页面的环境（例如后台 worker 或桌面 App）设为 `url = ""`。 |
 | `ready` | 否 | 与 `url` 相同 | 反复检查的地址，返回任意小于 500 的状态码即视为就绪（404 也算）。既没有 `ready` 也没有 `url` 时，`start` 一启动就算运行中。 |
 | `stop` | 否 | | 守护进程向进程发信号之前先执行的命令。`start` 创建了不归它的进程所有的东西（例如容器）时需要它。 |
 | `ttl` | 否 | `24h` | 运行多久后自动停止，范围 `1m` 到 `168h`。单位用 `s`、`m` 或 `h`；不支持 `7d`。 |
@@ -67,17 +67,17 @@ ttl = "24h"
 
 ### 端口和变量 [#ports]
 
-每个环境分到十个自己专用的空闲端口：`MULTICA_PORT` 到 `MULTICA_PORT+9`。同一台机器上的两次运行、两条任务都不会冲突，所以不要写死端口。
+每个环境分到十个自己专用的空闲端口：`CODEOPC_PORT` 到 `CODEOPC_PORT+9`。同一台机器上的两次运行、两条任务都不会冲突，所以不要写死端口。
 
 `start` 和 `stop` 能拿到这些变量：
 
 | 变量 | 值 |
 |---|---|
-| `MULTICA_PORT` | 端口段的第一个端口，例如 `41000` |
-| `MULTICA_ENVIRONMENT` | 环境名 |
-| `PATH` | 执行 `multica env start` 的智能体的 `PATH`，这样仓库的工具链能被找到。从侧栏启动时，沿用智能体上一次在这条任务上启动这个环境时的 `PATH`。 |
+| `CODEOPC_PORT` | 端口段的第一个端口，例如 `41000` |
+| `CODEOPC_ENVIRONMENT` | 环境名 |
+| `PATH` | 执行 `codeopc env start` 的智能体的 `PATH`，这样仓库的工具链能被找到。从侧栏启动时，沿用智能体上一次在这条任务上启动这个环境时的 `PATH`。 |
 
-它们还会继承守护进程的环境变量，但不包括 `MULTICA_*` 变量（凭据也在其中）：环境不能以这次运行的身份操作。`url` 和 `ready` 里只会替换 `$MULTICA_PORT`（或 `${MULTICA_PORT}`）。需要第二个端口时，在 shell 里计算，例如 `API_PORT=$((MULTICA_PORT + 1))`。
+它们还会继承守护进程的环境变量，但不包括 `CODEOPC_*` 变量（凭据也在其中）：环境不能以这次运行的身份操作。`url` 和 `ready` 里只会替换 `$CODEOPC_PORT`（或 `${CODEOPC_PORT}`）。需要第二个端口时，在 shell 里计算，例如 `API_PORT=$((CODEOPC_PORT + 1))`。
 
 ### 让 `start` 留在前台 [#foreground]
 
@@ -89,7 +89,7 @@ ttl = "24h"
 
 ## 示例 [#examples]
 
-每个示例都是一份完整的 `.multica/environments.toml`。把 `npm ci` 换成仓库所用包管理器的安装命令（`pnpm install --frozen-lockfile`、`yarn install --immutable`）。
+每个示例都是一份完整的 `.codeopc/environments.toml`。把 `npm ci` 换成仓库所用包管理器的安装命令（`pnpm install --frozen-lockfile`、`yarn install --immutable`）。
 
 <Tabs items={["Next.js", "Vite", "Go API", "Web + API", "docker compose"]}>
 <Tab value="Next.js">
@@ -97,7 +97,7 @@ ttl = "24h"
 ```toml
 [environments.web]
 label = "Web app"
-start = "npm ci && npx next dev --port $MULTICA_PORT"
+start = "npm ci && npx next dev --port $CODEOPC_PORT"
 ttl = "24h"
 ```
 
@@ -107,7 +107,7 @@ ttl = "24h"
 ```toml
 [environments.web]
 label = "Web app"
-start = "npm ci && npx vite --port $MULTICA_PORT --strictPort"
+start = "npm ci && npx vite --port $CODEOPC_PORT --strictPort"
 ttl = "24h"
 ```
 
@@ -119,8 +119,8 @@ ttl = "24h"
 ```toml
 [environments.api]
 label = "API"
-start = "PORT=$MULTICA_PORT go run ./cmd/server"
-ready = "http://localhost:$MULTICA_PORT/healthz"
+start = "PORT=$CODEOPC_PORT go run ./cmd/server"
+ready = "http://localhost:$CODEOPC_PORT/healthz"
 ttl = "8h"
 ```
 
@@ -133,9 +133,9 @@ ttl = "8h"
 [environments.app]
 label = "Web + API"
 start = """
-API_PORT=$((MULTICA_PORT + 1))
+API_PORT=$((CODEOPC_PORT + 1))
 (cd api && PORT=$API_PORT go run .) &
-cd web && npm ci && VITE_API_URL=http://localhost:$API_PORT npx vite --port $MULTICA_PORT --strictPort
+cd web && npm ci && VITE_API_URL=http://localhost:$API_PORT npx vite --port $CODEOPC_PORT --strictPort
 """
 ttl = "24h"
 ```
@@ -148,8 +148,8 @@ API 在后台运行，用端口段的第二个端口；Web 应用在前台运行
 ```toml
 [environments.stack]
 label = "Full stack"
-start = "docker compose -p env-$MULTICA_PORT up --build"
-stop = "docker compose -p env-$MULTICA_PORT down"
+start = "docker compose -p env-$CODEOPC_PORT up --build"
+stop = "docker compose -p env-$CODEOPC_PORT down"
 ttl = "8h"
 ```
 
@@ -160,10 +160,10 @@ services:
   web:
     build: .
     ports:
-      - "${MULTICA_PORT:-3000}:3000"
+      - "${CODEOPC_PORT:-3000}:3000"
 ```
 
-不加 `-d` 时 `up` 留在前台。容器归 Docker 所有，不属于环境的进程，所以要靠 `stop` 把它们关掉。`-p env-$MULTICA_PORT` 让每个环境有自己的 Compose 项目，并行的运行不会共用容器。
+不加 `-d` 时 `up` 留在前台。容器归 Docker 所有，不属于环境的进程，所以要靠 `stop` 把它们关掉。`-p env-$CODEOPC_PORT` 让每个环境有自己的 Compose 项目，并行的运行不会共用容器。
 
 </Tab>
 </Tabs>
@@ -173,8 +173,8 @@ services:
 
 每个环境显示状态、启动或结束的时间和启动者。不到 1 小时就到期时，到期时间显示在这一行上，在那之前显示在这一行的悬停提示里。**打开**会打开它的 URL，**复制地址**会复制 URL。已经结束的环境收在"N 个已结束"里。
 
-- **启动**：点击**环境**旁边的 **+**。菜单列出每台机器上最近一次运行声明的环境，选中后用那次运行的代码启动。菜单也提供让智能体来启动，例如那份代码已被清理时：智能体准备好代码后执行 `multica env start`；项目里没有声明时，它会自己判断怎么启动。任务还没有环境时这个区域不显示；有运行声明过环境后，改用侧栏底部以“添加”开头的那一行，例如**添加环境**或**添加唤醒或环境**。任务的运行都没有声明环境时，想让智能体启动，就在评论里 @ 智能体。
-- **停止、重启、查看日志**：打开环境的**更多操作**菜单。**重启**会重新读取代码里的声明，所以那份代码和其中的 `.multica/environments.toml` 必须还在。自动识别的服务只有**停止**，并且需要确认。
+- **启动**：点击**环境**旁边的 **+**。菜单列出每台机器上最近一次运行声明的环境，选中后用那次运行的代码启动。菜单也提供让智能体来启动，例如那份代码已被清理时：智能体准备好代码后执行 `codeopc env start`；项目里没有声明时，它会自己判断怎么启动。任务还没有环境时这个区域不显示；有运行声明过环境后，改用侧栏底部以“添加”开头的那一行，例如**添加环境**或**添加唤醒或环境**。任务的运行都没有声明环境时，想让智能体启动，就在评论里 @ 智能体。
+- **停止、重启、查看日志**：打开环境的**更多操作**菜单。**重启**会重新读取代码里的声明，所以那份代码和其中的 `.codeopc/environments.toml` 必须还在。自动识别的服务只有**停止**，并且需要确认。
 
 启动、停止和重启需要工作区成员能访问这条任务，并且能使用那台机器的运行时（参。）。机器必须在线，且上面的 CodeOPC 版本支持环境操作；否则按钮会说明缺了什么。查看日志只需要能访问这条任务。
 
@@ -184,7 +184,7 @@ services:
 
 环境崩溃时，它最后两行输出会和环境一起保存，所以即使机器离线，侧栏也能显示它为什么退出。重新读取日志需要机器在线。
 
-完整日志留在那台机器上，位于 `<workspaces root>/.environments/v1/`，环境结束后保留七天。`multica env start` 和 `multica env list` 会打印它的路径。
+完整日志留在那台机器上，位于 `<workspaces root>/.environments/v1/`，环境结束后保留七天。`codeopc env start` 和 `codeopc env list` 会打印它的路径。
 
 <Callout type="warning">
 能访问这条任务的人都能读到环境的日志。CodeOPC 会对上传的内容做敏感信息脱敏，并在十分钟后删除读取到的日志，但不要依赖这些：别让服务把凭据打印到输出里。
@@ -204,15 +204,15 @@ services:
 
 ## 让智能体来写这个文件 [#agent]
 
-智能体知道这个格式：每个智能体都会收到 CodeOPC 内置的平台技能，其中说明了 `.multica/environments.toml` 的写法和验证方法。可以直接在任务里提，例如：
+智能体知道这个格式：每个智能体都会收到 CodeOPC 内置的平台技能，其中说明了 `.codeopc/environments.toml` 的写法和验证方法。可以直接在任务里提，例如：
 
-> 给这个仓库加一个 `.multica/environments.toml`，让 Web 应用可以用 `multica env start` 启动。先启动一次确认能用，再提 PR。
+> 给这个仓库加一个 `.codeopc/environments.toml`，让 Web 应用可以用 `codeopc env start` 启动。先启动一次确认能用，再提 PR。
 
-智能体会先弄清项目怎么启动，用 `MULTICA_PORT` 写好端口，启动环境确认能响应，然后像其他改动一样提交。合并之后，后续每次运行都能启动这个环境，成员也能在侧栏里启动。
+智能体会先弄清项目怎么启动，用 `CODEOPC_PORT` 写好端口，启动环境确认能响应，然后像其他改动一样提交。合并之后，后续每次运行都能启动这个环境，成员也能在侧栏里启动。
 
 ## 已知限制 [#limitations]
 
-- **只支持 macOS 和 Linux。** 在 Windows 上不会识别服务，`multica env start` 会提示暂不支持。
+- **只支持 macOS 和 Linux。** 在 Windows 上不会识别服务，`codeopc env start` 会提示暂不支持。
 - **localhost 地址只能在运行它的机器上打开。** 环境运行在另一台机器上（例如构建机或同事的电脑）时，侧栏会注明；请在那台机器上打开，或者自己转发端口。
 - **一个环境只在一台机器上。** 环境运行在启动它的那次运行所在的机器上，不会随任务迁移。
 

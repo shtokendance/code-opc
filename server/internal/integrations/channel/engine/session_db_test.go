@@ -23,7 +23,7 @@ func sessionPersistenceTestDB(t *testing.T) *pgxpool.Pool {
 	t.Helper()
 	dsn := os.Getenv("DATABASE_URL")
 	if dsn == "" {
-		dsn = "postgres://multica:multica@localhost:5432/multica?sslmode=disable"
+		dsn = "postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable"
 	}
 	ctx := context.Background()
 	pool, err := pgxpool.New(ctx, dsn)
@@ -91,7 +91,7 @@ func seedSessionPersistenceFixtureWithoutChannel(t *testing.T, pool *pgxpool.Poo
 	var runtimeID pgtype.UUID
 
 	if err := pool.QueryRow(ctx, `INSERT INTO "user" (name, email) VALUES ($1, $2) RETURNING id`,
-		"Channel media test", fmt.Sprintf("channel-media-%d@multica.test", suffix)).Scan(&f.userID); err != nil {
+		"Channel media test", fmt.Sprintf("channel-media-%d@codeopc.test", suffix)).Scan(&f.userID); err != nil {
 		t.Fatalf("create user: %v", err)
 	}
 	t.Cleanup(func() {

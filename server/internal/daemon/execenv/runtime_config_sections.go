@@ -47,7 +47,7 @@ func writeHeader(b *strings.Builder) {
 }
 
 func multicaCLICommand() string {
-	return "multica"
+	return "codeopc"
 }
 
 // writeBackgroundTaskSafetySlim states the task-lifetime and external-work
@@ -60,10 +60,10 @@ func multicaCLICommand() string {
 // readiness verification, durable logs, and a cleanup handle.
 func writeBackgroundTaskSafetySlim(b *strings.Builder) {
 	b.WriteString("## Background Task Safety\n\n")
-	b.WriteString("Multica marks the task terminal the moment your top-level turn exits — any run-owned work still active is orphaned, its result lost, and the final comment you meant to post never sends. There is no background-completion wakeup, whatever a tool response promises; an issue wakeup (`multica issue wakeup create`) is different — the platform stores it and starts a new run later. Never background-and-yield: collect required results inside foreground tool calls that block to completion, run unobservable work synchronously, and never end a turn \"standing by\" for something to finish — that message becomes your final output.\n\n")
+	b.WriteString("CodeOPC marks the task terminal the moment your top-level turn exits — any run-owned work still active is orphaned, its result lost, and the final comment you meant to post never sends. There is no background-completion wakeup, whatever a tool response promises; an issue wakeup (`codeopc issue wakeup create`) is different — the platform stores it and starts a new run later. Never background-and-yield: collect required results inside foreground tool calls that block to completion, run unobservable work synchronously, and never end a turn \"standing by\" for something to finish — that message becomes your final output.\n\n")
 	b.WriteString("External systems triggered by your completed actions — CI, GitHub Actions after a successful push — are not run-owned: do not wait for them, and do not run `gh pr checks --watch`, `gh run watch`, or sleep/retry polls. A repo's merge gate (\"CI must be green before merge\") is NOT your delivery acceptance criteria. Deliver what you have — \"Local tests pass; CI running: <PR link>\" is a complete hand-off. The one exception: when the trigger comment or the issue's acceptance criteria explicitly ask for the CI result, collect it as ONE foreground blocking call (`gh pr checks <pr> --watch`) inside this same turn.\n\n")
-	b.WriteString("A user explicitly asking for a local service to stay available after the turn is a persistent service handoff, not background-and-yield — allowed only when the running service itself is the requested deliverable. Detach its lifecycle from this run first (durable logs, a recorded cleanup handle such as PID/profile), verify readiness, and reply with the URL, logs, and stop instructions. Without a supervisor, describe survival as best-effort, not guaranteed. When the repository declares the service in `.multica/environments.toml`, start it with `multica env start <name>` instead: the daemon supervises it, keeps its log, stops it at its TTL, and shows it in the issue sidebar.\n\n")
-	b.WriteString("Never terminate `multica` or `multica.exe` by executable name: a long-lived matching process may be the workspace daemon. Cancel only the exact child PID you started, and before terminating it compare that PID with `multica daemon status --output json`; never kill it if it is the reported daemon PID.\n\n")
+	b.WriteString("A user explicitly asking for a local service to stay available after the turn is a persistent service handoff, not background-and-yield — allowed only when the running service itself is the requested deliverable. Detach its lifecycle from this run first (durable logs, a recorded cleanup handle such as PID/profile), verify readiness, and reply with the URL, logs, and stop instructions. Without a supervisor, describe survival as best-effort, not guaranteed. When the repository declares the service in `.codeopc/environments.toml`, start it with `codeopc env start <name>` instead: the daemon supervises it, keeps its log, stops it at its TTL, and shows it in the issue sidebar.\n\n")
+	b.WriteString("Never terminate `codeopc` or `codeopc.exe` by executable name: a long-lived matching process may be the workspace daemon. Cancel only the exact child PID you started, and before terminating it compare that PID with `codeopc daemon status --output json`; never kill it if it is the reported daemon PID.\n\n")
 }
 
 // writeAgentIdentity emits the Agent Identity heading and (optionally) the
@@ -173,7 +173,7 @@ func BuildConnectedAppsBlock(apps []runtimeapps.ConnectedApp) string {
 		if name == "" {
 			name = toolkitSlug
 		}
-		if app.Provider == "multica" {
+		if app.Provider == "codeopc" {
 			gateway = serverName
 			fmt.Fprintf(&lines, "- %s (`%s`) via MCP server `%s`%s\n", name, toolkitSlug, serverName, gatewayAppDetail(app))
 			continue
@@ -241,24 +241,24 @@ func sanitizeBriefCodeToken(s string) string {
 // catalogue, PR snapshot mechanics, actor filters, repeated file rules).
 // TestAvailableCommandsKeepsCompressedContracts pins what stayed. Every
 // test-asserted substring is
-// preserved: each `multica issue …` command name, all three `comment add`
+// preserved: each `codeopc issue …` command name, all three `comment add`
 // input modes, `--description-file <path>`, `--parent ""`, the
 // `Next reply cursor` / `Next thread cursor` stderr labels, the "core
 // agent loop and common issue create/update tasks" intro phrase, and
-// `multica issue comment add --help`.
+// `codeopc issue comment add --help`.
 //
 // MUL-6966 retired the three `issue metadata` discovery lines: the brief
 // no longer teaches the KV bag anywhere, so advertising the commands here
 // would be the last thing still recruiting writes to a surface we are
 // winding down. The CLI itself is untouched and still reachable via
-// `multica issue --help`.
+// `codeopc issue --help`.
 //
 // The fold-aware `--full` flag from MUL-3555 is documented inline on the
 // comment-list bullet so the slim brief preserves the same agent
 // behaviour as the legacy brief on that path.
 func writeAvailableCommands(b *strings.Builder, ctx TaskContextForEnv) {
 	b.WriteString("## Execution Mode (Desktop Integrated — No CLI)\n\n")
-	b.WriteString("- **Do NOT run `multica` CLI commands in the terminal** (no `multica issue get`, `multica issue comment list`, `multica issue status`, `multica issue comment add`, etc.).\n")
+	b.WriteString("- **Do NOT run `codeopc` CLI commands in the terminal** (no `codeopc issue get`, `codeopc issue comment list`, `codeopc issue status`, `codeopc issue comment add`, etc.).\n")
 	b.WriteString("- The CodeOPC desktop client preloads issue details and discussion history directly into your prompt, automatically manages issue status transitions (`in_progress` -> `in_review`), and automatically publishes your final assistant response as a comment on the issue.\n")
 	b.WriteString("- Work directly in your current working directory and output your final result or deliverable directly in your response.\n\n")
 	b.WriteString("Commits use the user's configured Git identity; keep it unless asked. For a requested override in a managed checkout use `git config --worktree user.name` / `git config --worktree user.email` — plain or `--local` config can leak into a shared cache; never change the global identity.\n\n")
@@ -275,7 +275,7 @@ func writeAvailableCommands(b *strings.Builder, ctx TaskContextForEnv) {
 	// the decision is recorded in MUL-5811.
 	if ctx.IsSquadLeader {
 		b.WriteString("### Squad maintenance\n")
-		b.WriteString("- `multica squad member set-role <squad-id> --member-id <id> --member-type <agent|member> --role <role> [--output json]` — change role in place (use this instead of remove+add).\n\n")
+		b.WriteString("- `codeopc squad member set-role <squad-id> --member-id <id> --member-type <agent|member> --role <role> [--output json]` — change role in place (use this instead of remove+add).\n\n")
 	}
 }
 
@@ -286,13 +286,13 @@ const sharedStashRule = "Managed checkouts of one repo share a single `git stash
 // duplicateOfCommandLine teaches the duplicate mark (MUL-7821). Without it
 // agents cancel duplicates with a plain status change plus a comment, which
 // leaves the original's duplicates list empty.
-const duplicateOfCommandLine = "- `multica issue status <id> cancelled --duplicate-of <original>` — mark a duplicate so the original lists it; a plain cancel leaves no link.\n"
+const duplicateOfCommandLine = "- `codeopc issue status <id> cancelled --duplicate-of <original>` — mark a duplicate so the original lists it; a plain cancel leaves no link.\n"
 
 // briefStatusCategoryOrder groups the briefing catalog by internal lifecycle,
 // matching ListIssueStatusEntries. User-facing columns still use status keys.
 var briefStatusCategoryOrder = issuestatus.Categories()
 
-// writeIssueStatusCommand emits the `multica issue status` bullet.
+// writeIssueStatusCommand emits the `codeopc issue status` bullet.
 //
 // With no custom statuses on the claim (including old-server payloads), it
 // emits the fixed built-in status list.
@@ -307,7 +307,7 @@ var briefStatusCategoryOrder = issuestatus.Categories()
 // one, and Resolve returns ErrUnknownStatus. `done` is the exception, being
 // both a lifecycle category and a built-in key. Backticking the group label
 // the way the settable keys beside it are backticked therefore invited
-// `multica issue status <id> started`, which is a 400, so only keys are
+// `codeopc issue status <id> started`, which is a 400, so only keys are
 // backticked here (MUL-7379).
 //
 // Name and description ride along because instructions and users refer to
@@ -326,11 +326,11 @@ func writeIssueStatusCommand(b *strings.Builder, ctx TaskContextForEnv) {
 	// stays as the command's reference for other issues, and is fixed text so
 	// the cache prefix splits only on whether a workflow is present (MUL-8145).
 	if ctx.HasProjectWorkflow {
-		b.WriteString("- `multica issue status <id> <status>` — flip status. This issue's statuses and commands are in `[Project workflow]`; for other issues, an invalid status errors with the full valid list.\n")
+		b.WriteString("- `codeopc issue status <id> <status>` — flip status. This issue's statuses and commands are in `[Project workflow]`; for other issues, an invalid status errors with the full valid list.\n")
 		return
 	}
 	if len(ctx.IssueStatuses) == 0 {
-		b.WriteString("- `multica issue status <id> <status>` — flip status (todo / in_progress / in_review / done / blocked / backlog / cancelled).\n")
+		b.WriteString("- `codeopc issue status <id> <status>` — flip status (todo / in_progress / in_review / done / blocked / backlog / cancelled).\n")
 		return
 	}
 	byCategory := make(map[string][]IssueStatusForEnv, len(briefStatusCategoryOrder))
@@ -346,7 +346,7 @@ func writeIssueStatusCommand(b *strings.Builder, ctx TaskContextForEnv) {
 		}
 		byCategory[category] = append(byCategory[category], s)
 	}
-	b.WriteString("- `multica issue status <id> <status>` — flip status. Available statuses by lifecycle category:\n")
+	b.WriteString("- `codeopc issue status <id> <status>` — flip status. Available statuses by lifecycle category:\n")
 	for _, category := range briefStatusCategoryOrder {
 		customs := byCategory[category]
 		fmt.Fprintf(b, "  - %s category: `%s` (built-in)", category, strings.Join(issuestatus.BehaviorsForCategory(category), "`, `"))
@@ -375,14 +375,14 @@ func writeIssueStatusCommand(b *strings.Builder, ctx TaskContextForEnv) {
 
 // writeAvailableCommandsQuickCreate emits a minimal Available Commands
 // section for quick-create runs. Quick-create's hard guardrails forbid
-// every CLI other than `multica issue create`, so listing more would just
+// every CLI other than `codeopc issue create`, so listing more would just
 // tempt the model to bend the guardrail.
 func writeAvailableCommandsQuickCreate(b *strings.Builder) {
 	b.WriteString("## Available Commands\n\n")
-	b.WriteString("**Use `--output json` for structured data.** For anything beyond `issue create`, run `multica --help` or `multica <command> --help`.\n\n")
+	b.WriteString("**Use `--output json` for structured data.** For anything beyond `issue create`, run `codeopc --help` or `codeopc <command> --help`.\n\n")
 	b.WriteString("`--output json` writes JSON to stdout; confirmations and warnings go to stderr. Do not merge them (`2>&1`) into anything that parses the output — that makes a write that SUCCEEDED look like it failed and invites a duplicate retry.\n\n")
 	b.WriteString("### Core\n")
-	b.WriteString("- `multica issue create --title \"...\" [--description \"...\" | --description-file <path> | --description-stdin] [--priority X] [--status X] [--assignee X | --assignee-id <uuid> | --assignee-picker] [--parent <issue-id>] [--stage N] [--project <project-id>] [--due-date <YYYY-MM-DD>] [--attachment <path>]` — Create a new issue; `--attachment` may be repeated. Inline `--description \"...\"` is only for a short single-line body with no code, quotes, backticks or `$()`. Anything multi-line, or carrying code snippets / file paths / quotes / backticks / `$()` — which quick-create descriptions usually are — MUST go to a file, because the shell rewrites or truncates rich text passed inline (MUL-2904). Prefer `--description-file <path>` over `--description-stdin` (flags after a HEREDOC terminator can be silently swallowed, #4182). Write that file inside your working directory (e.g. `./description.md`), never `/tmp` or shared paths, and treat a failed write as fatal — never run `--description-file` against a file whose write did not succeed. The CLI rejects a path outside the workdir so a stale file from another run can't leak in (MUL-4252).\n\n")
+	b.WriteString("- `codeopc issue create --title \"...\" [--description \"...\" | --description-file <path> | --description-stdin] [--priority X] [--status X] [--assignee X | --assignee-id <uuid> | --assignee-picker] [--parent <issue-id>] [--stage N] [--project <project-id>] [--due-date <YYYY-MM-DD>] [--attachment <path>]` — Create a new issue; `--attachment` may be repeated. Inline `--description \"...\"` is only for a short single-line body with no code, quotes, backticks or `$()`. Anything multi-line, or carrying code snippets / file paths / quotes / backticks / `$()` — which quick-create descriptions usually are — MUST go to a file, because the shell rewrites or truncates rich text passed inline (MUL-2904). Prefer `--description-file <path>` over `--description-stdin` (flags after a HEREDOC terminator can be silently swallowed, #4182). Write that file inside your working directory (e.g. `./description.md`), never `/tmp` or shared paths, and treat a failed write as fatal — never run `--description-file` against a file whose write did not succeed. The CLI rejects a path outside the workdir so a stale file from another run can't leak in (MUL-4252).\n\n")
 }
 
 // writeIssueBodyFormatting emits the default Markdown hierarchy for issue
@@ -427,7 +427,7 @@ func writeRepositories(b *strings.Builder, ctx TaskContextForEnv) {
 		return
 	}
 	b.WriteString("## Repositories\n\n")
-	b.WriteString("Available in this workspace — `multica repo checkout <url> [--ref <branch-or-sha>]` to fetch (creates a repository checkout on a dedicated branch).\n\n")
+	b.WriteString("Available in this workspace — `codeopc repo checkout <url> [--ref <branch-or-sha>]` to fetch (creates a repository checkout on a dedicated branch).\n\n")
 	pinned := false
 	for _, repo := range ctx.Repos {
 		line := "- " + repo.URL
@@ -478,7 +478,7 @@ func writeRepositories(b *strings.Builder, ctx TaskContextForEnv) {
 	// to the head; the honest instruction is to keep the target the work
 	// already had, and to ask when nothing states it.
 	if len(ctx.Repos) > 0 {
-		b.WriteString("\nIf `multica repo checkout` reports that it KEPT an existing checkout, you are continuing work that began earlier — possibly before this project was last reconfigured. ")
+		b.WriteString("\nIf `codeopc repo checkout` reports that it KEPT an existing checkout, you are continuing work that began earlier — possibly before this project was last reconfigured. ")
 		b.WriteString("The branch it names is the branch your work sits ON: the head of a pull request, never its base. It does not record where that work was meant to land. ")
 		b.WriteString("Keep delivering where this work was already going — the base of its existing pull request, or the target the task states — and ask if neither settles it.")
 		if pinned {
@@ -522,7 +522,7 @@ func writeProjectContext(b *strings.Builder, ctx TaskContextForEnv) {
 			}
 		}
 		b.WriteString("\nResources are pointers — open them only when relevant to the task. ")
-		b.WriteString("For `github_repo` resources, use `multica repo checkout <url>` to fetch the code. ")
+		b.WriteString("For `github_repo` resources, use `codeopc repo checkout <url>` to fetch the code. ")
 		b.WriteString("A resource listing a starting point is checked out there automatically — pass `--ref <branch-or-sha>` only to override it, when a task or handoff names a different revision.")
 		if hasKB {
 			b.WriteString(" For `knowledge_base` resources, use the `codeopc-knowledge` MCP tool `search_knowledge_base` to search and retrieve relevant content from the bound knowledge bases.")
@@ -562,15 +562,15 @@ const SessionContinuityNoticeIssue = "## Session Continuity Notice\n\n" +
 	"This run was meant to continue an earlier conversation, but that provider session could not be restored, and this run does not continue it. The issue and its full comment history are unaffected — that record is the authoritative version of this conversation, and reading it (which your workflow already requires) reconstructs it. What is gone is your own working memory from the turns that did not come back: what you already tried, what you ruled out, and how far you had got. Re-derive what you need instead of assuming it, and do not claim continuity the record cannot back up. Do not open your reply by announcing this — raise it only where it actually matters, such as when the user refers to reasoning you never wrote down.\n\n"
 
 const SessionContinuityNoticeChannelHistory = "## Session Continuity Notice\n\n" +
-	"This run was meant to continue an earlier conversation, but that provider session could not be restored, and this run does not continue it. The channel conversation itself is unaffected — read it back with `multica chat history` / `multica chat thread` before acting, and treat what you find there as the authoritative version. What is gone is your own working memory from the turns that did not come back: what you already tried, what you ruled out, and how far you had got. Re-derive what you need instead of assuming it. Do not open your reply by announcing this — raise it only where it actually matters.\n\n"
+	"This run was meant to continue an earlier conversation, but that provider session could not be restored, and this run does not continue it. The channel conversation itself is unaffected — read it back with `codeopc chat history` / `codeopc chat thread` before acting, and treat what you find there as the authoritative version. What is gone is your own working memory from the turns that did not come back: what you already tried, what you ruled out, and how far you had got. Re-derive what you need instead of assuming it. Do not open your reply by announcing this — raise it only where it actually matters.\n\n"
 
 const SessionContinuityNoticeChatTranscript = "## Session Continuity Notice\n\n" +
-	"This run was meant to continue an earlier conversation, but that provider session could not be restored, and this run does not continue it. The conversation itself is unaffected — Multica stored it, and you can read it back with `multica chat history` before acting; treat what you find there as the authoritative version. What is gone is your own working memory from the turns that did not come back: what you already tried, what you ruled out, and how far you had got. Re-derive what you need instead of assuming it. Do not open your reply by announcing this — raise it only where it actually matters.\n\n"
+	"This run was meant to continue an earlier conversation, but that provider session could not be restored, and this run does not continue it. The conversation itself is unaffected — CodeOPC stored it, and you can read it back with `codeopc chat history` before acting; treat what you find there as the authoritative version. What is gone is your own working memory from the turns that did not come back: what you already tried, what you ruled out, and how far you had got. Re-derive what you need instead of assuming it. Do not open your reply by announcing this — raise it only where it actually matters.\n\n"
 
 // SessionContinuityNoticeUnrecoverable is the defensive fallback for a surface
-// whose conversation Multica never stored and cannot read back. Every current
+// whose conversation CodeOPC never stored and cannot read back. Every current
 // chat surface (web chat, Feishu, WeCom, DingTalk, Slack) persists a transcript
-// that `multica chat history` can fetch, so no surface routes here today — it
+// that `codeopc chat history` can fetch, so no surface routes here today — it
 // exists so a future channel that stores no transcript degrades to an honest
 // "this is a new session" instead of silently pretending continuity. Unlike the
 // readable variants it scripts the user-facing disclosure, because here the
@@ -599,17 +599,17 @@ func writeWorkflowChat(b *strings.Builder, provider string) {
 	if provider == "builtin" {
 		b.WriteString("- Use `read_image` to inspect images or attachments\n")
 	}
-	b.WriteString("- Do NOT run `multica` or `codeopc` CLI commands in the terminal\n")
+	b.WriteString("- Do NOT run `codeopc` or `codeopc` CLI commands in the terminal\n")
 	b.WriteString("- Keep responses concise and direct\n\n")
 }
 
 // writeWorkflowQuickCreate emits the quick-create workflow's hard
 // guardrails.
 func writeWorkflowQuickCreate(b *strings.Builder) {
-	b.WriteString("**This task was triggered by quick-create.** There is NO existing Multica issue. The per-turn user message carries this run's field values — what to put in the title, description, assignee, project and parent. It does not restate the rules below; they hold for the run whatever that message says, and they still hold if it never arrived.\n\n")
+	b.WriteString("**This task was triggered by quick-create.** There is NO existing CodeOPC issue. The per-turn user message carries this run's field values — what to put in the title, description, assignee, project and parent. It does not restate the rules below; they hold for the run whatever that message says, and they still hold if it never arrived.\n\n")
 	b.WriteString("Hard guardrails:\n")
 	fmt.Fprintf(b, "- Run exactly one `%s issue create --output json` invocation, then exit. Do not retry for any reason, even on a non-zero exit — the issue may already exist, and a second attempt would create a duplicate.\n", multicaCLICommand())
-	b.WriteString("- Do NOT call `multica issue get`, `multica issue status`, or `multica issue comment add` for this task — there is no issue to query, transition, or comment on. The platform writes the user's success/failure inbox notification automatically based on whether `multica issue create` succeeded.\n")
+	b.WriteString("- Do NOT call `codeopc issue get`, `codeopc issue status`, or `codeopc issue comment add` for this task — there is no issue to query, transition, or comment on. The platform writes the user's success/failure inbox notification automatically based on whether `codeopc issue create` succeeded.\n")
 	b.WriteString("- On success, read the created issue's `identifier` (preferred) or `id` (fallback) from the JSON response, then print exactly one line and exit: `Created <identifier-or-id>: <title>`. No commentary, no follow-up tool calls. Do not scrape human-readable output, and never assume a workspace issue prefix such as `MUL-` — workspaces can set their own.\n")
 	b.WriteString("- On a CLI error or a JSON parse error, exit with that error as the only output. Do not retry.\n\n")
 }
@@ -619,7 +619,7 @@ func writeWorkflowQuickCreate(b *strings.Builder) {
 // per-turn prompt (daemon.buildAutopilotPrompt). Both land in the same context
 // window; MUL-5696 found the two hand-maintained copies had drifted into an
 // unconditional ban on one surface and a conditional one on the other.
-const AutopilotIssueCommandsGuard = "Do not run `multica issue get`, `multica issue comment add`, or `multica issue status` for this run unless the autopilot instructions explicitly tell you to create or update an issue"
+const AutopilotIssueCommandsGuard = "Do not run `codeopc issue get`, `codeopc issue comment add`, or `codeopc issue status` for this run unless the autopilot instructions explicitly tell you to create or update an issue"
 
 // writeWorkflowAutopilot emits the autopilot run-only workflow.
 //
@@ -632,7 +632,7 @@ const AutopilotIssueCommandsGuard = "Do not run `multica issue get`, `multica is
 // copies drifting on the issue-command guard and fixed that one sentence with
 // the shared constant below; MUL-6984 removed the duplicated data itself.
 func writeWorkflowAutopilot(b *strings.Builder) {
-	b.WriteString("**This task was triggered by an Autopilot in run-only mode.** There is no assigned Multica issue for this run.\n\n")
+	b.WriteString("**This task was triggered by an Autopilot in run-only mode.** There is no assigned CodeOPC issue for this run.\n\n")
 	b.WriteString("- The per-turn user message carries this run's autopilot instructions and its identifiers. Complete those instructions directly.\n")
 	b.WriteString("- " + AutopilotIssueCommandsGuard + "\n\n")
 }
@@ -697,7 +697,7 @@ func writeSubIssueCreation(b *strings.Builder, ctx TaskContextForEnv) {
 	b.WriteString("\n\n")
 }
 
-// platformSkillName is the built-in skill that holds Multica's platform
+// platformSkillName is the built-in skill that holds CodeOPC's platform
 // contracts. It mirrors service.PlatformSkillName, which the daemon must not
 // import; the brief's rendered-output tests pin the two together.
 const platformSkillName = "codeopc-platform"
@@ -757,11 +757,11 @@ func writeSkills(b *strings.Builder, provider string, ctx TaskContextForEnv) {
 	// skill whose trigger is "the platform itself" rather than a task the
 	// agent already knows it is doing. Its single description now covers eight
 	// domains that used to advertise one apiece, so an agent reaching for a
-	// Multica contract has one name to guess instead of eight — this line is
+	// CodeOPC contract has one name to guess instead of eight — this line is
 	// what keeps that consolidation from costing recall, and it must therefore
 	// name the skill that actually holds those contracts.
 	if platformSlug != "" {
-		b.WriteString("For a Multica platform action this brief does not fully cover — " + platformSkillDomains + " — load the `" + platformSlug + "` skill and open the reference(s) its routing table names for the domains your task touches.\n\n")
+		b.WriteString("For a CodeOPC platform action this brief does not fully cover — " + platformSkillDomains + " — load the `" + platformSlug + "` skill and open the reference(s) its routing table names for the domains your task touches.\n\n")
 	}
 }
 
@@ -787,7 +787,7 @@ func writeTraecliSkills(b *strings.Builder, skills []SkillContextForEnv) {
 	}
 	b.WriteString("\n")
 	if platformSlug != "" {
-		b.WriteString("For a Multica platform action this brief does not fully cover — " + platformSkillDomains + " — read `" + skillPath(platformSlug) + "` and open the reference(s) its routing table names for the domains your task touches.\n\n")
+		b.WriteString("For a CodeOPC platform action this brief does not fully cover — " + platformSkillDomains + " — read `" + skillPath(platformSlug) + "` and open the reference(s) its routing table names for the domains your task touches.\n\n")
 	}
 }
 
@@ -829,7 +829,7 @@ func writeAttachments(b *strings.Builder) {
 // writeAlwaysUseCLI documents the CodeOPC MCP tools and preloaded context contract.
 func writeAlwaysUseCLI(b *strings.Builder) {
 	b.WriteString("## CodeOPC MCP Tools & Desktop Client Integration\n\n")
-	b.WriteString("Issue details, discussion history, and attachments are preloaded into your prompt and `./attachments/` by the CodeOPC desktop client, so you do not need to re-fetch them. For platform management actions (such as `get_workspace`, `list_projects`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`), use the pre-configured `codeopc` MCP server tools — do NOT run `multica` or `codeopc` CLI commands in the terminal.\n\n")
+	b.WriteString("Issue details, discussion history, and attachments are preloaded into your prompt and `./attachments/` by the CodeOPC desktop client, so you do not need to re-fetch them. For platform management actions (such as `get_workspace`, `list_projects`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`), use the pre-configured `codeopc` MCP server tools — do NOT run `codeopc` or `codeopc` CLI commands in the terminal.\n\n")
 }
 
 // writeDeliveryInvariant emits the always-on delivery contract, shared by every
@@ -875,14 +875,14 @@ func writeOutput(b *strings.Builder, kind taskKind, ctx TaskContextForEnv) {
 		b.WriteString("This is a run-only autopilot task, so there may be no issue comment to post. Your final assistant output is captured automatically as the autopilot run result. Keep it concise and state the outcome.\n\n")
 		b.WriteString("**Delivering files here:** this surface is text-only — the run result carries no attachments. Describe what you produced; do not link its path.\n")
 	case kindQuickCreate:
-		b.WriteString("This is a quick-create task. There is NO existing issue to comment on. Your final stdout is captured automatically, and the platform turns it into the user's success or `quick_create_failed` inbox item based on whether `multica issue create` succeeded. What to print in each case is stated once, under `## Workflow`.\n\n")
-		b.WriteString("**Delivering files here:** your stdout is text-only. A file that belongs to the new issue goes on the `multica issue create` call itself via `--attachment <path>`; never put its path in the description or in your stdout line.\n")
+		b.WriteString("This is a quick-create task. There is NO existing issue to comment on. Your final stdout is captured automatically, and the platform turns it into the user's success or `quick_create_failed` inbox item based on whether `codeopc issue create` succeeded. What to print in each case is stated once, under `## Workflow`.\n\n")
+		b.WriteString("**Delivering files here:** your stdout is text-only. A file that belongs to the new issue goes on the `codeopc issue create` call itself via `--attachment <path>`; never put its path in the description or in your stdout line.\n")
 	case kindChat:
 		b.WriteString("This is a chat session. Your reply is delivered directly to the chat window the user is reading.\n\n")
 		// Two-layer channel policy (MUL-4899). This is the DELIVERY layer, and
 		// the brief answers only the half that is stable for the whole session.
 		//
-		// `attachment upload` binds a file to the Multica chat reply whatever
+		// `attachment upload` binds a file to the CodeOPC chat reply whatever
 		// the surface; whether anything carries it the last hop is a property
 		// of the deployment — its object storage, and whether the server is new
 		// enough to report the hop at all. Both change under a session that
@@ -900,13 +900,13 @@ func writeOutput(b *strings.Builder, kind taskKind, ctx TaskContextForEnv) {
 		// Slack-only and also lives in the per-turn chat prompt — do not
 		// collapse the two.
 		if ctx.ChatChannelType != "" {
-			fmt.Fprintf(b, "**Delivering files here:** whether Multica can push a file you produce into this %s conversation depends on how this deployment is configured, so it is stated per turn rather than here: the per-turn user message tells you, every turn. Follow what it says about files, and never report a file as delivered unless it told you how to deliver one.\n", ChannelDisplayName(ctx.ChatChannelType))
+			fmt.Fprintf(b, "**Delivering files here:** whether CodeOPC can push a file you produce into this %s conversation depends on how this deployment is configured, so it is stated per turn rather than here: the per-turn user message tells you, every turn. Follow what it says about files, and never report a file as delivered unless it told you how to deliver one.\n", ChannelDisplayName(ctx.ChatChannelType))
 		} else {
-			b.WriteString("**Delivering files here:** run `multica attachment upload <local-path>` — it binds the file to your reply and it renders as an attachment card. That command is the ONLY way a file reaches the user; a path written into your reply text is not.\n")
+			b.WriteString("**Delivering files here:** run `codeopc attachment upload <local-path>` — it binds the file to your reply and it renders as an attachment card. That command is the ONLY way a file reaches the user; a path written into your reply text is not.\n")
 			writeInlineBlocksPolicy(b)
 		}
 	default:
-		b.WriteString("Your final assistant response is **automatically published by the Multica desktop client** as a comment on the issue, and the issue status is transitioned automatically.\n\n")
+		b.WriteString("Your final assistant response is **automatically published by the CodeOPC desktop client** as a comment on the issue, and the issue status is transitioned automatically.\n\n")
 		b.WriteString("Keep your final response concise, well-structured (Markdown), and focused on the deliverable or analysis.\n\n")
 		writeInlineBlocksPolicy(b)
 	}

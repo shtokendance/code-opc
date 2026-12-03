@@ -50,7 +50,7 @@ const (
 	DaemonCapabilityPlatformSkillV1 = "platform-skill-v1"
 
 	// DaemonCapabilityCheckoutKeepsWorkV1 advertises that the daemon's
-	// `multica repo checkout` keeps an existing checkout that holds work
+	// `codeopc repo checkout` keeps an existing checkout that holds work
 	// (uncommitted changes, untracked files, unpushed commits) instead of
 	// resetting it (MUL-7284).
 	//
@@ -94,7 +94,7 @@ const (
 	// message is presented as an agent's. Without it the server marks an
 	// agent's message in its content instead.
 	DaemonCapabilityTaskSupplementAuthorV1 = "task-supplement-author-v1"
-	// DaemonCapabilityCLICommentSteerV1 advertises that the multica CLI this
+	// DaemonCapabilityCLICommentSteerV1 advertises that the codeopc CLI this
 	// daemon puts on the agent's PATH has `issue comment add --steer`. The
 	// server tells a squad leader about steering only then.
 	DaemonCapabilityCLICommentSteerV1 = "cli-comment-steer-v1"

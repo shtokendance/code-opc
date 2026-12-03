@@ -197,7 +197,7 @@ function renderPage(search = "") {
     pathname: "/acme/squads/sq-1",
     searchParams: new URLSearchParams(search),
     hash: "",
-    getShareableUrl: (path) => `https://multica.test${path}`,
+    getShareableUrl: (path) => `https://codeopc.test${path}`,
   };
   renderWithI18n(
     <NavigationProvider value={adapter}>
@@ -247,7 +247,7 @@ describe("SquadDetailPage", () => {
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Copy link" }));
-    expect(mocks.copyText).toHaveBeenCalledWith("https://multica.test/acme/squads/sq-1");
+    expect(mocks.copyText).toHaveBeenCalledWith("https://codeopc.test/acme/squads/sq-1");
 
     await user.click(screen.getByRole("button", { name: "More actions" }));
     await user.click(await screen.findByRole("menuitem", { name: "Create agent" }));

@@ -61,7 +61,7 @@ func captureRuntimeStdout(t *testing.T, fn func() error) (string, error) {
 
 func TestRunRuntimeDeleteStrictSuccessPrintsJSON(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	var deleteCount int
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +102,7 @@ func TestRunRuntimeDeleteStrictSuccessPrintsJSON(t *testing.T) {
 
 func TestRunRuntimeDeleteConflictSuggestsCascade(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodDelete || r.URL.Path != "/api/runtimes/rt-1" {
@@ -131,7 +131,7 @@ func TestRunRuntimeDeleteConflictSuggestsCascade(t *testing.T) {
 
 func TestRunRuntimeDeleteCascadeConfirmsActiveAgentSnapshot(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	var gotExpectedIDs []string
 	var deleteCount, cascadeCount int
@@ -200,9 +200,9 @@ func TestRunRuntimeDeleteCascadeConfirmsActiveAgentSnapshot(t *testing.T) {
 // that guidance (GH #8456).
 func TestRunRuntimeDeleteProfileInstanceConflictShowsServerGuidance(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
-	const guidance = `cannot delete "MSI-S3TEST" on its own: it is registered from the custom runtime profile "Devin CLI (WSL)". It is offline, and Multica removes offline runtimes automatically after 7 days.`
+	const guidance = `cannot delete "MSI-S3TEST" on its own: it is registered from the custom runtime profile "Devin CLI (WSL)". It is offline, and CodeOPC removes offline runtimes automatically after 7 days.`
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
@@ -231,7 +231,7 @@ func TestRunRuntimeDeleteProfileInstanceConflictShowsServerGuidance(t *testing.T
 // than surfacing an empty error.
 func TestRunRuntimeDeleteConflictWithoutMessageKeepsWrapper(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.WriteHeader(http.StatusConflict)
@@ -250,7 +250,7 @@ func TestRunRuntimeDeleteConflictWithoutMessageKeepsWrapper(t *testing.T) {
 
 func TestRuntimeDeleteDoesNotConfirmIncompleteSnapshot(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	const marker = "fixture-instruction"
 	for _, tc := range []struct {
 		name, body string
@@ -284,7 +284,7 @@ func TestRuntimeDeleteDoesNotConfirmIncompleteSnapshot(t *testing.T) {
 
 func TestRuntimeDeleteCascadeRefusalDoesNotExposeInstructions(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	const marker = "private-instruction-fixture"
 	for _, tc := range []struct{ name, body string }{
 		{"complete JSON", `{"code":"runtime_delete_plan_changed","error":"bindings changed","active_agents":[{"instructions":"` + marker + `"}]}`},
@@ -357,7 +357,7 @@ func isolateRuntimeUpdateTest(t *testing.T) {
 	t.Chdir(t.TempDir())
 	clearDaemonTaskEnv(t)
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 }
 
 func TestRuntimeUpdateWaitFailedReturnsError(t *testing.T) {

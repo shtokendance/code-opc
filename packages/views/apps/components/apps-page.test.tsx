@@ -191,7 +191,7 @@ describe("AppsPage", () => {
     expect(push).toHaveBeenLastCalledWith("/acme/apps");
   });
 
-  it("title-cases category names Multica has no label for", async () => {
+  it("title-cases category names CodeOPC has no label for", async () => {
     vi.mocked(api.listAppCatalog).mockResolvedValue({ catalog_mode: "all", apps: ["a", "b", "c"].map((slug) => ({
       slug, name: slug.toUpperCase(), curated: false, category: "space exploration",
     })) });

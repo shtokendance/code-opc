@@ -8,7 +8,7 @@ import type { TestApiClient } from "./fixtures";
 
 const DATABASE_URL =
   process.env.DATABASE_URL ??
-  "postgres://multica:multica@localhost:5432/multica?sslmode=disable";
+  "postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable";
 
 test("renders assistant quick actions and sends the hidden prompt", async ({
   page,
@@ -102,7 +102,7 @@ test("renders assistant quick actions and sends the hidden prompt", async ({
     // cleared the session and stripped it from the URL.
     await page.addInitScript((authToken) => {
       localStorage.setItem("multica_token", authToken);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, token);
 
     await page.setViewportSize({ width: 1440, height: 960 });

@@ -46,7 +46,7 @@ func seedDingTalkContextCleanupOwner(
 			t.Fatalf("seed DingTalk context cleanup fixture: %v", err)
 		}
 	}
-	exec(`INSERT INTO "user" (id, name, email) VALUES ($1, 'DingTalk context cleanup creator', $2)`, owner.creatorID, slug+"@multica.test")
+	exec(`INSERT INTO "user" (id, name, email) VALUES ($1, 'DingTalk context cleanup creator', $2)`, owner.creatorID, slug+"@codeopc.test")
 	exec(`INSERT INTO workspace (id, name, slug, description) VALUES ($1, 'DingTalk context cleanup', $2, '')`, owner.workspaceID, slug)
 	exec(`INSERT INTO agent_runtime (id, workspace_id, name, runtime_mode, provider) VALUES ($1, $2, 'DingTalk cleanup runtime', 'local', 'multica_daemon')`, owner.runtimeID, owner.workspaceID)
 	exec(`

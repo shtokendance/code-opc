@@ -16,12 +16,12 @@ func TestExtractMarkedPATH(t *testing.T) {
 	}{
 		{
 			name:   "clean output",
-			output: "__MULTICA_PATH__/opt/homebrew/bin:/usr/bin__MULTICA_PATH__\n",
+			output: "__CODEOPC_PATH__/opt/homebrew/bin:/usr/bin__CODEOPC_PATH__\n",
 			want:   "/opt/homebrew/bin:/usr/bin",
 		},
 		{
 			name:   "noisy shell rc banner before and after",
-			output: "Welcome to zsh!\n__MULTICA_PATH__/Users/u/.nvm/bin:/usr/bin__MULTICA_PATH__\nbye\n",
+			output: "Welcome to zsh!\n__CODEOPC_PATH__/Users/u/.nvm/bin:/usr/bin__CODEOPC_PATH__\nbye\n",
 			want:   "/Users/u/.nvm/bin:/usr/bin",
 		},
 		{
@@ -31,7 +31,7 @@ func TestExtractMarkedPATH(t *testing.T) {
 		},
 		{
 			name:   "single marker only",
-			output: "__MULTICA_PATH__/usr/bin",
+			output: "__CODEOPC_PATH__/usr/bin",
 			want:   "",
 		},
 	}

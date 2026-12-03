@@ -7,7 +7,7 @@ import { Button, buttonVariants } from "@multica/ui/components/ui/button";
 import { cn } from "@multica/ui/lib/utils";
 import { useAuthStore } from "@multica/core/auth";
 import { useChatStore } from "@multica/core/chat";
-import { formatStarCount, githubStarsOptions, MULTICA_GITHUB_URL } from "@multica/core/github/stars";
+import { formatStarCount, githubStarsOptions, CODEOPC_GITHUB_URL } from "@multica/core/github/stars";
 import { createLogger } from "@multica/core/logger";
 import { needsSourceBackfill } from "@multica/core/onboarding";
 import { useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
@@ -161,7 +161,7 @@ export function StarPrompt() {
           {t(($) => $.star_prompt.later)}
         </Button>
         <a
-          href={MULTICA_GITHUB_URL}
+          href={CODEOPC_GITHUB_URL}
           target="_blank"
           rel="noopener noreferrer"
           aria-label={t(($) => $.star_prompt.star_label)}

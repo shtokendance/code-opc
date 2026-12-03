@@ -13,7 +13,7 @@ import (
 	"time"
 )
 
-var testAntigravityHookCommand = []string{"/opt/multica tools/multica", AntigravityHookHelperArg}
+var testAntigravityHookCommand = []string{"/opt/codeopc tools/codeopc", AntigravityHookHelperArg}
 
 func startTestAntigravitySupplements(t *testing.T, ctx context.Context) (*antigravitySupplementSession, string) {
 	t.Helper()
@@ -157,7 +157,7 @@ func TestAntigravitySupplementDeliversThroughHookRelay(t *testing.T) {
 	if err := json.Unmarshal(data, &hooks); err != nil {
 		t.Fatal(err)
 	}
-	wantCommand := `'/opt/multica tools/multica' '` + AntigravityHookHelperArg + `'`
+	wantCommand := `'/opt/codeopc tools/codeopc' '` + AntigravityHookHelperArg + `'`
 	if got := hooks[antigravityHookName].PreInvocation; len(got) != 1 || got[0].Command != wantCommand || got[0].Type != "command" {
 		t.Fatalf("PreInvocation hooks = %#v, want command %q", got, wantCommand)
 	}
@@ -193,7 +193,7 @@ func TestAntigravitySupplementDeliversThroughHookRelay(t *testing.T) {
 }
 
 // Global and plugin hooks can inject user input into the same conversation.
-// Their user_input step must not count as Multica's delivery.
+// Their user_input step must not count as CodeOPC's delivery.
 func TestAntigravitySupplementIgnoresForeignUserInput(t *testing.T) {
 	s, _ := startTestAntigravitySupplements(t, t.Context())
 	s.activate("conv-main")
@@ -374,7 +374,7 @@ func TestAntigravitySupplementKeepsUnmanagedHooksFile(t *testing.T) {
 		t.Fatalf("user hooks.json changed: %s", data)
 	}
 
-	stale, err := antigravityHooksFileData(hookShellCommand([]string{"/old/multica", AntigravityHookHelperArg}))
+	stale, err := antigravityHooksFileData(hookShellCommand([]string{"/old/codeopc", AntigravityHookHelperArg}))
 	if err != nil {
 		t.Fatal(err)
 	}

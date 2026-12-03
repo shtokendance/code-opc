@@ -703,7 +703,7 @@
     },
     "publish": {
       "title": "プラグインを公開",
-      "hint": "multica.plugin.json とそれが参照するすべてのファイルを含む .zip。",
+      "hint": "codeopc.plugin.json とそれが参照するすべてのファイルを含む .zip。",
       "upload": "パッケージをアップロード",
       "published": "{{name}} {{version}} を公開しました",
       "empty": "このワークスペースではまだ何も公開されていません。",
@@ -951,7 +951,7 @@
   },
   "tokens": {
     "title": "API トークン",
-    "description": "個人アクセストークンを使うと、CLI や外部連携があなたのアカウントで認証できます。multica login --token で使用するか、API 呼び出し時に Bearer トークンとして送信します。",
+    "description": "個人アクセストークンを使うと、CLI や外部連携があなたのアカウントで認証できます。codeopc login --token で使用するか、API 呼び出し時に Bearer トークンとして送信します。",
     "security_note": "トークンはアカウントへのフルアクセスを付与します。パスワードと同じように厳重に管理してください。",
     "empty": "API トークンはありません。",
     "load_failed": "API トークンを読み込めませんでした。ページを再読み込みしてもう一度お試しください。",
@@ -1543,8 +1543,8 @@
       "auto_stop_description": "デスクトップ版を閉じるとデーモンを停止します。",
       "cli_status": "CLI の状態",
       "cli_checking": "確認中…",
-      "cli_installed": "multica CLI はインストール済みで PATH から利用できます。",
-      "cli_missing": "multica CLI が見つかりません。デーモンを管理するにはインストールしてください。",
+      "cli_installed": "codeopc CLI はインストール済みで PATH から利用できます。",
+      "cli_missing": "codeopc CLI が見つかりません。デーモンを管理するにはインストールしてください。",
       "installation_guide": "インストールガイド",
       "diagnostics_title": "診断情報",
       "state": "状態",

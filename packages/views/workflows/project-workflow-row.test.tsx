@@ -31,7 +31,7 @@ vi.mock("./workflow-mapping-dialog", () => ({ WorkflowMappingDialog: () => null 
 
 afterEach(cleanup);
 
-const project = { id: "project-1", title: "Multica 线上发布", workflow_id: "wf-release" } as Project;
+const project = { id: "project-1", title: "CodeOPC 线上发布", workflow_id: "wf-release" } as Project;
 
 describe("ProjectWorkflowControl", () => {
   // MUL-8119: in the narrow project sidebar the handoff count used to keep its

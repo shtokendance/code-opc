@@ -11,7 +11,7 @@ const distDir = process.env.DIST_DIR
   : path.join(desktopDir, "dist");
 const pkg = JSON.parse(fs.readFileSync(path.join(desktopDir, "package.json"), "utf8"));
 const version = pkg.version;
-const productName = pkg.productName || "Multica";
+const productName = pkg.productName || "CodeOPC";
 
 if (!fs.existsSync(distDir)) {
   fs.mkdirSync(distDir, { recursive: true });

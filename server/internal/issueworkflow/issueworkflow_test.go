@@ -280,11 +280,11 @@ func TestBriefNamesStepCommandsAndHandlers(t *testing.T) {
 		"- `implement` Implement — hands off to Forge\n",
 		"- `code_review` Code review — hands off to Lin (project lead)   ← current\n",
 		"- `done` Done\n",
-		"Step done      → multica issue status MUL-7 done\n",
+		"Step done      → codeopc issue status MUL-7 done\n",
 		// Each move names who the target step hands off to.
-		"Needs changes  → multica issue status MUL-7 implement — hands off to Forge\n",
+		"Needs changes  → codeopc issue status MUL-7 implement — hands off to Forge\n",
 		"\nYour moves:\n",
-		"Can't proceed  → multica issue status MUL-7 blocked",
+		"Can't proceed  → codeopc issue status MUL-7 blocked",
 	} {
 		if !strings.Contains(brief, want) {
 			t.Fatalf("brief is missing %q:\n%s", want, brief)
@@ -302,7 +302,7 @@ func TestBriefOmitsMovesAtTerminalStatuses(t *testing.T) {
 					IssueIdentifier:    "MUL-7",
 					LegacyRuntimeRules: legacy,
 				})
-				for _, unwanted := range []string{"Your moves:", "multica issue status", "Before your run ends, either run one of them"} {
+				for _, unwanted := range []string{"Your moves:", "codeopc issue status", "Before your run ends, either run one of them"} {
 					if strings.Contains(brief, unwanted) {
 						t.Fatalf("terminal brief carries %q:\n%s", unwanted, brief)
 					}
@@ -335,8 +335,8 @@ func TestBriefKeepsConfiguredMovesAtCustomTerminalStatus(t *testing.T) {
 		{
 			name: "next and back", next: "done", back: "in_progress",
 			want: []string{
-				"Step done      → multica issue status DEP-42 done\n",
-				"Needs changes  → multica issue status DEP-42 in_progress\n",
+				"Step done      → codeopc issue status DEP-42 done\n",
+				"Needs changes  → codeopc issue status DEP-42 in_progress\n",
 				"Can't proceed  → comment why, then run Needs changes\n",
 			},
 		},
@@ -344,7 +344,7 @@ func TestBriefKeepsConfiguredMovesAtCustomTerminalStatus(t *testing.T) {
 			// Without a configured Next, the status after verifying on the
 			// board (done) is not offered.
 			name: "back only", back: "in_progress",
-			want:     []string{"Needs changes  → multica issue status DEP-42 in_progress\n"},
+			want:     []string{"Needs changes  → codeopc issue status DEP-42 in_progress\n"},
 			unwanted: []string{"Step done"},
 		},
 	} {
@@ -399,7 +399,7 @@ func TestBriefForMovedStep(t *testing.T) {
 						}
 					}
 					for _, leak := range append(leaks,
-						"Implement it.", "Step instructions:", "You are handling", "Your moves:", "multica issue status",
+						"Implement it.", "Step instructions:", "You are handling", "Your moves:", "codeopc issue status",
 						"Set one with", "unless you are explicitly asked", "Before your run ends, either run",
 						"Lin\n", "\x01",
 					) {
@@ -532,7 +532,7 @@ func TestBriefPrintsBuiltInKeysOnce(t *testing.T) {
 	if !strings.Contains(brief, "- `todo`\n") || strings.Contains(brief, "`todo` todo") {
 		t.Fatalf("a built-in step should print its key once:\n%s", brief)
 	}
-	if !strings.Contains(brief, "Step done      → multica issue status MUL-1 done\n") {
+	if !strings.Contains(brief, "Step done      → codeopc issue status MUL-1 done\n") {
 		t.Fatalf("the last own step should suggest done:\n%s", brief)
 	}
 }
@@ -541,7 +541,7 @@ func TestBriefWithoutBlockedPointsAtTheBackStatus(t *testing.T) {
 	def := withHandoffs(Definition{Name: "Lean", Steps: stepsFor(ArrangeKeys([]string{"implement", "code_review"}))},
 		[]Step{{StatusKey: "code_review", Handler: Handler{Type: HandlerProjectLead}, BackStatusKey: "implement"}})
 	brief := stepCommandsBrief(BriefInput{Workflow: def, StatusKey: "code_review", IssueIdentifier: "MUL-2"})
-	if strings.Contains(brief, "MUL-2 blocked") || !strings.Contains(brief, "Can't proceed  → comment why, then run Needs changes\n") || !strings.Contains(brief, "Needs changes  → multica issue status MUL-2 implement\n") {
+	if strings.Contains(brief, "MUL-2 blocked") || !strings.Contains(brief, "Can't proceed  → comment why, then run Needs changes\n") || !strings.Contains(brief, "Needs changes  → codeopc issue status MUL-2 implement\n") {
 		t.Fatalf("a workflow without blocked should not suggest it:\n%s", brief)
 	}
 }
@@ -574,8 +574,8 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			status: "todo",
 			want: []string{
 				`You are handling MUL-7. Its "todo" step has no handler, so the work the issue asks for is yours until it reaches the "in_review" step — hands off to Lin (project lead).`,
-				"Starting work  → multica issue status MUL-7 in_progress\n",
-				"Step done      → multica issue status MUL-7 in_review — hands off to Lin (project lead)\n",
+				"Starting work  → codeopc issue status MUL-7 in_progress\n",
+				"Step done      → codeopc issue status MUL-7 in_review — hands off to Lin (project lead)\n",
 				"finish all of the issue's work in this run before Step done",
 			},
 			wantNot: []string{"You are handling the", "MUL-7 done"},
@@ -585,7 +585,7 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			def:    reviewedDefault,
 			status: "in_progress",
 			want: []string{
-				"Step done      → multica issue status MUL-7 in_review — hands off to Lin (project lead)\n",
+				"Step done      → codeopc issue status MUL-7 in_review — hands off to Lin (project lead)\n",
 			},
 			wantNot: []string{"Starting work", "You are handling the"},
 		},
@@ -595,8 +595,8 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			status: "todo",
 			want: []string{
 				`Its "todo" step has no handler, so the work the issue asks for is yours to finish.`,
-				"Starting work  → multica issue status MUL-7 in_progress\n",
-				"Step done      → multica issue status MUL-7 in_review\n",
+				"Starting work  → codeopc issue status MUL-7 in_progress\n",
+				"Step done      → codeopc issue status MUL-7 in_review\n",
 			},
 			wantNot: []string{"MUL-7 done"},
 		},
@@ -605,8 +605,8 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			def:    short,
 			status: "todo",
 			want: []string{
-				"Starting work  → multica issue status MUL-7 in_progress\n",
-				"Step done      → multica issue status MUL-7 done\n",
+				"Starting work  → codeopc issue status MUL-7 in_progress\n",
+				"Step done      → codeopc issue status MUL-7 done\n",
 			},
 		},
 		{
@@ -615,7 +615,7 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			status: "todo",
 			want: []string{
 				`until it reaches the "implement" step.`,
-				"Step done      → multica issue status MUL-7 implement\n",
+				"Step done      → codeopc issue status MUL-7 implement\n",
 			},
 			wantNot: []string{"Starting work", "in_progress"},
 		},
@@ -627,8 +627,8 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			def:    blockedOnlyDefault(),
 			status: "todo",
 			want: []string{
-				"Starting work  → multica issue status MUL-7 in_progress\n",
-				"Step done      → multica issue status MUL-7 in_review\n",
+				"Starting work  → codeopc issue status MUL-7 in_progress\n",
+				"Step done      → codeopc issue status MUL-7 in_review\n",
 			},
 			wantNot: []string{"MUL-7 done"},
 		},
@@ -647,7 +647,7 @@ func TestBriefTreatsHandlerlessStepsAsOneSpan(t *testing.T) {
 			status: "in_review",
 			want: []string{
 				`You are handling the "in_review" step of MUL-7.`,
-				"Step done      → multica issue status MUL-7 done\n",
+				"Step done      → codeopc issue status MUL-7 done\n",
 			},
 			wantNot: []string{"Starting work", "Steps without a handler"},
 		},
@@ -675,7 +675,7 @@ func TestBriefKeepsStepWordingForLegacyDaemonsAndObservers(t *testing.T) {
 	def := Definition{Name: "Plain", Steps: stepsFor(ArrangeKeys([]string{"in_progress", "in_review"}))}
 	legacy := stepCommandsBrief(BriefInput{Workflow: def, StatusKey: "todo", IssueIdentifier: "MUL-7", LegacyRuntimeRules: true})
 	if !strings.Contains(legacy, `You are handling the "todo" step of MUL-7.`) || strings.Contains(legacy, "Starting work") ||
-		!strings.Contains(legacy, "Step done      → multica issue status MUL-7 in_progress\n") {
+		!strings.Contains(legacy, "Step done      → codeopc issue status MUL-7 in_progress\n") {
 		t.Fatalf("legacy brief must keep the per-step wording:\n%s", legacy)
 	}
 	observer := stepCommandsBrief(BriefInput{Workflow: def, StatusKey: "todo", IssueIdentifier: "MUL-7", Observer: true})
@@ -716,21 +716,21 @@ func TestBriefNeverDeliversToACustomClosedStatus(t *testing.T) {
 			name:    "closed after in_review",
 			keys:    []string{"in_progress", "in_review", "wont_fix", "blocked"},
 			status:  "in_progress",
-			want:    []string{"Step done      → multica issue status MUL-7 in_review\n"},
+			want:    []string{"Step done      → codeopc issue status MUL-7 in_review\n"},
 			wantNot: []string{"MUL-7 wont_fix"},
 		},
 		{
 			name:    "closed right after in_progress",
 			keys:    []string{"in_progress", "wont_fix"},
 			status:  "todo",
-			want:    []string{"Starting work  → multica issue status MUL-7 in_progress\n", "Step done      → multica issue status MUL-7 done\n"},
+			want:    []string{"Starting work  → codeopc issue status MUL-7 in_progress\n", "Step done      → codeopc issue status MUL-7 done\n"},
 			wantNot: []string{"MUL-7 wont_fix"},
 		},
 		{
 			name:    "done-category custom ends the work like done",
 			keys:    []string{"in_progress", "shipped"},
 			status:  "in_progress",
-			want:    []string{"Step done      → multica issue status MUL-7 shipped\n"},
+			want:    []string{"Step done      → codeopc issue status MUL-7 shipped\n"},
 			wantNot: []string{"MUL-7 done"},
 		},
 	}
@@ -756,12 +756,12 @@ func TestBriefNeverDeliversToACustomClosedStatus(t *testing.T) {
 	reviewed := Definition{Name: "Reviewed", Steps: stepsFor(ArrangeKeys([]string{"in_progress", "code_review", "wont_fix"}))}
 	reviewed = withHandoffs(reviewed, []Step{{StatusKey: "code_review", Handler: Handler{Type: HandlerProjectLead}}})
 	brief := stepCommandsBrief(BriefInput{Workflow: reviewed, StatusKey: "code_review", IssueIdentifier: "MUL-7", EffectiveStatus: effective})
-	if !strings.Contains(brief, "Step done      → multica issue status MUL-7 done\n") || strings.Contains(brief, "MUL-7 wont_fix") {
+	if !strings.Contains(brief, "Step done      → codeopc issue status MUL-7 done\n") || strings.Contains(brief, "MUL-7 wont_fix") {
 		t.Fatalf("a step that hands off must skip the closed status on the board:\n%s", brief)
 	}
 	reviewed = withHandoffs(reviewed, []Step{{StatusKey: "code_review", Handler: Handler{Type: HandlerProjectLead}, NextStatusKey: "wont_fix"}})
 	brief = stepCommandsBrief(BriefInput{Workflow: reviewed, StatusKey: "code_review", IssueIdentifier: "MUL-7", EffectiveStatus: effective})
-	if !strings.Contains(brief, "Step done      → multica issue status MUL-7 wont_fix\n") {
+	if !strings.Contains(brief, "Step done      → codeopc issue status MUL-7 wont_fix\n") {
 		t.Fatalf("a configured Next must be kept:\n%s", brief)
 	}
 }

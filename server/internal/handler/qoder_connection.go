@@ -129,7 +129,7 @@ func (h *Handler) GetQoderConnection(w http.ResponseWriter, r *http.Request) {
 func (h *Handler) qoderInput(w http.ResponseWriter, r *http.Request, ws string) (qoderSettings, bool) {
 	var cfg qoderSettings
 	if h.VCSSecretBox == nil {
-		writeError(w, 503, "Qoder Cloud Agents requires MULTICA_VCS_SECRET_KEY on the server")
+		writeError(w, 503, "Qoder Cloud Agents requires CODEOPC_VCS_SECRET_KEY on the server")
 		return cfg, false
 	}
 	var req struct {

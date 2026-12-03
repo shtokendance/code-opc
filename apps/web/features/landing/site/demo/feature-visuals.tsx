@@ -51,7 +51,7 @@ import {
 } from "./mock-kit";
 
 /*
- * Product screens for the feature cards. Each one is the Multica app (see
+ * Product screens for the feature cards. Each one is the CodeOPC app (see
  * AppWindow) opened on the page the card is about, starting just inside the
  * card's top-left corner and running off the right and bottom edges like a
  * cropped screenshot. The canvas zooms with the card (see ZoomCanvas): keep
@@ -225,9 +225,9 @@ export function WorkflowVisual() {
 // --- Chat -------------------------------------------------------------------
 
 /*
- * The chat card is the team's own chat app, not Multica: a Slack-style
+ * The chat card is the team's own chat app, not CodeOPC: a Slack-style
  * workspace where the agent is an installed app, so the frame stays generic
- * (no vendor logo) and only Multica's link preview is ours.
+ * (no vendor logo) and only CodeOPC's link preview is ours.
  */
 
 const CHANNELS = ["general", "eng-support", "releases", "random"];

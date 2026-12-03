@@ -1,8 +1,8 @@
-// Package weixin connects WeChat iLink Bot conversations to Multica channels.
+// Package weixin connects WeChat iLink Bot conversations to CodeOPC channels.
 //
 // Maintenance: this package is COMMUNITY-MAINTAINED. Its maintainers, the
 // support boundary and the retirement rule are published at
-// https://multica.ai/docs/community-maintained
+// https://codeopc.ai/docs/community-maintained
 // (apps/docs/content/docs/community-maintained.mdx and its translations).
 // That page is the single source of truth — record ownership changes there,
 // not here. Changing the shared channel engine? Keep this adapter building,
@@ -250,7 +250,7 @@ func (c *apiClient) request(ctx context.Context, method, endpoint string, body a
 }
 
 func baseInfo() map[string]string {
-	return map[string]string{"channel_version": protocolVersion, "bot_agent": "Multica"}
+	return map[string]string{"channel_version": protocolVersion, "bot_agent": "CodeOPC"}
 }
 
 func (c *apiClient) QRCode(ctx context.Context, tokens ...string) (qrResult, error) {

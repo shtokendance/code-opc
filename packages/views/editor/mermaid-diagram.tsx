@@ -182,7 +182,7 @@ function getMermaidLayout(svg: string): Size | null {
 // excessive empty space; web.dev's CLS guidance recommends reserving any
 // such space upfront so async content doesn't shift surrounding layout.
 export const MERMAID_SKELETON_HEIGHT_PX = 280;
-const MERMAID_LAYOUT_CACHE_PREFIX = "multica:mermaid:layout:";
+const MERMAID_LAYOUT_CACHE_PREFIX = "codeopc:mermaid:layout:";
 
 // `.mermaid-diagram` padding, top plus bottom (1rem each).
 const DIAGRAM_PADDING_Y_PX = 32;

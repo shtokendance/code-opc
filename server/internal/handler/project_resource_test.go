@@ -178,7 +178,7 @@ func TestProjectResourceAcceptsSSHRepoURLs(t *testing.T) {
 		name string
 		url  string
 	}{
-		{"scp-like", "git@github.com:multica-ai/multica.git"},
+		{"scp-like", "git@github.com:multica-ai/codeopc.git"},
 		{"ssh-scheme", "ssh://git@github.com/multica-ai/multica.git"},
 	}
 	for _, tc := range cases {
@@ -216,8 +216,8 @@ func TestIsValidGitRepoURL(t *testing.T) {
 		"https://github.com/multica-ai/multica.git",
 		"http://github.example.com/x/y",
 		"ssh://git@github.com/multica-ai/multica.git",
-		"ssh://git@github.com:22/multica-ai/multica.git",
-		"git@github.com:multica-ai/multica.git",
+		"ssh://git@github.com:22/multica-ai/codeopc.git",
+		"git@github.com:multica-ai/codeopc.git",
 		"git@gitlab.example.com:group/sub/repo.git",
 	}
 	bad := []string{

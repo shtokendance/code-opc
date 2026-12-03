@@ -64,7 +64,7 @@ func TestPrivateProjectOwnerRecoveryRejectsMachineCredentials(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"valid": true, "owner_id": f.UserID})
 	}))
 	t.Cleanup(fleet.Close)
-	t.Setenv("MULTICA_CLOUD_URL", fleet.URL)
+	t.Setenv("CODEOPC_CLOUD_URL", fleet.URL)
 	router, _ := NewRouterWithOptions(testPool, realtime.NewHub(), events.New(), analytics.NoopClient{}, nil, RouterOptions{})
 
 	call := func(t *testing.T, method, path, token string) *dbfx.Response {

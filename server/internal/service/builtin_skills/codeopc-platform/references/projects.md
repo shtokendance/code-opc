@@ -21,16 +21,16 @@ Projects are durable context containers. Resources attached to a project can
 affect future agent tasks.
 
 ```bash
-multica project list --output json
-multica project get <project-id> --output json
-multica project resource list <project-id> --output json
+codeopc project list --output json
+codeopc project get <project-id> --output json
+codeopc project resource list <project-id> --output json
 ```
 
 Project progress counts issues: `scope` leaves out cancelled issues, `completed`
 is the done category, and `started` issues are tracked separately without adding
 to `percent`. Read it from `progress` on the project, or from
-`multica project progress` for the weekly history, forecast and the
-per-assignee or per-label breakdown. `multica project activity` lists what
+`codeopc project progress` for the weekly history, forecast and the
+per-assignee or per-label breakdown. `codeopc project activity` lists what
 changed on the project's issues, newest first.
 
 Project resources are mutated through project resource commands/endpoints. Issue
@@ -57,29 +57,29 @@ Common resource types:
 ## CLI
 
 ```bash
-multica project list --output json
-multica project get <project-id> --output json
-multica project overview <project-id>                 # project + progress + resources + working agents + recent activity
-multica project progress <project-id> --output json   # scope/completed/started, weekly history, forecast, by assignee and label
-multica project progress <project-id> --by label      # per-label breakdown table
-multica project activity <project-id> --output json   # issue changes in the project, newest first; page with --before <next_cursor>
-multica project create --title "<title>" --repo <github-url> --output json
-multica project create --title "<title>" --start-date 2026-03-01 --due-date 2026-03-31 --output json
-multica project update <project-id> --title "<title>" --output json
-multica project update <project-id> --due-date 2026-04-15 --output json
-multica project update <project-id> --start-date "" --output json   # clear the start date
-multica project status <project-id> in_progress --output json
-multica project list --archived --output json
-multica project archive <project-id> --output json
-multica project restore <project-id> --output json
-multica project resource list <project-id> --output json
+codeopc project list --output json
+codeopc project get <project-id> --output json
+codeopc project overview <project-id>                 # project + progress + resources + working agents + recent activity
+codeopc project progress <project-id> --output json   # scope/completed/started, weekly history, forecast, by assignee and label
+codeopc project progress <project-id> --by label      # per-label breakdown table
+codeopc project activity <project-id> --output json   # issue changes in the project, newest first; page with --before <next_cursor>
+codeopc project create --title "<title>" --repo <github-url> --output json
+codeopc project create --title "<title>" --start-date 2026-03-01 --due-date 2026-03-31 --output json
+codeopc project update <project-id> --title "<title>" --output json
+codeopc project update <project-id> --due-date 2026-04-15 --output json
+codeopc project update <project-id> --start-date "" --output json   # clear the start date
+codeopc project status <project-id> in_progress --output json
+codeopc project list --archived --output json
+codeopc project archive <project-id> --output json
+codeopc project restore <project-id> --output json
+codeopc project resource list <project-id> --output json
 Use the `codeopc` MCP tools `list_projects`, `get_project`, and `project_resource_add` instead of CLI commands:
 - `project_resource_add(project_id, type="github_repo", url="<git-url>", ref="<branch-or-sha>")`
 - `project_resource_add(project_id, type="local_directory", local_path="<abs-path>", daemon_id="<daemon-id>", execution_mode="worktree")`
-multica project resource update <project-id> <resource-id> --execution-mode in_place --output json
-multica project resource update <project-id> <resource-id> --url <new-github-url> --output json
-multica project resource update <project-id> <resource-id> --ref <branch-or-sha> --output json
-multica project resource remove <project-id> <resource-id> --output json
+codeopc project resource update <project-id> <resource-id> --execution-mode in_place --output json
+codeopc project resource update <project-id> <resource-id> --url <new-github-url> --output json
+codeopc project resource update <project-id> <resource-id> --ref <branch-or-sha> --output json
+codeopc project resource remove <project-id> <resource-id> --output json
 ```
 
 For `github_repo`, non-JSON `--ref` sets `resource_ref.ref`, the default
@@ -107,7 +107,7 @@ of editing the working copy. Every task of one conversation shares that branch �
 `HEAD`; a task with no conversation behind it gets `agent/<agent>/<task>`.
 
 Continuation is decided by an ownership record
-(`refs/multica/local-state/<branch>`, which holds the owning conversation, the
+(`refs/codeopc/local-state/<branch>`, which holds the owning conversation, the
 snapshot of the user's directory the branch already carries, and the branch tip
 it was recorded at), never by the branch name. A same-named branch the user
 created — or one that no longer contains the recorded commit, i.e. deleted and
@@ -125,7 +125,7 @@ twice: at save time, and again against the daemon that claims each task, so a
 machine whose runtime cannot do worktrees gets its tasks cancelled rather than
 run in place. Saving `worktree` is refused (HTTP 422, code
 `daemon_version_unsupported`) while the daemon on that machine does not
-advertise the capability — the fix is updating the Multica app there, then
+advertise the capability — the fix is updating the CodeOPC app there, then
 retrying. Pass an empty value to clear it back to the default.
 
 ## Archived projects
@@ -158,7 +158,7 @@ Archive and restore need the same permission as editing the project.
 A project has no `MUL-123`-style identifier, so writing its title as prose
 produces dead text — there is nothing for the reader's client to autolink. Use
 the mention-link form instead, with the project UUID from
-`multica project list --output json`:
+`codeopc project list --output json`:
 
     [Roadmap](mention://project/<project-id>)
 
@@ -179,13 +179,13 @@ Add/update a project resource when the user asks for durable project context:
 "把这个 GitHub repo 绑到项目上", "以后都用这个 repo", "agent 总是拿不到这个项目的
 仓库", or "这个项目要在我的本地目录里跑".
 
-Project resources are durable and affect future tasks. `multica repo checkout`
+Project resources are durable and affect future tasks. `codeopc repo checkout`
 is task-local checkout state.
 
 ## Debugging wrong context
 
-1. `multica project get <project-id> --output json`.
-2. `multica project resource list <project-id> --output json`.
+1. `codeopc project get <project-id> --output json`.
+2. `codeopc project resource list <project-id> --output json`.
 3. Check `github_repo.resource_ref.url`, optional `ref`, `default_branch_hint`,
    and `local_directory.resource_ref.daemon_id`.
 4. Updating resources is a durable mutation. After an update, listing the
@@ -254,18 +254,18 @@ Use these only when the task is about the workflow itself: who handles a
 status, a step's instructions, or which workflow a project uses. Working an
 issue inside a workflow needs none of them.
 
-- Read first: `multica workflow list`, `multica workflow get <workflow>`
+- Read first: `codeopc workflow list`, `codeopc workflow get <workflow>`
   (an ID, ID prefix, exact name, or `default`), and
-  `multica project workflow get <project-id>`, which returns the effective
+  `codeopc project workflow get <project-id>`, which returns the effective
   workflow with `uses_default: true` when the project has none set.
-- One step: `multica workflow handoff set <workflow> <status-key>` with
+- One step: `codeopc workflow handoff set <workflow> <status-key>` with
   `--handler` (`none`, `project_lead`, `creator`, or a member/agent/squad),
   `--instructions` / `--instructions-file`, `--next`, `--back`. Flags you do
   not pass keep their current value. The change applies to every project on
   that workflow; `--copy-for-project <project-id>` saves it on a copy only that
   project uses.
-- Whole workflow: `multica workflow create|update --steps-file <json>`
-  replaces all steps; `multica workflow delete` is refused for Default and for
+- Whole workflow: `codeopc workflow create|update --steps-file <json>`
+  replaces all steps; `codeopc workflow delete` is refused for Default and for
   a workflow a project still uses.
 - Status catalog: a step's `new_status` may carry `icon` (`dotted`, `circle`,
   `half`, `three_quarters`, `check`, `slash`, `cross`; empty keeps the category
@@ -273,11 +273,11 @@ issue inside a workflow needs none of them.
   author declared. The field applies only when the status is created — a
   status that already exists by name is reused unchanged. Repair an existing
   catalog row, including on a workspace that synced before the field was
-  declared, with `multica issue-status update <key-or-name> --icon <value>`
-  (`--icon ""` resets it), and read the catalog with `multica issue-status
+  declared, with `codeopc issue-status update <key-or-name> --icon <value>`
+  (`--icon ""` resets it), and read the catalog with `codeopc issue-status
   list`. These commands edit the workspace catalog, not a workflow, and need
   workspace owner/admin.
-- Switching: `multica project workflow set <project-id> <workflow|default>`.
+- Switching: `codeopc project workflow set <project-id> <workflow|default>`.
   Run it with `--dry-run` first. Issues on statuses the target lacks need
   `--map old=new`; a missing mapping fails with
   `workflow_status_mapping_required` and the plan. Pick each target from the

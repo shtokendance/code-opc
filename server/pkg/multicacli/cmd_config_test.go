@@ -102,9 +102,9 @@ func TestRunConfigCommandsUseTaskLocalConfigWithoutTouchingOwner(t *testing.T) {
 	ownerHome := t.TempDir()
 	taskRoot := filepath.Join(t.TempDir(), "task-multica")
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", taskRoot)
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", taskRoot)
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -155,9 +155,9 @@ func TestRunConfigCommandsUseTaskLocalConfigWithoutTouchingOwner(t *testing.T) {
 func TestRunConfigCommandsFailClosedWithoutTaskRoot(t *testing.T) {
 	ownerHome := t.TempDir()
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", "")
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", "")
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -204,7 +204,7 @@ func TestApplyConfigSetSupportsDaemonKeys(t *testing.T) {
 	t.Parallel()
 
 	cfg := cli.CLIConfig{}
-	workspacesRoot := filepath.Join(t.TempDir(), "multica")
+	workspacesRoot := filepath.Join(t.TempDir(), "codeopc")
 	pairs := []struct{ key, val string }{
 		{"device_name", "vm-1-custom-name"},
 		{"runtime_name", "worker-a"},
@@ -245,10 +245,10 @@ func TestApplyConfigSetNormalizesWorkspacesRoot(t *testing.T) {
 	t.Chdir(cwd)
 
 	cfg := cli.CLIConfig{}
-	if err := applyConfigSet(&cfg, "workspaces_root", filepath.Join("data", "multica")); err != nil {
+	if err := applyConfigSet(&cfg, "workspaces_root", filepath.Join("data", "codeopc")); err != nil {
 		t.Fatalf("applyConfigSet: %v", err)
 	}
-	want := filepath.Join(cwd, "data", "multica")
+	want := filepath.Join(cwd, "data", "codeopc")
 	if cfg.WorkspacesRoot != want {
 		t.Fatalf("WorkspacesRoot = %q, want absolute path %q", cfg.WorkspacesRoot, want)
 	}
@@ -261,7 +261,7 @@ func TestApplyConfigSetNormalizesWorkspacesRoot(t *testing.T) {
 }
 
 func TestApplyConfigSetPositiveDurationRoundTripsToDaemonResolver(t *testing.T) {
-	const envName = "TEST_MULTICA_PERSISTED_DURATION"
+	const envName = "TEST_CODEOPC_PERSISTED_DURATION"
 	t.Setenv(envName, "")
 
 	cases := []struct {

@@ -1,6 +1,6 @@
 version: 2
 
-project_name: multica
+project_name: codeopc
 
 release:
   # Keep stable update clients on the previous complete release until the
@@ -12,10 +12,10 @@ release:
   replace_existing_artifacts: true
 
 builds:
-  - id: multica
-    main: ./cmd/multica
+  - id: codeopc
+    main: ./cmd/codeopc
     dir: server
-    binary: multica
+    binary: codeopc
     ldflags:
       - -s -w
       - -X main.version={{.Version}}
@@ -33,7 +33,7 @@ builds:
       - arm64
 
 archives:
-  # Legacy archive name kept so already-released CLIs (whose `multica update`
+  # Legacy archive name kept so already-released CLIs (whose `codeopc update`
   # looks for `multica_{os}_{arch}.{ext}`) can keep self-updating. Remove
   # once those versions are no longer in use.
   - id: legacy
@@ -74,7 +74,7 @@ changelog:
   sort: asc
 
 brews:
-  - name: multica
+  - name: codeopc
     ids:
       - versioned
     repository:
@@ -84,11 +84,11 @@ brews:
       token: "{{ .Env.HOMEBREW_TAP_GITHUB_TOKEN }}"
     directory: Formula
     homepage: "https://github.com/multica-ai/multica"
-    description: "Multica CLI — local agent runtime and management tool for the Multica platform"
-    # No license stanza: Multica ships under the Multica License (Apache 2.0
+    description: "CodeOPC CLI — local agent runtime and management tool for the CodeOPC platform"
+    # No license stanza: CodeOPC ships under the CodeOPC License (Apache 2.0
     # terms with additional conditions, see LICENSE), which has no SPDX
     # identifier, so declaring "Apache-2.0" here would be a false claim.
     install: |
-      bin.install "multica"
+      bin.install "codeopc"
     test: |
-      system "#{bin}/multica", "version"
+      system "#{bin}/codeopc", "version"

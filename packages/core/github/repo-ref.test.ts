@@ -115,7 +115,7 @@ describe("splitGithubUrlRef", () => {
     for (const url of [
       "https://github.com/multica-ai/multica",
       "https://github.com/multica-ai/multica.git",
-      "git@github.com:multica-ai/multica.git",
+      "git@github.com:multica-ai/codeopc.git",
       "https://gitlab.com/owner/repo/tree/main",
     ]) {
       expect(splitGithubUrlRef(url)).toEqual({ url });

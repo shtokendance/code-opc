@@ -72,14 +72,14 @@ const (
 	// directory. Outside refs/heads so it never appears in the user's
 	// `git branch`, and a ref rather than a loose object so `git gc` in their
 	// repo cannot reclaim a snapshot between two turns.
-	localStateRefPrefix = "refs/multica/local-state/"
+	localStateRefPrefix = "refs/codeopc/local-state/"
 
 	// leftoverRefPrefix namespaces what a turn left uncommitted after making
-	// commits of its own: refs/multica/leftovers/<branch>/<task>. Hidden for
+	// commits of its own: refs/codeopc/leftovers/<branch>/<task>. Hidden for
 	// the same reasons as the local-state record, and kept in its own namespace
 	// because a branch's record is a single ref while a branch collects one of
 	// these per turn.
-	leftoverRefPrefix = "refs/multica/leftovers/"
+	leftoverRefPrefix = "refs/codeopc/leftovers/"
 
 	// maxLeftoverPathsInMessage caps the file list written into a leftover
 	// commit's message. The commit itself always carries every file; the list
@@ -974,7 +974,7 @@ func (w *LocalWorktree) saveLeftovers(tip string, logger *slog.Logger) (string, 
 // `git log`. The list is capped; the commit itself always carries every file.
 func leftoverCommitMessage(branch string, files []string) string {
 	var b strings.Builder
-	b.WriteString("multica: changes the agent left uncommitted\n\n")
+	b.WriteString("codeopc: changes the agent left uncommitted\n\n")
 	fmt.Fprintf(&b, "The agent made commits of its own on %s in this run, so these changes\n", branch)
 	b.WriteString("were kept off the branch instead of being committed onto it. This\n")
 	b.WriteString("commit's parent is what the run delivered: `git show --stat <this commit>`\n")
@@ -1055,8 +1055,8 @@ func commitIdentityArgs(dir string) []string {
 		return nil
 	}
 	return []string{
-		"-c", "user.name=Multica Agent",
-		"-c", "user.email=agent@multica.local",
+		"-c", "user.name=CodeOPC Agent",
+		"-c", "user.email=agent@codeopc.local",
 	}
 }
 
@@ -1197,7 +1197,7 @@ func captureUserSnapshot(gitRoot, envRoot, headSHA string, logger *slog.Logger) 
 	// commit object needs a committer, and without them the user's uncommitted
 	// work would be dropped on a technicality.
 	args := append(commitIdentityArgs(gitRoot), "commit-tree", tree, "-p", headSHA, "-m",
-		"multica: local directory snapshot\n\nThe tree of this commit is the user's working directory as a task saw it.")
+		"codeopc: local directory snapshot\n\nThe tree of this commit is the user's working directory as a task saw it.")
 	snapshot, err := runGitTrimmed(gitRoot, args...)
 	if err != nil {
 		return "", fmt.Errorf("git commit-tree: %w", err)
@@ -1285,12 +1285,12 @@ const (
 	ownerTrailerConversation = "Multica-Conversation"
 )
 
-// branchRecord is what refs/multica/local-state/<branch> holds: a commit whose
+// branchRecord is what refs/codeopc/local-state/<branch> holds: a commit whose
 // TREE is the user's directory as the branch last carried it, whose SECOND
 // PARENT is the branch tip at that moment, and whose message names the owner.
 //
 // The checkpoint is what makes the record about this BRANCH rather than merely
-// about its name. Owner alone proved only that Multica once wrote a branch
+// about its name. Owner alone proved only that CodeOPC once wrote a branch
 // called this, and that stayed true after the user deleted it and created their
 // own under the same name — the next task then continued into their work
 // (MUL-6881 review). Requiring the checkpoint to still be an ancestor of the
@@ -1330,8 +1330,8 @@ func writeBranchRecord(gitRoot, branch, userState, checkpoint string, owner bran
 
 func branchRecordMessage(owner branchOwner) string {
 	var b strings.Builder
-	b.WriteString("multica: task branch record\n\n")
-	b.WriteString("Written by Multica for a local_directory task running in worktree mode. Its\n")
+	b.WriteString("codeopc: task branch record\n\n")
+	b.WriteString("Written by CodeOPC for a local_directory task running in worktree mode. Its\n")
 	b.WriteString("tree is the user's working directory as this branch last carried it, and its\n")
 	b.WriteString("second parent is the branch tip at that moment — together they let the next\n")
 	b.WriteString("turn replay only what changed since, and prove the branch is still the one\n")
@@ -1652,7 +1652,7 @@ func replayUserState(worktreePath string, plan taskBranchPlan, snapshot string, 
 	// current one. Its parent is what git uses as the merge base, and that is
 	// the entire point: it is not reachable any other way.
 	args := append(commitIdentityArgs(worktreePath), "commit-tree", snapshot+"^{tree}", "-p", carried,
-		"-m", "multica: local directory edits to replay")
+		"-m", "codeopc: local directory edits to replay")
 	increment, err := runGitTrimmed(worktreePath, args...)
 	if err != nil || increment == "" {
 		return replayResult{}, fmt.Errorf("execenv: could not describe your local edits for replay into the task worktree: %w", err)
@@ -1772,7 +1772,7 @@ func normalizeReplayBaseline(worktreePath, priorState, snapshot string, logger *
 	// only a comparison baseline: its committed HEAD changes never enter the
 	// task branch, which cherry-picks only baseline-to-current-snapshot edits.
 	args := append(commitIdentityArgs(worktreePath), "commit-tree", tree, "-p", currentHead,
-		"-m", "multica: previous local edits on the current HEAD")
+		"-m", "codeopc: previous local edits on the current HEAD")
 	baseline, err := runGitTrimmed(worktreePath, args...)
 	if err != nil {
 		return "", fmt.Errorf("execenv: could not describe the normalized local snapshot: %w", err)
@@ -1825,7 +1825,7 @@ func replaceConflictedSnapshotPaths(worktreePath, tree, currentHead string, path
 	if len(paths) == 0 {
 		return "", errors.New("execenv: no conflicted snapshot paths to replace")
 	}
-	dir, err := os.MkdirTemp(filepath.Dir(worktreePath), ".multica-normalize-")
+	dir, err := os.MkdirTemp(filepath.Dir(worktreePath), ".codeopc-normalize-")
 	if err != nil {
 		return "", fmt.Errorf("execenv: create private normalization index: %w", err)
 	}
@@ -2324,7 +2324,7 @@ func dropBranch(gitRoot, branch string, logger *slog.Logger) {
 }
 
 // pruneOrphanedStateRefs drops the snapshot of any branch that is no longer
-// there. Multica deletes both together, but the branch is the user's to delete,
+// there. CodeOPC deletes both together, but the branch is the user's to delete,
 // rename or merge away at any time, and a ref left behind would pin their whole
 // working tree as of some past turn against `git gc` forever.
 //
@@ -2382,7 +2382,7 @@ func pruneOrphanedLeftoverRefs(gitRoot string, logger *slog.Logger) {
 		if !ok {
 			continue
 		}
-		// refs/multica/leftovers/<branch>/<key>: the branch is everything before
+		// refs/codeopc/leftovers/<branch>/<key>: the branch is everything before
 		// the last segment.
 		cut := strings.LastIndex(rest, "/")
 		if cut <= 0 {
@@ -2470,7 +2470,7 @@ func checkUntrackedReplayable(gitRoot string, logger *slog.Logger) error {
 // marker block into them, which CleanupRuntimeConfig removes.
 var multicaSidecarDirNames = []string{
 	".agent_context",
-	".multica",
+	".codeopc",
 	".codeopc",
 }
 

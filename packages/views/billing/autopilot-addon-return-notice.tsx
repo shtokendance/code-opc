@@ -18,7 +18,7 @@ const SESSION_ID_RE = /^cs_[A-Za-z0-9_]+$/;
 /**
  * Billing banner after the payer returns from an add-on Stripe Checkout.
  * Reading the session is what confirms it: Cloud records a paid session
- * before answering, and Multica then makes every API instance read the raised
+ * before answering, and CodeOPC then makes every API instance read the raised
  * limit, so the next autopilot run is admitted. While Stripe is still
  * finishing, the session is read again for a short while.
  */

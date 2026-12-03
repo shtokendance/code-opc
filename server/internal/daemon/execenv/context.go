@@ -16,7 +16,7 @@ import (
 
 // TaskContextMarkerRelPath is a non-secret marker the daemon writes under the
 // task workdir. The CLI uses it as a fallback daemon-task signal when a child
-// sandbox strips all MULTICA_* env vars before invoking `multica`.
+// sandbox strips all CODEOPC_* env vars before invoking `codeopc`.
 const TaskContextMarkerRelPath = ".codeopc/daemon_task_context.json"
 
 // TaskContextMarkerManagedBy is the marker discriminator the CLI checks before
@@ -32,11 +32,11 @@ type taskContextMarkerFile struct {
 }
 
 // EnsureWorkspacesRootMarker writes a persistent daemon-task marker at
-// {workspacesRoot}/.multica/daemon_task_context.json.
+// {workspacesRoot}/.codeopc/daemon_task_context.json.
 //
-// The per-workdir marker only protects `multica` invocations whose cwd is
+// The per-workdir marker only protects `codeopc` invocations whose cwd is
 // inside the workdir, because the CLI discovers markers by walking *up* from
-// cwd. A sandboxed subprocess that lost every MULTICA_* env var and escaped
+// cwd. A sandboxed subprocess that lost every CODEOPC_* env var and escaped
 // to the workdir's parent directory sits above that marker, finds no daemon
 // signal, and would fall back to the user's config PAT — a confirmed
 // impersonation path. Every directory under workspacesRoot is daemon-owned,
@@ -478,7 +478,7 @@ var nonAlphaNum = regexp.MustCompile(`[^a-z0-9]+`)
 //     `name` at import time) → prepend `name: <slug>` as the first key of
 //     the existing block so OpenCode can still route the skill.
 //
-// `name` is the one key Multica must own. Runtimes disagree on which field
+// `name` is the one key CodeOPC must own. Runtimes disagree on which field
 // identifies a skill — Claude routes on the directory name, OpenCode on the
 // frontmatter `name` — so letting the two diverge gives a single skill two
 // different invocable names depending on where it runs (MUL-5529). The slug is
@@ -955,14 +955,14 @@ func sanitizeSkillName(name string) string {
 // local_directory teardown without touching user-owned skill directories
 // that happen to live alongside ours under the same skills/ parent.
 //
-// When a Multica skill's natural slug collides with a user-installed
+// When a CodeOPC skill's natural slug collides with a user-installed
 // skill at the same path, we allocate a collision-free sibling slug
 // (e.g. `issue-review-multica`) and write there instead. Provider-native
 // discovery still picks it up because every subdir under skillsDir is a
 // distinct skill; the user's original directory stays bit-for-bit
 // intact. Without this fallback writeSkillFiles would have to either
 // overwrite user bytes (the bug PR #3444 review caught) or skip the
-// skill entirely (which would silently drop a Multica skill the agent
+// skill entirely (which would silently drop a CodeOPC skill the agent
 // expects to see).
 func writeSkillFiles(skillsDir string, skills []SkillContextForEnv, manifest *sidecarManifest) error {
 	return writeSkillFilesTracked(skillsDir, skills, manifest, nil)

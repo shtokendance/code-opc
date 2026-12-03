@@ -69,7 +69,7 @@ func TestTriggerRestart_BrewLinuxCellarDeleted(t *testing.T) {
 	})
 
 	prefix := filepath.Join(t.TempDir(), "home", "linuxbrew", ".linuxbrew")
-	deletedCellarPath := filepath.Join(prefix, "Cellar", "multica", "0.2.9", "bin", "multica")
+	deletedCellarPath := filepath.Join(prefix, "Cellar", "codeopc", "0.2.9", "bin", "codeopc")
 	isBrewInstall = func() bool { return true }
 	getBrewPrefix = func() string { return prefix }
 
@@ -78,7 +78,7 @@ func TestTriggerRestart_BrewLinuxCellarDeleted(t *testing.T) {
 	}
 	d.triggerRestart()
 
-	want := filepath.Join(prefix, "bin", "multica")
+	want := filepath.Join(prefix, "bin", "codeopc")
 	if got := d.RestartBinary(); got != want {
 		t.Fatalf("restart binary = %q, want %q", got, want)
 	}
@@ -95,7 +95,7 @@ func TestTriggerRestart_UsesResolvedFallback(t *testing.T) {
 		isBrewInstall = originalIsBrewInstall
 	})
 
-	want := filepath.Join(t.TempDir(), "multica")
+	want := filepath.Join(t.TempDir(), "codeopc")
 	if err := os.WriteFile(want, []byte("test executable"), 0o755); err != nil {
 		t.Fatalf("write executable fixture: %v", err)
 	}
@@ -150,8 +150,8 @@ func TestIsBlockedEnvKey(t *testing.T) {
 		key  string
 		want bool
 	}{
-		{key: "MULTICA_TOKEN", want: true},
-		{key: "multica_runtime_id", want: true},
+		{key: "CODEOPC_TOKEN", want: true},
+		{key: "codeopc_runtime_id", want: true},
 		{key: "HOME", want: true},
 		{key: "PATH", want: true},
 		{key: "TMPDIR", want: true},
@@ -293,10 +293,10 @@ func TestLayerCustomEnvAndHermesHome(t *testing.T) {
 		},
 		{
 			name:        "blocklisted key dropped, overlay still applied",
-			customEnv:   map[string]string{"CODEX_HOME": "/evil", "MULTICA_TOKEN": "x"},
+			customEnv:   map[string]string{"CODEX_HOME": "/evil", "CODEOPC_TOKEN": "x"},
 			overlayHome: "/tmp/task/hermes-home",
 			wantHermes:  "/tmp/task/hermes-home",
-			wantAbsent:  []string{"CODEX_HOME", "MULTICA_TOKEN"},
+			wantAbsent:  []string{"CODEX_HOME", "CODEOPC_TOKEN"},
 		},
 	}
 
@@ -364,16 +364,16 @@ func TestConfigureCodexTaskShellEnvironment(t *testing.T) {
 			"SystemRoot=C:\\Windows",
 			"USERPROFILE=C:\\Users\\test",
 			"OPENAI_API_KEY=host-secret",
-			"MULTICA_LLM_API_KEY=daemon-secret",
+			"CODEOPC_LLM_API_KEY=daemon-secret",
 		}
 		agentEnv := map[string]string{
 			"CUSTOM_ACCESS_TOKEN":      "agent-secret",
 			"CUSTOM_FLAG":              "enabled",
 			"UNAUTHORIZED_TOKEN":       "daemon-secret",
-			"MULTICA_TASK_CONFIG_ROOT": "/task/multica-config",
-			"MULTICA_CLI_PATH":         "/task/bin/multica",
-			"MULTICA_SERVER_URL":       "https://task.example",
-			"MULTICA_TOKEN":            "mat_task",
+			"CODEOPC_TASK_CONFIG_ROOT": "/task/multica-config",
+			"CODEOPC_CLI_PATH":         "/task/bin/codeopc",
+			"CODEOPC_SERVER_URL":       "https://task.example",
+			"CODEOPC_TOKEN":            "mat_task",
 		}
 		agentCustomEnv := map[string]string{
 			"CUSTOM_ACCESS_TOKEN": "agent-secret",
@@ -387,12 +387,12 @@ func TestConfigureCodexTaskShellEnvironment(t *testing.T) {
 			t.Fatalf("read config.toml: %v", err)
 		}
 		config := string(data)
-		for _, want := range []string{"SystemRoot", "USERPROFILE", "CUSTOM_ACCESS_TOKEN", "CUSTOM_FLAG", "MULTICA_TASK_CONFIG_ROOT", "MULTICA_CLI_PATH", "MULTICA_SERVER_URL", "MULTICA_TOKEN"} {
+		for _, want := range []string{"SystemRoot", "USERPROFILE", "CUSTOM_ACCESS_TOKEN", "CUSTOM_FLAG", "CODEOPC_TASK_CONFIG_ROOT", "CODEOPC_CLI_PATH", "CODEOPC_SERVER_URL", "CODEOPC_TOKEN"} {
 			if !strings.Contains(config, want) {
 				t.Errorf("config.toml missing %q:\n%s", want, config)
 			}
 		}
-		for _, unwanted := range []string{"OPENAI_API_KEY", "MULTICA_LLM_API_KEY", "UNAUTHORIZED_TOKEN", "MULTICA_*", "agent-secret", "daemon-secret", "mat_task"} {
+		for _, unwanted := range []string{"OPENAI_API_KEY", "CODEOPC_LLM_API_KEY", "UNAUTHORIZED_TOKEN", "CODEOPC_*", "agent-secret", "daemon-secret", "mat_task"} {
 			if strings.Contains(config, unwanted) {
 				t.Errorf("config.toml unexpectedly contains %q:\n%s", unwanted, config)
 			}
@@ -401,7 +401,7 @@ func TestConfigureCodexTaskShellEnvironment(t *testing.T) {
 
 	t.Run("Codex without task home fails closed", func(t *testing.T) {
 		t.Parallel()
-		err := configureCodexTaskShellEnvironment("codex", "", nil, map[string]string{"MULTICA_TOKEN": "mat_task"}, nil, slog.Default())
+		err := configureCodexTaskShellEnvironment("codex", "", nil, map[string]string{"CODEOPC_TOKEN": "mat_task"}, nil, slog.Default())
 		if err == nil || !strings.Contains(err.Error(), "CODEX_HOME is missing") {
 			t.Fatalf("error = %v, want missing CODEX_HOME", err)
 		}
@@ -432,9 +432,9 @@ func TestCodexTaskShellEnvInheritsRealHome(t *testing.T) {
 	// task-scoped CODEX_HOME, and — since MUL-5578 — no HOME/XDG entry.
 	explicit := map[string]string{
 		"CODEX_HOME":               codexHome,
-		"MULTICA_TASK_CONFIG_ROOT": "/task/multica-config",
-		"MULTICA_TOKEN":            "mat_task",
-		"MULTICA_SERVER_URL":       "https://task.example",
+		"CODEOPC_TASK_CONFIG_ROOT": "/task/multica-config",
+		"CODEOPC_TOKEN":            "mat_task",
+		"CODEOPC_SERVER_URL":       "https://task.example",
 	}
 
 	if err := configureCodexTaskShellEnvironment("codex", codexHome, inherited, explicit, nil, slog.Default()); err != nil {
@@ -466,8 +466,8 @@ func TestCodexTaskShellEnvInheritsRealHome(t *testing.T) {
 	if !slices.Contains(include, "CODEX_HOME") {
 		t.Errorf("include_only missing CODEX_HOME, got %v", include)
 	}
-	if !slices.Contains(include, "MULTICA_TASK_CONFIG_ROOT") {
-		t.Errorf("include_only missing MULTICA_TASK_CONFIG_ROOT, got %v", include)
+	if !slices.Contains(include, "CODEOPC_TASK_CONFIG_ROOT") {
+		t.Errorf("include_only missing CODEOPC_TASK_CONFIG_ROOT, got %v", include)
 	}
 }
 
@@ -477,7 +477,7 @@ func TestCodexShellAuthorizedCustomEnvNamesUsesDaemonBlocklist(t *testing.T) {
 	got := codexShellAuthorizedCustomEnvNames(map[string]string{
 		"CUSTOM_ACCESS_TOKEN": "agent-secret",
 		"custom_secret":       "agent-secret",
-		"MULTICA_TOKEN":       "must-not-authorize",
+		"CODEOPC_TOKEN":       "must-not-authorize",
 		"PATH":                "/must/not/override",
 		"HOME":                "/must/not/override",
 		"CODEX_HOME":          "/must/not/override",
@@ -555,16 +555,16 @@ func TestTaskMulticaEnvironmentIncludesPrivateConfigRoot(t *testing.T) {
 	env := taskMulticaEnvironment(task, "codex", "agent-name", fakeToken, taskRoot, workspacesRoot, "https://task.example", 19514, 3, "/task/tmp")
 
 	want := map[string]string{
-		"MULTICA_TOKEN":                fakeToken,
-		"MULTICA_TASK_CONFIG_ROOT":     taskRoot,
-		"MULTICA_TASK_WORKSPACES_ROOT": workspacesRoot,
-		"MULTICA_SERVER_URL":           "https://task.example",
-		"MULTICA_DAEMON_PORT":          "19514",
-		"MULTICA_WORKSPACE_ID":         "workspace-test",
-		"MULTICA_AGENT_NAME":           "agent-name",
-		"MULTICA_AGENT_ID":             "agent-test",
-		"MULTICA_TASK_ID":              "task-test",
-		"MULTICA_TASK_SLOT":            "3",
+		"CODEOPC_TOKEN":                fakeToken,
+		"CODEOPC_TASK_CONFIG_ROOT":     taskRoot,
+		"CODEOPC_TASK_WORKSPACES_ROOT": workspacesRoot,
+		"CODEOPC_SERVER_URL":           "https://task.example",
+		"CODEOPC_DAEMON_PORT":          "19514",
+		"CODEOPC_WORKSPACE_ID":         "workspace-test",
+		"CODEOPC_AGENT_NAME":           "agent-name",
+		"CODEOPC_AGENT_ID":             "agent-test",
+		"CODEOPC_TASK_ID":              "task-test",
+		"CODEOPC_TASK_SLOT":            "3",
 		"TMPDIR":                       "/task/tmp",
 		"TMP":                          "/task/tmp",
 		"TEMP":                         "/task/tmp",
@@ -579,17 +579,17 @@ func TestTaskMulticaEnvironmentIncludesPrivateConfigRoot(t *testing.T) {
 	}
 
 	layerCustomEnvAndHermesHome(env, map[string]string{
-		"MULTICA_TASK_CONFIG_ROOT":     "/owner/config",
-		"MULTICA_TASK_WORKSPACES_ROOT": "/owner/multica_workspaces",
-		"MULTICA_TOKEN":                "mul_owner_sentinel",
+		"CODEOPC_TASK_CONFIG_ROOT":     "/owner/config",
+		"CODEOPC_TASK_WORKSPACES_ROOT": "/owner/multica_workspaces",
+		"CODEOPC_TOKEN":                "mul_owner_sentinel",
 	}, "", nil)
-	if env["MULTICA_TASK_CONFIG_ROOT"] != taskRoot {
-		t.Fatalf("custom env replaced task config root: %q", env["MULTICA_TASK_CONFIG_ROOT"])
+	if env["CODEOPC_TASK_CONFIG_ROOT"] != taskRoot {
+		t.Fatalf("custom env replaced task config root: %q", env["CODEOPC_TASK_CONFIG_ROOT"])
 	}
 	if env[TaskWorkspacesRootEnv] != workspacesRoot {
 		t.Fatalf("custom env replaced task workspaces root: %q", env[TaskWorkspacesRootEnv])
 	}
-	if env["MULTICA_TOKEN"] != fakeToken {
+	if env["CODEOPC_TOKEN"] != fakeToken {
 		t.Fatal("custom env replaced task-scoped token")
 	}
 }
@@ -599,7 +599,7 @@ func TestHermesTaskEnvPassthroughCoversTaskEnvironment(t *testing.T) {
 	names := execenv.HermesTaskEnvPassthroughNames()
 	seen := make(map[string]bool, len(names))
 	for _, name := range names {
-		if !strings.HasPrefix(name, "MULTICA_") || seen[name] {
+		if !strings.HasPrefix(name, "CODEOPC_") || seen[name] {
 			t.Errorf("invalid or duplicate Hermes task environment name: %q", name)
 		}
 		seen[name] = true
@@ -607,7 +607,7 @@ func TestHermesTaskEnvPassthroughCoversTaskEnvironment(t *testing.T) {
 	env := taskMulticaEnvironment(Task{ID: "task-test", AgentID: "agent-test", WorkspaceID: "workspace-test", QuickCreatePrompt: "create work"},
 		"hermes", "agent-name", "mat_fixture", "/task/config", "/task/workspaces", "https://task.example", 19514, 3, "/task/tmp")
 	for name := range env {
-		if strings.HasPrefix(name, "MULTICA_") && !seen[name] {
+		if strings.HasPrefix(name, "CODEOPC_") && !seen[name] {
 			t.Errorf("daemon injects %s but Hermes tool subprocesses will drop it", name)
 		}
 	}
@@ -671,7 +671,7 @@ func TestTaskMulticaEnvironmentRespectsClaudeTempOverride(t *testing.T) {
 
 // When `brew --prefix` is unavailable but the executable path is under a
 // known Cellar root, triggerRestart must recover the prefix from the
-// known-prefix list and target <prefix>/bin/multica.
+// known-prefix list and target <prefix>/bin/codeopc.
 func TestTriggerRestart_BrewPrefixUnavailable_FallsBackToKnownPrefix(t *testing.T) {
 	originalIsBrewInstall := isBrewInstall
 	originalGetBrewPrefix := getBrewPrefix
@@ -685,7 +685,7 @@ func TestTriggerRestart_BrewPrefixUnavailable_FallsBackToKnownPrefix(t *testing.
 	})
 
 	const knownPrefix = "/home/linuxbrew/.linuxbrew"
-	cellarPath := filepath.Join(knownPrefix, "Cellar", "multica", "0.2.9", "bin", "multica")
+	cellarPath := filepath.Join(knownPrefix, "Cellar", "codeopc", "0.2.9", "bin", "codeopc")
 	isBrewInstall = func() bool { return true }
 	getBrewPrefix = func() string { return "" }
 	resolveSelfExecutable = func() (string, error) { return cellarPath, nil }
@@ -701,7 +701,7 @@ func TestTriggerRestart_BrewPrefixUnavailable_FallsBackToKnownPrefix(t *testing.
 	}
 	d.triggerRestart()
 
-	want := filepath.Join(knownPrefix, "bin", "multica")
+	want := filepath.Join(knownPrefix, "bin", "codeopc")
 	if got := d.RestartBinary(); got != want {
 		t.Fatalf("restart binary = %q, want %q", got, want)
 	}
@@ -709,7 +709,7 @@ func TestTriggerRestart_BrewPrefixUnavailable_FallsBackToKnownPrefix(t *testing.
 
 // When `brew --prefix` is unavailable AND the executable is not under any
 // known Cellar root, triggerRestart logs a warning and keeps the executable
-// path (no fabricated <prefix>/bin/multica path).
+// path (no fabricated <prefix>/bin/codeopc path).
 func TestTriggerRestart_BrewPrefixUnavailable_NoKnownPrefix_KeepsExecutable(t *testing.T) {
 	originalIsBrewInstall := isBrewInstall
 	originalGetBrewPrefix := getBrewPrefix
@@ -906,7 +906,7 @@ func TestBuildPromptContainsIssueID(t *testing.T) {
 	// Prompt should contain the issue ID and CLI hint.
 	for _, want := range []string{
 		issueID,
-		"multica issue get",
+		"codeopc issue get",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("prompt missing %q", want)
@@ -926,7 +926,7 @@ func TestBuildPromptContainsIssueID(t *testing.T) {
 // one sentence. The dividing question is whether the conversation can still be
 // READ, not whether it is a chat: an issue's comments, a Slack channel's
 // history, and a web chat's / Feishu's / WeCom's / DingTalk's stored
-// chat_message transcript all can; only a surface Multica stores no transcript
+// chat_message transcript all can; only a surface CodeOPC stores no transcript
 // for cannot. Announcing a loss on the readable ones describes something that
 // did not happen — the user hears "the discussion is gone" when every word
 // survives.
@@ -947,28 +947,28 @@ func TestSessionContinuityNoticeMatchesSurface(t *testing.T) {
 		},
 		{
 			// Slack has a history reader, so the conversation is recoverable —
-			// just from the channel rather than from Multica. Telling the user it
+			// just from the channel rather than from CodeOPC. Telling the user it
 			// was lost contradicts the commands the same prompt hands the agent.
 			name:         "slack rebuilds from the channel",
 			task:         Task{ChatSessionID: "chat-1", ChatChannelType: execenv.ChannelTypeSlack},
 			tellUser:     false,
-			wantMentions: "multica chat history",
+			wantMentions: "codeopc chat history",
 		},
 		{
-			// Web chat history is persisted in chat_message, which `multica chat
-			// history` reads back — recoverable, just from Multica's store.
+			// Web chat history is persisted in chat_message, which `codeopc chat
+			// history` reads back — recoverable, just from CodeOPC's store.
 			name:         "web chat rebuilds from the stored transcript",
 			task:         Task{ChatSessionID: "chat-1"},
 			tellUser:     false,
-			wantMentions: "multica chat history",
+			wantMentions: "codeopc chat history",
 		},
 		{
 			// Feishu's conversation is persisted to chat_message too, and the
-			// handler's non-Slack fallback reads it back via `multica chat history`.
+			// handler's non-Slack fallback reads it back via `codeopc chat history`.
 			name:         "feishu rebuilds from the stored transcript",
 			task:         Task{ChatSessionID: "chat-1", ChatChannelType: execenv.ChannelTypeFeishu},
 			tellUser:     false,
-			wantMentions: "multica chat history",
+			wantMentions: "codeopc chat history",
 		},
 		{
 			// WeCom is fully wired on main (persists chat_message, stamps
@@ -977,7 +977,7 @@ func TestSessionContinuityNoticeMatchesSurface(t *testing.T) {
 			name:         "wecom rebuilds from the stored transcript",
 			task:         Task{ChatSessionID: "chat-1", ChatChannelType: execenv.ChannelTypeWecom},
 			tellUser:     false,
-			wantMentions: "multica chat history",
+			wantMentions: "codeopc chat history",
 		},
 		{
 			// DingTalk persists to chat_message through the same AppendUserMessage
@@ -985,7 +985,7 @@ func TestSessionContinuityNoticeMatchesSurface(t *testing.T) {
 			name:         "dingtalk rebuilds from the stored transcript",
 			task:         Task{ChatSessionID: "chat-1", ChatChannelType: execenv.ChannelTypeDingtalk},
 			tellUser:     false,
-			wantMentions: "multica chat history",
+			wantMentions: "codeopc chat history",
 		},
 	}
 
@@ -1198,7 +1198,7 @@ func TestBuildPromptAutopilotRunOnly(t *testing.T) {
 		"Trigger source: manual",
 		`{"action":"opened","number":7}`,
 		"Check dependencies and report outdated packages.",
-		"multica autopilot get autopilot-1 --output json",
+		"codeopc autopilot get autopilot-1 --output json",
 	} {
 		if !strings.Contains(prompt, want) {
 			t.Fatalf("autopilot prompt missing %q\n---\n%s", want, prompt)
@@ -1209,7 +1209,7 @@ func TestBuildPromptAutopilotRunOnly(t *testing.T) {
 	// workflow section (execenv.AutopilotIssueCommandsGuard). MUL-5696 found
 	// that a second hand-maintained per-turn copy drifts, so the per-turn
 	// prompt must not restate it in any form.
-	if strings.Contains(prompt, "Do not run `multica issue get`") {
+	if strings.Contains(prompt, "Do not run `codeopc issue get`") {
 		t.Fatalf("autopilot prompt restates the issue-command boundary the brief owns (MUL-5696)\n---\n%s", prompt)
 	}
 	if strings.Contains(prompt, "Your assigned issue ID is:") {
@@ -1240,7 +1240,7 @@ func TestBuildPromptCommentTriggered(t *testing.T) {
 		commentContent,
 		"Focus on THIS comment",
 		commentID,
-		"multica issue comment add " + issueID + " --parent " + commentID,
+		"codeopc issue comment add " + issueID + " --parent " + commentID,
 		"do NOT reuse --parent values from previous turns",
 		// MUL-5442 (2026-08-06): with the generic no-reply rule retired,
 		// the reply command is framed as a plain imperative again — the
@@ -1253,7 +1253,7 @@ func TestBuildPromptCommentTriggered(t *testing.T) {
 	}
 
 	// Should still contain CLI hint for fetching issue context.
-	if !strings.Contains(prompt, "multica issue get") {
+	if !strings.Contains(prompt, "codeopc issue get") {
 		t.Fatal("prompt missing CLI hint for issue context")
 	}
 }
@@ -1344,7 +1344,7 @@ func TestBuildPromptCommentTriggeredNoContent(t *testing.T) {
 		Agent:            &AgentData{Name: "Test"},
 	}, "claude")
 
-	if !strings.Contains(prompt, "multica issue get") {
+	if !strings.Contains(prompt, "codeopc issue get") {
 		t.Fatal("prompt missing CLI hint")
 	}
 }
@@ -2282,7 +2282,7 @@ func TestGateHermesResumeToSessionHome(t *testing.T) {
 
 func TestHermesPreparedSessionReachability(t *testing.T) {
 	// Keep profile/store resolution inside synthetic homes, never the user's.
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", "")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", "")
 	home := t.TempDir()
 	redirectTestHome(t, home)
 	t.Setenv("USERPROFILE", home)
@@ -2707,7 +2707,7 @@ func TestShouldRetryPiRefusedResume(t *testing.T) {
 		Status: "failed",
 		Error:  "pi exited with error: exit status 1",
 	}
-	const priorSession = "/home/u/.multica/pi-sessions/20260904T174429.978964000.jsonl"
+	const priorSession = "/home/u/.codeopc/pi-sessions/20260904T174429.978964000.jsonl"
 
 	if shouldRetryWithFreshSession(result, priorSession, 0, "pi") {
 		t.Fatal("a bare exit-1 must not trigger a fresh retry by exclusion")
@@ -4045,8 +4045,8 @@ func TestExecuteAndDrain_CodexInactivityReportsMCPToolResultTranscript(t *testin
 		`read line` + "\n" +
 		`echo '{"jsonrpc":"2.0","id":3,"result":{}}'` + "\n" +
 		`echo '{"jsonrpc":"2.0","method":"turn/started","params":{"threadId":"thr-drain","turn":{"id":"turn-drain"}}}'` + "\n" +
-		`echo '{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"thr-drain","item":{"type":"mcpToolCall","id":"mcp-1","server":"plugin-exa-search","tool":"web_search_exa","arguments":{"query":"latest Multica news"},"status":"inProgress"}}}'` + "\n" +
-		`echo '{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"thr-drain","item":{"type":"mcpToolCall","id":"mcp-1","server":"plugin-exa-search","tool":"web_search_exa","arguments":{"query":"latest Multica news"},"status":"completed","durationMs":1627,"result":{"content":[{"type":"text","text":"private provider payload"}]}}}}'` + "\n" +
+		`echo '{"jsonrpc":"2.0","method":"item/started","params":{"threadId":"thr-drain","item":{"type":"mcpToolCall","id":"mcp-1","server":"plugin-exa-search","tool":"web_search_exa","arguments":{"query":"latest CodeOPC news"},"status":"inProgress"}}}'` + "\n" +
+		`echo '{"jsonrpc":"2.0","method":"item/completed","params":{"threadId":"thr-drain","item":{"type":"mcpToolCall","id":"mcp-1","server":"plugin-exa-search","tool":"web_search_exa","arguments":{"query":"latest CodeOPC news"},"status":"completed","durationMs":1627,"result":{"content":[{"type":"text","text":"private provider payload"}]}}}}'` + "\n" +
 		// Then go silent until the daemon starts tearing the turn down — its
 		// interrupt request or stdin EOF — so the inactivity watchdog always
 		// fires first, however long the box takes to get there.
@@ -4104,7 +4104,7 @@ func TestExecuteAndDrain_CodexInactivityReportsMCPToolResultTranscript(t *testin
 		for _, msg := range reported {
 			if msg.Seq == 1 && msg.Type == "tool_use" && msg.Tool == "web_search_exa" {
 				arguments, _ := msg.Input["arguments"].(map[string]any)
-				gotToolUse = msg.Input["server"] == "plugin-exa-search" && arguments["query"] == "latest Multica news"
+				gotToolUse = msg.Input["server"] == "plugin-exa-search" && arguments["query"] == "latest CodeOPC news"
 			}
 			if msg.Seq == 2 && msg.Type == "tool_result" && msg.Tool == "web_search_exa" && msg.Output == "completed\nduration: 1627 ms" {
 				gotToolResult = true
@@ -5087,7 +5087,7 @@ func TestEnsureRepoReadyRefreshesOnMiss(t *testing.T) {
 }
 
 // A project github_repo URL that the workspace itself does not bind must still
-// be allowed for `multica repo checkout` after registerTaskRepos runs. Without
+// be allowed for `codeopc repo checkout` after registerTaskRepos runs. Without
 // this, the new project-repos-override-workspace-repos behavior would surface
 // repos in the meta-skill that the agent then can't actually clone.
 func TestRegisterTaskReposAllowsProjectOnlyURL(t *testing.T) {
@@ -5412,8 +5412,8 @@ func TestContextLockCancelsWaitWithoutConsumingToken(t *testing.T) {
 }
 
 func TestShellArgsFromEnv(t *testing.T) {
-	t.Setenv("MULTICA_CLAUDE_ARGS", `--max-turns 60 --append-system-prompt "multi word"`)
-	got, err := shellArgsFromEnv("MULTICA_CLAUDE_ARGS")
+	t.Setenv("CODEOPC_CLAUDE_ARGS", `--max-turns 60 --append-system-prompt "multi word"`)
+	got, err := shellArgsFromEnv("CODEOPC_CLAUDE_ARGS")
 	if err != nil {
 		t.Fatalf("shellArgsFromEnv: %v", err)
 	}
@@ -5424,8 +5424,8 @@ func TestShellArgsFromEnv(t *testing.T) {
 }
 
 func TestShellArgsFromEnvEmptyIsNil(t *testing.T) {
-	t.Setenv("MULTICA_CODEX_ARGS", "   ")
-	got, err := shellArgsFromEnv("MULTICA_CODEX_ARGS")
+	t.Setenv("CODEOPC_CODEX_ARGS", "   ")
+	got, err := shellArgsFromEnv("CODEOPC_CODEX_ARGS")
 	if err != nil {
 		t.Fatalf("shellArgsFromEnv: %v", err)
 	}
@@ -5573,7 +5573,7 @@ func TestReportTaskResult_CancelledParentStillReportsTerminalState(t *testing.T)
 	}
 }
 
-// Pins the GitHub multica#1952 fail-closed behaviour: a task whose
+// Pins the GitHub codeopc#1952 fail-closed behaviour: a task whose
 // agent run never produced a real result (blocked, cancelled, or any
 // future status we forget to enumerate) MUST go through FailTask, so
 // the UI never shows a green "Completed" badge for a run that didn't
@@ -6619,12 +6619,12 @@ func TestSanitizeAgentEnv(t *testing.T) {
 	in := map[string]string{
 		"HOME":        "/evil",
 		"PATH":        "/evil/bin",
-		"MULTICA_X":   "1",
+		"CODEOPC_X":   "1",
 		"TEAM_SKILLS": "/srv/team",
 		"HERMES_HOME": "/some/home",
 	}
 	got := sanitizeAgentEnv(in)
-	for _, blocked := range []string{"HOME", "PATH", "MULTICA_X"} {
+	for _, blocked := range []string{"HOME", "PATH", "CODEOPC_X"} {
 		if _, ok := got[blocked]; ok {
 			t.Errorf("blocklisted key %q must be dropped from the effective env", blocked)
 		}
@@ -7065,7 +7065,7 @@ func TestTaskWorkspacesRoot_BuiltinOnly(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("USERPROFILE", home)
-	t.Setenv("MULTICA_CONFIG_ROOT", "")
+	t.Setenv("CODEOPC_CONFIG_ROOT", "")
 
 	defaultWS := filepath.Join(home, "codeopc_workspaces")
 	d := &Daemon{

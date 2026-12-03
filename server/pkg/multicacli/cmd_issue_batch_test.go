@@ -52,9 +52,9 @@ func (s *issueBatchTestServer) start(t *testing.T, labels, properties []map[stri
 		}
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 }
 
 func TestIssueBatchUpdateFailsClosedOnOldServer(t *testing.T) {

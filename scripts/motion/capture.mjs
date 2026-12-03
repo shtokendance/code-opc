@@ -81,12 +81,12 @@ for (let i = 0; i < argv.length; i++) {
 if (!options.scenario) fail("usage: capture.mjs [--out DIR] [--url URL] <scenario.mjs> [scenario args...]");
 
 const env = process.env;
-if (!env.PORT || !/^dev-/.test(env.MULTICA_DEV_PROFILE ?? "")) {
+if (!env.PORT || !/^dev-/.test(env.CODEOPC_DEV_PROFILE ?? "")) {
   fail('run through `make env-exec ARGS="-- node scripts/motion/capture.mjs ..."`.');
 }
 const base = (options.url || `http://localhost:${env.FRONTEND_PORT}`).replace(/\/+$/, "");
-const profilesHome = env.MULTICA_DEV_PROFILES_HOME || join(homedir(), ".multica", "profiles");
-const profile = JSON.parse(readFileSync(join(profilesHome, env.MULTICA_DEV_PROFILE, "config.json"), "utf8"));
+const profilesHome = env.CODEOPC_DEV_PROFILES_HOME || join(homedir(), ".codeopc", "profiles");
+const profile = JSON.parse(readFileSync(join(profilesHome, env.CODEOPC_DEV_PROFILE, "config.json"), "utf8"));
 const slug = JSON.parse(execFileSync("bash", [join(repoRoot, "scripts", "dev-env.sh"), "status", "--json"]).toString()).workspace_slug;
 
 async function api(method, path, body) {
@@ -116,7 +116,7 @@ async function open(path, { reducedMotion = false, locale = "en-US", theme = "li
     ([token, theme, storage]) => {
       localStorage.setItem("multica_token", token);
       localStorage.setItem("theme", theme);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
       for (const [key, value] of Object.entries(storage)) localStorage.setItem(key, value);
     },
     [profile.token, theme, storage],

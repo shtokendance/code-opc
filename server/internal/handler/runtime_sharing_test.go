@@ -60,7 +60,7 @@ func TestRuntimeSharingRejectsInvalidRecipients(t *testing.T) {
 		t.Fatal("database-backed fixture required")
 	}
 	rtID, ownerID, _ := runtimeVisibilityFixture(t)
-	outsider := dbfx.Insert(t, "user", testutil.Cols{"name": "Outside workspace", "email": "runtime-sharing-outside@multica.test"})
+	outsider := dbfx.Insert(t, "user", testutil.Cols{"name": "Outside workspace", "email": "runtime-sharing-outside@codeopc.test"})
 	for _, recipients := range [][]string{{"bad-uuid"}, {outsider}} {
 		runtimeSharingPatch(t, rtID, ownerID, map[string]any{"shared_with": recipients, "custom_name": "must not save"}).Want(http.StatusBadRequest)
 	}

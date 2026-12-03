@@ -252,7 +252,7 @@ async function openContext(browser: Browser, m: Manifest) {
   const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
   await context.addInitScript((token) => {
     localStorage.setItem("multica_token", token);
-    localStorage.setItem("multica:chat:isOpen", "false");
+    localStorage.setItem("codeopc:chat:isOpen", "false");
   }, m.token);
   await context.addInitScript(PAGE_INSTRUMENTATION);
   const page = await context.newPage();

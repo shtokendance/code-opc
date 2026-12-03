@@ -28,17 +28,17 @@ set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-DEV_HOME="${MULTICA_DEV_HOME:-$HOME/.multica/dev}"
+DEV_HOME="${CODEOPC_DEV_HOME:-$HOME/.codeopc/dev}"
 ENVS_DIR="$DEV_HOME/envs"
 LOCK_DIR="$DEV_HOME/lock.d"
-DEV_WORKSPACES_PARENT="${MULTICA_DEV_WORKSPACES_PARENT:-$HOME}"
-DEV_DESKTOP_APP_DATA="${MULTICA_DEV_DESKTOP_APP_DATA:-}"
-DEV_PROFILES_HOME="${MULTICA_DEV_PROFILES_HOME:-$HOME/.multica/profiles}"
+DEV_WORKSPACES_PARENT="${CODEOPC_DEV_WORKSPACES_PARENT:-$HOME}"
+DEV_DESKTOP_APP_DATA="${CODEOPC_DEV_DESKTOP_APP_DATA:-}"
+DEV_PROFILES_HOME="${CODEOPC_DEV_PROFILES_HOME:-$HOME/.codeopc/profiles}"
 
-DEV_EMAIL="${MULTICA_DEV_EMAIL:-dev@localhost}"
+DEV_EMAIL="${CODEOPC_DEV_EMAIL:-dev@localhost}"
 DEV_CODE_DEFAULT=888888
-WORKSPACE_NAME="${MULTICA_DEV_WORKSPACE_NAME:-Dev}"
-WORKSPACE_SLUG="${MULTICA_DEV_WORKSPACE_SLUG:-dev}"
+WORKSPACE_NAME="${CODEOPC_DEV_WORKSPACE_NAME:-Dev}"
+WORKSPACE_SLUG="${CODEOPC_DEV_WORKSPACE_SLUG:-dev}"
 
 ALL_COMPONENTS="api collab web daemon desktop"
 DEFAULT_COMPONENTS="api collab web"
@@ -46,23 +46,23 @@ DEFAULT_COMPONENTS="api collab web"
 # An agent runs with TMPDIR=/tmp/multica-task-<id>, deleted when the run ends.
 # Anything the Go toolchain builds there goes with it, so a binary started from
 # such a build stops being re-executable the moment its creator finishes.
-DEV_TMPDIR="${MULTICA_DEV_TMPDIR:-$HOME/.multica/dev-tmp}"
+DEV_TMPDIR="${CODEOPC_DEV_TMPDIR:-$HOME/.codeopc/dev-tmp}"
 
-# The agent runtime exports these pointing at PRODUCTION, and MULTICA_SERVER_URL
+# The agent runtime exports these pointing at PRODUCTION, and CODEOPC_SERVER_URL
 # silently outranks server_url in a saved profile config. Every long-lived child
 # is launched without them, so a local daemon cannot authenticate its local
 # token against the production API — which fails as a bare 401 and reads like a
-# product bug. MULTICA_TASK_ENV_FILE goes too: a warm pooled session exports it,
-# and the CLI reloads MULTICA_TOKEN / MULTICA_TASK_ID from that file on every
+# product bug. CODEOPC_TASK_ENV_FILE goes too: a warm pooled session exports it,
+# and the CLI reloads CODEOPC_TOKEN / CODEOPC_TASK_ID from that file on every
 # start, replacing the local token with the task's production one. PATH is
 # never stripped: the daemon resolves agent CLI paths by forking the login
 # shell.
 CLEAN_ENV=(env
-  -u MULTICA_SERVER_URL -u MULTICA_TOKEN -u MULTICA_WORKSPACE_ID
-  -u MULTICA_DAEMON_PORT -u MULTICA_AGENT_ID -u MULTICA_AGENT_NAME
-  -u MULTICA_TASK_ID -u MULTICA_TASK_SLOT
-  -u MULTICA_TASK_CONFIG_ROOT -u MULTICA_TASK_WORKSPACES_ROOT
-  -u MULTICA_WORKSPACES_ROOT -u MULTICA_TASK_ENV_FILE)
+  -u CODEOPC_SERVER_URL -u CODEOPC_TOKEN -u CODEOPC_WORKSPACE_ID
+  -u CODEOPC_DAEMON_PORT -u CODEOPC_AGENT_ID -u CODEOPC_AGENT_NAME
+  -u CODEOPC_TASK_ID -u CODEOPC_TASK_SLOT
+  -u CODEOPC_TASK_CONFIG_ROOT -u CODEOPC_TASK_WORKSPACES_ROOT
+  -u CODEOPC_WORKSPACES_ROOT -u CODEOPC_TASK_ENV_FILE)
 
 # ---------------------------------------------------------------- output ----
 
@@ -168,12 +168,12 @@ load_manifest() {
   . "$file"
   [ "$NAME" = "$1" ] || die "Manifest $file declares NAME=$NAME; expected $1."
   # Run from an agent task, everything launched for this environment loses the
-  # task's MULTICA_* identity (CLEAN_ENV) but still sits under the task's
+  # task's CODEOPC_* identity (CLEAN_ENV) but still sits under the task's
   # marker. This tells the CLI why, so its refusal does not call the task's own
   # marker a leftover to delete. A human's run exports nothing: a marker in
   # their checkout really can be a leftover.
-  if [ -n "${MULTICA_TASK_ID:-}${MULTICA_AGENT_ID:-}${MULTICA_TASK_CONFIG_ROOT:-}" ]; then
-    export MULTICA_DEV_ENV="$NAME"
+  if [ -n "${CODEOPC_TASK_ID:-}${CODEOPC_AGENT_ID:-}${CODEOPC_TASK_CONFIG_ROOT:-}" ]; then
+    export CODEOPC_DEV_ENV="$NAME"
   fi
 }
 
@@ -278,7 +278,7 @@ desktop_app_data_root() {
 }
 
 desktop_user_data_dir() {
-  printf '%s/Multica Canary %s' "$(desktop_app_data_root)" "$1"
+  printf '%s/CodeOPC Canary %s' "$(desktop_app_data_root)" "$1"
 }
 
 # Desktop's daemon manager derives its own CLI profile from the backend URL
@@ -291,7 +291,7 @@ desktop_daemon_profile() {
 
 # A slot owns one backend port and one database name, both derived from its
 # offset, and destroy deletes by those names. Anything else in a manifest (the
-# shared 8080 backend, the default `multica` database) belongs to someone else.
+# shared 8080 backend, the default `codeopc` database) belongs to someone else.
 valid_offset() {
   case "$1" in ""|*[!0-9]*|0?*) return 1 ;; esac
   [ "$1" -lt 1000 ]
@@ -433,17 +433,17 @@ load_env_file() {
 # makes `up` able to log itself in without a human reading a log for a code.
 ensure_dev_code() {
   local file="$REPO_ROOT/$1" tmp
-  if grep -qE '^MULTICA_DEV_VERIFICATION_CODE=[0-9]{6}$' "$file"; then
+  if grep -qE '^CODEOPC_DEV_VERIFICATION_CODE=[0-9]{6}$' "$file"; then
     return 0
   fi
-  if grep -q '^MULTICA_DEV_VERIFICATION_CODE=' "$file"; then
+  if grep -q '^CODEOPC_DEV_VERIFICATION_CODE=' "$file"; then
     tmp="$(mktemp)"
-    sed "s/^MULTICA_DEV_VERIFICATION_CODE=.*/MULTICA_DEV_VERIFICATION_CODE=$DEV_CODE_DEFAULT/" "$file" > "$tmp"
+    sed "s/^CODEOPC_DEV_VERIFICATION_CODE=.*/CODEOPC_DEV_VERIFICATION_CODE=$DEV_CODE_DEFAULT/" "$file" > "$tmp"
     mv "$tmp" "$file"
   else
-    printf '\nMULTICA_DEV_VERIFICATION_CODE=%s\n' "$DEV_CODE_DEFAULT" >> "$file"
+    printf '\nCODEOPC_DEV_VERIFICATION_CODE=%s\n' "$DEV_CODE_DEFAULT" >> "$file"
   fi
-  info "Set MULTICA_DEV_VERIFICATION_CODE=$DEV_CODE_DEFAULT in $1 (ignored when APP_ENV=production)."
+  info "Set CODEOPC_DEV_VERIFICATION_CODE=$DEV_CODE_DEFAULT in $1 (ignored when APP_ENV=production)."
 }
 
 set_env_value() {
@@ -459,7 +459,7 @@ set_env_value() {
 }
 
 # A key the file lacks is appended, not skipped: `make` has already exported
-# its own defaults for all of these (PORT=8080, POSTGRES_DB=multica, ...), and
+# its own defaults for all of these (PORT=8080, POSTGRES_DB=codeopc, ...), and
 # sourcing a file without the key leaves those in force.
 rewrite_env_ports() {
   local file="$REPO_ROOT/$1" offset=$2 backend=$3 frontend=$4 db=$5 database_url base_url
@@ -471,9 +471,9 @@ rewrite_env_ports() {
   set_env_value "$file" FRONTEND_ORIGIN "http://localhost:${frontend}"
   set_env_value "$file" POSTGRES_DB "$db"
   set_env_value "$file" DATABASE_URL "$database_url"
-  set_env_value "$file" MULTICA_SERVER_URL "ws://localhost:${backend}/ws"
-  set_env_value "$file" MULTICA_PUBLIC_URL "http://localhost:${backend}"
-  set_env_value "$file" MULTICA_APP_URL "http://localhost:${frontend}"
+  set_env_value "$file" CODEOPC_SERVER_URL "ws://localhost:${backend}/ws"
+  set_env_value "$file" CODEOPC_PUBLIC_URL "http://localhost:${backend}"
+  set_env_value "$file" CODEOPC_APP_URL "http://localhost:${frontend}"
   set_env_value "$file" NEXT_PUBLIC_API_URL "http://localhost:${backend}"
   set_env_value "$file" NEXT_PUBLIC_WS_URL "ws://localhost:${backend}/ws"
 }
@@ -546,7 +546,7 @@ container_database_user() {
     const url = new URL(process.argv[1]);
     if (!["localhost", "127.0.0.1", "[::1]"].includes(url.hostname)) process.exit(0);
     if ((url.port || "5432") !== "5432") process.exit(0);
-    process.stdout.write(decodeURIComponent(url.username) || "multica");
+    process.stdout.write(decodeURIComponent(url.username) || "codeopc");
   ' "$1" 2>/dev/null || true
 }
 
@@ -984,7 +984,7 @@ start_collab() {
   fi
 
   launch_detached collab env COLLAB_PORT="$COLLAB_PORT" COLLAB_SECRET="$(collab_secret)" \
-    MULTICA_API_URL="http://localhost:${BACKEND_PORT}" MULTICA_CDN_DOMAIN="$(collab_cdn_domain)" \
+    CODEOPC_API_URL="http://localhost:${BACKEND_PORT}" CODEOPC_CDN_DOMAIN="$(collab_cdn_domain)" \
     make -C "$REPO_ROOT" -s collab-dev ENV_FILE="$ENV_FILE"
   info "collab launching (pid $(cat "$(pid_file collab)")), log: $(log_file collab)"
 
@@ -1024,7 +1024,7 @@ EOF
 
 ensure_credentials() {
   local server="http://localhost:${BACKEND_PORT}" config="$PROFILE_DIR/config.json"
-  local code="${MULTICA_DEV_VERIFICATION_CODE:-$DEV_CODE_DEFAULT}"
+  local code="${CODEOPC_DEV_VERIFICATION_CODE:-$DEV_CODE_DEFAULT}"
   local verify jwt pat ws
 
   if [ -f "$config" ]; then
@@ -1042,7 +1042,7 @@ ensure_credentials() {
 
   curl -sf -X POST "$server/auth/send-code" -H 'Content-Type: application/json' \
     -d "{\"email\":\"${DEV_EMAIL}\"}" >/dev/null \
-    || die "send-code failed. Is MULTICA_DEV_VERIFICATION_CODE set and APP_ENV non-production?"
+    || die "send-code failed. Is CODEOPC_DEV_VERIFICATION_CODE set and APP_ENV non-production?"
 
   verify="$(curl -sS -X POST "$server/auth/verify-code" -H 'Content-Type: application/json' \
     -d "{\"email\":\"${DEV_EMAIL}\",\"code\":\"${code}\"}")"
@@ -1124,8 +1124,8 @@ ensure_fixture_issues() {
 }
 
 daemon_status_json() {
-  "${CLEAN_ENV[@]}" MULTICA_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
-    "$MULTICA_BIN" daemon status --profile "$PROFILE" --output json 2>/dev/null || true
+  "${CLEAN_ENV[@]}" CODEOPC_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
+    "$CODEOPC_BIN" daemon status --profile "$PROFILE" --output json 2>/dev/null || true
 }
 
 # A running daemon keeps executing the binary it was started from, and
@@ -1157,7 +1157,7 @@ daemon_stale_reason() {
   fi
   recorded="$(cat "$(daemon_build_file)" 2>/dev/null || true)"
   if [ "${recorded%% *}" != "$pid" ]; then
-    printf 'was not started from %s by make up' "$MULTICA_BIN"
+    printf 'was not started from %s by make up' "$CODEOPC_BIN"
   elif [ "${recorded#* }" != "$bin_hash" ]; then
     printf 'runs an older build of commit %s (uncommitted changes differ)' "$(short_commit "$running_commit")"
   fi
@@ -1167,7 +1167,7 @@ daemon_stale_reason() {
 # Under a daemon-task marker the CLI refuses daemon commands for every profile
 # except one this registry assigns to an environment, reached without the task's
 # identity and pointed at that environment's API — exactly how CLEAN_ENV and
-# the profile written above launch it (server/cmd/multica/dev_env_profile.go).
+# the profile written above launch it (server/cmd/codeopc/dev_env_profile.go).
 start_daemon() {
   local status state pid build_commit bin_hash reason active
 
@@ -1175,11 +1175,11 @@ start_daemon() {
   # and re-execs it as the execution-environment helper for every task. Under
   # `go run` the toolchain deletes that binary when the launcher exits, so the
   # daemon registers, heartbeats, and then fails every task with
-  # "fork/exec .../go-build.../exe/multica: no such file or directory".
-  info "Building $MULTICA_BIN (a go run daemon would fail every task later)."
+  # "fork/exec .../go-build.../exe/codeopc: no such file or directory".
+  info "Building $CODEOPC_BIN (a go run daemon would fail every task later)."
   build_commit="$(git -C "$REPO_ROOT" rev-parse HEAD 2>/dev/null || printf 'unknown')"
-  (cd "$REPO_ROOT/server" && go build -ldflags "-X main.buildCommit=$build_commit" -o bin/multica ./cmd/multica) || die "Failed to build the multica CLI."
-  bin_hash="$(file_sha256 "$MULTICA_BIN")"
+  (cd "$REPO_ROOT/server" && go build -ldflags "-X main.buildCommit=$build_commit" -o bin/codeopc ./cmd/codeopc) || die "Failed to build the codeopc CLI."
+  bin_hash="$(file_sha256 "$CODEOPC_BIN")"
 
   status="$(daemon_status_json)"
   state="$(json_field "$status" status || true)"
@@ -1197,15 +1197,15 @@ start_daemon() {
       else
         warn "daemon pid $pid $reason; restarting it."
       fi
-      "${CLEAN_ENV[@]}" MULTICA_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
-        "$MULTICA_BIN" daemon stop --force --profile "$PROFILE" >/dev/null 2>&1 \
+      "${CLEAN_ENV[@]}" CODEOPC_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
+        "$CODEOPC_BIN" daemon stop --force --profile "$PROFILE" >/dev/null 2>&1 \
         || die "Could not stop the stale daemon pid $pid for profile $PROFILE. Log: $PROFILE_DIR/daemon.log"
       rm -f "$(daemon_build_file)"
     fi
   fi
 
-  "${CLEAN_ENV[@]}" MULTICA_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
-    "$MULTICA_BIN" daemon start --profile "$PROFILE" 2>&1 | sed 's/^/    /' || true
+  "${CLEAN_ENV[@]}" CODEOPC_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
+    "$CODEOPC_BIN" daemon start --profile "$PROFILE" 2>&1 | sed 's/^/    /' || true
 
   status="$(daemon_status_json)"
   state="$(json_field "$status" status || echo unknown)"
@@ -1250,13 +1250,13 @@ start_desktop() {
   fi
 
   write_desktop_env_file
-  # Desktop's main process delivers MULTICA_DEV_AUTH_TOKEN to the renderer the
+  # Desktop's main process delivers CODEOPC_DEV_AUTH_TOKEN to the renderer the
   # way a browser login's deep link does, so the session is stored exactly as
   # it is for a human. electron-vite turns REMOTE_DEBUGGING_PORT into
   # --remote-debugging-port; turbo.json passes both through to the dev task.
   local launch_env=(env
     DESKTOP_RENDERER_PORT="$DESKTOP_RENDERER_PORT" DESKTOP_APP_SUFFIX="$DESKTOP_APP_SUFFIX"
-    MULTICA_DEV_AUTH_TOKEN="$DEV_TOKEN")
+    CODEOPC_DEV_AUTH_TOKEN="$DEV_TOKEN")
   [ -z "$DESKTOP_CDP_PORT" ] || launch_env+=(REMOTE_DEBUGGING_PORT="$DESKTOP_CDP_PORT")
   launch_detached desktop "${launch_env[@]}" \
     make -C "$REPO_ROOT" -s desktop-dev ENV_FILE="$ENV_FILE"
@@ -1362,8 +1362,8 @@ stop_desktop_daemon() {
     warn "left Desktop's daemon for profile $profile alone: :$BACKEND_PORT is not slot ${OFFSET:-?}'s backend port"
     return 0
   fi
-  bin="$MULTICA_BIN"
-  [ -x "$bin" ] || bin="$DIR/apps/desktop/resources/bin/multica"
+  bin="$CODEOPC_BIN"
+  [ -x "$bin" ] || bin="$DIR/apps/desktop/resources/bin/codeopc"
   if [ -x "$bin" ] && "${CLEAN_ENV[@]}" "$bin" daemon stop --force --profile "$profile" >/dev/null 2>&1 \
     && ! kill -0 "$pid" 2>/dev/null; then
     ok "stopped Desktop's daemon for profile $profile"
@@ -1378,13 +1378,13 @@ stop_component() {
   local descendants="" child survivors=""
   case "$name" in
     daemon)
-      if [ -x "$MULTICA_BIN" ]; then
-        if "${CLEAN_ENV[@]}" MULTICA_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
-          "$MULTICA_BIN" daemon stop --profile "$PROFILE" >/dev/null 2>&1; then
+      if [ -x "$CODEOPC_BIN" ]; then
+        if "${CLEAN_ENV[@]}" CODEOPC_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
+          "$CODEOPC_BIN" daemon stop --profile "$PROFILE" >/dev/null 2>&1; then
           ok "daemon stopped"
         else
-          status="$("${CLEAN_ENV[@]}" MULTICA_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
-            "$MULTICA_BIN" daemon status --profile "$PROFILE" --output json 2>/dev/null || true)"
+          status="$("${CLEAN_ENV[@]}" CODEOPC_WORKSPACES_ROOT="$WORKSPACES_ROOT" \
+            "$CODEOPC_BIN" daemon status --profile "$PROFILE" --output json 2>/dev/null || true)"
           state="$(json_field "$status" status || echo stopped)"
           if [ "$state" = running ]; then
             warn "daemon for profile $PROFILE is still running"
@@ -1395,7 +1395,7 @@ stop_component() {
       else
         pid="$(cat "$PROFILE_DIR/daemon.pid" 2>/dev/null || true)"
         if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-          warn "cannot stop daemon pid $pid because no usable multica binary was found"
+          warn "cannot stop daemon pid $pid because no usable codeopc binary was found"
           return 1
         fi
         info "daemon skipped (no usable binary and no live profile pid)"
@@ -1557,7 +1557,7 @@ component_state() {
       ;;
     daemon)
       local status state pid running_commit reason
-      if [ -x "$MULTICA_BIN" ]; then
+      if [ -x "$CODEOPC_BIN" ]; then
         status="$(daemon_status_json)"
         state="$(json_field "$status" status || echo stopped)"
         pid="$(json_field "$status" pid || echo '-')"
@@ -1566,11 +1566,11 @@ component_state() {
           return 0
         fi
         running_commit="$(json_field "$status" cli_commit || true)"
-        # Measured against server/bin/multica as it is now: an edit that has
+        # Measured against server/bin/codeopc as it is now: an edit that has
         # not been rebuilt yet shows up only once `make up` compiles it.
         reason="$(daemon_stale_reason "$status" \
           "$(git -C "$DIR" rev-parse HEAD 2>/dev/null || printf 'unknown')" \
-          "$(file_sha256 "$MULTICA_BIN")")"
+          "$(file_sha256 "$CODEOPC_BIN")")"
         if [ -n "$reason" ]; then
           printf 'stale|%s|pid %s %s; run make up C=daemon to restart' "$PROFILE" "$pid" "$reason"
         else
@@ -1676,7 +1676,7 @@ print_handoff() {
 ${C_GREEN}✓ Environment ready.${C_OFF}
 
   ${entrypoint}
-  Sign in     ${DEV_EMAIL}  ·  code ${MULTICA_DEV_VERIFICATION_CODE:-$DEV_CODE_DEFAULT}
+  Sign in     ${DEV_EMAIL}  ·  code ${CODEOPC_DEV_VERIFICATION_CODE:-$DEV_CODE_DEFAULT}
   Token       profile ${PROFILE} (onboarded, workspace /${WORKSPACE_SLUG})
   Fixtures    make env-exec ARGS="-- node scripts/dev-fixtures.mjs all"
   Backend     http://localhost:${BACKEND_PORT}   (GET /health reports pid + commit + started_at)
@@ -1715,9 +1715,9 @@ bind_paths() {
   DESKTOP_ENV_FILE="${DESKTOP_ENV_FILE:-$DIR/apps/desktop/.env.development.local}"
   DESKTOP_CDP_PORT="${DESKTOP_CDP_PORT:-}"
   EXPIRES_AT="${EXPIRES_AT:-}"
-  MULTICA_BIN="$DIR/server/bin/multica"
-  if [ ! -x "$MULTICA_BIN" ] && [ -x "$REPO_ROOT/server/bin/multica" ]; then
-    MULTICA_BIN="$REPO_ROOT/server/bin/multica"
+  CODEOPC_BIN="$DIR/server/bin/codeopc"
+  if [ ! -x "$CODEOPC_BIN" ] && [ -x "$REPO_ROOT/server/bin/codeopc" ]; then
+    CODEOPC_BIN="$REPO_ROOT/server/bin/codeopc"
   fi
   mkdir -p "$LOG_DIR"
 }
@@ -2218,7 +2218,7 @@ EOF
 }
 
 # Runs a command with this environment's variables, without the agent runtime's
-# production MULTICA_* values and with a durable TMPDIR. Replaces the prefix
+# production CODEOPC_* values and with a durable TMPDIR. Replaces the prefix
 # people used to have to copy out of a document by hand.
 cmd_exec() {
   local name=""
@@ -2232,15 +2232,15 @@ cmd_exec() {
   load_env_file "$ENV_FILE" "$DIR"
   export PORT="$BACKEND_PORT" FRONTEND_PORT DATABASE_URL POSTGRES_DB="$DB_NAME"
   export TMPDIR="$DEV_TMPDIR" TMP="$DEV_TMPDIR" TEMP="$DEV_TMPDIR"
-  export MULTICA_DEV_PROFILE="$PROFILE"
+  export CODEOPC_DEV_PROFILE="$PROFILE"
   # Read by scripts/desktop-cdp.mjs to find this environment's Desktop.
-  export MULTICA_DEV_DESKTOP_RENDERER_URL="http://localhost:${DESKTOP_RENDERER_PORT}"
+  export CODEOPC_DEV_DESKTOP_RENDERER_URL="http://localhost:${DESKTOP_RENDERER_PORT}"
   if [ -n "${DESKTOP_CDP_PORT:-}" ]; then
-    export MULTICA_DEV_DESKTOP_CDP_URL="http://127.0.0.1:${DESKTOP_CDP_PORT}"
+    export CODEOPC_DEV_DESKTOP_CDP_URL="http://127.0.0.1:${DESKTOP_CDP_PORT}"
   else
-    unset MULTICA_DEV_DESKTOP_CDP_URL
+    unset CODEOPC_DEV_DESKTOP_CDP_URL
   fi
-  exec "${CLEAN_ENV[@]}" MULTICA_WORKSPACES_ROOT="$WORKSPACES_ROOT" "$@"
+  exec "${CLEAN_ENV[@]}" CODEOPC_WORKSPACES_ROOT="$WORKSPACES_ROOT" "$@"
 }
 
 usage() {

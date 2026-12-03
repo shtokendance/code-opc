@@ -346,17 +346,17 @@ func runRepoRemove(cmd *cobra.Command, args []string) error {
 func runRepoCheckout(cmd *cobra.Command, args []string) error {
 	repoURL := args[0]
 
-	daemonPort := os.Getenv("MULTICA_DAEMON_PORT")
+	daemonPort := os.Getenv("CODEOPC_DAEMON_PORT")
 	if daemonPort == "" {
-		return fmt.Errorf("MULTICA_DAEMON_PORT not set (this command is intended to be run by an agent inside a daemon task)")
+		return fmt.Errorf("CODEOPC_DAEMON_PORT not set (this command is intended to be run by an agent inside a daemon task)")
 	}
 
-	workspaceID := os.Getenv("MULTICA_WORKSPACE_ID")
-	agentName := os.Getenv("MULTICA_AGENT_NAME")
-	taskID := os.Getenv("MULTICA_TASK_ID")
-	taskToken := os.Getenv("MULTICA_TOKEN")
+	workspaceID := os.Getenv("CODEOPC_WORKSPACE_ID")
+	agentName := os.Getenv("CODEOPC_AGENT_NAME")
+	taskID := os.Getenv("CODEOPC_TASK_ID")
+	taskToken := os.Getenv("CODEOPC_TOKEN")
 	if taskToken == "" {
-		return fmt.Errorf("MULTICA_TOKEN not set (repo checkout requires the active task credential)")
+		return fmt.Errorf("CODEOPC_TOKEN not set (repo checkout requires the active task credential)")
 	}
 
 	// Use current working directory as the checkout target.
@@ -372,7 +372,7 @@ func runRepoCheckout(cmd *cobra.Command, args []string) error {
 		"ref":           repoCheckoutRef,
 		"agent_name":    agentName,
 		"task_id":       taskID,
-		"checkout_mode": strings.TrimSpace(os.Getenv("MULTICA_REPO_CHECKOUT_MODE")),
+		"checkout_mode": strings.TrimSpace(os.Getenv("CODEOPC_REPO_CHECKOUT_MODE")),
 		"retry_busy":    true,
 		"fresh":         repoCheckoutFresh,
 	}

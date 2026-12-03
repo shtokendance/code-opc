@@ -24,10 +24,10 @@ var codeopcDaemonNamespace = uuid.MustParse("7c6b9c8d-6f4a-4b2e-9a1d-3f8e2c4b5a6
 //
 // When a hardware machine UUID is available (macOS IOPlatformUUID, Windows
 // MachineGuid, Linux /etc/machine-id), it hashes (machineUUID + ":" + userID)
-// with UUIDv5 so client upgrades, directory migrations (.multica -> .codeopc),
+// with UUIDv5 so client upgrades, directory migrations (.codeopc -> .codeopc),
 // or deleted config directories never mint a new daemon_id.
 //
-// Legacy daemon.id files under ~/.codeopc and ~/.multica are still surfaced via
+// Legacy daemon.id files under ~/.codeopc and ~/.codeopc are still surfaced via
 // LegacyDaemonUUIDs so the server merges existing runtimes/agents seamlessly.
 // If the OS provides no hardware UUID (e.g. a bare container), it falls back
 // to the persisted daemon.id file on disk.
@@ -227,7 +227,7 @@ func LegacyDaemonIDs(hostname, profile string) []string {
 	return out
 }
 
-// LegacyDaemonUUIDs scans `~/.multica/profiles/*/daemon.id` and returns every
+// LegacyDaemonUUIDs scans `~/.codeopc/profiles/*/daemon.id` and returns every
 // UUID that survives parsing. These are identities that were minted per
 // profile before daemon identity became machine-scoped; runtime rows
 // registered under them — potentially on multiple backends (prod/dev/self-
@@ -245,7 +245,7 @@ func LegacyDaemonUUIDs() ([]string, error) {
 	}
 	roots := []string{root}
 	if home, herr := os.UserHomeDir(); herr == nil && home != "" {
-		legacyMulticaRoot := filepath.Join(home, ".multica")
+		legacyMulticaRoot := filepath.Join(home, ".codeopc")
 		if legacyMulticaRoot != root {
 			roots = append(roots, legacyMulticaRoot)
 		}
@@ -287,7 +287,7 @@ func LegacyDaemonUUIDs() ([]string, error) {
 }
 
 // filterLegacyIDs removes any entry equal to current (e.g. when the user
-// explicitly pins MULTICA_DAEMON_ID to the hostname itself, there's nothing
+// explicitly pins CODEOPC_DAEMON_ID to the hostname itself, there's nothing
 // to migrate — the row is already keyed on the current id).
 func filterLegacyIDs(ids []string, current string) []string {
 	if current == "" {

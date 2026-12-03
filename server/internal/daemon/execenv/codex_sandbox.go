@@ -17,12 +17,12 @@ import (
 // On macOS, Codex's Seatbelt sandbox in the `workspace-write` mode silently
 // ignores `[sandbox_workspace_write] network_access = true`. DNS resolution is
 // blocked at the syscall layer, so processes inside the sandbox see
-// `no such host` errors when calling out (for example, `multica issue get`
-// hitting the Multica API). See upstream issue openai/codex#10390.
+// `no such host` errors when calling out (for example, `codeopc issue get`
+// hitting the CodeOPC API). See upstream issue openai/codex#10390.
 //
 // Until a fixed Codex release ships, the per-task Codex config on macOS needs
 // to fall back to `sandbox_mode = "danger-full-access"` so the agent can
-// actually reach the Multica API.
+// actually reach the CodeOPC API.
 //
 // Linux runs danger-full-access as a deliberate product decision (MUL-5578,
 // #6218), not as a compatibility fallback — see codexSandboxPolicyFor.
@@ -83,7 +83,7 @@ func resolveGOOS(goos string) string {
 //     known reliability limitations, so the daemon does not enable it by
 //     default. When no native windows.sandbox is configured, Codex cannot
 //     enforce workspace-write on Windows (it downgrades to read-only) and then
-//     rejects non-safe mutation commands "by policy" — e.g. `multica issue
+//     rejects non-safe mutation commands "by policy" — e.g. `codeopc issue
 //     create` fails — because under approval_policy = "never" the request never
 //     reaches the daemon's auto-approver. danger-full-access sidesteps that.
 //     Enabling the native sandbox is tracked as separate follow-up work. See
@@ -94,7 +94,7 @@ func resolveGOOS(goos string) string {
 //   - darwin with a version at or above CodexDarwinNetworkAccessFixedVersion:
 //     workspace-write with network access (upstream bug fixed).
 //   - darwin otherwise (including when the version is unknown): fall back to
-//     danger-full-access so the Multica CLI can reach the API.
+//     danger-full-access so the CodeOPC CLI can reach the API.
 func codexSandboxPolicyFor(goos, detectedVersion string) codexSandboxPolicy {
 	if goos == "" {
 		goos = runtime.GOOS
@@ -344,7 +344,7 @@ const (
 //     content that happened to sit below it would be silently reparented into
 //     that table.
 //   - If the block were appended after a file that already ends inside some
-//     other table (e.g. `[permissions.multica]`), a bare `sandbox_mode = ...`
+//     other table (e.g. `[permissions.codeopc]`), a bare `sandbox_mode = ...`
 //     key would be parsed as a child of that preceding table.
 //
 // Keeping the block as pure top-level dotted-key assignments, and placing it
@@ -377,7 +377,7 @@ var managedBlockRe = regexp.MustCompile(
 // The block is always hoisted to the top (rather than replaced in place or
 // appended to EOF) so that its top-level keys are parsed at the TOML root,
 // regardless of whether the user's config ends inside a table like
-// `[permissions.multica]` or `[profiles.foo]`. Combined with the dotted-key
+// `[permissions.codeopc]` or `[profiles.foo]`. Combined with the dotted-key
 // form used by renderMulticaManagedBlock, this means the managed block neither
 // leaks into nor inherits from any surrounding table scope.
 func upsertMulticaManagedBlock(content string, policy codexSandboxPolicy) string {

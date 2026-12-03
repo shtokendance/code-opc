@@ -3,17 +3,17 @@ import { workspaceUrlHost } from "./workspace-url";
 
 describe("workspaceUrlHost", () => {
   it("returns the host of a full app URL", () => {
-    expect(workspaceUrlHost("https://multica.example.com")).toBe(
-      "multica.example.com",
+    expect(workspaceUrlHost("https://codeopc.example.com")).toBe(
+      "codeopc.example.com",
     );
   });
 
   it("ignores scheme, path, and trailing slash", () => {
-    expect(workspaceUrlHost("https://multica.example.com/")).toBe(
-      "multica.example.com",
+    expect(workspaceUrlHost("https://codeopc.example.com/")).toBe(
+      "codeopc.example.com",
     );
-    expect(workspaceUrlHost("http://multica.example.com/app/onboarding")).toBe(
-      "multica.example.com",
+    expect(workspaceUrlHost("http://codeopc.example.com/app/onboarding")).toBe(
+      "codeopc.example.com",
     );
   });
 
@@ -22,16 +22,16 @@ describe("workspaceUrlHost", () => {
   });
 
   it("accepts a bare host without a scheme", () => {
-    expect(workspaceUrlHost("multica.example.com")).toBe("multica.example.com");
-    expect(workspaceUrlHost("multica.example.com/path")).toBe(
-      "multica.example.com",
+    expect(workspaceUrlHost("codeopc.example.com")).toBe("codeopc.example.com");
+    expect(workspaceUrlHost("codeopc.example.com/path")).toBe(
+      "codeopc.example.com",
     );
   });
 
   it("falls back to the brand host when no app URL is configured", () => {
-    expect(workspaceUrlHost("")).toBe("multica.ai");
-    expect(workspaceUrlHost("   ")).toBe("multica.ai");
-    expect(workspaceUrlHost(null)).toBe("multica.ai");
-    expect(workspaceUrlHost(undefined)).toBe("multica.ai");
+    expect(workspaceUrlHost("")).toBe("codeopc.ai");
+    expect(workspaceUrlHost("   ")).toBe("codeopc.ai");
+    expect(workspaceUrlHost(null)).toBe("codeopc.ai");
+    expect(workspaceUrlHost(undefined)).toBe("codeopc.ai");
   });
 });

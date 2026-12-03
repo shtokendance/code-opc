@@ -226,7 +226,7 @@ func setup(t *testing.T) *harness {
 		case strings.HasSuffix(r.URL.Path, "/session"):
 			io.WriteString(w, `{}`)
 		default:
-			t.Errorf("unexpected Multica request %s", r.URL)
+			t.Errorf("unexpected CodeOPC request %s", r.URL)
 			http.NotFound(w, r)
 		}
 	}))
@@ -373,8 +373,8 @@ func TestIssueRun(t *testing.T) {
 	if h.creates != 1 || h.sends != 1 || len(h.messages) != 1 || h.b.state.first() != nil {
 		t.Fatal("incorrect lifecycle")
 	}
-	if h.sessionMetadata["source"] != "multica" {
-		t.Fatalf("session metadata source = %q, want multica", h.sessionMetadata["source"])
+	if h.sessionMetadata["source"] != "codeopc" {
+		t.Fatalf("session metadata source = %q, want codeopc", h.sessionMetadata["source"])
 	}
 	data, err := os.ReadFile(h.b.path)
 	if err != nil {
@@ -1027,7 +1027,7 @@ func TestRegistrationAndShutdown(t *testing.T) {
 		}
 	}))
 	defer m.Close()
-	h.b.multica.base = m.URL
+	h.b.codeopc.base = m.URL
 	q := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/agents/agent_1" && r.URL.Path != "/environments/env_1" {
 			t.Error("unexpected remote validation")

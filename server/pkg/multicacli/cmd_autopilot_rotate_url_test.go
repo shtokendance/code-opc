@@ -27,14 +27,14 @@ const (
 // The subprocess runs the registered Cobra command and main's error/exit handling.
 // TestMain keeps its profile and filesystem access inside the existing scratch home.
 func TestAutopilotRotateURLCLIHelper(t *testing.T) {
-	if os.Getenv("MULTICA_TEST_ROTATE_URL_HELPER") != "1" {
+	if os.Getenv("CODEOPC_TEST_ROTATE_URL_HELPER") != "1" {
 		return
 	}
-	t.Setenv("MULTICA_TOKEN", "mat_rotate-url-test")
-	t.Setenv("MULTICA_HTTP_TIMEOUT", "1s")
+	t.Setenv("CODEOPC_TOKEN", "mat_rotate-url-test")
+	t.Setenv("CODEOPC_HTTP_TIMEOUT", "1s")
 	for i, arg := range os.Args {
 		if arg == "--" {
-			os.Args = append([]string{"multica"}, os.Args[i+1:]...)
+			os.Args = append([]string{"codeopc"}, os.Args[i+1:]...)
 			os.Exit(Execute(os.Args[1:]))
 		}
 	}
@@ -42,7 +42,7 @@ func TestAutopilotRotateURLCLIHelper(t *testing.T) {
 }
 
 func TestAutopilotRotateURLCLI(t *testing.T) {
-	t.Setenv("MULTICA_HTTP_TIMEOUT", "1s")
+	t.Setenv("CODEOPC_HTTP_TIMEOUT", "1s")
 	for _, tc := range []struct {
 		name       string
 		answer     string
@@ -136,7 +136,7 @@ func TestAutopilotRotateURLCLI(t *testing.T) {
 			// Child main exits directly on errors, so let the parent test own
 			// the scratch homes created by the child's original TestMain.
 			childTemp := t.TempDir()
-			cmd.Env = append(os.Environ(), "MULTICA_TEST_ROTATE_URL_HELPER=1",
+			cmd.Env = append(os.Environ(), "CODEOPC_TEST_ROTATE_URL_HELPER=1",
 				"TMPDIR="+childTemp, "TMP="+childTemp, "TEMP="+childTemp)
 			stdin, err := cmd.StdinPipe()
 			if err != nil {

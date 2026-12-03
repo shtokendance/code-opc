@@ -12,7 +12,7 @@
 但在当前自建企业体系中，**`platform-opc`（统一认证网关）与自建的 `code-opc Server` 均属于企业内部受信任组件**。
 我们采用与 `knowledge-opc` 一脉相承的 **“平台集中签发 + 共享秘钥验签 + 客户端直达”** 模式：
 1. 员工在企微扫码或网页免密授权完成后，**`platform-opc` 自身直接签发 `code-opc` 认可的最终业务 JWT**；
-2. **桌面端场景**：浏览器直接通过操作系统私有协议链接（`multica://auth/callback?token=<JWT>`）将 Token 瞬间注入桌面客户端；
+2. **桌面端场景**：浏览器直接通过操作系统私有协议链接（`codeopc://auth/callback?token=<JWT>`）将 Token 瞬间注入桌面客户端；
 3. **Web 网页端场景**：平台直接 302 重定向带 Token 回到 Web 回调路由（`https://code.yourdomain.com/auth/callback?token=<JWT>`），前端直接调用已有的 `loginWithToken(token)` 存入状态并写入 Cookie；
 4. 无论 Web 还是桌面端，拿到 Token 即代表登录已完成，后续所有请求直接带上该 Token 访问自建 `code-opc` 服务端；
 5. **全链路没有任何中转临时票据、没有第二道换票接口、没有任何后端服务间的二次回调握手，一步到位！**
@@ -39,7 +39,7 @@
         |                              |    签发 code-opc 业务 JWT      |                                 |
         |                              |                                |                                 |
         |                              | 5. 302 重定向唤起系统协议:      |                                 |
-        |                              |    multica://auth/callback?    |                                 |
+        |                              |    codeopc://auth/callback?    |                                 |
         |                              |    token=<最终业务JWT>          |                                 |
         |<-----------------------------|                                |                                 |
         | 6. 桌面端直接捕获 Token，      |                                |                                 |
@@ -115,9 +115,9 @@
 - **改造位置**：`platform-opc/pkg/handler/handler.go` 中的 `OAuthCallback` 方法。
 - **改造内容**：
   - 获取来源参数 `client_id` 或 `redirect_uri`：
-    - **如果是桌面端（`client_id=code-desktop` 或 `multica://`）**：
+    - **如果是桌面端（`client_id=code-desktop` 或 `codeopc://`）**：
       ```go
-      targetURL := fmt.Sprintf("multica://auth/callback?token=%s", url.QueryEscape(tokenString))
+      targetURL := fmt.Sprintf("codeopc://auth/callback?token=%s", url.QueryEscape(tokenString))
       c.Redirect(http.StatusFound, targetURL)
       ```
     - **如果是 Web 端（`client_id=code-web`）**：
@@ -154,7 +154,7 @@
 ### 3. `code-opc Desktop`（桌面端适配）
 - **改造位置**：`apps/desktop/`
 - **改造内容**：
-  - **协议注册**：在 macOS 的 `Info.plist`（`CFBundleURLSchemes = ["multica"]`）及 Windows 注册表中注册 `multica://` 协议；
+  - **协议注册**：在 macOS 的 `Info.plist`（`CFBundleURLSchemes = ["codeopc"]`）及 Windows 注册表中注册 `codeopc://` 协议；
   - **登录按钮交互**：点击【企业微信登录】时，直接调用系统默认浏览器打开：
     `https://platform.yourdomain.com/wecom/login?client_id=code-desktop`；
   - **协议唤起捕获**：在 Wails 应用生命周期中捕获打开 URL，从中解析出 `token` 参数；

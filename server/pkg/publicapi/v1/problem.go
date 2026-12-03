@@ -76,7 +76,7 @@ func requestID(r *http.Request) string {
 	return uuid.NewString()
 }
 
-// WriteProblem writes an RFC 9457-style problem with Multica's stable code and
+// WriteProblem writes an RFC 9457-style problem with CodeOPC's stable code and
 // the legacy `error` alias. It is shared by auth middleware and handlers so a
 // failure before routing has the same contract as one inside a resource.
 func WriteProblem(w http.ResponseWriter, r *http.Request, status int, code, detail string) {
@@ -89,7 +89,7 @@ func WriteProblem(w http.ResponseWriter, r *http.Request, status int, code, deta
 	}
 	id := requestID(r)
 	payload := Problem{
-		Type:      "urn:multica:problem:" + code,
+		Type:      "urn:codeopc:problem:" + code,
 		Title:     title,
 		Status:    status,
 		Code:      code,

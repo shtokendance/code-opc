@@ -315,7 +315,7 @@ describe("MembersTab", () => {
 
       expect(toast.error).toHaveBeenCalledWith(message);
       expect(new URLSearchParams(url.get()).get("tab")).toBe("members");
-      expect(localStorage.getItem("multica:upgrade_invite:acme")).toBeNull();
+      expect(localStorage.getItem("codeopc:upgrade_invite:acme")).toBeNull();
       expect(screen.getByRole("dialog", { name: "Invite member" })).toBeInTheDocument();
     });
 
@@ -333,7 +333,7 @@ describe("MembersTab", () => {
       await user.keyboard("{Enter}");
 
       expect(new URLSearchParams(url.get()).get("tab")).toBe("members");
-      expect(localStorage.getItem("multica:upgrade_invite:acme")).toBeNull();
+      expect(localStorage.getItem("codeopc:upgrade_invite:acme")).toBeNull();
     });
 
     it("offers no upgrade when Billing is off, only ways to free a slot", async () => {
@@ -435,7 +435,7 @@ describe("MembersTab", () => {
       const params = new URLSearchParams(url.get());
       expect(params.get("tab")).toBe("billing");
       expect(params.has("upgrade")).toBe(false);
-      expect(localStorage.getItem("multica:upgrade_invite:acme")).toBeNull();
+      expect(localStorage.getItem("codeopc:upgrade_invite:acme")).toBeNull();
     });
 
     it("refreshes the limit once a revoked invitation frees its slot", async () => {

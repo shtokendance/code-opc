@@ -414,7 +414,7 @@ func addAppToolCallQuotaMember(t *testing.T, f *appToolCallQuotaFixture, role st
 	t.Helper()
 	ctx := context.Background()
 	var userID pgtype.UUID
-	email := "app-quota-" + role + "-" + uuid.NewString() + "@multica.test"
+	email := "app-quota-" + role + "-" + uuid.NewString() + "@codeopc.test"
 	if err := f.pool.QueryRow(ctx, `INSERT INTO "user" (name, email) VALUES ('App Quota Member', $1) RETURNING id`, email).Scan(&userID); err != nil {
 		t.Fatalf("insert user: %v", err)
 	}

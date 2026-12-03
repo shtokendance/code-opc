@@ -22,7 +22,7 @@ import (
 )
 
 func TestBindDaemonHealthPortFallsBackWithoutReleasingListener(t *testing.T) {
-	preferred := healthPortForProfile("desktop-api.multica.ai")
+	preferred := healthPortForProfile("desktop-api.codeopc.ai")
 	var attempts []string
 	ln, port, err := bindDaemonHealthPort(preferred, func(network, addr string) (net.Listener, error) {
 		attempts = append(attempts, addr)
@@ -45,10 +45,10 @@ func TestBindDaemonHealthPortFallsBackWithoutReleasingListener(t *testing.T) {
 }
 
 func TestResolveHealthPortValidatesRecordAndFallsBack(t *testing.T) {
-	mkProfiles(t, "desktop-api.multica.ai")
-	profile := "desktop-api.multica.ai"
+	mkProfiles(t, "desktop-api.codeopc.ai")
+	profile := "desktop-api.codeopc.ai"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		fmt.Fprint(w, `{"status":"running","profile":"desktop-api.multica.ai","pid":12345}`)
+		fmt.Fprint(w, `{"status":"running","profile":"desktop-api.codeopc.ai","pid":12345}`)
 	}))
 	defer server.Close()
 	port := server.Listener.Addr().(*net.TCPAddr).Port
@@ -78,8 +78,8 @@ func TestResolveHealthPortValidatesRecordAndFallsBack(t *testing.T) {
 }
 
 func TestResolveHealthPortRejectsAnotherProfile(t *testing.T) {
-	mkProfiles(t, "desktop-api.multica.ai")
-	profile := "desktop-api.multica.ai"
+	mkProfiles(t, "desktop-api.codeopc.ai")
+	profile := "desktop-api.codeopc.ai"
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		fmt.Fprint(w, `{"status":"running","profile":"other","pid":12345}`)
 	}))
@@ -96,8 +96,8 @@ func TestResolveHealthPortRejectsAnotherProfile(t *testing.T) {
 }
 
 func TestDaemonProfileLockExcludesSecondProcessHandle(t *testing.T) {
-	mkProfiles(t, "desktop-api.multica.ai")
-	lock, err := acquireDaemonProfileLock("desktop-api.multica.ai", false)
+	mkProfiles(t, "desktop-api.codeopc.ai")
+	lock, err := acquireDaemonProfileLock("desktop-api.codeopc.ai", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -122,7 +122,7 @@ func TestWaitForDaemonProfileReleaseAllowsSuccessorAfterLongShutdown(t *testing.
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	old := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestDaemonProfileLockHolderProcess$")
-	old.Env = append(os.Environ(), "MULTICA_TEST_DAEMON_LOCK_PATH="+lockPath, "MULTICA_TEST_DAEMON_LOCK_RELEASE="+releasePath)
+	old.Env = append(os.Environ(), "CODEOPC_TEST_DAEMON_LOCK_PATH="+lockPath, "CODEOPC_TEST_DAEMON_LOCK_RELEASE="+releasePath)
 	stdout, err := old.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)
@@ -166,7 +166,7 @@ func TestWaitForDaemonProfileReleaseAllowsSuccessorAfterLongShutdown(t *testing.
 // A separate process owns the old daemon's lock after its health listener is
 // gone. The parent test releases it only after a longer-than-child-wait delay.
 func TestDaemonProfileLockHolderProcess(t *testing.T) {
-	path := os.Getenv("MULTICA_TEST_DAEMON_LOCK_PATH")
+	path := os.Getenv("CODEOPC_TEST_DAEMON_LOCK_PATH")
 	if path == "" {
 		return
 	}
@@ -176,11 +176,11 @@ func TestDaemonProfileLockHolderProcess(t *testing.T) {
 	}
 	defer lock.Close()
 	fmt.Fprintln(os.Stdout, "locked")
-	releasePath := os.Getenv("MULTICA_TEST_DAEMON_LOCK_RELEASE")
+	releasePath := os.Getenv("CODEOPC_TEST_DAEMON_LOCK_RELEASE")
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if _, err := os.Stat(releasePath); err == nil {
-			if path := os.Getenv("MULTICA_TEST_DAEMON_STOP_RESULT"); path != "" {
+			if path := os.Getenv("CODEOPC_TEST_DAEMON_STOP_RESULT"); path != "" {
 				outcome, _ := os.ReadFile(releasePath + ".outcome")
 				result := daemonShutdownResult{PID: os.Getpid(), CleanupConfirmed: true}
 				switch string(outcome) {

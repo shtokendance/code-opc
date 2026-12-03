@@ -13,7 +13,7 @@ import (
 )
 
 // TestAntigravityRealSupplementReachesTheTurn steers a real agy print-mode run
-// through the real multica hook relay and asserts the model acted on the
+// through the real codeopc hook relay and asserts the model acted on the
 // guidance in the same turn. It is what catches agy changing PreInvocation
 // injection, or no longer reporting the injected user_input step that settles
 // delivery.
@@ -30,9 +30,9 @@ func TestAntigravityRealSupplementReachesTheTurn(t *testing.T) {
 	if err != nil || !SupportsTaskSupplement("antigravity", strings.TrimSpace(string(version))) {
 		t.Skipf("agy %q predates PreInvocation steering", strings.TrimSpace(string(version)))
 	}
-	relay := filepath.Join(t.TempDir(), "multica")
+	relay := filepath.Join(t.TempDir(), "codeopc")
 	if out, err := exec.Command("go", "build", "-o", relay, "github.com/multica-ai/multica/server/cmd/multica").CombinedOutput(); err != nil {
-		t.Fatalf("build multica relay: %v\n%s", err, out)
+		t.Fatalf("build codeopc relay: %v\n%s", err, out)
 	}
 
 	backend, err := New("antigravity", Config{ExecutablePath: path, Logger: slog.Default()})

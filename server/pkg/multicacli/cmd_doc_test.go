@@ -91,7 +91,7 @@ func TestDocHelpRendersWriteRules(t *testing.T) {
 	}{
 		{docUpdateCmd, []string{"--base-revision", "refused, with nothing written", "never resend the same body"}},
 		{docEditCmd, []string{"without --replace-all, appears more than once", "this or --old-file is required", "this or --new-file is required"}},
-		{docCommentListCmd, []string{"reserved for people", "multica doc comment add"}},
+		{docCommentListCmd, []string{"reserved for people", "codeopc doc comment add"}},
 		{docCommentAddCmd, []string{"--parent string", "reserved for people"}},
 		{docMoveCmd, []string{`--folder string`, `or "root" for the top level`}},
 		{docFolderCreateCmd, []string{`--parent string`, `or "root" for the top level`}},
@@ -121,9 +121,9 @@ func TestRunDocSearchQueriesServerSearch(t *testing.T) {
 		}}})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := docSearchCmd
 	_ = cmd.Flags().Set("limit", "5")
@@ -152,9 +152,9 @@ func TestRunDocMoveSendsDestination(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": docID, "title": "Runbook", "folder_id": gotBody["folder_id"]})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	for _, tc := range []struct {
 		folder string
@@ -197,9 +197,9 @@ func TestRunDocFolderListFormatsTableAndJSON(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	t.Cleanup(func() { _ = docFolderListCmd.Flags().Set("output", "table") })
 
 	_ = docFolderListCmd.Flags().Set("output", "table")
@@ -259,9 +259,9 @@ func TestRunDocFolderCreateSendsTitleAndParent(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	t.Cleanup(func() {
 		_ = docFolderCreateCmd.Flags().Set("title", "")
 		_ = docFolderCreateCmd.Flags().Set("parent", "")
@@ -331,9 +331,9 @@ func TestRunDocFolderUpdateRenamesFolder(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": folderID, "title": gotBody["title"], "parent_id": nil})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	t.Cleanup(func() {
 		_ = docFolderUpdateCmd.Flags().Set("title", "")
 		_ = docFolderUpdateCmd.Flags().Set("output", "json")
@@ -376,9 +376,9 @@ func TestRunDocFolderMoveSendsParent(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": folderID, "title": "Child", "parent_id": gotBody["parent_id"]})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	t.Cleanup(func() {
 		_ = docFolderMoveCmd.Flags().Set("parent", "")
 		_ = docFolderMoveCmd.Flags().Set("output", "json")
@@ -424,9 +424,9 @@ func TestRunDocFolderUpdateRejectsEmptyAndNonUUIDRefs(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": folderID, "title": "X"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	t.Cleanup(func() { _ = docFolderUpdateCmd.Flags().Set("title", "") })
 
 	_ = docFolderUpdateCmd.Flags().Set("title", "X")
@@ -472,10 +472,10 @@ func TestResolveDocRefMatchesSharedPrefixRules(t *testing.T) {
 		{name: "uppercase prefix", ref: "ABCD1", want: docA},
 		{name: "prefix with dash", ref: "abcd5678-0", want: docB},
 		{name: "folder prefix", ref: "FEDC", folders: true, want: folderID},
-		{name: "doc prefix does not match folders", ref: "abcd1", folders: true, wantErr: []string{"no folder found", "`multica doc folder list`"}},
-		{name: "unmatched doc prefix", ref: "0000", wantErr: []string{"no doc found", "`multica doc list`"}},
+		{name: "doc prefix does not match folders", ref: "abcd1", folders: true, wantErr: []string{"no folder found", "`codeopc doc folder list`"}},
+		{name: "unmatched doc prefix", ref: "0000", wantErr: []string{"no doc found", "`codeopc doc list`"}},
 		{name: "too short prefix", ref: "abc", wantErr: []string{"resolve doc", "at least 4"}},
-		{name: "ambiguous prefix lists candidates", ref: "abcd", wantErr: []string{"ambiguous doc id prefix", docA, docB, "`multica doc list`"}},
+		{name: "ambiguous prefix lists candidates", ref: "abcd", wantErr: []string{"ambiguous doc id prefix", docA, docB, "`codeopc doc list`"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			got, err := resolveDocRef(ctx, client, tc.ref, tc.folders)
@@ -512,9 +512,9 @@ func setDocTestServer(t *testing.T, handler http.HandlerFunc) {
 	t.Helper()
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 }
 
 // setDocFlag sets a flag on a shared command and restores its default after the test.

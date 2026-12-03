@@ -20,8 +20,8 @@ import (
 func runtimeBindingVisibilityRequest(t *testing.T, h *Handler, entry string) (*testutil.Fixture, string, http.HandlerFunc, *http.Request) {
 	t.Helper()
 	workspaceID := dbfx.Workspace(t, "Runtime binding visibility", "runtime-binding-"+uuid.NewString())
-	ownerID := dbfx.User(t, "Runtime binding owner", uuid.NewString()+"@multica.test")
-	memberID := dbfx.User(t, "Runtime binding member", uuid.NewString()+"@multica.test")
+	ownerID := dbfx.User(t, "Runtime binding owner", uuid.NewString()+"@codeopc.test")
+	memberID := dbfx.User(t, "Runtime binding member", uuid.NewString()+"@codeopc.test")
 	dbfx.Member(t, workspaceID, ownerID, "member")
 	dbfx.Member(t, workspaceID, memberID, "member")
 	fx := testutil.New(testPool, workspaceID, memberID)

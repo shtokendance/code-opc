@@ -210,12 +210,12 @@ func TestRunRepoCheckoutForwardsManagedCheckoutMode(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_DAEMON_PORT", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_AGENT_NAME", "Test Agent")
-	t.Setenv("MULTICA_TASK_ID", "task-1")
-	t.Setenv("MULTICA_TOKEN", "mat_repo_checkout_test")
-	t.Setenv("MULTICA_REPO_CHECKOUT_MODE", "isolated")
+	t.Setenv("CODEOPC_DAEMON_PORT", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_AGENT_NAME", "Test Agent")
+	t.Setenv("CODEOPC_TASK_ID", "task-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_repo_checkout_test")
+	t.Setenv("CODEOPC_REPO_CHECKOUT_MODE", "isolated")
 
 	previousRef, previousFresh := repoCheckoutRef, repoCheckoutFresh
 	repoCheckoutRef, repoCheckoutFresh = "release/v2", true
@@ -310,11 +310,11 @@ func TestRepoCheckoutSummary(t *testing.T) {
 }
 
 func TestRunRepoCheckoutRequiresTaskCredential(t *testing.T) {
-	t.Setenv("MULTICA_DAEMON_PORT", "12345")
-	t.Setenv("MULTICA_TOKEN", "")
+	t.Setenv("CODEOPC_DAEMON_PORT", "12345")
+	t.Setenv("CODEOPC_TOKEN", "")
 
 	err := runRepoCheckout(&cobra.Command{}, []string{"https://github.com/org/repo.git"})
-	if err == nil || !strings.Contains(err.Error(), "MULTICA_TOKEN not set") {
+	if err == nil || !strings.Contains(err.Error(), "CODEOPC_TOKEN not set") {
 		t.Fatalf("runRepoCheckout error = %v, want missing task credential", err)
 	}
 }
@@ -336,11 +336,11 @@ func TestRunRepoCheckoutRetriesServiceUnavailable(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_DAEMON_PORT", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_AGENT_NAME", "Test Agent")
-	t.Setenv("MULTICA_TASK_ID", "task-1")
-	t.Setenv("MULTICA_TOKEN", "mat_repo_checkout_test")
+	t.Setenv("CODEOPC_DAEMON_PORT", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_AGENT_NAME", "Test Agent")
+	t.Setenv("CODEOPC_TASK_ID", "task-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_repo_checkout_test")
 
 	if err := runRepoCheckout(&cobra.Command{}, []string{"https://github.com/org/repo.git"}); err != nil {
 		t.Fatalf("runRepoCheckout: %v", err)
@@ -358,8 +358,8 @@ func TestRunRepoCheckoutDoesNotRetryUnmarkedServiceUnavailable(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_DAEMON_PORT", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
-	t.Setenv("MULTICA_TOKEN", "mat_repo_checkout_test")
+	t.Setenv("CODEOPC_DAEMON_PORT", strings.TrimPrefix(srv.URL, "http://127.0.0.1:"))
+	t.Setenv("CODEOPC_TOKEN", "mat_repo_checkout_test")
 	if err := runRepoCheckout(&cobra.Command{}, []string{"https://github.com/org/repo.git"}); err == nil {
 		t.Fatal("runRepoCheckout unexpectedly succeeded")
 	}

@@ -1,11 +1,11 @@
 ---
 name: multica-icons
-description: Use when a Multica web/desktop UI change needs an icon that `@multica/ui/icons` does not export yet, or when redrawing or reviewing a Multica glyph. Covers the grid, corner and stroke construction, the body/detail markers, and the generate-and-preview loop. Never reach for an icon library, inline SVG, or emoji instead.
+description: Use when a CodeOPC web/desktop UI change needs an icon that `@multica/ui/icons` does not export yet, or when redrawing or reviewing a CodeOPC glyph. Covers the grid, corner and stroke construction, the body/detail markers, and the generate-and-preview loop. Never reach for an icon library, inline SVG, or emoji instead.
 ---
 
-# Drawing Multica icons
+# Drawing CodeOPC icons
 
-Every icon in the product is a Multica drawing exported from `@multica/ui/icons`. No icon library is installed, and lint rejects imports from one. When you need a new symbol, draw it.
+Every icon in the product is a CodeOPC drawing exported from `@multica/ui/icons`. No icon library is installed, and lint rejects imports from one. When you need a new symbol, draw it.
 
 ## Before drawing
 

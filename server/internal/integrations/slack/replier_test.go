@@ -44,7 +44,7 @@ func newTestReplier(binding bindingMinter, sender replySender) *OutboundReplier 
 	r := NewOutboundReplier(OutboundReplierConfig{
 		Binding: binding,
 		Decrypt: nil, // identity: stored bot token is base64 plaintext
-		AppURL:  "https://multica.example",
+		AppURL:  "https://codeopc.example",
 	})
 	r.newSender = func(credentials) replySender { return sender }
 	return r
@@ -103,7 +103,7 @@ func TestReply_NeedsBinding_MintsAndPostsPrompt(t *testing.T) {
 	}
 	// The prompt must carry the redeem URL with the minted token, wrapped as a
 	// Slack link so formatMrkdwn does not mangle the base64url token.
-	wantLink := "<https://multica.example/slack/bind?token=tok_RAW-123|link your account>"
+	wantLink := "<https://codeopc.example/slack/bind?token=tok_RAW-123|link your account>"
 	if !strings.Contains(sender.sent.Text, wantLink) {
 		t.Errorf("prompt text = %q, want it to contain %q", sender.sent.Text, wantLink)
 	}
@@ -158,7 +158,7 @@ func TestReply_HelpAdvertisesMentionCommands(t *testing.T) {
 				t.Fatalf("wrong help reply target: %+v", sender.sent)
 			}
 			for _, command := range []string{"/help", "/new [message]", "/clear [message]", "/issue <title>"} {
-				if !strings.Contains(sender.sent.Text, "`@Multica "+command+"`") {
+				if !strings.Contains(sender.sent.Text, "`@CodeOPC "+command+"`") {
 					t.Errorf("help must advertise the mention form of %s: %q", command, sender.sent.Text)
 				}
 			}

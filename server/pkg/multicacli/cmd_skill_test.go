@@ -61,8 +61,8 @@ func captureStdout(t *testing.T, fn func() error) (string, error) {
 
 func TestRunSkillImportJsonTreatsDuplicateAsConflictResult(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -96,7 +96,7 @@ func TestRunSkillImportJsonTreatsDuplicateAsConflictResult(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newSkillImportTestCmd()
 	_ = cmd.Flags().Set("url", "https://skills.sh/acme/review-helper")
@@ -130,8 +130,8 @@ func TestRunSkillImportJsonTreatsDuplicateAsConflictResult(t *testing.T) {
 
 func TestRunSkillImportSendsOnConflictAndPrintsStructuredResult(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var body map[string]any
@@ -152,7 +152,7 @@ func TestRunSkillImportSendsOnConflictAndPrintsStructuredResult(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newSkillImportTestCmd()
 	_ = cmd.Flags().Set("url", "https://skills.sh/acme/review-helper")
@@ -212,7 +212,7 @@ var skillSourceErrorCases = []struct {
 		name:   "proxy 502 page keeps generic copy",
 		status: http.StatusBadGateway,
 		body:   `<html><body>502 Bad Gateway</body></html>`,
-		want:   "The Multica service is temporarily unavailable (server error). Please try again later; if it persists, contact support. Re-run with --debug to see the raw server response.",
+		want:   "The CodeOPC service is temporarily unavailable (server error). Please try again later; if it persists, contact support. Re-run with --debug to see the raw server response.",
 	},
 }
 
@@ -242,11 +242,11 @@ func TestRunSkillImportSurfacesSourceFetchErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			redirectTestHome(t, t.TempDir())
 			setEnglishLocale(t)
-			t.Setenv("MULTICA_TOKEN", "test-token")
-			t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
+			t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 			srv := newSkillSourceErrorServer(t, "/api/skills/import", tc.status, tc.body)
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 			cmd := newSkillImportTestCmd()
 			_ = cmd.Flags().Set("url", "https://github.com/acme/skills/tree/main/skills/foo")
@@ -267,11 +267,11 @@ func TestRunSkillRefreshSurfacesSourceFetchErrors(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			redirectTestHome(t, t.TempDir())
 			setEnglishLocale(t)
-			t.Setenv("MULTICA_TOKEN", "test-token")
-			t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
+			t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 			srv := newSkillSourceErrorServer(t, "/api/skills/skill-123/refresh", tc.status, tc.body)
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 			cmd := &cobra.Command{Use: "refresh"}
 			cmd.Flags().String("server-url", "", "")
@@ -314,9 +314,9 @@ func TestRunSkillSearchRequestsSearchEndpoint(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := &cobra.Command{Use: "search"}
 	cmd.Flags().String("output", "json", "")
@@ -398,9 +398,9 @@ func newSkillBodyCaptureServer(t *testing.T, wantMethod, wantPath string, body *
 
 func setSkillServerEnv(t *testing.T, serverURL string) {
 	t.Helper()
-	t.Setenv("MULTICA_SERVER_URL", serverURL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", serverURL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 }
 
 func TestRunSkillCreateReadsContentFileVerbatim(t *testing.T) {
@@ -596,8 +596,8 @@ func TestRunSkillInlineEmptyContentKeepsExistingBehavior(t *testing.T) {
 
 func TestRunSkillRefreshPostsToRefreshEndpointAndPrintsTable(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost {
@@ -620,7 +620,7 @@ func TestRunSkillRefreshPostsToRefreshEndpointAndPrintsTable(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := &cobra.Command{Use: "refresh"}
 	cmd.Flags().String("server-url", "", "")
@@ -641,8 +641,8 @@ func TestRunSkillRefreshPostsToRefreshEndpointAndPrintsTable(t *testing.T) {
 
 func TestRunSkillRefreshJsonPrintsSkill(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -653,7 +653,7 @@ func TestRunSkillRefreshJsonPrintsSkill(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := &cobra.Command{Use: "refresh"}
 	cmd.Flags().String("server-url", "", "")
@@ -812,8 +812,8 @@ func newSkillLabelTestCmd(action string) *cobra.Command {
 
 func TestRunSkillLabelCommands(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	var lastMethod, lastPath string
 	var lastBody map[string]any
@@ -856,7 +856,7 @@ func TestRunSkillLabelCommands(t *testing.T) {
 		http.NotFound(w, r)
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	// 1. List labels on skill
 	listCmd := newSkillLabelTestCmd("list")
@@ -972,7 +972,7 @@ func TestSkillWritesExplainRevisionConflict(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected a conflict error")
 		}
-		for _, want := range []string{"changed since revision 3", "nothing was written", "multica skill get", "--base-revision"} {
+		for _, want := range []string{"changed since revision 3", "nothing was written", "codeopc skill get", "--base-revision"} {
 			if !strings.Contains(err.Error(), want) {
 				t.Fatalf("error %q missing %q", err.Error(), want)
 			}

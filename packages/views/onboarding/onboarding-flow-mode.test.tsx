@@ -18,7 +18,7 @@ vi.mock("@multica/core/config", () => ({
 }));
 
 vi.mock("@multica/core/api", () => ({
-  api: { getBaseUrl: () => "https://multica.ai" },
+  api: { getBaseUrl: () => "https://codeopc.ai" },
 }));
 
 vi.mock("@multica/core/workspace/mutations", () => ({
@@ -65,7 +65,7 @@ describe("OnboardingFlow — new-workspace mode", () => {
   it("starts at the workspace step instead of the product intro", () => {
     renderFlow({ mode: "new_workspace", onCancel: vi.fn() });
 
-    // The welcome screen teaches what Multica is; someone creating a second
+    // The welcome screen teaches what CodeOPC is; someone creating a second
     // workspace already knows, so the flow opens on naming it.
     expect(
       screen.getByRole("heading", { name: /Name your workspace/i }),

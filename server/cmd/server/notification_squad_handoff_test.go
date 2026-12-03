@@ -49,12 +49,12 @@ func TestNotification_SquadHandoffs(t *testing.T) {
 	bus := newNotificationBus(t, queries)
 	fx := newSquadHandoffFixture(t)
 
-	mutedEmail := "notif-squad-handoff-muted@multica.ai"
+	mutedEmail := "notif-squad-handoff-muted@codeopc.ai"
 	mutedID := createNotificationMember(t, mutedEmail)
 	t.Cleanup(func() { cleanupTestUser(t, mutedEmail) })
 	setNotificationPref(t, mutedID, inbox.SquadHandoffsPref, "muted")
 
-	defaultEmail := "notif-squad-handoff-default@multica.ai"
+	defaultEmail := "notif-squad-handoff-default@codeopc.ai"
 	defaultID := createNotificationMember(t, defaultEmail)
 	t.Cleanup(func() { cleanupTestUser(t, defaultEmail) })
 

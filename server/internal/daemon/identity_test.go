@@ -69,7 +69,7 @@ func TestEnsureDaemonID_SharedAcrossProfiles(t *testing.T) {
 	}
 
 	// Profile-scoped file must not be created under the new layout — the
-	// only source of truth is ~/.multica/daemon.id.
+	// only source of truth is ~/.codeopc/daemon.id.
 	profileFile := filepath.Join(home, ".codeopc", "profiles", "staging", "daemon.id")
 	if _, err := os.Stat(profileFile); !os.IsNotExist(err) {
 		t.Fatalf("profile-scoped daemon.id should not be created, stat err: %v", err)
@@ -288,7 +288,7 @@ func TestLegacyDaemonUUIDs_IncludesMulticaRoot(t *testing.T) {
 	redirectTestHome(t, home)
 
 	oldMulticaID := uuid.Must(uuid.NewV7()).String()
-	multicaDir := filepath.Join(home, ".multica")
+	multicaDir := filepath.Join(home, ".codeopc")
 	if err := os.MkdirAll(multicaDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -308,7 +308,7 @@ func TestLegacyDaemonUUIDs_IncludesMulticaRoot(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("expected legacy ~/.multica/daemon.id %s in %v", oldMulticaID, got)
+		t.Fatalf("expected legacy ~/.codeopc/daemon.id %s in %v", oldMulticaID, got)
 	}
 }
 

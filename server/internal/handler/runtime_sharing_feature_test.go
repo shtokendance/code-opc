@@ -74,7 +74,7 @@ func TestRuntimeMemberSharingEnforcedKeepsExistingAndAllowsReductions(t *testing
 		t.Skip("database not available")
 	}
 	rtID, ownerID, memberID := runtimeVisibilityFixture(t)
-	third := createPermissionTestMember(t, "rms-third-"+uuid.NewString()[:8]+"@multica.test")
+	third := createPermissionTestMember(t, "rms-third-"+uuid.NewString()[:8]+"@codeopc.test")
 	runtimeSharingPatch(t, rtID, ownerID, map[string]any{"shared_with": []string{memberID, testUserID}}).Want(http.StatusOK)
 
 	usePaidFeatureOn(t, testHandler, entitlement.FeatureRuntimeMemberSharing, enforced())

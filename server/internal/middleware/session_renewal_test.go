@@ -22,7 +22,7 @@ func sessionToken(t *testing.T, remaining time.Duration, sid string) string {
 	t.Helper()
 	claims := jwt.MapClaims{
 		"sub":   "test-user-id",
-		"email": "test@multica.ai",
+		"email": "test@codeopc.ai",
 		"exp":   time.Now().Add(remaining).Unix(),
 		"iat":   time.Now().Add(-time.Hour).Unix(),
 	}

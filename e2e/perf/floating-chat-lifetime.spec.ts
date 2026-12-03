@@ -35,10 +35,10 @@ test("closing floating chat releases its list and preserves the live composer", 
     { name: "last_workspace_slug", value: "perf", url: origin },
   ]);
   await context.addInitScript(({ sessionId, agentId }) => {
-    localStorage.setItem("multica:chat:isOpen", "true");
-    localStorage.setItem("multica:chat:floatingChatEnabled", "true");
-    localStorage.setItem("multica:chat:activeSessionId:perf", sessionId);
-    localStorage.setItem("multica:chat:selectedAgentId:perf", agentId);
+    localStorage.setItem("codeopc:chat:isOpen", "true");
+    localStorage.setItem("codeopc:chat:floatingChatEnabled", "true");
+    localStorage.setItem("codeopc:chat:activeSessionId:perf", sessionId);
+    localStorage.setItem("codeopc:chat:selectedAgentId:perf", agentId);
   }, { sessionId, agentId });
   let latestContent = "Latest fixture message";
   const taskMessages = [{ task_id: taskId, seq: 0, type: "text", content: "Streaming fixture. " }];
@@ -168,7 +168,7 @@ test("closing floating chat releases its list and preserves the live composer", 
     getComputedStyle(element.closest('[aria-hidden]')!).transform)).toBe("none");
   finishUpload();
   await expect.poll(() => page.evaluate(() =>
-    localStorage.getItem("multica:chat:draft-attachments:perf"))).toContain("66666666-6666-4666-8666-666666666666");
+    localStorage.getItem("codeopc:chat:draft-attachments:perf"))).toContain("66666666-6666-4666-8666-666666666666");
 
   latestContent = "Arrived while closed";
   for (let chunk = 0; chunk < 10; chunk++) {
@@ -193,7 +193,7 @@ test("closing floating chat releases its list and preserves the live composer", 
     };
     requestAnimationFrame(sample);
   });
-  await page.getByRole("button", { name: "Multica is working...", exact: true }).click();
+  await page.getByRole("button", { name: "CodeOPC is working...", exact: true }).click();
   await expect(page.getByText("Arrived while closed", { exact: true })).toBeVisible();
   const reopenFrames = () => page.evaluate(() =>
     (window as unknown as { __reopenFrames: Array<{ opacity: number; listVisible: boolean }> }).__reopenFrames);
@@ -210,7 +210,7 @@ test("closing floating chat releases its list and preserves the live composer", 
 
   // Reopening inside the exit animation must cancel removal of the same list.
   await reopened.locator('button:has(svg.icon-minus)').evaluate(button => (button as HTMLButtonElement).click());
-  await page.getByRole("button", { name: "Multica is working...", exact: true }).evaluate(button => (button as HTMLButtonElement).click());
+  await page.getByRole("button", { name: "CodeOPC is working...", exact: true }).evaluate(button => (button as HTMLButtonElement).click());
   // Let the interrupted 150ms exit finish before checking that it cannot remove the reopened list.
   await page.waitForTimeout(250);
   await expect(page.getByText("Arrived while closed", { exact: true })).toBeVisible();

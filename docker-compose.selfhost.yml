@@ -32,7 +32,7 @@
 # read it back with `docker compose port`, so the health check and the printed
 # URL always match what was actually published.
 
-name: multica
+name: codeopc
 
 services:
   postgres:
@@ -55,7 +55,7 @@ services:
       retries: 5
 
   backend:
-    image: ${MULTICA_BACKEND_IMAGE:-ghcr.io/multica-ai/multica-backend}:${MULTICA_IMAGE_TAG:-latest}
+    image: ${CODEOPC_BACKEND_IMAGE:-ghcr.io/multica-ai/multica-backend}:${MULTICA_IMAGE_TAG:-latest}
     depends_on:
       postgres:
         condition: service_healthy
@@ -82,7 +82,7 @@ services:
       FRONTEND_ORIGIN: ${FRONTEND_ORIGIN:-http://localhost:3000}
       CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
-      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@multica.ai}
+      RESEND_FROM_EMAIL: ${RESEND_FROM_EMAIL:-noreply@codeopc.ai}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-25}
       SMTP_USERNAME: ${SMTP_USERNAME:-}
@@ -102,7 +102,7 @@ services:
       AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:-}
       ATTACHMENT_DOWNLOAD_MODE: ${ATTACHMENT_DOWNLOAD_MODE:-auto}
       ATTACHMENT_DOWNLOAD_URL_TTL: ${ATTACHMENT_DOWNLOAD_URL_TTL:-30m}
-      MULTICA_MAX_PREVIEW_SIZE: ${MULTICA_MAX_PREVIEW_SIZE:-2MiB}
+      CODEOPC_MAX_PREVIEW_SIZE: ${CODEOPC_MAX_PREVIEW_SIZE:-2MiB}
       CLOUDFRONT_DOMAIN: ${CLOUDFRONT_DOMAIN:-}
       CLOUDFRONT_KEY_PAIR_ID: ${CLOUDFRONT_KEY_PAIR_ID:-}
       CLOUDFRONT_PRIVATE_KEY: ${CLOUDFRONT_PRIVATE_KEY:-}
@@ -112,12 +112,12 @@ services:
       COOKIE_DOMAIN: ${COOKIE_DOMAIN:-}
       AUTH_TOKEN_TTL: ${AUTH_TOKEN_TTL:-}
       APP_ENV: ${APP_ENV:-production}
-      MULTICA_DEV_VERIFICATION_CODE: ${MULTICA_DEV_VERIFICATION_CODE:-}
-      MULTICA_APP_URL: ${MULTICA_APP_URL:-http://localhost:3000}
-      MULTICA_DATABASE_STARTUP_TIMEOUT: ${MULTICA_DATABASE_STARTUP_TIMEOUT:-3m}
-      MULTICA_DATABASE_CONNECT_TIMEOUT: ${MULTICA_DATABASE_CONNECT_TIMEOUT:-5s}
-      MULTICA_SHUTDOWN_HOLD_DURATION: ${MULTICA_SHUTDOWN_HOLD_DURATION:-}
-      MULTICA_RUNTIME_RECONNECT_GRACE: ${MULTICA_RUNTIME_RECONNECT_GRACE:-}
+      CODEOPC_DEV_VERIFICATION_CODE: ${CODEOPC_DEV_VERIFICATION_CODE:-}
+      CODEOPC_APP_URL: ${CODEOPC_APP_URL:-http://localhost:3000}
+      CODEOPC_DATABASE_STARTUP_TIMEOUT: ${CODEOPC_DATABASE_STARTUP_TIMEOUT:-3m}
+      CODEOPC_DATABASE_CONNECT_TIMEOUT: ${CODEOPC_DATABASE_CONNECT_TIMEOUT:-5s}
+      CODEOPC_SHUTDOWN_HOLD_DURATION: ${CODEOPC_SHUTDOWN_HOLD_DURATION:-}
+      CODEOPC_RUNTIME_RECONNECT_GRACE: ${CODEOPC_RUNTIME_RECONNECT_GRACE:-}
       ALLOW_SIGNUP: ${ALLOW_SIGNUP:-true}
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       ALLOWED_EMAIL_DOMAINS: ${ALLOWED_EMAIL_DOMAINS:-}
@@ -126,7 +126,7 @@ services:
       DO_NOT_TRACK: ${DO_NOT_TRACK:-}
       # Managed Cloud stays off for self-hosting. All managed Cloud clients use
       # this single URL when it is configured.
-      MULTICA_CLOUD_URL: ${MULTICA_CLOUD_URL:-}
+      CODEOPC_CLOUD_URL: ${CODEOPC_CLOUD_URL:-}
       GITHUB_APP_SLUG: ${GITHUB_APP_SLUG:-}
       GITHUB_WEBHOOK_SECRET: ${GITHUB_WEBHOOK_SECRET:-}
       # Required for new connections: verify the installing user's access.
@@ -150,40 +150,40 @@ services:
       # from window.origin + webhook_path in that case. Headers are
       # intentionally NOT used to derive this value, to avoid Host /
       # X-Forwarded-Host spoofing on misconfigured proxies.
-      MULTICA_PUBLIC_URL: ${MULTICA_PUBLIC_URL:-}
+      CODEOPC_PUBLIC_URL: ${CODEOPC_PUBLIC_URL:-}
       # Surface HTML must use a second, cookie-free browser origin routed to
       # this backend. Both settings are optional only in the sense that leaving
       # either empty disables plugin surfaces rather than weakening isolation.
-      MULTICA_PLUGIN_SECRET_KEY: ${MULTICA_PLUGIN_SECRET_KEY:-}
-      MULTICA_PLUGIN_SURFACE_ORIGIN: ${MULTICA_PLUGIN_SURFACE_ORIGIN:-}
-      MULTICA_PLUGIN_API_URL: ${MULTICA_PLUGIN_API_URL:-}
-      MULTICA_PLUGIN_DIR: ${MULTICA_PLUGIN_DIR:-}
+      CODEOPC_PLUGIN_SECRET_KEY: ${CODEOPC_PLUGIN_SECRET_KEY:-}
+      CODEOPC_PLUGIN_SURFACE_ORIGIN: ${CODEOPC_PLUGIN_SURFACE_ORIGIN:-}
+      CODEOPC_PLUGIN_API_URL: ${CODEOPC_PLUGIN_API_URL:-}
+      CODEOPC_PLUGIN_DIR: ${CODEOPC_PLUGIN_DIR:-}
       # Optional API URL shown in self-host daemon setup commands. Set this
       # when the daemon reaches the API through a different URL than the one
-      # used for public webhook URLs; otherwise MULTICA_PUBLIC_URL is used.
-      MULTICA_DAEMON_SERVER_URL: ${MULTICA_DAEMON_SERVER_URL:-}
+      # used for public webhook URLs; otherwise CODEOPC_PUBLIC_URL is used.
+      CODEOPC_DAEMON_SERVER_URL: ${CODEOPC_DAEMON_SERVER_URL:-}
       # Comma-separated CIDRs whose source IP is allowed to set
       # X-Forwarded-For / X-Real-IP for the webhook per-IP rate limiter.
       # Empty default = headers ignored, RemoteAddr used. Set e.g.
       # "127.0.0.1/32" when running behind a same-host reverse proxy.
-      MULTICA_TRUSTED_PROXIES: ${MULTICA_TRUSTED_PROXIES:-}
+      CODEOPC_TRUSTED_PROXIES: ${CODEOPC_TRUSTED_PROXIES:-}
       # The same for the auth endpoints' per-IP limiter, which is active once
       # REDIS_URL is set. Behind a reverse proxy, leaving it empty puts every
       # user in the proxy's single bucket.
       RATE_LIMIT_TRUSTED_PROXIES: ${RATE_LIMIT_TRUSTED_PROXIES:-}
       # Server-side LLM layer, backing internal helpers such as chat title
       # generation. Both the API key and the base URL empty = layer disabled,
-      # and callers fall back silently rather than failing. MULTICA_LLM_MAX_RETRIES
+      # and callers fall back silently rather than failing. CODEOPC_LLM_MAX_RETRIES
       # is the retry budget: unset = 2, 0 = disabled, 1-5 = an exact ceiling.
       # Anything else fails the boot instead of being silently corrected.
-      # MULTICA_LLM_DISABLE_THINKING asks gateways that honor the field to
+      # CODEOPC_LLM_DISABLE_THINKING asks gateways that honor the field to
       # turn model reasoning off; see .env.example for the contract.
-      MULTICA_LLM_API_KEY: ${MULTICA_LLM_API_KEY:-}
-      MULTICA_LLM_BASE_URL: ${MULTICA_LLM_BASE_URL:-}
-      MULTICA_LLM_DEFAULT_MODEL: ${MULTICA_LLM_DEFAULT_MODEL:-}
-      MULTICA_LLM_MAX_RETRIES: ${MULTICA_LLM_MAX_RETRIES:-}
-      MULTICA_LLM_DISABLE_THINKING: ${MULTICA_LLM_DISABLE_THINKING:-}
-      # Lark / Feishu bot integration. MULTICA_LARK_SECRET_KEY is the
+      CODEOPC_LLM_API_KEY: ${CODEOPC_LLM_API_KEY:-}
+      CODEOPC_LLM_BASE_URL: ${CODEOPC_LLM_BASE_URL:-}
+      CODEOPC_LLM_DEFAULT_MODEL: ${CODEOPC_LLM_DEFAULT_MODEL:-}
+      CODEOPC_LLM_MAX_RETRIES: ${CODEOPC_LLM_MAX_RETRIES:-}
+      CODEOPC_LLM_DISABLE_THINKING: ${CODEOPC_LLM_DISABLE_THINKING:-}
+      # Lark / Feishu bot integration. CODEOPC_LARK_SECRET_KEY is the
       # opt-in: unset = integration disabled. Mainland 飞书 and international
       # Lark are auto-detected per installation and served side by side, so
       # the two base-URL knobs should normally stay EMPTY. They are optional
@@ -192,69 +192,69 @@ services:
       # used https://open.larksuite.com here? The server relabels existing
       # installs to region=lark on first boot, then you can clear them.
       # See docs/lark-bot-integration.
-      MULTICA_LARK_SECRET_KEY: ${MULTICA_LARK_SECRET_KEY:-}
-      MULTICA_LARK_HTTP_BASE_URL: ${MULTICA_LARK_HTTP_BASE_URL:-}
-      MULTICA_LARK_CALLBACK_BASE_URL: ${MULTICA_LARK_CALLBACK_BASE_URL:-}
-      MULTICA_LARK_WS_PROXY_URL: ${MULTICA_LARK_WS_PROXY_URL:-}
-      # Slack bot integration. MULTICA_SLACK_SECRET_KEY is the opt-in: unset =
+      CODEOPC_LARK_SECRET_KEY: ${CODEOPC_LARK_SECRET_KEY:-}
+      CODEOPC_LARK_HTTP_BASE_URL: ${CODEOPC_LARK_HTTP_BASE_URL:-}
+      CODEOPC_LARK_CALLBACK_BASE_URL: ${CODEOPC_LARK_CALLBACK_BASE_URL:-}
+      CODEOPC_LARK_WS_PROXY_URL: ${CODEOPC_LARK_WS_PROXY_URL:-}
+      # Slack bot integration. CODEOPC_SLACK_SECRET_KEY is the opt-in: unset =
       # integration disabled. It decrypts the per-installation bot/app tokens,
       # which are brought by each workspace via OAuth/BYO and stored encrypted
       # in the database, so this single deployment-wide key is all the operator
       # needs to set here.
-      MULTICA_SLACK_SECRET_KEY: ${MULTICA_SLACK_SECRET_KEY:-}
-      # DingTalk bot integration. MULTICA_DINGTALK_SECRET_KEY is the opt-in:
+      CODEOPC_SLACK_SECRET_KEY: ${CODEOPC_SLACK_SECRET_KEY:-}
+      # DingTalk bot integration. CODEOPC_DINGTALK_SECRET_KEY is the opt-in:
       # unset = integration disabled. It encrypts each installation's AppSecret
       # at rest, so this single deployment-wide key is all the operator needs
       # to set here.
-      MULTICA_DINGTALK_SECRET_KEY: ${MULTICA_DINGTALK_SECRET_KEY:-}
+      CODEOPC_DINGTALK_SECRET_KEY: ${CODEOPC_DINGTALK_SECRET_KEY:-}
       # Self-hosted Git provider integration (Forgejo / Gitea / GitLab). This
       # is a self-host-only feature, so the compose file turns it on by default;
       # the managed cloud leaves it unset (off). It still needs a valid
-      # MULTICA_VCS_SECRET_KEY below to actually work.
-      MULTICA_VCS_INTEGRATION_ENABLED: ${MULTICA_VCS_INTEGRATION_ENABLED:-true}
+      # CODEOPC_VCS_SECRET_KEY below to actually work.
+      CODEOPC_VCS_INTEGRATION_ENABLED: ${CODEOPC_VCS_INTEGRATION_ENABLED:-true}
       # VCS integration at-rest encryption key for token-based providers
-      MULTICA_VCS_SECRET_KEY: ${MULTICA_VCS_SECRET_KEY:-}
+      CODEOPC_VCS_SECRET_KEY: ${CODEOPC_VCS_SECRET_KEY:-}
       # Community theme store (Settings → Appearance → Manage). Always on; the
       # registry URL points it at another registry's index.json.
-      MULTICA_THEME_REGISTRY_URL: ${MULTICA_THEME_REGISTRY_URL:-}
-      # WeCom smart-bot integration. MULTICA_WECOM_SECRET_KEY is the
+      CODEOPC_THEME_REGISTRY_URL: ${CODEOPC_THEME_REGISTRY_URL:-}
+      # WeCom smart-bot integration. CODEOPC_WECOM_SECRET_KEY is the
       # opt-in: unset = integration disabled. It encrypts each installation's
       # smart-bot secret at rest. The server needs it to unseal a bot's
       # subscribe credentials at connection time, and to seal the secret when
       # an installation is created from the WeCom settings tab.
-      MULTICA_WECOM_SECRET_KEY: ${MULTICA_WECOM_SECRET_KEY:-}
+      CODEOPC_WECOM_SECRET_KEY: ${CODEOPC_WECOM_SECRET_KEY:-}
       # Comma-separated ranges the inbound media fetcher may dial even though
       # they look reserved. Empty (the default) keeps the SSRF guard as strict
       # as it ships; set it only behind a fake-IP proxy whose pool would
       # otherwise get every attachment refused. See .env.example.
-      MULTICA_WECOM_MEDIA_ALLOW_CIDRS: ${MULTICA_WECOM_MEDIA_ALLOW_CIDRS:-}
+      CODEOPC_WECOM_MEDIA_ALLOW_CIDRS: ${CODEOPC_WECOM_MEDIA_ALLOW_CIDRS:-}
       # The WeCom-issued caller id the scan-code install flow sends as
-      # ?source=. Empty (the default) uses the built-in "multica"; set it only
+      # ?source=. Empty (the default) uses the built-in "codeopc"; set it only
       # if WeCom issued your organisation its own source. Nothing but the QR
       # install endpoints reads it.
-      MULTICA_WECOM_SOURCE_ID: ${MULTICA_WECOM_SOURCE_ID:-}
+      CODEOPC_WECOM_SOURCE_ID: ${CODEOPC_WECOM_SOURCE_ID:-}
       # 1 = log every inbound and outbound WeCom frame, including the first
       # 120 runes of each message body, so a real-device session can be
       # checked against the server afterwards. Off unless set; turn it on only
       # for a debugging session and unset it when that session ends, because
       # what it records is user message content.
-      MULTICA_WECOM_TRACE: ${MULTICA_WECOM_TRACE:-}
+      CODEOPC_WECOM_TRACE: ${CODEOPC_WECOM_TRACE:-}
       # Which language the bot's own copy is written in for readers whose
       # language cannot be looked up — a group chat, or anyone not linked to a
-      # Multica account yet. A linked person reads their own profile language
+      # CodeOPC account yet. A linked person reads their own profile language
       # instead. zh-Hans (default) or en; an unrecognised value leaves the
       # default in place and the resolved one is logged at boot.
-      MULTICA_WECOM_DEFAULT_LOCALE: ${MULTICA_WECOM_DEFAULT_LOCALE:-}
-      # Telegram bot integration. MULTICA_TELEGRAM_SECRET_KEY is the
+      CODEOPC_WECOM_DEFAULT_LOCALE: ${CODEOPC_WECOM_DEFAULT_LOCALE:-}
+      # Telegram bot integration. CODEOPC_TELEGRAM_SECRET_KEY is the
       # opt-in: unset = integration disabled. It decrypts the
       # per-installation bot token stored in channel_installation.config
       # (bot_token_encrypted), so this single deployment-wide key is all
       # the operator needs to set here.
-      MULTICA_TELEGRAM_SECRET_KEY: ${MULTICA_TELEGRAM_SECRET_KEY:-}
-      MULTICA_WEIXIN_SECRET_KEY: ${MULTICA_WEIXIN_SECRET_KEY:-}
+      CODEOPC_TELEGRAM_SECRET_KEY: ${CODEOPC_TELEGRAM_SECRET_KEY:-}
+      CODEOPC_WEIXIN_SECRET_KEY: ${CODEOPC_WEIXIN_SECRET_KEY:-}
       # Tool steps shown in the streamed reply: auto (default; details in
       # private chats, kind of work in groups), off, summary or detail.
-      MULTICA_TELEGRAM_TOOL_PROGRESS: ${MULTICA_TELEGRAM_TOOL_PROGRESS:-}
+      CODEOPC_TELEGRAM_TOOL_PROGRESS: ${CODEOPC_TELEGRAM_TOOL_PROGRESS:-}
       # Feature flags, documented in .env.example. Each is passed only when
       # set: an empty FF_ value would pin the flag off instead of leaving the
       # default. Workspace Docs is off until FF_DOCS_V1=true and live issue
@@ -276,24 +276,24 @@ services:
   # /collab WebSocket, so it publishes no port. Every open doc lives in this
   # process's memory: run exactly one.
   collab:
-    image: ${MULTICA_COLLAB_IMAGE:-ghcr.io/multica-ai/multica-collab}:${MULTICA_IMAGE_TAG:-latest}
+    image: ${CODEOPC_COLLAB_IMAGE:-ghcr.io/multica-ai/multica-collab}:${MULTICA_IMAGE_TAG:-latest}
     profiles: ["collab"]
     depends_on:
       - backend
     environment:
       COLLAB_SECRET: ${COLLAB_SECRET:-}
-      MULTICA_API_URL: http://backend:8080
+      CODEOPC_API_URL: http://backend:8080
       COLLAB_PORT: "8095"
       # Must match the CDN domain the backend reports: CLOUDFRONT_DOMAIN with
       # S3 storage; with local uploads, the host of LOCAL_UPLOAD_BASE_URL, or
       # empty when that is unset. Only the S3 case is filled in here.
-      MULTICA_CDN_DOMAIN: ${MULTICA_CDN_DOMAIN:-${CLOUDFRONT_DOMAIN:-}}
+      CODEOPC_CDN_DOMAIN: ${CODEOPC_CDN_DOMAIN:-${CLOUDFRONT_DOMAIN:-}}
     # SIGTERM gives it up to 15s to store every open doc.
     stop_grace_period: 30s
     restart: unless-stopped
 
   frontend:
-    image: ${MULTICA_WEB_IMAGE:-ghcr.io/multica-ai/multica-web}:${MULTICA_IMAGE_TAG:-latest}
+    image: ${CODEOPC_WEB_IMAGE:-ghcr.io/multica-ai/multica-web}:${MULTICA_IMAGE_TAG:-latest}
     depends_on:
       - backend
     ports:

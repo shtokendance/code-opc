@@ -59,7 +59,7 @@ import (
 // HERMES_HOME to the overlay, and is written even when the source has none so
 // Hermes' project-.env fallback (loaded with override=True only when no user
 // .env loaded) can't relocate the home either.
-const hermesTaskLocalStateMarker = ".multica-task-local-state-v1"
+const hermesTaskLocalStateMarker = ".codeopc-task-local-state-v1"
 
 var hermesOverriddenEntries = map[string]struct{}{
 	"skills":                   {},
@@ -712,26 +712,26 @@ func writeDerivedHermesConfig(sharedHome, hermesHome string, env map[string]stri
 // Only names are persisted; Hermes ignores names absent from the process env.
 func HermesTaskEnvPassthroughNames() []string {
 	return []string{
-		"MULTICA_TOKEN",
-		"MULTICA_TASK_CONFIG_ROOT",
-		"MULTICA_TASK_WORKSPACES_ROOT",
-		"MULTICA_SERVER_URL",
-		"MULTICA_DAEMON_PORT",
-		"MULTICA_WORKSPACE_ID",
-		"MULTICA_AGENT_NAME",
-		"MULTICA_AGENT_ID",
-		"MULTICA_TASK_ID",
-		"MULTICA_TASK_SLOT",
-		"MULTICA_AUTOPILOT_RUN_ID",
-		"MULTICA_AUTOPILOT_ID",
-		"MULTICA_QUICK_CREATE_TASK_ID",
-		"MULTICA_QUICK_CREATE_ATTACHMENT_IDS",
-		"MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE",
-		"MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_ID",
+		"CODEOPC_TOKEN",
+		"CODEOPC_TASK_CONFIG_ROOT",
+		"CODEOPC_TASK_WORKSPACES_ROOT",
+		"CODEOPC_SERVER_URL",
+		"CODEOPC_DAEMON_PORT",
+		"CODEOPC_WORKSPACE_ID",
+		"CODEOPC_AGENT_NAME",
+		"CODEOPC_AGENT_ID",
+		"CODEOPC_TASK_ID",
+		"CODEOPC_TASK_SLOT",
+		"CODEOPC_AUTOPILOT_RUN_ID",
+		"CODEOPC_AUTOPILOT_ID",
+		"CODEOPC_QUICK_CREATE_TASK_ID",
+		"CODEOPC_QUICK_CREATE_ATTACHMENT_IDS",
+		"CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE",
+		"CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID",
 	}
 }
 
-// setHermesTerminalEnvPassthrough lets Multica CLI calls in Hermes tool shells
+// setHermesTerminalEnvPassthrough lets CodeOPC CLI calls in Hermes tool shells
 // use the task environment already injected by the daemon. Only names are
 // persisted; user entries and other terminal settings remain intact.
 func setHermesTerminalEnvPassthrough(doc *yaml.Node) error {

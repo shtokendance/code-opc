@@ -212,7 +212,7 @@ func TestCommentSelfMention_PermissionGatePrecedesSuppression(t *testing.T) {
 	sourceID := dbfx.Task(t, agentID, testutil.Cols{
 		"runtime_id": runtimeID, "issue_id": issueID, "status": "running",
 	})
-	otherUserID := dbfx.User(t, "Other originator", "self-mention-originator@multica.test")
+	otherUserID := dbfx.User(t, "Other originator", "self-mention-originator@codeopc.test")
 	dbfx.Member(t, testWorkspaceID, otherUserID, "member")
 	triggers, targets := testHandler.computeCommentAgentTriggers(context.Background(), db.Issue{
 		ID: parseUUID(issueID), WorkspaceID: parseUUID(testWorkspaceID),

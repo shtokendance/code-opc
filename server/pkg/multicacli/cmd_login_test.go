@@ -21,7 +21,7 @@ func newLoginTestCmd() *cobra.Command {
 
 func TestResolveLoginTokenServerURLDefaultsToCloud(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_SERVER_URL", "")
+	t.Setenv("CODEOPC_SERVER_URL", "")
 
 	if got := resolveLoginTokenServerURL(newLoginTestCmd()); got != defaultCloudServerURL {
 		t.Fatalf("resolveLoginTokenServerURL() = %q, want %q", got, defaultCloudServerURL)
@@ -31,13 +31,13 @@ func TestResolveLoginTokenServerURLDefaultsToCloud(t *testing.T) {
 func TestResolveLoginTokenServerURLPrefersConfiguredServer(t *testing.T) {
 	t.Chdir(t.TempDir())
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_SERVER_URL", "")
+	t.Setenv("CODEOPC_SERVER_URL", "")
 	// A stale host/container value is not proof that this process is running
 	// inside a daemon task. Login still needs the selected human profile.
-	t.Setenv("MULTICA_AGENT_ID", "")
-	t.Setenv("MULTICA_TASK_ID", "")
+	t.Setenv("CODEOPC_AGENT_ID", "")
+	t.Setenv("CODEOPC_TASK_ID", "")
 	t.Setenv(cli.TaskConfigRootEnv, "")
-	t.Setenv("MULTICA_DAEMON_PORT", "20032")
+	t.Setenv("CODEOPC_DAEMON_PORT", "20032")
 	cmd := newLoginTestCmd()
 	if err := cmd.Flags().Set("profile", "jcode"); err != nil {
 		t.Fatalf("set profile: %v", err)
@@ -54,15 +54,15 @@ func TestResolveLoginTokenServerURLPrefersConfiguredServer(t *testing.T) {
 func TestRunLoginTokenAutoWatchesDiscoveredWorkspaces(t *testing.T) {
 	t.Chdir(t.TempDir())
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "")
-	t.Setenv("MULTICA_WORKSPACE_ID", "")
+	t.Setenv("CODEOPC_TOKEN", "")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "")
 	// Regression for #6779: older container setups may leave this daemon-
 	// injected task hint in the host environment. It must not block the
 	// explicitly human login flow or hide the profile just written by it.
-	t.Setenv("MULTICA_AGENT_ID", "")
-	t.Setenv("MULTICA_TASK_ID", "")
+	t.Setenv("CODEOPC_AGENT_ID", "")
+	t.Setenv("CODEOPC_TASK_ID", "")
 	t.Setenv(cli.TaskConfigRootEnv, "")
-	t.Setenv("MULTICA_DAEMON_PORT", "20032")
+	t.Setenv("CODEOPC_DAEMON_PORT", "20032")
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Header.Get("Authorization") != "Bearer mul_test_token" {
@@ -84,7 +84,7 @@ func TestRunLoginTokenAutoWatchesDiscoveredWorkspaces(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newLoginTestCmd()
 	if err := cmd.Flags().Set("token", "mul_test_token"); err != nil {

@@ -71,10 +71,10 @@ func dispatchCustomProtocolURL(app *application.App, rawURL string) {
 	if err != nil {
 		return
 	}
-	if u.Scheme != "multica" && u.Scheme != "onepc" && u.Scheme != "codeopc" {
+	if u.Scheme != "codeopc" && u.Scheme != "onepc" && u.Scheme != "codeopc" {
 		return
 	}
-	// multica://auth/callback?token=<jwt>
+	// codeopc://auth/callback?token=<jwt>
 	if u.Host == "auth" && strings.HasPrefix(u.Path, "/callback") {
 		token := u.Query().Get("token")
 		if token != "" {
@@ -82,7 +82,7 @@ func dispatchCustomProtocolURL(app *application.App, rawURL string) {
 		}
 		return
 	}
-	// multica://open/issue?url=...
+	// codeopc://open/issue?url=...
 	if u.Host == "open" && strings.HasPrefix(u.Path, "/issue") {
 		issueURL := u.Query().Get("url")
 		if issueURL != "" {
@@ -90,7 +90,7 @@ func dispatchCustomProtocolURL(app *application.App, rawURL string) {
 		}
 		return
 	}
-	// multica://invite/<invitationId>
+	// codeopc://invite/<invitationId>
 	if u.Host == "invite" {
 		invitationID := strings.TrimPrefix(u.Path, "/")
 		if invitationID != "" {
@@ -102,7 +102,7 @@ func dispatchCustomProtocolURL(app *application.App, rawURL string) {
 
 func main() {
 	// When the desktop executable is invoked by the embedded daemon or an agent
-	// as MULTICA_CLI_PATH / execenv helper / hook relay, run the CLI handler
+	// as CODEOPC_CLI_PATH / execenv helper / hook relay, run the CLI handler
 	// directly instead of launching another GUI client window.
 	if multicacli.IsCLIInvocation(os.Args) {
 		multicacli.SetVersionInfo(appVersion, "desktop", "", "")

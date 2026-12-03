@@ -108,8 +108,8 @@ func newAppsFixture(t *testing.T, opts ...func(*connectedapps.Config)) *appsFixt
 	fake := &appsFakeSDK{}
 	svc, err := composio.NewService(fake, testHandler.Queries, composio.Config{
 		StateSecret:     []byte("apps-test-secret"),
-		CallbackBaseURL: "https://multica.ai",
-		FrontendBaseURL: "https://multica.ai",
+		CallbackBaseURL: "https://codeopc.ai",
+		FrontendBaseURL: "https://codeopc.ai",
 	})
 	if err != nil {
 		t.Fatalf("composio.NewService: %v", err)
@@ -121,7 +121,7 @@ func newAppsFixture(t *testing.T, opts ...func(*connectedapps.Config)) *appsFixt
 		TxStarter:     testPool,
 		Composio:      svc,
 		TokenSecret:   connectedapps.DeriveTokenSecret([]byte("apps-test-secret")),
-		PublicBaseURL: "https://api.multica.test",
+		PublicBaseURL: "https://api.codeopc.test",
 	}
 	for _, opt := range opts {
 		opt(&cfg)

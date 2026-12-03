@@ -18,19 +18,19 @@ import (
 
 func TestMain(m *testing.M) {
 	// A task shell exports the daemon's identity, and a warm pooled session
-	// also exports MULTICA_TASK_ENV_FILE. main() re-applies that file before
+	// also exports CODEOPC_TASK_ENV_FILE. main() re-applies that file before
 	// every command, so a fixture token set by a test would be replaced by the
 	// live task token. Strip both, plus every key the file can deliver.
 	for _, key := range append([]string{
-		"MULTICA_AGENT_ID",
-		"MULTICA_TASK_ID",
-		"MULTICA_TOKEN",
-		"MULTICA_DAEMON_PORT",
-		"MULTICA_WORKSPACE_ID",
-		"MULTICA_SERVER_URL",
-		"MULTICA_TASK_CONFIG_ROOT",
-		"MULTICA_TASK_WORKSPACES_ROOT",
-		"MULTICA_AGENT_NAME",
+		"CODEOPC_AGENT_ID",
+		"CODEOPC_TASK_ID",
+		"CODEOPC_TOKEN",
+		"CODEOPC_DAEMON_PORT",
+		"CODEOPC_WORKSPACE_ID",
+		"CODEOPC_SERVER_URL",
+		"CODEOPC_TASK_CONFIG_ROOT",
+		"CODEOPC_TASK_WORKSPACES_ROOT",
+		"CODEOPC_AGENT_NAME",
 		agent.TaskEnvFileEnv,
 		devEnvHomeEnv,
 		devEnvNameEnv,
@@ -40,14 +40,14 @@ func TestMain(m *testing.M) {
 
 	// Redirect both home environment variables to one scratch directory for the
 	// whole binary. On Windows os.UserHomeDir reads USERPROFILE, not HOME, so a
-	// test that redirects only HOME still resolves ~/.multica against the real
+	// test that redirects only HOME still resolves ~/.codeopc against the real
 	// home — which is how a full-suite run wrote SaveCLIConfig fixtures over a
 	// real default-profile config.json. Process-wide redirection isolates tests
 	// that forget their own redirect on every platform; per-test t.Setenv
 	// overrides still take precedence.
 	scratchHome, err := testutil.IsolateUserHome("multica-cli-tests-home-")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "isolate cmd/multica test home: %v\n", err)
+		fmt.Fprintf(os.Stderr, "isolate cmd/codeopc test home: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -61,7 +61,7 @@ func TestMain(m *testing.M) {
 	}
 	if err != nil {
 		_ = os.RemoveAll(scratchHome)
-		fmt.Fprintf(os.Stderr, "move cmd/multica tests into scratch home: %v\n", err)
+		fmt.Fprintf(os.Stderr, "move cmd/codeopc tests into scratch home: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -90,8 +90,8 @@ func testCmd() *cobra.Command {
 func TestResolveAppURL(t *testing.T) {
 	cmd := testCmd()
 
-	t.Run("prefers MULTICA_APP_URL", func(t *testing.T) {
-		t.Setenv("MULTICA_APP_URL", "http://localhost:14000")
+	t.Run("prefers CODEOPC_APP_URL", func(t *testing.T) {
+		t.Setenv("CODEOPC_APP_URL", "http://localhost:14000")
 		t.Setenv("FRONTEND_ORIGIN", "http://localhost:13000")
 
 		if got := resolveAppURL(cmd); got != "http://localhost:14000" {
@@ -100,7 +100,7 @@ func TestResolveAppURL(t *testing.T) {
 	})
 
 	t.Run("falls back to FRONTEND_ORIGIN", func(t *testing.T) {
-		t.Setenv("MULTICA_APP_URL", "")
+		t.Setenv("CODEOPC_APP_URL", "")
 		t.Setenv("FRONTEND_ORIGIN", "http://localhost:13026")
 
 		if got := resolveAppURL(cmd); got != "http://localhost:13026" {
@@ -138,8 +138,8 @@ func TestResolveCallbackBinding(t *testing.T) {
 
 		{
 			name:         "public app URL stays on loopback",
-			appURL:       "https://multica.ai",
-			serverURL:    "https://api.multica.ai",
+			appURL:       "https://codeopc.ai",
+			serverURL:    "https://api.codeopc.ai",
 			detect:       failing,
 			wantCallback: "localhost",
 			wantBind:     "127.0.0.1",
@@ -179,8 +179,8 @@ func TestResolveCallbackBinding(t *testing.T) {
 		{
 			name:         "--callback-host flag overrides everything",
 			flagHost:     "10.0.0.5",
-			appURL:       "https://multica.ai",
-			serverURL:    "https://api.multica.ai",
+			appURL:       "https://codeopc.ai",
+			serverURL:    "https://api.codeopc.ai",
 			detect:       fixed("10.0.0.5"),
 			wantCallback: "10.0.0.5",
 			wantBind:     "0.0.0.0",
@@ -218,7 +218,7 @@ func TestResolveCallbackBinding(t *testing.T) {
 }
 
 func TestBrowserLoginInstructionsSSHRemoteHint(t *testing.T) {
-	const loginURL = "https://multica.ai/login?cli_callback=http%3A%2F%2Flocalhost%3A43689%2Fcallback"
+	const loginURL = "https://codeopc.ai/login?cli_callback=http%3A%2F%2Flocalhost%3A43689%2Fcallback"
 
 	got := browserLoginInstructions(loginURL, "localhost", 43689, true)
 	if !strings.Contains(got, "ssh -L 43689:127.0.0.1:43689 <user>@<remote-host>") {
@@ -276,12 +276,12 @@ func TestLoginTokenFlagWiring(t *testing.T) {
 		t.Fatalf("loginCmd --token type = %q, want %q (regressed to bool?)", got, "string")
 	}
 	if tokenFlag.NoOptDefVal != tokenPromptSentinel {
-		t.Fatalf("loginCmd --token NoOptDefVal = %q, want %q (legacy `multica login --token` prompt mode would break)", tokenFlag.NoOptDefVal, tokenPromptSentinel)
+		t.Fatalf("loginCmd --token NoOptDefVal = %q, want %q (legacy `codeopc login --token` prompt mode would break)", tokenFlag.NoOptDefVal, tokenPromptSentinel)
 	}
 }
 
 // TestLoginTokenHelpOutputRendersCleanly renders loginCmd's flag help through
-// the same pflag path `multica login -h` uses (FlagUsagesWrapped) and locks the
+// the same pflag path `codeopc login -h` uses (FlagUsagesWrapped) and locks the
 // user-visible help contract that regressed. The original bug had two causes,
 // both invisible to the flag-wiring/parsing tests above:
 //   - The NoOptDefVal sentinel was "\x00prompt". pflag renders NoOptDefVal
@@ -411,10 +411,10 @@ func TestLoginTokenFlagParsing(t *testing.T) {
 func TestRunAuthStatusTaskContextDoesNotPrintCredential(t *testing.T) {
 	const fakeTaskToken = "mat_task_status_sentinel"
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TOKEN", fakeTaskToken)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TOKEN", fakeTaskToken)
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/api/me" {
@@ -427,7 +427,7 @@ func TestRunAuthStatusTaskContextDoesNotPrintCredential(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"name": "Task Agent", "email": "task@example.test"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	stderr := captureStderr(t)
 	if err := runAuthStatus(testCmd(), nil); err != nil {
@@ -450,9 +450,9 @@ func TestRunAuthStatusTaskContextDoesNotPrintCredential(t *testing.T) {
 func TestRunAuthStatusTaskContextRequiresTaskToken(t *testing.T) {
 	ownerHome := t.TempDir()
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -469,7 +469,7 @@ func TestRunAuthStatusTaskContextRequiresTaskToken(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]string{"name": "Unexpected", "email": "unexpected@example.test"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	for _, tc := range []struct {
 		name  string
@@ -479,7 +479,7 @@ func TestRunAuthStatusTaskContextRequiresTaskToken(t *testing.T) {
 		{name: "human token", token: "mul_owner_sentinel"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("MULTICA_TOKEN", tc.token)
+			t.Setenv("CODEOPC_TOKEN", tc.token)
 			requestCount = 0
 			stderr := captureStderr(t)
 			err := runAuthStatus(testCmd(), nil)
@@ -488,7 +488,7 @@ func TestRunAuthStatusTaskContextRequiresTaskToken(t *testing.T) {
 			if err == nil || !strings.Contains(err.Error(), "task-scoped mat_ token") {
 				t.Fatalf("runAuthStatus error = %v, want task token requirement", err)
 			}
-			if wantHint := tc.token != ""; strings.Contains(err.Error(), "--preserve-env=MULTICA_TOKEN") != wantHint {
+			if wantHint := tc.token != ""; strings.Contains(err.Error(), "--preserve-env=CODEOPC_TOKEN") != wantHint {
 				t.Fatalf("runAuthStatus error = %v, want secrets manager hint = %v", err, wantHint)
 			}
 			if tc.token != "" && strings.Contains(err.Error(), tc.token) {
@@ -517,11 +517,11 @@ func TestRunAuthStatusTaskContextRequiresTaskToken(t *testing.T) {
 func TestHumanAuthCommandsFailClosedInTaskContext(t *testing.T) {
 	ownerHome := t.TempDir()
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TOKEN", "mat_task_sentinel")
-	t.Setenv("MULTICA_SERVER_URL", "https://task.invalid")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TOKEN", "mat_task_sentinel")
+	t.Setenv("CODEOPC_SERVER_URL", "https://task.invalid")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -574,8 +574,8 @@ func TestNormalizeAPIBaseURL(t *testing.T) {
 }
 
 // TestValidateLoginTokenPrefix pins the accepted PAT prefix set for
-// `multica login --token`. The original implementation hardcoded `mul_`
-// only, which rejected legitimate Multica Cloud Node PATs (`mcn_`) at
+// `codeopc login --token`. The original implementation hardcoded `mul_`
+// only, which rejected legitimate CodeOPC Cloud Node PATs (`mcn_`) at
 // the CLI even though the server's middleware would have accepted them.
 // If a future change drops `mcn_` from the list (or accidentally
 // broadens the set to anything-goes), this test fails.
@@ -624,7 +624,7 @@ func TestValidateLoginTokenPrefix(t *testing.T) {
 
 func TestRunAuthStatusDistinguishesVerificationFailure(t *testing.T) {
 	t.Setenv("LC_ALL", "C")
-	t.Setenv("MULTICA_DEBUG", "")
+	t.Setenv("CODEOPC_DEBUG", "")
 
 	debugOption := rootCmd.PersistentFlags().Lookup("debug")
 	originalDebug, originalDebugChanged := debugFlag, debugOption.Changed
@@ -651,11 +651,11 @@ func TestRunAuthStatusDistinguishesVerificationFailure(t *testing.T) {
 			token := "mul_test_auth_status"
 			if tc.task {
 				token = "mat_test_auth_status"
-				t.Setenv("MULTICA_AGENT_ID", "agent-test")
-				t.Setenv("MULTICA_TASK_ID", "task-test")
-				t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+				t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+				t.Setenv("CODEOPC_TASK_ID", "task-test")
+				t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
 			}
-			t.Setenv("MULTICA_TOKEN", token)
+			t.Setenv("CODEOPC_TOKEN", token)
 			const responseBody = "test verification failure"
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if r.URL.Path != "/api/me" {
@@ -665,7 +665,7 @@ func TestRunAuthStatusDistinguishesVerificationFailure(t *testing.T) {
 				fmt.Fprint(w, responseBody)
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 			stderr := captureStderr(t)
 			defer stderr.restore()
 			args := []string{"auth", "status"}
@@ -678,7 +678,7 @@ func TestRunAuthStatusDistinguishesVerificationFailure(t *testing.T) {
 				t.Fatal(err)
 			}
 			out := stderr.read()
-			if !strings.Contains(out, tc.message) || strings.Contains(out, "multica login") != tc.relogin || strings.Contains(out, token) {
+			if !strings.Contains(out, tc.message) || strings.Contains(out, "codeopc login") != tc.relogin || strings.Contains(out, token) {
 				t.Fatalf("unexpected auth status output: %q", out)
 			}
 			if tc.debug {

@@ -76,11 +76,11 @@ var workspaceMcpLeakMarkers = []string{
 func mcpTestServer(t *testing.T, handler http.HandlerFunc) {
 	t.Helper()
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", testWorkspaceMcpID)
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", testWorkspaceMcpID)
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 }
 
 func TestRunWorkspaceMcpListShowsTheLibrary(t *testing.T) {

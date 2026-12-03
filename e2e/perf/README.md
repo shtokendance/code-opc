@@ -244,7 +244,7 @@ Each step reports the time from the click until the content is in view, the
 next paint (Event Timing), main-thread task time and Long Animation Frames,
 plus mounted DOM nodes. Every launch gets a fresh app-data directory and a
 temporary HOME with daemon auto-start off, so it never touches an installed
-Multica, its CLI profiles or its daemon, and hands the `multica://` handler
+CodeOPC, its CLI profiles or its daemon, and hands the `codeopc://` handler
 back on exit.
 
 ```bash
@@ -313,7 +313,7 @@ compare it run to run, not with that number.
 
 The app runs unpackaged from `apps/desktop/out` with a production renderer
 bundle; packaging, signing and auto-update are not part of it. It gets its own
-userData directory (`Multica Canary Perf <env>`) and starts signed out; the
+userData directory (`CodeOPC Canary Perf <env>`) and starts signed out; the
 specs sign in as the dataset's user. Keep its window visible: Chromium
 throttles a hidden window, so `desktop-idle` fails rather than report one.
 

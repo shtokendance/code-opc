@@ -196,7 +196,7 @@ describe("RepositoriesSection", () => {
     const dialog = await screen.findByRole("dialog", { name: "Add repository" });
     await user.type(
       within(dialog).getByRole("textbox", { name: "Repository URL" }),
-      "git@github.com:multica-ai/multica.git",
+      "git@github.com:multica-ai/codeopc.git",
     );
 
     expect(within(dialog).getByText("This repository is already added.")).toBeInTheDocument();
@@ -208,7 +208,7 @@ describe("RepositoriesSection", () => {
     const user = userEvent.setup();
     render(<RepositoriesSection connection={connection} />, { wrapper: Wrapper });
 
-    await user.click(screen.getByRole("button", { name: /Actions for https:\/\/github.com\/multica-ai\/multica/ }));
+    await user.click(screen.getByRole("button", { name: /Actions for https:\/\/github.com\/multica-ai\/codeopc/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Edit" }));
     const dialog = await screen.findByRole("dialog", { name: "Edit repository" });
     const description = within(dialog).getByRole("textbox", { name: "Description" });
@@ -225,7 +225,7 @@ describe("RepositoriesSection", () => {
     const user = userEvent.setup();
     render(<RepositoriesSection connection={connection} />, { wrapper: Wrapper });
 
-    await user.click(screen.getByRole("button", { name: /Actions for https:\/\/github.com\/multica-ai\/multica/ }));
+    await user.click(screen.getByRole("button", { name: /Actions for https:\/\/github.com\/multica-ai\/codeopc/ }));
     await user.click(await screen.findByRole("menuitem", { name: "Delete repository" }));
     expect(mockUpdateWorkspace).not.toHaveBeenCalled();
     await user.click(
@@ -382,7 +382,7 @@ describe("RepositoriesSection", () => {
   it("imports selected GitHub repositories and deduplicates HTTPS against SSH", async () => {
     workspaceRef.current = {
       ...workspaceRef.current,
-      repos: [{ url: "git@github.com:multica-ai/multica.git" }],
+      repos: [{ url: "git@github.com:multica-ai/codeopc.git" }],
     };
     githubRef.current = {
       ...githubRef.current,
@@ -391,7 +391,7 @@ describe("RepositoriesSection", () => {
     githubRepositoriesRef.current = [
       {
         id: 1,
-        full_name: "multica-ai/multica",
+        full_name: "multica-ai/codeopc",
         html_url: "https://github.com/multica-ai/multica",
         clone_url: "https://github.com/multica-ai/multica.git",
         description: "Existing repository",
@@ -428,7 +428,7 @@ describe("RepositoriesSection", () => {
     await waitFor(() => {
       expect(mockUpdateWorkspace).toHaveBeenCalledWith("workspace-1", {
         repos: [
-          { url: "git@github.com:multica-ai/multica.git" },
+          { url: "git@github.com:multica-ai/codeopc.git" },
           { url: "https://github.com/multica-ai/console.git", description: "Console app" },
         ],
       });

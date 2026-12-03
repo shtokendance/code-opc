@@ -126,8 +126,8 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 	tplAPI, tplApp, tplPlatform := resolveTemplateEndpoints()
 
 	// 1. Env vars override
-	apiURL := strings.TrimSpace(os.Getenv("MULTICA_API_URL"))
-	appURL := strings.TrimSpace(os.Getenv("MULTICA_APP_URL"))
+	apiURL := strings.TrimSpace(os.Getenv("CODEOPC_API_URL"))
+	appURL := strings.TrimSpace(os.Getenv("CODEOPC_APP_URL"))
 	platformURL := strings.TrimSpace(os.Getenv("CODEOPC_PLATFORM_URL"))
 	if apiURL != "" {
 		if appURL == "" {
@@ -139,7 +139,7 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 		return apiURL, appURL, platformURL
 	}
 
-	// 2. ~/.codeopc/desktop.json (auto-migrated from ~/.multica if needed)
+	// 2. ~/.codeopc/desktop.json (auto-migrated from ~/.codeopc if needed)
 	if cfgDir := getAppConfigDir(); cfgDir != "" {
 		desktopPath := filepath.Join(cfgDir, "desktop.json")
 		if data, err := os.ReadFile(desktopPath); err == nil {
@@ -154,7 +154,7 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 			}
 		}
 	}
-	// Fallback: check legacy ~/.multica/desktop.json if ~/.codeopc/desktop.json wasn't present
+	// Fallback: check legacy ~/.codeopc/desktop.json if ~/.codeopc/desktop.json wasn't present
 	home, _ := os.UserHomeDir()
 	if home != "" {
 		legacyPath := filepath.Join(home, legacyAppConfigDirName, "desktop.json")
@@ -577,7 +577,7 @@ func (s *AppService) BrowserResumeControl(sessionKey string) {
 }
 
 var (
-	appVersion     = "0.13.34"
+	appVersion     = "0.13.35"
 	appProductName = "CodeOPC"
 )
 
@@ -610,7 +610,7 @@ func (s *AppService) GetRuntimeConfig() RuntimeConfigResult {
 	if apiURL == "" {
 		apiURL, appURL, platformURL = resolveDefaultRuntimeEndpoints()
 	}
-	wsURL := os.Getenv("MULTICA_WS_URL")
+	wsURL := os.Getenv("CODEOPC_WS_URL")
 	if wsURL == "" {
 		wsURL = strings.Replace(apiURL, "http", "ws", 1) + "/ws"
 	}
@@ -1064,7 +1064,7 @@ func (s *AppService) ToggleMaximizeCurrentWindow() {
 	}
 }
 
-// ReadThemeFolder reads real custom theme directories from ~/.multica/themes.
+// ReadThemeFolder reads real custom theme directories from ~/.codeopc/themes.
 func (s *AppService) ReadThemeFolder() ([]string, error) {
 	return s.daemonService.ReadThemeFiles()
 }

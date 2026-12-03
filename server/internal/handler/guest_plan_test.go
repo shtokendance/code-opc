@@ -74,13 +74,13 @@ func TestGuestsFeatureLockedAddsNoGuests(t *testing.T) {
 	useGuestsFeature(t, entitlement.FeatureDecision{Action: entitlement.ActionEnforce})
 
 	invite := withURLParam(newRequest(http.MethodPost, "/api/workspaces/"+testWorkspaceID+"/members",
-		CreateMemberRequest{Email: f.marker + "-locked@multica.test", Role: "guest", ProjectIDs: []string{f.shared}}), "id", testWorkspaceID)
+		CreateMemberRequest{Email: f.marker + "-locked@codeopc.test", Role: "guest", ProjectIDs: []string{f.shared}}), "id", testWorkspaceID)
 	wantGuestsLocked(t, testutil.Call(t, testHandler.CreateInvitation, invite))
 	if n := dbfx.Count(t, `SELECT count(*) FROM workspace_invitation WHERE workspace_id = $1 AND role = 'guest'`, testWorkspaceID); n != 0 {
 		t.Fatalf("guest invitations = %d, want none", n)
 	}
 
-	member := createPlainMember(t, f.marker+"-member@multica.test")
+	member := createPlainMember(t, f.marker+"-member@codeopc.test")
 	var memberID string
 	dbfx.QueryRow(t, `SELECT id FROM member WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, member).Scan(&memberID)
 	demote := withURLParams(newRequest(http.MethodPatch, "/api/workspaces/"+testWorkspaceID+"/members/"+memberID,
@@ -123,7 +123,7 @@ func TestGuestsFeatureObservedRecordsAdditions(t *testing.T) {
 	useGuestsFeature(t, entitlement.FeatureDecision{Action: entitlement.ActionObserve})
 
 	invite := withURLParam(newRequest(http.MethodPost, "/api/workspaces/"+testWorkspaceID+"/members",
-		CreateMemberRequest{Email: f.marker + "-observed@multica.test", Role: "guest", ProjectIDs: []string{f.shared}}), "id", testWorkspaceID)
+		CreateMemberRequest{Email: f.marker + "-observed@codeopc.test", Role: "guest", ProjectIDs: []string{f.shared}}), "id", testWorkspaceID)
 	testutil.Call(t, testHandler.CreateInvitation, invite).Want(http.StatusCreated)
 
 	// Setting the same projects again adds nothing and records nothing.
@@ -142,12 +142,12 @@ func TestGuestsFeatureObservedRecordsAdditions(t *testing.T) {
 func TestGuestPromotionRespectsMemberLimit(t *testing.T) {
 	workspaceID := memberLimitWorkspace(t, 4)
 	project := dbfx.Project(t, "Member limit guest project", testutil.Cols{"workspace_id": workspaceID})
-	guest := dbfx.User(t, "Member limit guest", "member-limit-guest-"+uuid.NewString()[:8]+"@multica.test")
+	guest := dbfx.User(t, "Member limit guest", "member-limit-guest-"+uuid.NewString()[:8]+"@codeopc.test")
 	guestMember := dbfx.Member(t, workspaceID, guest, "guest")
 	useMemberLimit(t, workspaceID, entitlement.ActionEnforce, 5)
 
 	req := newRequest(http.MethodPost, "/api/workspaces/"+workspaceID+"/members",
-		CreateMemberRequest{Email: "member-limit-guest-invitee-" + uuid.NewString()[:8] + "@multica.test", Role: "guest", ProjectIDs: []string{project}})
+		CreateMemberRequest{Email: "member-limit-guest-invitee-" + uuid.NewString()[:8] + "@codeopc.test", Role: "guest", ProjectIDs: []string{project}})
 	req.Header.Set("X-Workspace-ID", workspaceID)
 	testutil.Call(t, testHandler.CreateInvitation, withURLParam(req, "id", workspaceID)).Want(http.StatusCreated)
 
@@ -196,7 +196,7 @@ func TestGuestSeesOnlyItsOwnAttachmentsOutsideIssues(t *testing.T) {
 			t.Errorf("guest GET %s attachment = %d, want %d", tc.name, rec.Code, tc.want)
 		}
 	}
-	member := createPlainMember(t, f.marker+"-reader@multica.test")
+	member := createPlainMember(t, f.marker+"-reader@codeopc.test")
 	rec := guestRequest(t, testHandler.GetAttachmentByID, member, http.MethodGet, "/api/attachments/"+others, nil, "id", others)
 	if rec.Code != http.StatusOK {
 		t.Errorf("member GET attachment = %d, want 200", rec.Code)
@@ -222,7 +222,7 @@ func TestGuestsReleaseFollowsTheCommercialLaunch(t *testing.T) {
 	f := newGuestFixture(t)
 	invite := func(suffix string) *testutil.Response {
 		req := withURLParam(newRequest(http.MethodPost, "/api/workspaces/"+testWorkspaceID+"/members",
-			CreateMemberRequest{Email: f.marker + suffix + "@multica.test", Role: "guest", ProjectIDs: []string{f.shared}}), "id", testWorkspaceID)
+			CreateMemberRequest{Email: f.marker + suffix + "@codeopc.test", Role: "guest", ProjectIDs: []string{f.shared}}), "id", testWorkspaceID)
 		return testutil.Call(t, testHandler.CreateInvitation, req)
 	}
 

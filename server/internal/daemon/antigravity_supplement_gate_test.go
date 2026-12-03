@@ -14,7 +14,7 @@ import (
 func TestAntigravitySupplementHookCommandGate(t *testing.T) {
 	originalResolveSelfExecutable := resolveSelfExecutable
 	t.Cleanup(func() { resolveSelfExecutable = originalResolveSelfExecutable })
-	resolveSelfExecutable = func() (string, error) { return "/usr/local/bin/multica", nil }
+	resolveSelfExecutable = func() (string, error) { return "/usr/local/bin/codeopc", nil }
 
 	workdir := t.TempDir()
 	command, ok := antigravitySupplementHookCommand(&execenv.Environment{WorkDir: workdir})
@@ -24,7 +24,7 @@ func TestAntigravitySupplementHookCommandGate(t *testing.T) {
 		}
 		return
 	}
-	if want := []string{"/usr/local/bin/multica", agent.AntigravityHookHelperArg}; !ok || !slices.Equal(command, want) {
+	if want := []string{"/usr/local/bin/codeopc", agent.AntigravityHookHelperArg}; !ok || !slices.Equal(command, want) {
 		t.Fatalf("managed workdir: command=%q ok=%v, want %q", command, ok, want)
 	}
 
@@ -38,7 +38,7 @@ func TestAntigravitySupplementHookCommandGate(t *testing.T) {
 		}
 	}
 
-	// Skills share .agents/ and must not block steering; a hooks.json Multica
+	// Skills share .agents/ and must not block steering; a hooks.json CodeOPC
 	// did not write must.
 	if err := os.MkdirAll(filepath.Join(workdir, ".agents", "skills"), 0o755); err != nil {
 		t.Fatal(err)

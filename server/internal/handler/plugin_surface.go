@@ -24,7 +24,7 @@ import (
 const (
 	pluginSurfaceLaunchTTL       = 2 * time.Minute
 	pluginSurfaceProtocolVersion = 2
-	pluginSurfaceConnectMessage  = "multica:plugin-bridge-connect"
+	pluginSurfaceConnectMessage  = "codeopc:plugin-bridge-connect"
 	pluginSurfacePortGlobal      = "__multicaPluginBridgePortV2"
 )
 
@@ -55,7 +55,7 @@ func NewPluginSurfaceTokenBox(deploymentKey []byte) (*secretbox.Box, error) {
 		return nil, secretbox.ErrInvalidKey
 	}
 	mac := hmac.New(sha256.New, deploymentKey)
-	_, _ = mac.Write([]byte("multica/plugin-surface-launch/v1"))
+	_, _ = mac.Write([]byte("codeopc/plugin-surface-launch/v1"))
 	return secretbox.New(mac.Sum(nil))
 }
 
@@ -154,12 +154,12 @@ func (h *Handler) GetPluginSurfaceLaunch(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	if strings.TrimSpace(h.cfg.PluginSurfaceOrigin) == "" || h.PluginSurfaceTokens == nil {
-		writeFeatureDisabled(w, "plugin_surfaces_not_configured", "Plugin surfaces are unavailable: MULTICA_PLUGIN_SURFACE_ORIGIN and MULTICA_PLUGIN_SECRET_KEY must be configured")
+		writeFeatureDisabled(w, "plugin_surfaces_not_configured", "Plugin surfaces are unavailable: CODEOPC_PLUGIN_SURFACE_ORIGIN and CODEOPC_PLUGIN_SECRET_KEY must be configured")
 		return
 	}
 	origin, err := parsePluginSurfaceOrigin(h.cfg.PluginSurfaceOrigin)
 	if err != nil {
-		writeErrorCode(w, http.StatusInternalServerError, "plugin_surfaces_misconfigured", "Plugin surfaces require a valid MULTICA_PLUGIN_SURFACE_ORIGIN")
+		writeErrorCode(w, http.StatusInternalServerError, "plugin_surfaces_misconfigured", "Plugin surfaces require a valid CODEOPC_PLUGIN_SURFACE_ORIGIN")
 		return
 	}
 	if !h.pluginSurfaceOriginIsDedicated(origin) {
@@ -306,7 +306,7 @@ func buildPluginSurfaceDocument(code, challenge string) string {
   function reportSurfaceError() {
     if (failed) return;
     failed = true;
-    parent.postMessage({ type: "multica:plugin-surface-error" }, "*");
+    parent.postMessage({ type: "codeopc:plugin-surface-error" }, "*");
   }
   window.addEventListener("error", reportSurfaceError);
   window.addEventListener("unhandledrejection", reportSurfaceError);
@@ -319,7 +319,7 @@ func buildPluginSurfaceDocument(code, challenge string) string {
       writable: false
     });
     window.addEventListener("pagehide", function () {
-      parent.postMessage({ type: "multica:plugin-surface-navigated" }, "*");
+      parent.postMessage({ type: "codeopc:plugin-surface-navigated" }, "*");
     });
     parent.postMessage({
       type: %s,

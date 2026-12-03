@@ -90,10 +90,10 @@ func TestRelativeWorkDir(t *testing.T) {
 		},
 		{
 			name:     "local_directory deep path under home keeps full remainder",
-			workDir:  "/Users/df007df/code/work/projects/multica/foo",
+			workDir:  "/Users/df007df/code/work/projects/codeopc/foo",
 			wsID:     wsID,
 			taskID:   taskID,
-			expected: "code/work/projects/multica/foo",
+			expected: "code/work/projects/codeopc/foo",
 		},
 		{
 			name:     "shallow /Users home path strips username segment",
@@ -216,15 +216,15 @@ func TestRelativeWorkDir(t *testing.T) {
 func TestTaskToResponseDerivesPrivateDurableWorkDir(t *testing.T) {
 	response := taskToResponse(db.AgentTaskQueue{
 		DurableWorkDir: pgtype.Text{
-			String: "/Users/alice/repos/multica",
+			String: "/Users/alice/repos/codeopc",
 			Valid:  true,
 		},
 	}, "")
 
-	if response.DurableWorkDir != "/Users/alice/repos/multica" {
+	if response.DurableWorkDir != "/Users/alice/repos/codeopc" {
 		t.Fatalf("durable_work_dir = %q, want absolute clipboard value", response.DurableWorkDir)
 	}
-	if response.RelativeDurableWorkDir != "repos/multica" {
+	if response.RelativeDurableWorkDir != "repos/codeopc" {
 		t.Fatalf("relative_durable_work_dir = %q, want privacy-safe display value", response.RelativeDurableWorkDir)
 	}
 }

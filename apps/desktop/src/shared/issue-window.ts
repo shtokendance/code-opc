@@ -67,11 +67,11 @@ export function parseIssueWindowPath(
 
   let url: URL;
   try {
-    url = new URL(value, "https://desktop.multica.invalid");
+    url = new URL(value, "https://desktop.codeopc.invalid");
   } catch {
     return null;
   }
-  if (url.origin !== "https://desktop.multica.invalid") return null;
+  if (url.origin !== "https://desktop.codeopc.invalid") return null;
 
   const segments = url.pathname.split("/");
   if (segments.length !== 4 || segments[0] !== "" || segments[2] !== "issues") {

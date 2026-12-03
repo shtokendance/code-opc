@@ -52,21 +52,21 @@ func SetVersionInfo(ver, com, d, bCommit string) {
 var debugFlag bool
 
 var rootCmd = &cobra.Command{
-	Use:           "multica",
-	Short:         "Multica CLI — local agent runtime and management tool",
-	Long:          "Work seamlessly with Multica from the command line.",
+	Use:           "codeopc",
+	Short:         "CodeOPC CLI — local agent runtime and management tool",
+	Long:          "Work seamlessly with CodeOPC from the command line.",
 	SilenceUsage:  true,
 	SilenceErrors: true,
 }
 
 func init() {
 	SetVersionInfo(Version, Commit, Date, BuildCommit)
-	rootCmd.SetVersionTemplate("multica {{.Version}}\n")
+	rootCmd.SetVersionTemplate("codeopc {{.Version}}\n")
 
-	rootCmd.PersistentFlags().String("server-url", "", "Multica server URL (env: MULTICA_SERVER_URL)")
-	rootCmd.PersistentFlags().String("workspace-id", "", "Workspace ID (env: MULTICA_WORKSPACE_ID)")
+	rootCmd.PersistentFlags().String("server-url", "", "CodeOPC server URL (env: CODEOPC_SERVER_URL)")
+	rootCmd.PersistentFlags().String("workspace-id", "", "Workspace ID (env: CODEOPC_WORKSPACE_ID)")
 	rootCmd.PersistentFlags().String("profile", "", "Configuration profile name (e.g. dev) — isolates config, daemon state, and workspaces")
-	rootCmd.PersistentFlags().BoolVar(&debugFlag, "debug", false, "Print full error details on failure (env: MULTICA_DEBUG)")
+	rootCmd.PersistentFlags().BoolVar(&debugFlag, "debug", false, "Print full error details on failure (env: CODEOPC_DEBUG)")
 
 	// Core commands
 	issueCmd.GroupID = groupCore
@@ -133,7 +133,7 @@ func init() {
 	initHelp(rootCmd)
 }
 
-// IsCLIInvocation determines if the provided args represent an invocation of the multica CLI
+// IsCLIInvocation determines if the provided args represent an invocation of the codeopc CLI
 // rather than starting a GUI application.
 func IsCLIInvocation(args []string) bool {
 	if len(args) == 0 {
@@ -146,21 +146,21 @@ func IsCLIInvocation(args []string) bool {
 	// If invoked without subcommands
 	if len(args) == 1 {
 		base := filepath.Base(args[0])
-		return base == "multica" || base == "multica.exe" || base == "codeopc" || base == "codeopc.exe"
+		return base == "codeopc" || base == "codeopc.exe"
 	}
 	first := args[1]
 	// macOS Finder passes -psn_... when launching app bundles
 	if strings.HasPrefix(first, "-psn_") {
 		return false
 	}
-	// Custom URL schemes (e.g. codeopc://, onepc://, multica://) launch the GUI
-	if strings.HasPrefix(first, "codeopc://") || strings.HasPrefix(first, "onepc://") || strings.HasPrefix(first, "multica://") {
+	// Custom URL schemes (e.g. codeopc://, onepc://) launch the GUI
+	if strings.HasPrefix(first, "codeopc://") || strings.HasPrefix(first, "onepc://") {
 		return false
 	}
 	return true
 }
 
-// Execute runs the multica CLI with the given arguments and returns the exit code.
+// Execute runs the codeopc CLI with the given arguments and returns the exit code.
 func Execute(args []string) int {
 	if len(args) == 1 && args[0] == execenv.PreparationHelperArg {
 		logger := slog.New(slog.NewTextHandler(os.Stderr, nil))

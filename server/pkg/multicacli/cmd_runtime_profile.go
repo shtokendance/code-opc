@@ -17,7 +17,7 @@ import (
 	"github.com/multica-ai/multica/server/pkg/agent"
 )
 
-// `multica runtime profile ...` — custom runtime profiles (MUL-3284)
+// `codeopc runtime profile ...` — custom runtime profiles (MUL-3284)
 //
 // A runtime profile lets a workspace declare a custom agent runtime built on
 // top of a supported protocol family (the routing backend) but launched via a
@@ -209,7 +209,7 @@ func runRuntimeProfileCreate(cmd *cobra.Command, _ []string) error {
 	}
 	daemonID, _ := cmd.Flags().GetString("daemon-id")
 	if daemonID = strings.TrimSpace(daemonID); daemonID == "" {
-		daemonID = strings.TrimSpace(os.Getenv("MULTICA_DAEMON_ID"))
+		daemonID = strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_ID"))
 	}
 	if daemonID == "" {
 		daemonID, err = daemon.EnsureDaemonID(resolveProfile(cmd))

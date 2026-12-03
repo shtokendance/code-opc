@@ -24,8 +24,8 @@ func newSquadMemberSetRoleTestCmd() *cobra.Command {
 
 func TestRunSquadMemberSetRolePatchesRole(t *testing.T) {
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 
 	var gotMethod, gotPath string
 	var gotBody map[string]any
@@ -47,7 +47,7 @@ func TestRunSquadMemberSetRolePatchesRole(t *testing.T) {
 		})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	cmd := newSquadMemberSetRoleTestCmd()
 	_ = cmd.Flags().Set("member-id", "member-456")
@@ -86,11 +86,11 @@ func newSquadTestCmd(use string, flags map[string]string) *cobra.Command {
 func squadTestServer(t *testing.T, handler http.HandlerFunc) {
 	t.Helper()
 	redirectTestHome(t, t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "workspace-123")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "workspace-123")
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 }
 
 func newSquadUpdateTestCmd() *cobra.Command {

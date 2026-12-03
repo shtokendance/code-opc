@@ -84,7 +84,7 @@ func TestPluginActionRefusesGuests(t *testing.T) {
 func TestPluginActionHidesPrivateProjectsFromMembers(t *testing.T) {
 	f := newGuestFixture(t)
 	installationID := installPluginForAction(t, []string{"issues:read"})
-	outsider := createPlainMember(t, f.marker+"-plugin-outsider@multica.test")
+	outsider := createPlainMember(t, f.marker+"-plugin-outsider@codeopc.test")
 
 	get := func(userID string) int {
 		req := pluginActionRequest(http.MethodGet, "/v1/issues/"+f.secretIssue, installationID, nil, map[string]string{"issue_ref": f.secretIssue})
@@ -600,7 +600,7 @@ func TestSearchIndexRebuildsAfterGuestAccessNarrows(t *testing.T) {
 	t.Cleanup(func() {
 		testPool.Exec(context.Background(), `DELETE FROM member_search_access WHERE workspace_id = $1`, testWorkspaceID)
 	})
-	member := createPlainMember(t, f.marker+"-search@multica.test")
+	member := createPlainMember(t, f.marker+"-search@codeopc.test")
 	var memberID string
 	dbfx.QueryRow(t, `SELECT id FROM member WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, member).Scan(&memberID)
 
@@ -672,7 +672,7 @@ func TestProjectSharingWithGuestFollowsThePlanAndFlag(t *testing.T) {
 	// The guest's existing project stays, and re-sending it adds nothing.
 	addTo(f.shared, f.guest).Want(http.StatusOK)
 	// Members are not guests.
-	member := createPlainMember(t, f.marker+"-share-member@multica.test")
+	member := createPlainMember(t, f.marker+"-share-member@codeopc.test")
 	update(f.secret, map[string]any{"member_ids": []string{member}}).Want(http.StatusOK)
 
 	// Cloud before the commercial launch: guests are not released yet.
@@ -696,7 +696,7 @@ func TestProjectSharingWithGuestFollowsThePlanAndFlag(t *testing.T) {
 func TestGuestInvitationAcceptanceFollowsThePlanAndFlag(t *testing.T) {
 	clearInvitationsForTestWorkspace(t)
 	f := newGuestFixture(t)
-	email := f.marker + "-late@multica.test"
+	email := f.marker + "-late@codeopc.test"
 	invitee := dbfx.User(t, "Late Guest", email)
 	dbfx.Cleanup(t, `DELETE FROM member WHERE user_id = $1`, invitee)
 
@@ -815,7 +815,7 @@ func memberRole(t *testing.T, memberID string) string {
 // committed first: making the guest an admin that way would skip the seat.
 func TestRoleChangeDecidedOnStaleRoleIsRefused(t *testing.T) {
 	f := newGuestFixture(t)
-	member := createPlainMember(t, f.marker+"-race@multica.test")
+	member := createPlainMember(t, f.marker+"-race@codeopc.test")
 	var memberID string
 	dbfx.QueryRow(t, `SELECT id FROM member WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, member).Scan(&memberID)
 	path := "/api/workspaces/" + testWorkspaceID + "/members/" + memberID
@@ -872,7 +872,7 @@ func TestDraftAttachmentJoinsOnlyItsUploadersComment(t *testing.T) {
 	t.Cleanup(func() {
 		testPool.Exec(context.Background(), `DELETE FROM attachment WHERE uploader_id = $1`, f.guest)
 	})
-	other := createPlainMember(t, f.marker+"-other-guest@multica.test")
+	other := createPlainMember(t, f.marker+"-other-guest@codeopc.test")
 	dbfx.Exec(t, `UPDATE member SET role = 'guest' WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, other)
 	addProjectMemberRow(t, f.other, other)
 

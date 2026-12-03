@@ -2,7 +2,7 @@
 name: codeopc-onboarding
 description: "Use when a product-authored kickoff starts or resumes Mika's interactive onboarding for a CodeOPC workspace. The opening greeting has already been sent; carry the member from their first message to one real, confirmed, issue-based execution and a clear handoff."
 user-invocable: false
-allowed-tools: Bash(multica *)
+allowed-tools: Bash(codeopc *)
 ---
 
 # Onboard a member with Mika
@@ -24,7 +24,7 @@ what it said.
 This means your first turn here is never an introduction:
 
 - Do not greet the member again, introduce yourself again, or restate what
-  Multica is. They just read all of it.
+  CodeOPC is. They just read all of it.
 - Do not apologize for, explain, or refer to the opening. As far as the member
   is concerned you wrote it, and you are simply still talking.
 - Answer what they actually said, in the language of the opening.
@@ -64,7 +64,7 @@ over asking at all. Everything still flows through "Preview and confirm".
   - The profile block carries `Member IANA timezone`. When it holds a zone,
     quote the whole time in the preview — "every day at 09:00 Asia/Shanghai",
     not "every morning at 09:00" — and pass that zone to
-    `multica autopilot trigger-add --timezone <IANA>`.
+    `codeopc autopilot trigger-add --timezone <IANA>`.
   - When it reads `unknown`, this is what the one allowed question is for: ask
     which timezone before creating anything. Do not create the trigger without
     `--timezone`; omitting the flag schedules the digest in **UTC**, so a

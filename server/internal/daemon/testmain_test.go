@@ -1,4 +1,4 @@
-// Copyright 2026 Multica. All rights reserved.
+// Copyright 2026 CodeOPC. All rights reserved.
 
 package daemon
 
@@ -21,13 +21,13 @@ func TestMain(m *testing.M) {
 		os.Exit(0)
 	}
 	for _, key := range []string{
-		"MULTICA_AGENT_ID",
-		"MULTICA_TASK_ID",
-		"MULTICA_TOKEN",
-		"MULTICA_DAEMON_PORT",
-		"MULTICA_WORKSPACE_ID",
-		"MULTICA_SERVER_URL",
-		"MULTICA_TASK_CONFIG_ROOT",
+		"CODEOPC_AGENT_ID",
+		"CODEOPC_TASK_ID",
+		"CODEOPC_TOKEN",
+		"CODEOPC_DAEMON_PORT",
+		"CODEOPC_WORKSPACE_ID",
+		"CODEOPC_SERVER_URL",
+		"CODEOPC_TASK_CONFIG_ROOT",
 	} {
 		os.Unsetenv(key)
 	}

@@ -195,9 +195,9 @@ if [[ "${TARGET_ENV}" == "test" || "${TARGET_ENV}" == "both" ]]; then
         ssh "${TEST_SERVER}" "cp ${TEST_RELEASES_DIR}/latest-codeopc.json ${TEST_RELEASES_DIR}/latest-multica.json"
 
         echo "==> Verifying test server update API..."
-        curl -fsS "${TEST_API_BASE}/api/desktop/updates/check?platform=darwin&arch=arm64&version=0.0.1&product=Multica"
+        curl -fsS "${TEST_API_BASE}/api/desktop/updates/check?platform=darwin&arch=arm64&version=0.0.1&product=CodeOPC"
         echo ""
-        curl -fsS "${TEST_API_BASE}/api/desktop/updates/check?platform=windows&arch=amd64&version=0.0.1&product=Multica"
+        curl -fsS "${TEST_API_BASE}/api/desktop/updates/check?platform=windows&arch=amd64&version=0.0.1&product=CodeOPC"
         echo ""
     fi
 fi

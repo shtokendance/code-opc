@@ -63,7 +63,7 @@ function fail(message) {
   process.exit(1);
 }
 const env = process.env;
-if (!env.PORT || !/^dev-/.test(env.MULTICA_DEV_PROFILE ?? "")) {
+if (!env.PORT || !/^dev-/.test(env.CODEOPC_DEV_PROFILE ?? "")) {
   fail('run through `make env-exec ARGS="-- node scripts/web-nav-timing.mjs ..."` or `make web-prod`.');
 }
 
@@ -81,7 +81,7 @@ if (Object.values(custom).some(Boolean) && !Object.values(custom).every(Boolean)
   fail("--from, --link and --until go together");
 }
 
-const profile = JSON.parse(readFileSync(join(homedir(), ".multica/profiles", env.MULTICA_DEV_PROFILE, "config.json"), "utf8"));
+const profile = JSON.parse(readFileSync(join(homedir(), ".codeopc/profiles", env.CODEOPC_DEV_PROFILE, "config.json"), "utf8"));
 const apiBase = `http://localhost:${env.PORT}`;
 async function api(method, path, body) {
   const response = await fetch(apiBase + path, {

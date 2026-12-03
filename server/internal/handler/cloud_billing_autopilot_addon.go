@@ -16,7 +16,7 @@ import (
 
 // Autopilot add-on packs (MUL-9487): a one-time purchase of extra autopilot
 // runs for the current month, paid on Stripe Checkout. Cloud owns the Price,
-// the Checkout Session and the limit; Multica forwards an allowlisted request
+// the Checkout Session and the limit; CodeOPC forwards an allowlisted request
 // and, once Cloud reports a session paid, makes every API instance read the
 // raised limit before it rejects another run.
 
@@ -32,7 +32,7 @@ type cloudSubscriptionAutopilotAddonCheckoutRequest struct {
 	IdempotencyKey     string `json:"idempotency_key,omitempty"`
 }
 
-// cloudSubscriptionAutopilotAddonSessionStatus is the one field Multica reads
+// cloudSubscriptionAutopilotAddonSessionStatus is the one field CodeOPC reads
 // from Cloud's session response; the body is forwarded unchanged.
 type cloudSubscriptionAutopilotAddonSessionStatus struct {
 	Status string `json:"status"`

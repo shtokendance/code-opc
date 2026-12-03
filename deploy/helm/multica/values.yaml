@@ -34,17 +34,17 @@ images:
 #     --from-literal=RESEND_API_KEY="" \
 #     --from-literal=GOOGLE_CLIENT_SECRET="" \
 #     --from-literal=CLOUDFRONT_PRIVATE_KEY="" \
-#     --from-literal=MULTICA_DEV_VERIFICATION_CODE=""
+#     --from-literal=CODEOPC_DEV_VERIFICATION_CODE=""
 #
 # External postgres (postgres.external.enabled=true):
 #   Replace POSTGRES_PASSWORD with DATABASE_URL pointing at your external cluster.
 #   kubectl -n <namespace> create secret generic multica-secrets \
 #     --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
-#     --from-literal=DATABASE_URL="postgres://user:pass@host:5432/multica?sslmode=require" \
+#     --from-literal=DATABASE_URL="postgres://user:pass@host:5432/codeopc?sslmode=require" \
 #     --from-literal=RESEND_API_KEY="" \
 #     --from-literal=GOOGLE_CLIENT_SECRET="" \
 #     --from-literal=CLOUDFRONT_PRIVATE_KEY="" \
-#     --from-literal=MULTICA_DEV_VERIFICATION_CODE=""
+#     --from-literal=CODEOPC_DEV_VERIFICATION_CODE=""
 #
 # The chart references this Secret by name; it does not template it, so real
 # values never need to land in git.
@@ -61,8 +61,8 @@ postgres:
   # Add DATABASE_URL to your existingSecret pointing at the external cluster.
   external:
     enabled: false
-  database: multica
-  user: multica
+  database: codeopc
+  user: codeopc
   persistence:
     size: 10Gi
     # Leave empty to use the cluster's default StorageClass.
@@ -85,7 +85,7 @@ backend:
   # Concurrent backend pods are now safe to start: cmd/migrate uses a
   # Postgres session-level advisory lock to serialize the startup
   # `migrate up` run, so late-arriving pods queue and then no-op (see
-  # GitHub multica-ai/multica#3647). 1 is still the recommended default
+  # GitHub multica-ai/codeopc#3647). 1 is still the recommended default
   # because the chart Deployment uses strategy: Recreate and there is no
   # leader-elected workload split — increase this only if you actually
   # need horizontal scale of the API/WS server.
@@ -142,11 +142,11 @@ backend:
     # default. Invalid values fall back to 64 in the API process.
     databaseSearchWorkMemMB: 64
     appEnv: production
-    appUrl: http://multica.dev.lan
-    frontendOrigin: http://multica.dev.lan
+    appUrl: http://codeopc.dev.lan
+    frontendOrigin: http://codeopc.dev.lan
     corsAllowedOrigins: ""
     cookieDomain: ""
-    resendFromEmail: noreply@multica.ai
+    resendFromEmail: noreply@codeopc.ai
     allowSignup: true
     allowedEmails: ""
     allowedEmailDomains: ""
@@ -163,7 +163,7 @@ backend:
     doNotTrack: ""
     # Self-host-only VCS integration (Forgejo / Gitea / GitLab). The official
     # chart enables the product surface by default; operators must also provide
-    # MULTICA_VCS_SECRET_KEY through existingSecret before connections work.
+    # CODEOPC_VCS_SECRET_KEY through existingSecret before connections work.
     # Set false to hide and reject the integration for this deployment.
     vcsIntegrationEnabled: true
     # Community theme store (Settings → Appearance → Manage, beta). Always on;
@@ -176,7 +176,7 @@ backend:
     cloud:
       url: ""
     googleClientId: ""
-    googleRedirectUri: http://multica.dev.lan/auth/callback
+    googleRedirectUri: http://codeopc.dev.lan/auth/callback
     s3Bucket: ""
     s3Region: us-west-2
     cloudfrontDomain: ""
@@ -184,7 +184,7 @@ backend:
     # Text/HTML preview size only; values above 16 MiB are clamped.
     # Larger limits can slow browser previews.
     maxPreviewSize: 2MiB
-    localUploadBaseUrl: http://api.multica.dev.lan
+    localUploadBaseUrl: http://api.codeopc.dev.lan
     # Feature flags by flag key, each rendered as an FF_<KEY> variable
     # (docs_v1 -> FF_DOCS_V1). An unlisted flag keeps its default; an empty
     # value turns the flag off. Values: true, false, a percent like "25%", or
@@ -282,9 +282,9 @@ ingress:
   className: traefik
   annotations: {}
   frontend:
-    host: multica.dev.lan
+    host: codeopc.dev.lan
   backend:
-    host: api.multica.dev.lan
+    host: api.codeopc.dev.lan
   # tls:
-  #   - hosts: [multica.dev.lan, api.multica.dev.lan]
+  #   - hosts: [codeopc.dev.lan, api.codeopc.dev.lan]
   #     secretName: multica-tls

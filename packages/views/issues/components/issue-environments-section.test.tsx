@@ -370,7 +370,7 @@ describe("IssueEnvironmentsSection", () => {
         local_key: "detected:app",
         source: "detected",
         kind: "app",
-        name: "Multica Canary multica-501",
+        name: "CodeOPC Canary multica-501",
         label: "",
         url: "",
         port: null,
@@ -390,12 +390,12 @@ describe("IssueEnvironmentsSection", () => {
       renderSection();
 
       const row = await screen.findByTestId("environment-row");
-      expect(within(row).getByText("Multica Canary multica-501")).toBeVisible();
+      expect(within(row).getByText("CodeOPC Canary multica-501")).toBeVisible();
       expect(within(row).queryByText(/localhost/)).not.toBeInTheDocument();
       expect(within(row).queryByRole("link")).not.toBeInTheDocument();
       expect(row).toHaveAttribute("title", expect.stringContaining("Remote debugging on localhost:9724"));
 
-      fireEvent.click(within(row).getByText("Multica Canary multica-501"));
+      fireEvent.click(within(row).getByText("CodeOPC Canary multica-501"));
       fireEvent.click(within(row).getByRole("button", { name: "Switch to window" }));
       await waitFor(() => expect(focusEnvironment).toHaveBeenCalledTimes(2));
       expect(focusEnvironment).toHaveBeenCalledWith("detected:app");
@@ -424,7 +424,7 @@ describe("IssueEnvironmentsSection", () => {
 
       const row = await screen.findByTestId("environment-row");
       expect(within(row).queryByRole("button")).not.toBeInTheDocument();
-      fireEvent.click(within(row).getByText("Multica Canary multica-501"));
+      fireEvent.click(within(row).getByText("CodeOPC Canary multica-501"));
       expect(focusEnvironment).not.toHaveBeenCalled();
     });
 
@@ -435,7 +435,7 @@ describe("IssueEnvironmentsSection", () => {
       renderSection();
 
       fireEvent.click(await screen.findByRole("button", { name: "Switch to window" }));
-      await waitFor(() => expect(toastError).toHaveBeenCalledWith("Multica Canary multica-501 is no longer running"));
+      await waitFor(() => expect(toastError).toHaveBeenCalledWith("CodeOPC Canary multica-501 is no longer running"));
     });
 
     it("cannot be switched to from another machine", async () => {
@@ -445,22 +445,22 @@ describe("IssueEnvironmentsSection", () => {
 
       const row = await screen.findByTestId("environment-row");
       expect(within(row).queryByRole("button")).not.toBeInTheDocument();
-      expect(row).toHaveAttribute("title", expect.stringContaining("Runs on build-02. Switch to its window from Multica Desktop on that machine."));
+      expect(row).toHaveAttribute("title", expect.stringContaining("Runs on build-02. Switch to its window from CodeOPC Desktop on that machine."));
     });
 
     it("cannot be switched to on web", async () => {
       mockEnvironments = [app(), app({ id: "env-app-2", runtime_id: "rt-gone", name: "Other App" })];
       renderSection();
 
-      await screen.findByText("Multica Canary multica-501");
+      await screen.findByText("CodeOPC Canary multica-501");
       const rows = screen.getAllByTestId("environment-row");
       for (const row of rows) {
         expect(within(row).queryByRole("button")).not.toBeInTheDocument();
         expect(within(row).queryByRole("link")).not.toBeInTheDocument();
       }
       const row = (name: string) => rows.find((r) => within(r).queryByText(name))!;
-      expect(row("Multica Canary multica-501")).toHaveAttribute("title", expect.stringContaining("Runs on studio.local. Switch to its window from Multica Desktop on that machine."));
-      expect(row("Other App")).toHaveAttribute("title", expect.stringContaining("Switch to its window from Multica Desktop on the machine running it."));
+      expect(row("CodeOPC Canary multica-501")).toHaveAttribute("title", expect.stringContaining("Runs on studio.local. Switch to its window from CodeOPC Desktop on that machine."));
+      expect(row("Other App")).toHaveAttribute("title", expect.stringContaining("Switch to its window from CodeOPC Desktop on the machine running it."));
       expect(focusEnvironment).not.toHaveBeenCalled();
     });
 
@@ -471,7 +471,7 @@ describe("IssueEnvironmentsSection", () => {
 
       fireEvent.click(await screen.findByRole("button", { name: /1 ended/ }));
       const ended = screen.getAllByTestId("environment-row")[1]!;
-      expect(within(ended).getByText("Multica Canary multica-501")).toBeVisible();
+      expect(within(ended).getByText("CodeOPC Canary multica-501")).toBeVisible();
       expect(within(ended).queryByRole("button")).not.toBeInTheDocument();
     });
   });
@@ -691,13 +691,13 @@ describe("IssueEnvironmentsSection", () => {
     expect(createComment).toHaveBeenCalledTimes(1);
     const [{ content }] = createComment.mock.calls[0]!;
     expect(content).toMatch(/^\[@Lambda\]\(mention:\/\/agent\/agent-1\) /);
-    expect(content).toContain("multica env start");
+    expect(content).toContain("codeopc env start");
   });
 
   it("shows the agent preparing the environment while its run is under way", async () => {
     mockTasks = [
       task({}),
-      task({ id: "task-2", status: "running", created_at: new Date().toISOString(), trigger_summary: "@Lambda Start the environment: get this issue's code ready, then run multica env start" }),
+      task({ id: "task-2", status: "running", created_at: new Date().toISOString(), trigger_summary: "@Lambda Start the environment: get this issue's code ready, then run codeopc env start" }),
     ];
     renderSection();
     expect(await screen.findByText("Lambda is preparing the environment")).toBeVisible();

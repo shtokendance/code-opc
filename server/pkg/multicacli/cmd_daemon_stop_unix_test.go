@@ -20,19 +20,19 @@ import (
 )
 
 func TestDaemonStopWithTaskProcess(t *testing.T) {
-	switch os.Getenv("MULTICA_TEST_STOP_PROCESS") {
+	switch os.Getenv("CODEOPC_TEST_STOP_PROCESS") {
 	case "task":
 		fmt.Println("ready")
 		time.Sleep(20 * time.Second)
 		return
 	case "daemon":
-		lock, acquired, err := tryLockDaemonProfile(os.Getenv("MULTICA_TEST_STOP_LOCK"))
+		lock, acquired, err := tryLockDaemonProfile(os.Getenv("CODEOPC_TEST_STOP_LOCK"))
 		if err != nil || !acquired {
 			t.Fatalf("acquire profile lock: %v", err)
 		}
 		defer lock.Close()
 		task := exec.Command(os.Args[0], "-test.run=^TestDaemonStopWithTaskProcess$")
-		task.Env = append(os.Environ(), "MULTICA_TEST_STOP_PROCESS=task")
+		task.Env = append(os.Environ(), "CODEOPC_TEST_STOP_PROCESS=task")
 		task.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 		stdout, err := task.StdoutPipe()
 		if err != nil {
@@ -57,8 +57,8 @@ func TestDaemonStopForceDoesNotReportOrphanedTaskAsStopped(t *testing.T) {
 	const profile = "stop-orphan-test"
 	mkProfiles(t, profile)
 	daemon := exec.Command(os.Args[0], "-test.run=^TestDaemonStopWithTaskProcess$")
-	daemon.Env = append(os.Environ(), "MULTICA_TEST_STOP_PROCESS=daemon",
-		"MULTICA_TEST_STOP_LOCK="+filepath.Join(daemonDirForProfile(profile), "daemon.lock"))
+	daemon.Env = append(os.Environ(), "CODEOPC_TEST_STOP_PROCESS=daemon",
+		"CODEOPC_TEST_STOP_LOCK="+filepath.Join(daemonDirForProfile(profile), "daemon.lock"))
 	stdout, err := daemon.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

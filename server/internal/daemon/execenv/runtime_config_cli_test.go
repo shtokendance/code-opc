@@ -11,12 +11,12 @@ func TestRuntimeBriefPinsTaskCLI(t *testing.T) {
 		"autopilot": {AutopilotRunID: "run-1"}, "quick-create": {QuickCreatePrompt: "create work"},
 	} {
 		brief := buildMetaSkillContent("codex", ctx)
-		want := "Use the `multica` CLI to interact with the platform."
+		want := "Use the `codeopc` CLI to interact with the platform."
 		if !strings.Contains(brief, want) {
 			t.Errorf("%s brief missing %q", kind, want)
 		}
-		if kind == "quick-create" && !strings.Contains(brief, "Run exactly one `multica issue create --output json` invocation") {
-			t.Errorf("quick-create workflow does not use multica CLI")
+		if kind == "quick-create" && !strings.Contains(brief, "Run exactly one `codeopc issue create --output json` invocation") {
+			t.Errorf("quick-create workflow does not use codeopc CLI")
 		}
 	}
 }

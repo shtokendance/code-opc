@@ -31,7 +31,7 @@ import { mediaBytes } from "../fixtures/image-heavy-thread";
 
 export const DATASET_VERSION = "core-2";
 const API_BASE = process.env.NEXT_PUBLIC_API_URL || `http://localhost:${process.env.PORT || "8080"}`;
-const PERF_EMAIL = "perf-core@multica.ai";
+const PERF_EMAIL = "perf-core@codeopc.ai";
 const PERF_WORKSPACE = { name: "Perf Core", slug: "perf-core" };
 
 export interface IssueSpec {
@@ -207,7 +207,7 @@ async function upload(api: TestApiClient, slug: string, issueId: string, n: numb
   });
   if (!res.ok) throw new Error(`upload failed: ${res.status} ${await res.text()}`);
   const body = (await res.json()) as { id: string; markdown_url?: string; url: string };
-  // Production persists MULTICA_PUBLIC_URL + /api/attachments/<id>/download, the
+  // Production persists CODEOPC_PUBLIC_URL + /api/attachments/<id>/download, the
   // app's own origin; locally that origin is the web server's, so keep the path.
   const markdown = body.markdown_url || body.url;
   return { id: body.id, url: markdown.startsWith("http") ? new URL(markdown).pathname : markdown };

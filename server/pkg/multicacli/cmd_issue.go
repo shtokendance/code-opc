@@ -273,7 +273,7 @@ var issuePullRequestsUnlinkCmd = &cobra.Command{
 	Use:   "unlink <issue> <pr>",
 	Short: "Unlink a pull request from an issue",
 	Long: `Remove a pull request from an issue. <pr> is the PR's URL, its number (42 or #42),
-or its id from "multica issue pull-requests <issue> --output json". The choice is
+or its id from "codeopc issue pull-requests <issue> --output json". The choice is
 remembered, so later activity on the PR does not link it again; "link" restores it.`,
 	Args: exactArgs(2),
 	RunE: runIssuePullRequestsUnlink,
@@ -294,8 +294,8 @@ var issueCreateCmd = &cobra.Command{
 atomically with creation (repeatable, one distinct property per flag).
 For multi_text / multi_url, use a JSON array of strings when entries contain
 commas or the value starts with "["; simple entries can use comma-separated values:
-  multica issue create --title "Review specs" --property 'Aliases=["Smith, John","[draft] spec"]'
-  multica issue create --title "Read docs" --property 'Related links=["https://en.wikipedia.org/wiki/Washington,_D.C."]'`,
+  codeopc issue create --title "Review specs" --property 'Aliases=["Smith, John","[draft] spec"]'
+  codeopc issue create --title "Read docs" --property 'Related links=["https://en.wikipedia.org/wiki/Washington,_D.C."]'`,
 	RunE: runIssueCreate,
 }
 
@@ -314,8 +314,8 @@ var issueEditDescriptionCmd = &cobra.Command{
 		"The edit lands wherever that text is, even while people are editing the description live; " +
 		"it fails only if someone changed that very text. Prefer this over `issue update --description*` " +
 		"for changing part of a description.",
-	Example: `  multica issue edit-description MUL-123 --old "Status: draft" --new "Status: ready"
-  multica issue edit-description MUL-123 --old-file old.md --new-file new.md`,
+	Example: `  codeopc issue edit-description MUL-123 --old "Status: draft" --new "Status: ready"
+  codeopc issue edit-description MUL-123 --old-file old.md --new-file new.md`,
 	Args: exactArgs(1),
 	RunE: runIssueEditDescription,
 }
@@ -335,7 +335,7 @@ var issueStatusCmd = &cobra.Command{
 		"A workspace may define custom statuses on top of these; their keys are shown in\n" +
 		"Workspace Settings > Issue Statuses, and an unknown value errors with the full list.\n\n" +
 		"To cancel an issue because it duplicates another, mark it instead of only cancelling:\n" +
-		"  multica issue status <id> cancelled --duplicate-of <original>\n" +
+		"  codeopc issue status <id> cancelled --duplicate-of <original>\n" +
 		"The original then lists it as a duplicate. Moving the issue to any status other\n" +
 		"than cancelled later removes the mark.",
 	Args: exactArgs(2),
@@ -353,7 +353,7 @@ var issueReorderCmd = &cobra.Command{
 		"  --top          move it to the top of its column\n" +
 		"  --bottom       move it to the bottom of its column\n\n" +
 		"Reorder stays inside the issue's current column. To move an issue to a\n" +
-		"different column, change its status first with `multica issue status`,\n" +
+		"different column, change its status first with `codeopc issue status`,\n" +
 		"which lands it at the top of the destination column — no follow-up\n" +
 		"reorder needed.",
 	Args: exactArgs(1),
@@ -379,12 +379,12 @@ var issueCommentAddCmd = &cobra.Command{
 	Short: "Add a comment to an issue",
 	Long: "Add a comment to an issue.\n\n" +
 		"A plain comment reaches a busy agent only after its current run ends. To add the message to a run " +
-		"that is in progress instead, pass --steer <run-id> (repeatable; from `multica issue runs <issue-id> --active`) " +
+		"that is in progress instead, pass --steer <run-id> (repeatable; from `codeopc issue runs <issue-id> --active`) " +
 		"or --steer-active for every running agent on the issue you may steer. You may steer an agent's run " +
 		"exactly when your comment could start that agent; an agent never steers its own run, and one agent can " +
 		"add at most 3 messages to a run (10 from all agents). The steered agents are mentioned in the comment. " +
 		"Only a run that accepts additional messages can be steered (`can_supplement: true` in " +
-		"`multica issue runs <issue-id> --active --output json`). A run that cannot take the message gets the " +
+		"`codeopc issue runs <issue-id> --active --output json`). A run that cannot take the message gets the " +
 		"normal trigger; the command reports per run whether it was steered or queued, coalesced, deferred or " +
 		"blocked. If a steered run ends before reading an agent's message, the message is handled in a follow-up " +
 		"run. Steering cannot carry attachments.",
@@ -396,7 +396,7 @@ var issueCommentUpdateCmd = &cobra.Command{
 	Use:   "update <comment-id>",
 	Short: "Update a comment",
 	Long: "Update a comment you authored. Workspace owners and admins can update any comment.\n\n" +
-		"Pass the revision returned by `multica issue comment list <issue-id> --output json`; " +
+		"Pass the revision returned by `codeopc issue comment list <issue-id> --output json`; " +
 		"the update is rejected if another editor changed the comment first. On that rejection, " +
 		"read the latest body and merge your change into it before retrying. Do not just resend " +
 		"with the newer revision: that overwrites the other edit.\n\n" +
@@ -498,7 +498,7 @@ var issueUsageCmd = &cobra.Command{
 var issueRerunCmd = &cobra.Command{
 	Use:        "rerun <id>",
 	Short:      "Re-enqueue an issue's current agent assignment as a fresh run",
-	Deprecated: "use `multica issue rerun-task <run-id>` instead; find run IDs with `multica issue runs <issue-id> --full-id`",
+	Deprecated: "use `codeopc issue rerun-task <run-id>` instead; find run IDs with `codeopc issue runs <issue-id> --full-id`",
 	Hidden:     true,
 	Args:       exactArgs(1),
 	RunE:       runIssueRerun,
@@ -731,7 +731,7 @@ func init() {
 	issueUpdateCmd.Flags().String("description", "", "New description (preserves literal text. Use --description-stdin or --description-file for multi-line input)")
 	issueUpdateCmd.Flags().Bool("description-stdin", false, "Read new description from stdin (preserves multi-line content verbatim)")
 	issueUpdateCmd.Flags().String("description-file", "", "Read new description from a UTF-8 file (preserves multi-line content verbatim; use this on Windows when stdin piping mangles non-ASCII bytes). The path must be inside the current working directory unless --allow-external-file is set.")
-	issueUpdateCmd.Flags().Int64("description-base-revision", 0, "The description_revision (from `multica issue get`) your new description was written from. Changes made since then are merged in when live description editing is on and the update changes nothing else (no other field flags or --attachment), and the update is refused only where both changed the same paragraphs; otherwise the update is refused if the description changed at all. Without it the description is replaced as given.")
+	issueUpdateCmd.Flags().Int64("description-base-revision", 0, "The description_revision (from `codeopc issue get`) your new description was written from. Changes made since then are merged in when live description editing is on and the update changes nothing else (no other field flags or --attachment), and the update is refused only where both changed the same paragraphs; otherwise the update is refused if the description changed at all. Without it the description is replaced as given.")
 	issueUpdateCmd.Flags().Bool("allow-external-file", false, "Allow --description-file / --attachment to read a path outside the current working directory. Off by default so a stale temp file from another run/environment can't be picked up (MUL-4252).")
 	issueUpdateCmd.Flags().StringArray("attachment", nil, "Local file path to attach (one literal path per flag; repeat --attachment for multiple files); references are appended to the end of the description, except where the description already links the same path (e.g. ![shot](./a.png)), which is rewritten to the uploaded file in place")
 	issueUpdateCmd.Flags().String("status", "", "New status")
@@ -1224,7 +1224,7 @@ func runIssuePullRequestsLink(cmd *cobra.Command, args []string) error {
 		if isUnsyncedPullRequestError(err) {
 			// The generic not-found message would send the user hunting for a
 			// wrong ID; the PR is simply not mirrored here yet.
-			return fmt.Errorf("pull request %s is not in this workspace yet: it can be linked once its repository is connected to Multica and the PR has synced", ref)
+			return fmt.Errorf("pull request %s is not in this workspace yet: it can be linked once its repository is connected to CodeOPC and the PR has synced", ref)
 		}
 		return fmt.Errorf("link pull request: %w", err)
 	}
@@ -1254,7 +1254,7 @@ func runIssuePullRequestsUnlink(cmd *cobra.Command, args []string) error {
 	prs, _ := listed["pull_requests"].([]any)
 	prID, err := matchLinkedPullRequest(normalizePullRequestList(prs), args[1])
 	if err != nil {
-		return fmt.Errorf("%w; see \"multica issue pull-requests %s\"", err, args[0])
+		return fmt.Errorf("%w; see \"codeopc issue pull-requests %s\"", err, args[0])
 	}
 
 	var result map[string]any
@@ -1709,13 +1709,13 @@ func appendUniqueStrings(dst []string, values ...string) []string {
 }
 
 func quickCreateAttachmentIDsFromEnv() ([]string, error) {
-	raw := strings.TrimSpace(os.Getenv("MULTICA_QUICK_CREATE_ATTACHMENT_IDS"))
+	raw := strings.TrimSpace(os.Getenv("CODEOPC_QUICK_CREATE_ATTACHMENT_IDS"))
 	if raw == "" {
 		return nil, nil
 	}
 	var ids []string
 	if err := json.Unmarshal([]byte(raw), &ids); err != nil {
-		return nil, fmt.Errorf("parse MULTICA_QUICK_CREATE_ATTACHMENT_IDS: %w", err)
+		return nil, fmt.Errorf("parse CODEOPC_QUICK_CREATE_ATTACHMENT_IDS: %w", err)
 	}
 	return appendUniqueStrings(nil, ids...), nil
 }
@@ -1728,16 +1728,16 @@ func pickIssueCreateAssignee(ctx context.Context, client *cli.APIClient, cmd *co
 	if !picker {
 		return pickAssigneeFromFlags(ctx, client, cmd, "assignee", "assignee-id", issueAssigneeKinds)
 	}
-	if strings.TrimSpace(os.Getenv("MULTICA_QUICK_CREATE_TASK_ID")) == "" {
+	if strings.TrimSpace(os.Getenv("CODEOPC_QUICK_CREATE_TASK_ID")) == "" {
 		return "", "", false, errors.New("--assignee-picker requires a quick-create task context")
 	}
-	aType := os.Getenv("MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE")
+	aType := os.Getenv("CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE")
 	if aType != "agent" && aType != "squad" {
-		return "", "", false, errors.New("invalid picker assignee type: MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE must be agent or squad")
+		return "", "", false, errors.New("invalid picker assignee type: CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE must be agent or squad")
 	}
-	aID := strings.TrimSpace(os.Getenv("MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_ID"))
+	aID := strings.TrimSpace(os.Getenv("CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID"))
 	if !uuidRegexp.MatchString(aID) {
-		return "", "", false, errors.New("MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_ID must contain a canonical UUID")
+		return "", "", false, errors.New("CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID must contain a canonical UUID")
 	}
 	// The server validates workspace membership, archive state and invocation
 	// permissions for this typed pair, just as it does for explicit assignees.
@@ -1811,7 +1811,7 @@ func runIssueCreate(cmd *cobra.Command, _ []string) error {
 	}
 	if hasDesc {
 		if err := guardLocalPathLinks(previewAttachmentLinks(desc, attachments), "issue description",
-			"Deliver the file itself with `multica issue create --attachment <path>` (repeatable); a link or image whose target is that same path is rewritten to the uploaded file and renders in place. Otherwise drop the link."); err != nil {
+			"Deliver the file itself with `codeopc issue create --attachment <path>` (repeatable); a link or image whose target is that same path is rewritten to the uploaded file and renders in place. Otherwise drop the link."); err != nil {
 			return err
 		}
 	}
@@ -1868,14 +1868,14 @@ func runIssueCreate(cmd *cobra.Command, _ []string) error {
 		body["assignee_id"] = aID
 	}
 
-	// Quick-create stamp: when the daemon sets MULTICA_QUICK_CREATE_TASK_ID
-	// before invoking the agent, the agent's `multica issue create` call
+	// Quick-create stamp: when the daemon sets CODEOPC_QUICK_CREATE_TASK_ID
+	// before invoking the agent, the agent's `codeopc issue create` call
 	// inherits the env var and tags the new issue with origin_type=
 	// quick_create + origin_id=<task_id>. The completion handler then
 	// locates the issue deterministically by origin instead of "most
 	// recent issue by this agent", which is racy when max_concurrent_tasks
 	// > 1 and the agent is creating other issues in parallel.
-	if taskID := os.Getenv("MULTICA_QUICK_CREATE_TASK_ID"); taskID != "" {
+	if taskID := os.Getenv("CODEOPC_QUICK_CREATE_TASK_ID"); taskID != "" {
 		body["origin_type"] = "quick_create"
 		body["origin_id"] = taskID
 	}
@@ -2069,7 +2069,7 @@ func runIssueUpdate(cmd *cobra.Command, args []string) error {
 			return err
 		}
 		if err := guardLocalPathLinks(previewAttachmentLinks(desc, attachmentPaths), "issue description",
-			"Attach the file with `multica issue update <issue-id> --attachment <path>`; a link or image whose target is that same path is rewritten to the uploaded file and renders in place. Otherwise drop the local-path link."); err != nil {
+			"Attach the file with `codeopc issue update <issue-id> --attachment <path>`; a link or image whose target is that same path is rewritten to the uploaded file and renders in place. Otherwise drop the local-path link."); err != nil {
 			return err
 		}
 		body["description"] = desc
@@ -2285,15 +2285,15 @@ func issueDescriptionWriteError(action string, err error) error {
 		switch {
 		case strings.Contains(httpErr.Body, "issue_description_merge_conflict"):
 			return fmt.Errorf("%s: someone changed the same paragraphs of the description since your base revision, so nothing was written. "+
-				"The conflicts list both versions; apply your change with `multica issue edit-description`, "+
-				"or run `multica issue get` and retry from the new description_revision (%s)", action, httpErr.Body)
+				"The conflicts list both versions; apply your change with `codeopc issue edit-description`, "+
+				"or run `codeopc issue get` and retry from the new description_revision (%s)", action, httpErr.Body)
 		case strings.Contains(httpErr.Body, "issue_description_edit_failed"):
 			return fmt.Errorf("%s: nothing was written because --old does not match the description exactly once. "+
-				"Run `multica issue get`, quote the current text (with more context if it repeats), and retry (%s)",
+				"Run `codeopc issue get`, quote the current text (with more context if it repeats), and retry (%s)",
 				action, httpErr.Body)
 		case strings.Contains(httpErr.Body, "issue_description"):
 			return fmt.Errorf("%s: the description changed since --description-base-revision and could not be merged, so nothing was written. "+
-				"Run `multica issue get` for the latest description and description_revision, or change part of it with `multica issue edit-description` (%s)",
+				"Run `codeopc issue get` for the latest description and description_revision, or change part of it with `codeopc issue edit-description` (%s)",
 				action, httpErr.Body)
 		}
 	}
@@ -2316,7 +2316,7 @@ func runIssueEditDescription(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("--new (or --new-file) is required; pass --new \"\" to delete the text")
 	}
 	if err := guardLocalPathLinks(newText, "issue description",
-		"Attach the file with `multica issue update <issue-id> --attachment <path>` instead."); err != nil {
+		"Attach the file with `codeopc issue update <issue-id> --attachment <path>` instead."); err != nil {
 		return err
 	}
 	replaceAll, _ := cmd.Flags().GetBool("replace-all")
@@ -2718,7 +2718,7 @@ func reorderTargetNotInColumnError(ctx context.Context, client *cli.APIClient, o
 	if other, err := fetchIssue(ctx, client, otherRef.ID); err == nil {
 		otherDisplay = issueDisplayKey(other)
 		if otherStatus := strVal(other, "status"); otherStatus != "" && otherStatus != status {
-			return fmt.Errorf("issue %s is in the %q column but %s is in %q; move one with `multica issue status` first, or pick a target in the same column", otherDisplay, otherStatus, issueDisplay, status)
+			return fmt.Errorf("issue %s is in the %q column but %s is in %q; move one with `codeopc issue status` first, or pick a target in the same column", otherDisplay, otherStatus, issueDisplay, status)
 		}
 	}
 	return fmt.Errorf("issue %s was not found in the %q column", otherDisplay, status)
@@ -3012,7 +3012,7 @@ func runIssueCommentAdd(cmd *cobra.Command, args []string) error {
 		return err
 	}
 	if err := guardLocalPathLinks(previewAttachmentLinks(content, attachments), "comment body",
-		"Deliver the file itself with `multica issue comment add <issue-id> --attachment <path>` (repeatable); a link or image whose target is that same path is rewritten to the uploaded file and renders in place. Otherwise drop the link."); err != nil {
+		"Deliver the file itself with `codeopc issue comment add <issue-id> --attachment <path>` (repeatable); a link or image whose target is that same path is rewritten to the uploaded file and renders in place. Otherwise drop the link."); err != nil {
 		return err
 	}
 
@@ -3218,7 +3218,7 @@ func deriveCommentIdempotencyKey(taskID, issueID, parentID, content string, stee
 func runIssueCommentUpdate(cmd *cobra.Command, args []string) error {
 	expectedRevision, _ := cmd.Flags().GetInt64("expected-revision")
 	if !cmd.Flags().Changed("expected-revision") || expectedRevision < 1 {
-		return fmt.Errorf("--expected-revision is required and must be a positive integer; read the current revision with `multica issue comment list <issue-id> --output json`")
+		return fmt.Errorf("--expected-revision is required and must be a positive integer; read the current revision with `codeopc issue comment list <issue-id> --output json`")
 	}
 
 	content, hasContent, err := resolveTextFlag(cmd, "content")
@@ -3229,7 +3229,7 @@ func runIssueCommentUpdate(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("--content, --content-stdin, or --content-file is required")
 	}
 	if err := guardLocalPathLinks(content, "comment body",
-		"Comment updates cannot attach files; deliver the file in a new comment with `multica issue comment add <issue-id> --attachment <path>` and drop the link."); err != nil {
+		"Comment updates cannot attach files; deliver the file in a new comment with `codeopc issue comment add <issue-id> --attachment <path>` and drop the link."); err != nil {
 		return err
 	}
 
@@ -3962,7 +3962,7 @@ func memberCandidates(members []map[string]any) []assigneeCandidate {
 
 func resolveAssignee(ctx context.Context, client *cli.APIClient, name string, kinds assigneeKinds) (string, string, error) {
 	if client.WorkspaceID == "" {
-		return "", "", fmt.Errorf("workspace ID is required to resolve assignees; use --workspace-id or set MULTICA_WORKSPACE_ID")
+		return "", "", fmt.Errorf("workspace ID is required to resolve assignees; use --workspace-id or set CODEOPC_WORKSPACE_ID")
 	}
 	if normalizeAssigneeLookupInput(name) == "" {
 		return "", "", fmt.Errorf("no %s found matching %q", kinds.describe(), name)
@@ -4098,12 +4098,12 @@ func ambiguousAssigneeError(input string, matches []assigneeMatch) error {
 // assignee_id) by looking it up against the workspace's members, agents, and
 // (when allowed) squads. It is the deterministic counterpart to
 // resolveAssignee: callers that already hold a UUID (e.g. agents reading IDs
-// from `multica workspace member list --output json`) should use this instead of
+// from `codeopc workspace member list --output json`) should use this instead of
 // round-tripping through name matching, which can be ambiguous in workspaces
 // with overlapping names.
 func resolveAssigneeByID(ctx context.Context, client *cli.APIClient, id string, kinds assigneeKinds) (string, string, error) {
 	if client.WorkspaceID == "" {
-		return "", "", fmt.Errorf("workspace ID is required to resolve assignees; use --workspace-id or set MULTICA_WORKSPACE_ID")
+		return "", "", fmt.Errorf("workspace ID is required to resolve assignees; use --workspace-id or set CODEOPC_WORKSPACE_ID")
 	}
 	input := strings.TrimSpace(id)
 	if !uuidRegexp.MatchString(input) {

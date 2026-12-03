@@ -19,7 +19,7 @@ import (
 
 func clearDaemonLogEnv(t *testing.T) {
 	t.Helper()
-	for _, key := range []string{"MULTICA_DAEMON_LOG_MAX_SIZE_MB", "MULTICA_DAEMON_LOG_MAX_BACKUPS", "MULTICA_DAEMON_LOG_MAX_AGE_DAYS"} {
+	for _, key := range []string{"CODEOPC_DAEMON_LOG_MAX_SIZE_MB", "CODEOPC_DAEMON_LOG_MAX_BACKUPS", "CODEOPC_DAEMON_LOG_MAX_AGE_DAYS"} {
 		t.Setenv(key, "")
 	}
 }
@@ -33,9 +33,9 @@ func TestDaemonLogPolicyPrecedence(t *testing.T) {
 		config   func(int) cli.CLIConfig
 		read     func(cli.CLIConfig) int
 	}{
-		{"MULTICA_DAEMON_LOG_MAX_SIZE_MB", 20, maxDaemonLogSizeMB, func(n int) cli.CLIConfig { return cli.CLIConfig{DaemonLogMaxSizeMB: n} }, func(c cli.CLIConfig) int { return newDaemonLogRotator("unused", c).MaxSize }},
-		{"MULTICA_DAEMON_LOG_MAX_BACKUPS", 5, maxDaemonLogBackups, func(n int) cli.CLIConfig { return cli.CLIConfig{DaemonLogMaxBackups: n} }, func(c cli.CLIConfig) int { return newDaemonLogRotator("unused", c).MaxBackups }},
-		{"MULTICA_DAEMON_LOG_MAX_AGE_DAYS", 30, maxDaemonLogAgeDays, func(n int) cli.CLIConfig { return cli.CLIConfig{DaemonLogMaxAgeDays: n} }, func(c cli.CLIConfig) int { return newDaemonLogRotator("unused", c).MaxAge }},
+		{"CODEOPC_DAEMON_LOG_MAX_SIZE_MB", 20, maxDaemonLogSizeMB, func(n int) cli.CLIConfig { return cli.CLIConfig{DaemonLogMaxSizeMB: n} }, func(c cli.CLIConfig) int { return newDaemonLogRotator("unused", c).MaxSize }},
+		{"CODEOPC_DAEMON_LOG_MAX_BACKUPS", 5, maxDaemonLogBackups, func(n int) cli.CLIConfig { return cli.CLIConfig{DaemonLogMaxBackups: n} }, func(c cli.CLIConfig) int { return newDaemonLogRotator("unused", c).MaxBackups }},
+		{"CODEOPC_DAEMON_LOG_MAX_AGE_DAYS", 30, maxDaemonLogAgeDays, func(n int) cli.CLIConfig { return cli.CLIConfig{DaemonLogMaxAgeDays: n} }, func(c cli.CLIConfig) int { return newDaemonLogRotator("unused", c).MaxAge }},
 	} {
 		t.Run(tc.key, func(t *testing.T) {
 			envValues := []string{"", "   ", "0", "-1", "bad", strings.Repeat("9", 50), "7", "  8 "}

@@ -19,7 +19,7 @@ import (
 	"github.com/multica-ai/multica/server/pkg/redact"
 )
 
-// The DSH backend drives `dsh --profile multica --stdio`, and that profile is
+// The DSH backend drives `dsh --profile codeopc --stdio`, and that profile is
 // what supplies the protocol: DSH ships no machine-drivable mode of its own.
 // `--profile headless` answers one task and exits, and ACP — the one protocol
 // DSH does implement — is itself a profile rather than a built-in. Every other
@@ -31,32 +31,32 @@ import (
 // These knobs let the daemon close that gap instead of only reporting it.
 const (
 	// dshProfileBundleEnv names the DSH-side bundle to install into the
-	// `multica` profile when a dsh CLI resolves without one. It takes a
+	// `codeopc` profile when a dsh CLI resolves without one. It takes a
 	// comma-separated list of candidates tried in order, each of which may be
-	// anything `dsh plugin --profile multica add` accepts: an npm spec, a
+	// anything `dsh plugin --profile codeopc add` accepts: an npm spec, a
 	// directory, or a packed tarball.
 	//
 	// Unset is the default and means "do not touch the user's DSH
 	// installation". Installing a bundle into another product's home is a
 	// side effect the operator has to ask for — and there is nothing to point
-	// it at by default either, because Multica's own DSH bridge is not
-	// published to npm yet (multica#6936). Setting this is what turns the
+	// it at by default either, because CodeOPC's own DSH bridge is not
+	// published to npm yet (codeopc#6936). Setting this is what turns the
 	// reported drop into a self-healing one.
-	dshProfileBundleEnv = "MULTICA_DSH_PROFILE_BUNDLE"
+	dshProfileBundleEnv = "CODEOPC_DSH_PROFILE_BUNDLE"
 
 	// dshPluginPathEnv overrides where `dsh plugin` finds pnpm. It exists
 	// because DSH Desktop ships pnpm inside its own runtime-commands
 	// directory and injects that directory into the PATH of the processes it
-	// spawns itself. A daemon started by Multica's desktop app, by launchd or
+	// spawns itself. A daemon started by CodeOPC's desktop app, by launchd or
 	// from a terminal is not one of them, so the install fails with "pnpm not
 	// found on PATH" on exactly the machines this feature is for.
-	dshPluginPathEnv = "MULTICA_DSH_PLUGIN_PATH"
+	dshPluginPathEnv = "CODEOPC_DSH_PLUGIN_PATH"
 
 	// dshMulticaProfileName is the profile the backend launches. Kept beside
 	// the install command so the two cannot drift.
-	dshMulticaProfileName = "multica"
+	dshMulticaProfileName = "codeopc"
 
-	// dshMulticaRuntimePackage is the bridge a multica profile has to load
+	// dshMulticaRuntimePackage is the bridge a codeopc profile has to load
 	// before this daemon will treat the profile as installed. `dsh plugin add`
 	// records that name in dependencies and, when the package is a bundle, in
 	// dsh.profile.bundles — including installs from git, a directory, or a tarball.
@@ -81,9 +81,9 @@ type dshProfileManifest struct {
 // talking to a registry, so it is generous next to the CLI probes.
 const dshProvisionTimeout = 3 * time.Minute
 
-// dshMulticaProfilePresent reports whether the `multica` profile is installed.
+// dshMulticaProfilePresent reports whether the `codeopc` profile is installed.
 //
-// Installed means the manifest loads the Multica runtime bundle, not that the file
+// Installed means the manifest loads the CodeOPC runtime bundle, not that the file
 // exists. A refused `dsh plugin add` leaves package.json behind with empty
 // dependencies and only DSH's template bundle; a stat of that file made every
 // later probe look transient and blocked the automatic install.
@@ -114,7 +114,7 @@ func dshMulticaProfilePresent() bool {
 	return dshProfileNamesRuntime(manifest)
 }
 
-// dshMulticaProfileManifestPath is <DSH_HOME>/profiles/multica/package.json.
+// dshMulticaProfileManifestPath is <DSH_HOME>/profiles/codeopc/package.json.
 // An empty result means the home directory could not be resolved.
 func dshMulticaProfileManifestPath() string {
 	home, err := os.UserHomeDir()
@@ -130,7 +130,7 @@ func dshMulticaProfileManifestPath() string {
 	return filepath.Join(dshHome, "profiles", dshMulticaProfileName, "package.json")
 }
 
-// dshProfileNamesRuntime reports whether the manifest lists the Multica runtime
+// dshProfileNamesRuntime reports whether the manifest lists the CodeOPC runtime
 // as a loaded profile bundle, without the legacy bridge.
 func dshProfileNamesRuntime(manifest dshProfileManifest) bool {
 	for _, bundle := range manifest.DSH.Profile.Bundles {
@@ -309,9 +309,9 @@ func dshDiagnosticOutput(raw []byte) string {
 
 // dshProfileRepair names what is missing, and deliberately carries NO command.
 //
-// The install is `dsh plugin --profile multica add <bundle>`, and <bundle> is
-// the operator's own choice of npm spec, directory or tarball — Multica's own
-// bridge is not on a public registry yet (multica#6936). A Repair.Command is
+// The install is `dsh plugin --profile codeopc add <bundle>`, and <bundle> is
+// the operator's own choice of npm spec, directory or tarball — CodeOPC's own
+// bridge is not on a public registry yet (codeopc#6936). A Repair.Command is
 // rendered to the user inside a shell code fence as the thing to run on that
 // machine, so shipping the placeholder there hands out a line that fails when
 // pasted. Package alone still tells the server which repair to explain; the
@@ -333,7 +333,7 @@ func dshProvisionCommand(dshPath, spec string) *exec.Cmd {
 }
 
 // provisionDshMulticaProfile installs the configured runtime bundle into the
-// `multica` profile, so a later discovery round finds a usable dsh. Candidates
+// `codeopc` profile, so a later discovery round finds a usable dsh. Candidates
 // are tried in order and the first success wins.
 //
 // Runs the package manager through processtree: `dsh plugin` forwards to pnpm,

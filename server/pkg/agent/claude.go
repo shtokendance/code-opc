@@ -1114,7 +1114,7 @@ func claudeTerminalReasonFailure(terminalReason, resultText string) string {
 }
 
 // ClaudeModelRefusalMarker prefixes the error claudeRefusalFailure reports. It
-// is fixed Multica prose, so the daemon can recognise the failure without
+// is fixed CodeOPC prose, so the daemon can recognise the failure without
 // depending on Claude Code's refusal copy, which changes between releases
 // (2.1.263 writes "can't help with this", 2.1.280 "safeguards flagged this
 // message").
@@ -1634,7 +1634,7 @@ var resumeRejectedPhrases = []string{
 	// session found with ID <id>. Run `qwen --resume` without an ID to
 	// choose from existing sessions."
 	"no saved session found",
-	// Reported verbatim in multica-ai/multica#5704 against Claude Code
+	// Reported verbatim in multica-ai/codeopc#5704 against Claude Code
 	// 2.1.207 (zh-CN): "400 此 session 已绑定另外的ai账号，请执行 /new 开启新
 	// session". This is the account-switch guardrail this signal exists for.
 	"已绑定另外",
@@ -1696,7 +1696,7 @@ func claudeRootSudoPreflight(args, env []string) error {
 	if !argsRequestBypassPermissions(args) || os.Geteuid() != 0 || envHasSandbox(env) {
 		return nil
 	}
-	return fmt.Errorf("Claude Code refuses bypassPermissions under root/sudo privileges. Run the Multica daemon as a non-root user, or set IS_SANDBOX=1 if running in a genuine container/sandbox")
+	return fmt.Errorf("Claude Code refuses bypassPermissions under root/sudo privileges. Run the CodeOPC daemon as a non-root user, or set IS_SANDBOX=1 if running in a genuine container/sandbox")
 }
 
 func argsRequestBypassPermissions(args []string) bool {
@@ -1734,10 +1734,10 @@ func mergeEnv(base []string, extra map[string]string) []string {
 	env := make([]string, 0, len(base)+len(extra))
 	for _, entry := range base {
 		key, _, _ := strings.Cut(entry, "=")
-		// MULTICA_* in the daemon's own environment is not task context. Drop
+		// CODEOPC_* in the daemon's own environment is not task context. Drop
 		// the inherited namespace for every backend and append only the values
 		// daemon.go explicitly assembled for this task below.
-		if isFilteredChildEnvKey(key) || strings.HasPrefix(strings.ToUpper(key), "MULTICA_") {
+		if isFilteredChildEnvKey(key) || strings.HasPrefix(strings.ToUpper(key), "CODEOPC_") {
 			continue
 		}
 		env = append(env, entry)

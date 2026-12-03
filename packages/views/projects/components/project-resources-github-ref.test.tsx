@@ -302,7 +302,7 @@ describe("ProjectResourcesSection — github_repo checkout ref", () => {
     });
   });
 
-  it.each(["multica", "agent sdk"])("keeps %j a search rather than an address", async (term) => {
+  it.each(["codeopc", "agent sdk"])("keeps %j a search rather than an address", async (term) => {
     renderWithI18n(<ProjectResourcesSection projectId="p1" />);
 
     await openRepoPanel();

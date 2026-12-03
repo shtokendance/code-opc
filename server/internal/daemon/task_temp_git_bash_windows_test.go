@@ -19,13 +19,13 @@ import (
 )
 
 // This is an opt-in test of real Git for Windows, not an agent CLI or account.
-// Run with -tags=gitbashintegration and MULTICA_TEST_GIT_BASH=<bash.exe>.
+// Run with -tags=gitbashintegration and CODEOPC_TEST_GIT_BASH=<bash.exe>.
 // Tasks alternate providers: the MSYS /tmp mount is shared by every live Bash
 // of this user, so a non-Claude task seeding it must be just as safe (#8824).
 func TestWindowsGitBashTaskTempLifecycle(t *testing.T) {
-	bash := os.Getenv("MULTICA_TEST_GIT_BASH")
+	bash := os.Getenv("CODEOPC_TEST_GIT_BASH")
 	if bash == "" {
-		t.Skip("set MULTICA_TEST_GIT_BASH to explicitly select Git for Windows")
+		t.Skip("set CODEOPC_TEST_GIT_BASH to explicitly select Git for Windows")
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()

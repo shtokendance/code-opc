@@ -80,7 +80,7 @@ func HealthPortForProfile(profile string) int {
 }
 
 // ProbeLocalRuntimes performs in-process detection of installed AI agent CLIs.
-// This executes pure Go inspection without shelling out to an external multica CLI binary.
+// This executes pure Go inspection without shelling out to an external codeopc CLI binary.
 func (m *Manager) ProbeLocalRuntimes(ctx context.Context, profile string) (*ProbeResult, error) {
 	util.EnsureHiddenConsole()
 	cfg, err := daemon.LoadConfig(daemon.Overrides{

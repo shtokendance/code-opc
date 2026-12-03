@@ -12,7 +12,7 @@ import {
   renderPageMarkdown,
 } from "./markdown-export";
 
-const DOCS_URL = "https://www.multica.ai/docs";
+const DOCS_URL = "https://www.codeopc.ai/docs";
 
 /** The page's Markdown as `includeProcessedMarkdown` exports it with the options in `source.config.ts`. */
 function processedMarkdown(source: string): string {
@@ -64,14 +64,14 @@ Check it.
 <Tab value="macOS">
 
 \`\`\`bash
-brew install multica
+brew install codeopc
 \`\`\`
 
 </Tab>
 </Tabs>
 
 <Accordions>
-<Accordion title={<><code>multica login</code> fails</>} id="login">
+<Accordion title={<><code>codeopc login</code> fails</>} id="login">
 
 Retry.
 
@@ -79,7 +79,7 @@ Retry.
 </Accordions>
 `);
 
-    expect(markdown).toBe(`Intro with a [link](https://www.multica.ai/docs/providers).
+    expect(markdown).toBe(`Intro with a [link](https://www.codeopc.ai/docs/providers).
 
 > **Warning:** Back up first.
 
@@ -94,10 +94,10 @@ Check it.
 **macOS**
 
 \`\`\`bash
-brew install multica
+brew install codeopc
 \`\`\`
 
-### \`multica login\` fails
+### \`codeopc login\` fails
 
 Retry.`);
   });
@@ -124,10 +124,10 @@ describe("absolutizeMarkdownLinks", () => {
     expect(
       absolutizeMarkdownLinks("[A](/agents#setup) [B](/zh/issues) ![C](/images/docs/a.webp) [D](https://x.com)", "zh", DOCS_URL),
     ).toBe(
-      "[A](https://www.multica.ai/docs/zh/agents#setup) [B](https://www.multica.ai/docs/zh/issues) ![C](https://www.multica.ai/docs/images/docs/a.webp) [D](https://x.com)",
+      "[A](https://www.codeopc.ai/docs/zh/agents#setup) [B](https://www.codeopc.ai/docs/zh/issues) ![C](https://www.codeopc.ai/docs/images/docs/a.webp) [D](https://x.com)",
     );
     expect(absolutizeMarkdownLinks("[Home](/) [A](/agents)", "en", DOCS_URL)).toBe(
-      "[Home](https://www.multica.ai/docs) [A](https://www.multica.ai/docs/agents)",
+      "[Home](https://www.codeopc.ai/docs) [A](https://www.codeopc.ai/docs/agents)",
     );
   });
 

@@ -1,12 +1,12 @@
 {
   "manifest_version": 1,
-  "key": "ai.multica.release-checklist",
+  "key": "ai.codeopc.release-checklist",
   "name": "Release Checklist",
   "description": "A per-issue definition-of-done checklist. The team edits the items once in plugin settings; every issue gets its own state, and completing the list posts a sign-off comment.",
   "version": "1.0.0",
   "author": {
-    "name": "multica",
-    "url": "https://multica.ai"
+    "name": "codeopc",
+    "url": "https://codeopc.ai"
   },
   "scopes": [
     "issues:read",

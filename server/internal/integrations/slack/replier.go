@@ -34,7 +34,7 @@ const (
 	agentOfflineText  = "⚠️ The agent is offline right now. Your message was received and will be handled once it's back online."
 	agentArchivedText = "⚠️ This agent has been archived and can't respond. Please contact your workspace admin."
 	freshPendingText  = "✅ Fresh start ready. Your next chat message will run without previous context."
-	chatStartedText   = "✅ Started a new Multica chat. Your next message will enter it."
+	chatStartedText   = "✅ Started a new CodeOPC chat. Your next message will enter it."
 	issueUsageText    = "Please include an issue title. Use:\n\n`/issue <title>`\n`[description]` (optional)"
 )
 
@@ -65,10 +65,10 @@ type OutboundReplier struct {
 type OutboundReplierConfig struct {
 	Binding bindingMinter
 	Decrypt Decrypter
-	// AppURL is the Multica web app host the user clicks into to redeem the
-	// binding token (e.g. https://multica.example). It comes from MULTICA_APP_URL
+	// AppURL is the CodeOPC web app host the user clicks into to redeem the
+	// binding token (e.g. https://codeopc.example). It comes from CODEOPC_APP_URL
 	// (falling back to FRONTEND_ORIGIN) and is intentionally separate from
-	// MULTICA_PUBLIC_URL, which is the backend/API public URL used for webhook and
+	// CODEOPC_PUBLIC_URL, which is the backend/API public URL used for webhook and
 	// daemon-facing endpoints — the bind page (/slack/bind) is served by the web
 	// app, so the link must point at the app host, not the API host. Mirrors the
 	// Lark replier's AppURL.
@@ -137,7 +137,7 @@ func (r *OutboundReplier) Reply(ctx context.Context, inst engine.ResolvedInstall
 			r.logger.WarnContext(ctx, "slack replier: new-chat confirmation failed", "installation_id", util.UUIDToString(inst.ID), "error", err)
 		}
 	case engine.OutcomeHelp:
-		helpText := strings.ReplaceAll(engine.HelpTextEnglish, "`/", "`@Multica /")
+		helpText := strings.ReplaceAll(engine.HelpTextEnglish, "`/", "`@CodeOPC /")
 		if err := r.postResult(ctx, inst, msg, res, helpText); err != nil {
 			r.logger.WarnContext(ctx, "slack replier: help reply failed",
 				"installation_id", util.UUIDToString(inst.ID), "error", err)
@@ -223,7 +223,7 @@ func (r *OutboundReplier) sendBindingPrompt(ctx context.Context, inst engine.Res
 	// Wrap the URL as an explicit Slack link <url|label>: formatMrkdwn protects
 	// these from its markdown passes, so the base64url token's `_`/`-` chars are
 	// not mangled into italics.
-	text := "👋 To start chatting with me, link your Slack account to Multica: <" +
+	text := "👋 To start chatting with me, link your Slack account to CodeOPC: <" +
 		bindURL + "|link your account>\n(This link expires in 15 minutes.)"
 	return r.postResult(ctx, inst, msg, res, text)
 }

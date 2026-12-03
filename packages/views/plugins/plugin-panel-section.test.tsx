@@ -163,7 +163,7 @@ describe("PluginPanelSection", () => {
     expect(screen.getByText(/could not load its interface/i)).toBeInTheDocument();
   });
 
-  it("loads only Multica's dedicated content origin", () => {
+  it("loads only CodeOPC's dedicated content origin", () => {
     data.installed.plugins = [installation()];
     render(<PluginPanelSection issueId="issue-1" />, { wrapper: Wrapper });
 
@@ -177,7 +177,7 @@ describe("PluginPanelSection", () => {
     render(<PluginPanelSection issueId="issue-1" />, { wrapper: Wrapper });
 
     const frame = screen.getByTitle("Hello Panel — Hello") as HTMLIFrameElement;
-    const event = new MessageEvent("message", { data: { type: "multica:plugin-surface-error" } });
+    const event = new MessageEvent("message", { data: { type: "codeopc:plugin-surface-error" } });
     Object.defineProperty(event, "source", { value: frame.contentWindow, configurable: true });
     act(() => window.dispatchEvent(event));
 
@@ -189,7 +189,7 @@ describe("PluginPanelSection", () => {
     const { rerender } = render(<PluginPanelSection issueId="issue-1" />, { wrapper: Wrapper });
 
     const frame = screen.getByTitle("Hello Panel — Hello") as HTMLIFrameElement;
-    const event = new MessageEvent("message", { data: { type: "multica:plugin-surface-error" } });
+    const event = new MessageEvent("message", { data: { type: "codeopc:plugin-surface-error" } });
     Object.defineProperty(event, "source", { value: frame.contentWindow, configurable: true });
     act(() => window.dispatchEvent(event));
     expect(screen.getByText("Hello Panel could not load its interface.")).toBeInTheDocument();
@@ -205,7 +205,7 @@ describe("PluginPanelSection", () => {
 
     const frame = screen.getByTitle("Hello Panel — Hello") as HTMLIFrameElement;
     const originalDocument = frame.getAttribute("srcdoc");
-    const event = new MessageEvent("message", { data: { type: "multica:plugin-surface-error" } });
+    const event = new MessageEvent("message", { data: { type: "codeopc:plugin-surface-error" } });
     Object.defineProperty(event, "source", { value: frame.contentWindow, configurable: true });
     act(() => window.dispatchEvent(event));
     expect(screen.getByText("Hello Panel could not load its interface.")).toBeInTheDocument();

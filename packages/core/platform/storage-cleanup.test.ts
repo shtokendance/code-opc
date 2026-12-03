@@ -26,12 +26,12 @@ describe("clearWorkspaceStorage", () => {
     expect(adapter.removeItem).toHaveBeenCalledWith("multica_issues_view:ws_123");
     expect(adapter.removeItem).toHaveBeenCalledWith("multica_issues_scope:ws_123");
     expect(adapter.removeItem).toHaveBeenCalledWith("multica_my_issues_view:ws_123");
-    expect(adapter.removeItem).toHaveBeenCalledWith("multica:chat:selectedAgentId:ws_123");
-    expect(adapter.removeItem).toHaveBeenCalledWith("multica:chat:selectedProjectId:ws_123");
-    expect(adapter.removeItem).toHaveBeenCalledWith("multica:chat:activeSessionId:ws_123");
-    expect(adapter.removeItem).toHaveBeenCalledWith("multica:chat:expanded:ws_123");
+    expect(adapter.removeItem).toHaveBeenCalledWith("codeopc:chat:selectedAgentId:ws_123");
+    expect(adapter.removeItem).toHaveBeenCalledWith("codeopc:chat:selectedProjectId:ws_123");
+    expect(adapter.removeItem).toHaveBeenCalledWith("codeopc:chat:activeSessionId:ws_123");
+    expect(adapter.removeItem).toHaveBeenCalledWith("codeopc:chat:expanded:ws_123");
     expect(adapter.removeItem).toHaveBeenCalledWith("multica_navigation:ws_123");
-    expect(adapter.removeItem).toHaveBeenCalledWith("multica:upgrade_invite:ws_123");
+    expect(adapter.removeItem).toHaveBeenCalledWith("codeopc:upgrade_invite:ws_123");
     // 10 non-draft keys, and no registered drafts in this test.
     expect(adapter.removeItem).toHaveBeenCalledTimes(10);
   });
@@ -95,7 +95,7 @@ describe("clearAllWorkspaceStorage", () => {
       "multica_comment_drafts:acme": "1",
       "multica_comment_drafts:globex": "2",
       "multica_navigation:initech": "3",
-      "multica:chat:activeSessionId:acme": "4",
+      "codeopc:chat:activeSessionId:acme": "4",
       multica_quick_create: "5",
       // Not session state — a device preference and another app's key.
       multica_locale: "zh-Hans",

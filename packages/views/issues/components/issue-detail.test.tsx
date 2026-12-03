@@ -149,7 +149,7 @@ vi.mock("../../navigation", async () => ({
   useNavigation: () => ({
     push: settingsPush,
     pathname: "/issues/issue-1",
-    getShareableUrl: (p: string) => `https://app.multica.com${p}`,
+    getShareableUrl: (p: string) => `https://app.codeopc.com${p}`,
   }),
   useBackOrReplace: () => vi.fn(),
   NavigationProvider: ({ children }: { children: React.ReactNode }) => children,

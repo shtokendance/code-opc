@@ -1,18 +1,18 @@
 {
   "name": "@multica/desktop",
   "productName": "CodeOPC",
-  "version": "0.13.34",
+  "version": "0.13.35",
   "private": true,
   "description": "CodeOPC Desktop — native desktop client for the CodeOPC platform.",
-  "homepage": "https://multica.ai",
+  "homepage": "https://codeopc.ai",
   "repository": {
     "type": "git",
     "url": "https://github.com/multica-ai/multica.git",
     "directory": "apps/desktop"
   },
   "author": {
-    "name": "Multica",
-    "email": "support@multica.ai"
+    "name": "CodeOPC",
+    "email": "support@codeopc.ai"
   },
   "license": "SEE LICENSE IN ../../LICENSE",
   "main": "./out/main/index.js",

@@ -73,8 +73,8 @@ const (
 )
 
 // DefaultSourceID is the WeCom-issued caller identifier. Operators may override
-// it with MULTICA_WECOM_SOURCE_ID without re-provisioning the source.
-const DefaultSourceID = "multica"
+// it with CODEOPC_WECOM_SOURCE_ID without re-provisioning the source.
+const DefaultSourceID = "codeopc"
 
 var (
 	// ErrAgentMismatch: the idempotency key hit an existing session whose agent

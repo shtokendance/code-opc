@@ -26,7 +26,7 @@
  * one, the server runs until Ctrl-C.
  *
  * Run through `make web-prod`, which is `make env-exec` around this script.
- * It refuses an environment whose web app `multica env start web` supervises:
+ * It refuses an environment whose web app `codeopc env start web` supervises:
  * the daemon ends that environment once its web port stops answering.
  */
 import { execFileSync, spawn, spawnSync } from "node:child_process";
@@ -51,7 +51,7 @@ const skipBuild = own.includes("--skip-build");
 if (separator >= 0 && command.length === 0) fail("nothing to run after --");
 
 const env = process.env;
-if (!env.PORT || !env.FRONTEND_PORT || !/^dev-/.test(env.MULTICA_DEV_PROFILE ?? "")) {
+if (!env.PORT || !env.FRONTEND_PORT || !/^dev-/.test(env.CODEOPC_DEV_PROFILE ?? "")) {
   fail("run through `make web-prod` so it serves this environment's web port against its API.");
 }
 const webPort = Number(env.FRONTEND_PORT);
@@ -73,7 +73,7 @@ function devEnvRun(...args) {
 }
 
 function claimedByDaemon() {
-  const claim = join(repoRoot, ".multica", "agent-environments", "web.claim");
+  const claim = join(repoRoot, ".codeopc", "agent-environments", "web.claim");
   if (!existsSync(claim)) return false;
   const pid = Number(readFileSync(claim, "utf8").trim());
   if (!pid) return false;
@@ -110,7 +110,7 @@ const READY_TIMEOUT_MS = 60_000;
 
 async function main() {
   if (claimedByDaemon()) {
-    fail("this web app is supervised by `multica env start web`, which ends the environment once its port stops answering. Measure in a `make up` environment instead.");
+    fail("this web app is supervised by `codeopc env start web`, which ends the environment once its port stops answering. Measure in a `make up` environment instead.");
   }
   const before = status();
   const webState = before.components?.web?.state ?? "stopped";

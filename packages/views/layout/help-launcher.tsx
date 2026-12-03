@@ -21,7 +21,7 @@ import {
 import { TooltipHint } from "@multica/ui/components/common/tooltip-hint";
 import { useModalStore } from "@multica/core/modals";
 import { useConfigStore } from "@multica/core/config";
-import { formatStarCount, githubStarsOptions, MULTICA_GITHUB_URL } from "@multica/core/github/stars";
+import { formatStarCount, githubStarsOptions, CODEOPC_GITHUB_URL } from "@multica/core/github/stars";
 import { createLogger } from "@multica/core/logger";
 import { markStarPromptStarred } from "@multica/core/star-prompt";
 import { GitHubIcon } from "../onboarding/components/brand-icons";
@@ -73,7 +73,7 @@ export function HelpLauncher() {
           )}
           <DropdownMenuItem
             render={
-              <a href={MULTICA_GITHUB_URL} target="_blank" rel="noopener noreferrer" />
+              <a href={CODEOPC_GITHUB_URL} target="_blank" rel="noopener noreferrer" />
             }
             onClick={() => {
               markStarPromptStarred().catch((err) => logger.warn("failed to record star click", err));

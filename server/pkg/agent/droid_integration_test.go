@@ -16,7 +16,7 @@ import (
 // the turn prompt nor SystemPrompt supplies it, and a tool read cannot pass.
 func TestDroidRealAgentsMDCanary(t *testing.T) {
 	requireRealAgentSmoke(t)
-	executable := os.Getenv("MULTICA_DROID_PATH")
+	executable := os.Getenv("CODEOPC_DROID_PATH")
 	if executable == "" {
 		executable = "droid"
 	}
@@ -47,7 +47,7 @@ func TestDroidRealAgentsMDCanary(t *testing.T) {
 
 func TestDroidRealTaskSmoke(t *testing.T) {
 	requireRealAgentSmoke(t)
-	executable := os.Getenv("MULTICA_DROID_PATH")
+	executable := os.Getenv("CODEOPC_DROID_PATH")
 	if executable == "" {
 		executable = "droid"
 	}
@@ -86,7 +86,7 @@ func TestDroidRealTaskSmoke(t *testing.T) {
 
 func TestDroidRealInvalidAuthentication(t *testing.T) {
 	requireRealAgentSmoke(t)
-	executable := os.Getenv("MULTICA_DROID_PATH")
+	executable := os.Getenv("CODEOPC_DROID_PATH")
 	if executable == "" {
 		executable = "droid"
 	}

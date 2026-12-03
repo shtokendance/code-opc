@@ -8,12 +8,12 @@ import (
 
 const (
 	appConfigDirName       = ".codeopc"
-	legacyAppConfigDirName = ".multica"
+	legacyAppConfigDirName = ".codeopc"
 )
 
 var migrateConfigDirOnce sync.Once
 
-// getAppConfigDir returns ~/.codeopc, migrating from ~/.multica once if ~/.codeopc
+// getAppConfigDir returns ~/.codeopc, migrating from ~/.codeopc once if ~/.codeopc
 // does not yet exist.
 func getAppConfigDir() string {
 	home, err := os.UserHomeDir()

@@ -21,10 +21,10 @@ func TestLaunchAgentRoundTrip(t *testing.T) {
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", t.TempDir())
 	agents := filepath.Join(home, "Library", "LaunchAgents")
-	stagingPath := filepath.Join(agents, "ai.multica.daemon.staging.plist")
+	stagingPath := filepath.Join(agents, "ai.codeopc.daemon.staging.plist")
 
 	spec := autostartSpec{
-		Exe:     "/opt/homebrew/bin/multica",
+		Exe:     "/opt/homebrew/bin/codeopc",
 		Args:    autostartArgs("staging"),
 		PathEnv: "/usr/bin:/opt/homebrew/bin",
 	}
@@ -49,7 +49,7 @@ func TestLaunchAgentRoundTrip(t *testing.T) {
 	if state.Mechanism != autostartMechanismLaunchd || state.Location != stagingPath {
 		t.Errorf("first write mechanism/location = %q/%q, want %q/%q", state.Mechanism, state.Location, autostartMechanismLaunchd, stagingPath)
 	}
-	wantCommand := "/opt/homebrew/bin/multica daemon start --foreground --profile staging"
+	wantCommand := "/opt/homebrew/bin/codeopc daemon start --foreground --profile staging"
 	if state.Command != wantCommand {
 		t.Errorf("command = %q, want %q", state.Command, wantCommand)
 	}
@@ -77,11 +77,11 @@ func TestLaunchAgentRoundTrip(t *testing.T) {
 
 	// A moved binary rewrites the file (the self-update heal path).
 	moved := spec
-	moved.Exe = "/usr/local/bin/multica"
+	moved.Exe = "/usr/local/bin/codeopc"
 	if _, changed, err := platformWriteAutostart("staging", moved); err != nil || !changed {
 		t.Fatalf("path change: changed=%v err=%v, want a rewrite", changed, err)
 	}
-	if read, _ = platformReadAutostart("staging"); !strings.HasPrefix(read.Command, "/usr/local/bin/multica ") {
+	if read, _ = platformReadAutostart("staging"); !strings.HasPrefix(read.Command, "/usr/local/bin/codeopc ") {
 		t.Errorf("command after move = %q, want the new executable", read.Command)
 	}
 
@@ -106,18 +106,18 @@ func TestLaunchAgentRoundTrip(t *testing.T) {
 }
 
 // TestLaunchAgentLeavesForeignPlistAlone pins the second line of defense: a
-// plist at our path without the Multica marker is the user's own agent, and
+// plist at our path without the CodeOPC marker is the user's own agent, and
 // refresh must neither overwrite it nor report it as ours.
 func TestLaunchAgentLeavesForeignPlistAlone(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("HOME", home)
 	t.Setenv("PATH", t.TempDir())
-	path := filepath.Join(home, "Library", "LaunchAgents", "ai.multica.daemon.plist")
+	path := filepath.Join(home, "Library", "LaunchAgents", "ai.codeopc.daemon.plist")
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	foreign := `<?xml version="1.0" encoding="UTF-8"?>
-<plist version="1.0"><dict><key>Label</key><string>ai.multica.daemon</string><key>ProgramArguments</key><array><string>/usr/local/bin/mine</string></array></dict></plist>
+<plist version="1.0"><dict><key>Label</key><string>ai.codeopc.daemon</string><key>ProgramArguments</key><array><string>/usr/local/bin/mine</string></array></dict></plist>
 `
 	if err := os.WriteFile(path, []byte(foreign), 0o644); err != nil {
 		t.Fatal(err)
@@ -131,7 +131,7 @@ func TestLaunchAgentLeavesForeignPlistAlone(t *testing.T) {
 		t.Fatalf("read = %+v, want a present, unmanaged entry reporting its own command", read)
 	}
 
-	_, changed, err := platformWriteAutostart("", autostartSpec{Exe: "/opt/homebrew/bin/multica", Args: autostartArgs("")})
+	_, changed, err := platformWriteAutostart("", autostartSpec{Exe: "/opt/homebrew/bin/codeopc", Args: autostartArgs("")})
 	if !errors.Is(err, errAutostartUnmanaged) || changed {
 		t.Fatalf("write over a foreign plist: changed=%v err=%v, want errAutostartUnmanaged", changed, err)
 	}

@@ -16,7 +16,7 @@ import (
 // value itself via envOrDefault, so when only env is set we return "" —
 // the "don't touch, let the runtime read it" signal.
 func TestResolveDaemonStringOverridePrecedence(t *testing.T) {
-	const envName = "TEST_MULTICA_STR_OVERRIDE"
+	const envName = "TEST_CODEOPC_STR_OVERRIDE"
 
 	cases := []struct {
 		name string
@@ -56,7 +56,7 @@ func TestResolveDaemonWorkspacesRootPrecedence(t *testing.T) {
 	if err := cli.SaveCLIConfigForProfile(cli.CLIConfig{WorkspacesRoot: configRoot}, "dev"); err != nil {
 		t.Fatalf("SaveCLIConfigForProfile: %v", err)
 	}
-	t.Setenv("MULTICA_WORKSPACES_ROOT", envRoot)
+	t.Setenv("CODEOPC_WORKSPACES_ROOT", envRoot)
 
 	got, err := resolveWorkspacesRootForProfile("dev", flagRoot)
 	if err != nil {
@@ -74,7 +74,7 @@ func TestResolveDaemonWorkspacesRootPrecedence(t *testing.T) {
 		t.Fatalf("env root = %q, want %q", got, envRoot)
 	}
 
-	t.Setenv("MULTICA_WORKSPACES_ROOT", "")
+	t.Setenv("CODEOPC_WORKSPACES_ROOT", "")
 	got, err = resolveWorkspacesRootForProfile("dev", "")
 	if err != nil {
 		t.Fatalf("resolve config root: %v", err)
@@ -100,7 +100,7 @@ func TestResolveDaemonWorkspacesRootPrecedence(t *testing.T) {
 // flag>0 wins, env suppresses cfg, cfg parsed on demand, invalid cfg
 // surfaces as an error so the daemon doesn't silently fall back.
 func TestResolveDaemonDurationOverridePrecedence(t *testing.T) {
-	const envName = "TEST_MULTICA_DUR_OVERRIDE"
+	const envName = "TEST_CODEOPC_DUR_OVERRIDE"
 
 	cases := []struct {
 		name   string
@@ -150,7 +150,7 @@ func TestResolveDaemonDurationOverridePrecedence(t *testing.T) {
 // but with the int knob (max_concurrent_tasks). flag>0 wins; env
 // non-empty suppresses cfg; cfg>0 wins only when both are absent.
 func TestResolveDaemonIntOverridePrecedence(t *testing.T) {
-	const envName = "TEST_MULTICA_INT_OVERRIDE"
+	const envName = "TEST_CODEOPC_INT_OVERRIDE"
 
 	cases := []struct {
 		name string
@@ -186,7 +186,7 @@ func TestResolveDaemonIntOverridePrecedence(t *testing.T) {
 // (nil); cfg pointer is only consulted when both flag and env are silent,
 // and "0s" there is a legitimate persisted "disable the cap" sentinel.
 func TestResolveDaemonAgentTimeoutOverridePrecedence(t *testing.T) {
-	const envName = "TEST_MULTICA_AGENT_TIMEOUT"
+	const envName = "TEST_CODEOPC_AGENT_TIMEOUT"
 	strPtr := func(s string) *string { return &s }
 
 	newCmd := func(changed bool, flagVal time.Duration) *cobra.Command {
@@ -257,7 +257,7 @@ func TestResolveDaemonAgentTimeoutOverridePrecedence(t *testing.T) {
 }
 
 func TestResolveDaemonWatchdogOverridePrecedence(t *testing.T) {
-	const envName = "TEST_MULTICA_WATCHDOG"
+	const envName = "TEST_CODEOPC_WATCHDOG"
 	newCmd := func(changed bool, value time.Duration) *cobra.Command {
 		cmd := &cobra.Command{Use: "test"}
 		cmd.Flags().Duration("watchdog", 0, "")
@@ -319,7 +319,7 @@ func durationPtr(value time.Duration) *time.Duration { return &value }
 // LoadConfig honors the raw env; missing signals return false so the default
 // wins.
 func TestResolveDaemonDisableSignalPrecedence(t *testing.T) {
-	const envName = "TEST_MULTICA_DAEMON_AUTO_UPDATE"
+	const envName = "TEST_CODEOPC_DAEMON_AUTO_UPDATE"
 
 	cases := []struct {
 		name string

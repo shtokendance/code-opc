@@ -94,7 +94,7 @@ win:
 publish:
   provider: github
   owner: multica-ai
-  repo: multica
+  repo: codeopc
   # Align with our CLI release flow which pre-creates a *published* GitHub
   # Release via `gh release create`. The electron-builder default of
   # `releaseType: draft` conflicts with `existingType=release` and causes

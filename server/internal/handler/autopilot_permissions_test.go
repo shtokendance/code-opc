@@ -164,7 +164,7 @@ func TestAutopilotCollaborator_GrantedMemberCanWrite(t *testing.T) {
 	}
 
 	apID := createAutopilotAs(t, "", "ap-collab-grant")
-	member := createPlainMember(t, "ap-collab-grantee@multica.test")
+	member := createPlainMember(t, "ap-collab-grantee@codeopc.test")
 
 	updateAs := func(caller string) int {
 		w := httptest.NewRecorder()
@@ -216,8 +216,8 @@ func TestAutopilotCollaborator_NonWriterCannotGrant(t *testing.T) {
 	}
 
 	apID := createAutopilotAs(t, "", "ap-collab-guard")
-	stranger := createPlainMember(t, "ap-collab-stranger@multica.test")
-	victim := createPlainMember(t, "ap-collab-victim@multica.test")
+	stranger := createPlainMember(t, "ap-collab-stranger@codeopc.test")
+	victim := createPlainMember(t, "ap-collab-victim@codeopc.test")
 
 	// A non-writer cannot grant access to anyone.
 	grantAutopilotAccess(t, stranger, apID, victim, http.StatusForbidden)
@@ -236,9 +236,9 @@ func TestAutopilotCollaborator_CannotManageAccessList(t *testing.T) {
 	}
 
 	apID := createAutopilotAs(t, "", "ap-collab-noescalate")
-	carol := createPlainMember(t, "ap-collab-carol@multica.test")
-	dave := createPlainMember(t, "ap-collab-dave@multica.test")
-	bob := createPlainMember(t, "ap-collab-bob2@multica.test")
+	carol := createPlainMember(t, "ap-collab-carol@codeopc.test")
+	dave := createPlainMember(t, "ap-collab-dave@codeopc.test")
+	bob := createPlainMember(t, "ap-collab-bob2@codeopc.test")
 
 	// Owner grants two collaborators.
 	grantAutopilotAccess(t, "", apID, carol, http.StatusCreated)
@@ -283,7 +283,7 @@ func TestAutopilotWrite_PlainMemberCannotMutateOthers(t *testing.T) {
 	}
 
 	apID := createAutopilotAs(t, "", "ap-perm-owner-created")
-	member := createPlainMember(t, "ap-perm-stranger@multica.test")
+	member := createPlainMember(t, "ap-perm-stranger@codeopc.test")
 
 	// Update.
 	w := httptest.NewRecorder()
@@ -320,7 +320,7 @@ func TestAutopilotWrite_CreatorCanMutateOwn(t *testing.T) {
 		t.Skip("database not available")
 	}
 
-	member := createPlainMember(t, "ap-perm-creator@multica.test")
+	member := createPlainMember(t, "ap-perm-creator@codeopc.test")
 	apID := createAutopilotAs(t, member, "ap-perm-member-created")
 
 	w := httptest.NewRecorder()
@@ -339,7 +339,7 @@ func TestAutopilotWrite_AdminCanMutateMembersAutopilot(t *testing.T) {
 		t.Skip("database not available")
 	}
 
-	member := createPlainMember(t, "ap-perm-admin-target@multica.test")
+	member := createPlainMember(t, "ap-perm-admin-target@codeopc.test")
 	apID := createAutopilotAs(t, member, "ap-perm-admin-target")
 
 	// testUserID is the workspace owner.
@@ -362,7 +362,7 @@ func TestAutopilotWrite_WebhookSecretRedactedForNonWriter(t *testing.T) {
 	}
 
 	apID := createAutopilotAs(t, "", "ap-perm-secret")
-	stranger := createPlainMember(t, "ap-perm-secret-stranger@multica.test")
+	stranger := createPlainMember(t, "ap-perm-secret-stranger@codeopc.test")
 
 	// Owner adds a webhook trigger.
 	w := httptest.NewRecorder()
@@ -432,7 +432,7 @@ func TestAutopilotWrite_WebhookSecretRedactedForNonWriter(t *testing.T) {
 func TestAddAutopilotCollaborator_LosesToConcurrentRevoke(t *testing.T) {
 	ctx := context.Background()
 	apID := createAutopilotAs(t, "", fmt.Sprintf("collaborator-revoke-race-%d", time.Now().UnixNano()))
-	target := createPlainMember(t, fmt.Sprintf("collaborator-revoke-race-%d@multica.ai", time.Now().UnixNano()))
+	target := createPlainMember(t, fmt.Sprintf("collaborator-revoke-race-%d@codeopc.ai", time.Now().UnixNano()))
 
 	revokeTx, err := testPool.Begin(ctx)
 	if err != nil {

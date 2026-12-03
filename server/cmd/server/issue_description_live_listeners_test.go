@@ -48,7 +48,7 @@ func TestActivityLiveDescriptionSessionIsOneEntryPerEditor(t *testing.T) {
 		cleanupActivities(t, issueID)
 		cleanupTestIssue(t, issueID)
 	})
-	bobEmail := "live-desc-bob@multica.ai"
+	bobEmail := "live-desc-bob@codeopc.ai"
 	bob := createNotificationMember(t, bobEmail)
 	t.Cleanup(func() { cleanupTestUser(t, bobEmail) })
 
@@ -87,7 +87,7 @@ func TestNotificationLiveDescriptionMentionNotifiesOnce(t *testing.T) {
 	queries := db.New(testPool)
 	bus := newNotificationBus(t, queries)
 
-	mentionedEmail := "live-desc-mentioned@multica.ai"
+	mentionedEmail := "live-desc-mentioned@codeopc.ai"
 	mentioned := createNotificationMember(t, mentionedEmail)
 	t.Cleanup(func() { cleanupTestUser(t, mentionedEmail) })
 

@@ -27,7 +27,7 @@ test("workspace unread stays visible before pinning and after unpinning", async 
     }
     await page.addInitScript((token) => {
       localStorage.setItem("multica_token", token!);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, viewer.getToken());
     await page.setViewportSize({ width: 1280, height: 820 });
     await page.goto(`/${home.slug}/issues`, { waitUntil: "domcontentloaded" });

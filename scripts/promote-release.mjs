@@ -110,7 +110,7 @@ export async function main() {
   const tag = process.env.RELEASE_TAG;
   stableVersion(tag);
   const repo = process.env.GH_REPO;
-  if (repo !== "multica-ai/multica") throw new Error("GH_REPO must be multica-ai/multica");
+  if (repo !== "multica-ai/codeopc") throw new Error("GH_REPO must be multica-ai/codeopc");
   const api = (path) => JSON.parse(gh(["api", `repos/${repo}/${path}`]));
   const result = await promoteRelease({
     tag,

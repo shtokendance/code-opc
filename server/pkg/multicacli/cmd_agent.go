@@ -86,7 +86,7 @@ var agentSkillsCmd = &cobra.Command{
 
 // Agent env subcommands. Live behind a dedicated `agent env` group because
 // they're the ONLY post-creation path for reading or writing
-// custom_env values — `multica agent list / get / update` no longer
+// custom_env values — `codeopc agent list / get / update` no longer
 // expose env on the wire. Each call hits the audited
 // `/api/agents/{id}/env` endpoint. See MUL-2600.
 
@@ -192,7 +192,7 @@ func init() {
 	agentUpdateCmd.Flags().String("service-tier", "", "New Codex execution speed: default = explicit Standard when supported by the daemon's installed Codex CLI; a catalog tier such as priority = explicit Fast. Pass an empty string to clear and inherit local Codex configuration.")
 	agentUpdateCmd.Flags().String("custom-args", "", "New custom CLI arguments as JSON array. For model selection prefer --model; provider adapters may reserve and filter their own model flags. OpenClaw agent model overrides use runtime_config.model_override and apply to all newly claimed runs until changed or cleared.")
 	// custom_env is intentionally NOT part of `agent update`. Use
-	// `multica agent env set <id>` — that path admits the agent owner or a
+	// `codeopc agent env set <id>` — that path admits the agent owner or a
 	// workspace owner/admin, denies agent actors, and writes a persisted
 	// audit trail.
 	//
@@ -260,39 +260,39 @@ func newAPIClient(cmd *cobra.Command) (*cli.APIClient, error) {
 	token := resolveToken(cmd)
 	if taskContext && !strings.HasPrefix(token, "mat_") {
 		if hint := replacedTaskTokenHint(token); hint != "" {
-			return nil, fmt.Errorf("agent execution context requires MULTICA_TOKEN to be a task-scoped mat_ token%s", hint)
+			return nil, fmt.Errorf("agent execution context requires CODEOPC_TOKEN to be a task-scoped mat_ token%s", hint)
 		}
-		// When the ONLY daemon signal is a workdir marker (no MULTICA_AGENT_ID /
-		// MULTICA_TASK_ID / MULTICA_DAEMON_PORT), name the exact file and say
+		// When the ONLY daemon signal is a workdir marker (no CODEOPC_AGENT_ID /
+		// CODEOPC_TASK_ID / CODEOPC_DAEMON_PORT), name the exact file and say
 		// whether it can be a leftover, instead of an opaque "requires mat_
 		// token" error. Shares its wording with requireHumanLocalCommand: same
 		// cause, same remedy.
 		if hint := taskMarkerHint(); hint != "" {
-			return nil, fmt.Errorf("agent execution context requires MULTICA_TOKEN to be a task-scoped mat_ token%s", hint)
+			return nil, fmt.Errorf("agent execution context requires CODEOPC_TOKEN to be a task-scoped mat_ token%s", hint)
 		}
-		return nil, fmt.Errorf("agent execution context requires MULTICA_TOKEN to be a task-scoped mat_ token%s", daemonPortOnlyContextHint())
+		return nil, fmt.Errorf("agent execution context requires CODEOPC_TOKEN to be a task-scoped mat_ token%s", daemonPortOnlyContextHint())
 	}
 
 	serverURL := resolveServerURL(cmd)
 	workspaceID := resolveWorkspaceID(cmd)
 	if serverURL == "" {
-		return nil, fmt.Errorf("server URL not set: use --server-url flag, MULTICA_SERVER_URL env, or 'multica config set server_url <url>'")
+		return nil, fmt.Errorf("server URL not set: use --server-url flag, CODEOPC_SERVER_URL env, or 'codeopc config set server_url <url>'")
 	}
 
 	client := cli.NewAPIClient(serverURL, workspaceID, token)
 	// When running inside a daemon task, attribute actions to the agent.
-	if agentID := os.Getenv("MULTICA_AGENT_ID"); agentID != "" {
+	if agentID := os.Getenv("CODEOPC_AGENT_ID"); agentID != "" {
 		client.AgentID = agentID
 	}
-	if taskID := os.Getenv("MULTICA_TASK_ID"); taskID != "" {
+	if taskID := os.Getenv("CODEOPC_TASK_ID"); taskID != "" {
 		client.TaskID = taskID
 	}
 	return client, nil
 }
 
 const (
-	defaultCloudServerURL = "https://api.multica.ai"
-	defaultCloudAppURL    = "https://multica.ai"
+	defaultCloudServerURL = "https://api.codeopc.ai"
+	defaultCloudAppURL    = "https://codeopc.ai"
 )
 
 func tryResolveServerURL(cmd *cobra.Command) string {
@@ -307,7 +307,7 @@ func tryResolveServerURL(cmd *cobra.Command) string {
 
 // tryResolveHumanServerURL is reserved for a human/local command after it has
 // passed requireHumanLocalCommand. Unlike the general resolver, a stale
-// MULTICA_DAEMON_PORT in a host/container environment must not hide the human
+// CODEOPC_DAEMON_PORT in a host/container environment must not hide the human
 // profile that login is explicitly meant to update.
 func tryResolveHumanServerURL(cmd *cobra.Command) string {
 	if val := tryResolveExplicitServerURL(cmd); val != "" {
@@ -317,7 +317,7 @@ func tryResolveHumanServerURL(cmd *cobra.Command) string {
 }
 
 func tryResolveExplicitServerURL(cmd *cobra.Command) string {
-	val := cli.FlagOrEnv(cmd, "server-url", "MULTICA_SERVER_URL", "")
+	val := cli.FlagOrEnv(cmd, "server-url", "CODEOPC_SERVER_URL", "")
 	if val == "" {
 		return ""
 	}
@@ -343,14 +343,14 @@ func resolveServerURL(cmd *cobra.Command) string {
 }
 
 func missingServerConfigMessage() string {
-	return fmt.Sprintf("No server configured. Run 'multica setup' first%s.", daemonPortOnlyContextHint())
+	return fmt.Sprintf("No server configured. Run 'codeopc setup' first%s.", daemonPortOnlyContextHint())
 }
 
 func resolveHumanServerURL(cmd *cobra.Command) string {
 	if val := tryResolveHumanServerURL(cmd); val != "" {
 		return val
 	}
-	fmt.Fprintln(os.Stderr, "No server configured. Run 'multica setup' first.")
+	fmt.Fprintln(os.Stderr, "No server configured. Run 'codeopc setup' first.")
 	os.Exit(1)
 	return "" // unreachable
 }
@@ -373,21 +373,21 @@ func normalizeAPIBaseURL(raw string) string {
 // inAgentExecutionContext reports whether the CLI has explicit task identity
 // markers from a daemon-managed agent task.
 func inAgentExecutionContext() bool {
-	return os.Getenv("MULTICA_AGENT_ID") != "" || os.Getenv("MULTICA_TASK_ID") != ""
+	return os.Getenv("CODEOPC_AGENT_ID") != "" || os.Getenv("CODEOPC_TASK_ID") != ""
 }
 
 // inDaemonManagedExecutionContext reports whether the CLI is being invoked
-// from inside a daemon-managed agent task. MULTICA_DAEMON_PORT is included as
-// a defense-in-depth marker for subprocesses that lose MULTICA_AGENT_ID or
-// MULTICA_TASK_ID but still run under the daemon environment. In this context
+// from inside a daemon-managed agent task. CODEOPC_DAEMON_PORT is included as
+// a defense-in-depth marker for subprocesses that lose CODEOPC_AGENT_ID or
+// CODEOPC_TASK_ID but still run under the daemon environment. In this context
 // workspace and token must come from daemon-provided env; falling back to
-// user-global ~/.multica/config.json can make agent writes land as a member.
+// user-global ~/.codeopc/config.json can make agent writes land as a member.
 func inDaemonManagedExecutionContext() bool {
-	return inAgentExecutionContext() || os.Getenv("MULTICA_DAEMON_PORT") != "" || hasDaemonTaskContextMarker()
+	return inAgentExecutionContext() || os.Getenv("CODEOPC_DAEMON_PORT") != "" || hasDaemonTaskContextMarker()
 }
 
 // inDaemonTaskIdentityContext reports strong evidence that the current process
-// belongs to a daemon-managed task. MULTICA_DAEMON_PORT is deliberately not
+// belongs to a daemon-managed task. CODEOPC_DAEMON_PORT is deliberately not
 // sufficient: older host/container setups may export that otherwise inert
 // task hint before login or daemon startup.
 func inDaemonTaskIdentityContext() bool {
@@ -397,27 +397,27 @@ func inDaemonTaskIdentityContext() bool {
 }
 
 func daemonPortOnlyContextHint() string {
-	if strings.TrimSpace(os.Getenv("MULTICA_DAEMON_PORT")) == "" || inDaemonTaskIdentityContext() {
+	if strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")) == "" || inDaemonTaskIdentityContext() {
 		return ""
 	}
-	return "; MULTICA_DAEMON_PORT is set without task identity — if this is a host or container startup shell, remove that variable and retry"
+	return "; CODEOPC_DAEMON_PORT is set without task identity — if this is a host or container startup shell, remove that variable and retry"
 }
 
 // replacedTaskTokenHint explains a task that holds a personal access token.
-// The daemon always injects a mat_ token next to MULTICA_TASK_ID, and an
-// agent's custom env cannot override MULTICA_*, so a mul_ token here was put
+// The daemon always injects a mat_ token next to CODEOPC_TASK_ID, and an
+// agent's custom env cannot override CODEOPC_*, so a mul_ token here was put
 // back after launch — typically by a secrets manager wrapping the runtime
-// command (`doppler run`) or a shell profile exporting MULTICA_TOKEN (#7666).
+// command (`doppler run`) or a shell profile exporting CODEOPC_TOKEN (#7666).
 // The hint names the prefix only, never the token.
 func replacedTaskTokenHint(token string) string {
-	if !strings.HasPrefix(token, "mul_") || strings.TrimSpace(os.Getenv("MULTICA_TASK_ID")) == "" {
+	if !strings.HasPrefix(token, "mul_") || strings.TrimSpace(os.Getenv("CODEOPC_TASK_ID")) == "" {
 		return ""
 	}
-	return "; MULTICA_TOKEN holds a personal access token (mul_) although MULTICA_TASK_ID is set, so something between the daemon and this command replaced the task token — usually a secrets manager in the runtime's launch command or a shell profile exporting MULTICA_TOKEN. Let the daemon's MULTICA_* values win (Doppler: doppler run --preserve-env=MULTICA_TOKEN -- <agent command>); see https://multica.ai/docs/daemon-runtimes#secrets-managers"
+	return "; CODEOPC_TOKEN holds a personal access token (mul_) although CODEOPC_TASK_ID is set, so something between the daemon and this command replaced the task token — usually a secrets manager in the runtime's launch command or a shell profile exporting CODEOPC_TOKEN. Let the daemon's CODEOPC_* values win (Doppler: doppler run --preserve-env=CODEOPC_TOKEN -- <agent command>); see https://codeopc.ai/docs/daemon-runtimes#secrets-managers"
 }
 
 // requireTaskLocalConfigRoot prevents daemon-managed subprocesses that lost
-// part of their injected environment from silently resolving Multica state
+// part of their injected environment from silently resolving CodeOPC state
 // below the daemon owner's HOME. Commands that intentionally support task-local
 // config (currently config show/set and auth status) call this before any load.
 func requireTaskLocalConfigRoot() error {
@@ -431,9 +431,9 @@ func requireTaskLocalConfigRoot() error {
 		// is as stuck as one hitting the others, and "which command did you
 		// happen to run first" must not decide whether the error is actionable.
 		if hint := taskMarkerHint(); hint != "" {
-			return fmt.Errorf("daemon-managed task requires a task-local Multica config root in %s%s", cli.TaskConfigRootEnv, hint)
+			return fmt.Errorf("daemon-managed task requires a task-local CodeOPC config root in %s%s", cli.TaskConfigRootEnv, hint)
 		}
-		return fmt.Errorf("daemon-managed task requires a task-local Multica config root in %s%s", cli.TaskConfigRootEnv, daemonPortOnlyContextHint())
+		return fmt.Errorf("daemon-managed task requires a task-local CodeOPC config root in %s%s", cli.TaskConfigRootEnv, daemonPortOnlyContextHint())
 	}
 	return nil
 }
@@ -503,7 +503,7 @@ func daemonTaskContextMarkerPathFrom(dir string) string {
 }
 
 func resolveWorkspaceID(cmd *cobra.Command) string {
-	val := cli.FlagOrEnv(cmd, "workspace-id", "MULTICA_WORKSPACE_ID", "")
+	val := cli.FlagOrEnv(cmd, "workspace-id", "CODEOPC_WORKSPACE_ID", "")
 	if val != "" {
 		return val
 	}
@@ -524,9 +524,9 @@ func requireWorkspaceID(cmd *cobra.Command) (string, error) {
 	id := resolveWorkspaceID(cmd)
 	if id == "" {
 		if inDaemonManagedExecutionContext() {
-			return "", fmt.Errorf("workspace_id is required: MULTICA_WORKSPACE_ID must be set by the daemon in agent execution context (no fallback to user config)")
+			return "", fmt.Errorf("workspace_id is required: CODEOPC_WORKSPACE_ID must be set by the daemon in agent execution context (no fallback to user config)")
 		}
-		return "", fmt.Errorf("workspace_id is required: use --workspace-id flag, set MULTICA_WORKSPACE_ID env, or run 'multica config set workspace_id <id>'")
+		return "", fmt.Errorf("workspace_id is required: use --workspace-id flag, set CODEOPC_WORKSPACE_ID env, or run 'codeopc config set workspace_id <id>'")
 	}
 	return id, nil
 }
@@ -830,7 +830,7 @@ func runAgentUpdate(cmd *cobra.Command, args []string) error {
 	}
 
 	if len(body) == 0 {
-		return fmt.Errorf("no fields to update; use --name, --description, --instructions, --conversation-starters, --runtime-id, --runtime-config, --model, --thinking-level, --service-tier, --custom-args, --mcp-config, --visibility, --status, or --max-concurrent-tasks (env vars now live behind `multica agent env set <id>`)")
+		return fmt.Errorf("no fields to update; use --name, --description, --instructions, --conversation-starters, --runtime-id, --runtime-config, --model, --thinking-level, --service-tier, --custom-args, --mcp-config, --visibility, --status, or --max-concurrent-tasks (env vars now live behind `codeopc agent env set <id>`)")
 	}
 
 	ctx, cancel := cli.APIContext(context.Background())

@@ -50,11 +50,11 @@ func fakeInboxServer(t *testing.T, routes map[string]func(w http.ResponseWriter,
 		http.NotFound(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_inbox-test")
-	t.Setenv("MULTICA_AGENT_ID", "agent-1")
-	t.Setenv("MULTICA_TASK_ID", "task-1")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_inbox-test")
+	t.Setenv("CODEOPC_AGENT_ID", "agent-1")
+	t.Setenv("CODEOPC_TASK_ID", "task-1")
 	return requests
 }
 

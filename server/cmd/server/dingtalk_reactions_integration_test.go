@@ -33,7 +33,7 @@ func (f dingTalkReactionTransport) RoundTrip(r *http.Request) (*http.Response, e
 // subscriber must share the same local source cache and reaction lifecycle.
 func TestDingTalkReactionsThroughServerRouter(t *testing.T) {
 	key := bytes.Repeat([]byte{0x83}, secretbox.KeySize)
-	t.Setenv("MULTICA_DINGTALK_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
+	t.Setenv("CODEOPC_DINGTALK_SECRET_KEY", base64.StdEncoding.EncodeToString(key))
 	box, err := secretbox.New(key)
 	if err != nil {
 		t.Fatal(err)

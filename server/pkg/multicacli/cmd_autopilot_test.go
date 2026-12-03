@@ -147,9 +147,9 @@ func TestRunAutopilotGetRedactsWebhookCredentialsByDefault(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	out, err := captureStdout(t, func() error {
 		return runAutopilotGet(newAutopilotGetTestCmd(), []string{autopilotID})
@@ -219,9 +219,9 @@ func TestRunAutopilotGetShowSecretsIsExplicitAndWarns(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotGetTestCmd()
 	_ = cmd.Flags().Set("show-secrets", "true")
@@ -279,9 +279,9 @@ func TestRunAutopilotGetTableOutputDoesNotExposeWebhookCredentials(t *testing.T)
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotGetTestCmd()
 	_ = cmd.Flags().Set("output", "table")
@@ -349,9 +349,9 @@ func TestWebhookTokenHintDoesNotExposeShortToken(t *testing.T) {
 }
 
 func TestRunAutopilotGetRejectsShowSecretsWithTableOutput(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotGetTestCmd()
 	_ = cmd.Flags().Set("output", "table")
@@ -647,9 +647,9 @@ func TestRunAutopilotCreateSendsProjectID(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Daily planner")
@@ -697,9 +697,9 @@ func TestRunAutopilotCreateSendsSquadAssignee(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Squad planner")
@@ -748,9 +748,9 @@ func TestRunAutopilotCreateSendsSubscribers(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Daily planner")
@@ -792,9 +792,9 @@ func TestRunAutopilotUpdateSendsProjectIDChanges(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	t.Run("set project", func(t *testing.T) {
 		cmd := newAutopilotUpdateTestCmd()
@@ -856,9 +856,9 @@ func TestRunAutopilotUpdateAgentSwitchesAssigneeType(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newAutopilotUpdateTestCmd()
 	_ = cmd.Flags().Set("agent", "Codex Agent")
@@ -900,9 +900,9 @@ func TestRunAutopilotUpdateSendsSquadAssigneePair(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotUpdateTestCmd()
 	_ = cmd.Flags().Set("squad-id", squadID)
@@ -918,9 +918,9 @@ func TestRunAutopilotUpdateSendsSquadAssigneePair(t *testing.T) {
 }
 
 func TestRunAutopilotRejectsMultipleAssigneeFlags(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Daily planner")
@@ -968,9 +968,9 @@ func TestRunAutopilotUpdateSendsSubscriberReplacement(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotUpdateTestCmd()
 	_ = cmd.Flags().Set("subscriber", "Alice")
@@ -1003,9 +1003,9 @@ func TestRunAutopilotUpdateCanClearSubscribers(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotUpdateTestCmd()
 	_ = cmd.Flags().Set("clear-subscribers", "true")
@@ -1022,9 +1022,9 @@ func TestRunAutopilotUpdateCanClearSubscribers(t *testing.T) {
 }
 
 func TestRunAutopilotUpdateRejectsSubscriberAndClear(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotUpdateTestCmd()
 	_ = cmd.Flags().Set("subscriber", "Alice")
@@ -1118,11 +1118,11 @@ func TestRunAutopilotTriggerListSurfacesIDs(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
 	// A task-scoped mat_ token so the test also passes inside an agent workdir,
 	// where a daemon task marker makes newAPIClient reject a plain token.
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	out, err := captureStdout(t, func() error {
 		return runAutopilotTriggerList(newAutopilotTriggerListTestCmd("table"), []string{autopilotID})
@@ -1187,11 +1187,11 @@ func TestRunAutopilotTriggerListRedactsWebhookCredentials(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
 	// A task-scoped mat_ token so the test also passes inside an agent workdir,
 	// where a daemon task marker makes newAPIClient reject a plain token.
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	out, err := captureStdout(t, func() error {
 		return runAutopilotTriggerList(newAutopilotTriggerListTestCmd("json"), []string{autopilotID})
@@ -1430,9 +1430,9 @@ func TestRunAutopilotListTableShowsSquadAssignee(t *testing.T) {
 }
 
 func TestRunAutopilotCreateRequiresAssignee(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Daily planner")
@@ -1460,9 +1460,9 @@ func TestRunAutopilotUpdateWithoutAssigneeFlagsKeepsAssignee(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newAutopilotUpdateTestCmd()
 	_ = cmd.Flags().Set("status", "paused")

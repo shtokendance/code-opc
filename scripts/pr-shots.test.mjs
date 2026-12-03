@@ -50,7 +50,7 @@ test("preserves prose, emits attachment Markdown, and reuses content after a ren
   const { state, file, run, directory } = setup(t);
   const original = state.body;
   const image = file("before [login] #1.png");
-  const first = run("--repo", "multica-ai/multica", "123", image);
+  const first = run("--repo", "multica-ai/codeopc", "123", image);
   assert.equal(first.status, 0, first.stderr);
   assert.ok(state.body.startsWith(original));
   assert.match(first.stdout, /^!\[before \\\[login\\\] #1\.png\]\(https:\/\/github\.com\/user-attachments\/assets\//);

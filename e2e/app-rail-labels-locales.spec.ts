@@ -47,7 +47,7 @@ test("app rail shows every space label whole, selected or not, in every language
     // appears once the language changes.
     await page.addInitScript((token) => {
       localStorage.setItem("multica_token", token);
-      localStorage.setItem("multica:chat:isOpen", "false");
+      localStorage.setItem("codeopc:chat:isOpen", "false");
     }, api.getToken()!);
     await page.setViewportSize({ width: 1440, height: 900 });
 

@@ -128,9 +128,9 @@ func newResolveTestServer(t *testing.T, page ...map[string]any) *resolveTestServ
 	}))
 	t.Cleanup(srv.Close)
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	return s
 }
 

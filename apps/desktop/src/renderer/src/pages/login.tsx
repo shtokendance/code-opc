@@ -117,7 +117,7 @@ export function DesktopLoginPage() {
         return;
       }
 
-      // 兜底方案：通过 codeopc:// / multica:// 唤起
+      // 兜底方案：通过 codeopc:// / codeopc:// 唤起
       await openLoginTarget(
         `${platformUrl}/wecom/login?client_id=code-desktop&state=code-desktop`,
       );

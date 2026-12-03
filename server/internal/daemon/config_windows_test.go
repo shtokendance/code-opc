@@ -19,8 +19,8 @@ import (
 )
 
 const (
-	longPathExecutableHelperEnv = "MULTICA_LONG_PATH_EXECUTABLE_HELPER"
-	longPathExecutableMarkerEnv = "MULTICA_LONG_PATH_EXECUTABLE_MARKER"
+	longPathExecutableHelperEnv = "CODEOPC_LONG_PATH_EXECUTABLE_HELPER"
+	longPathExecutableMarkerEnv = "CODEOPC_LONG_PATH_EXECUTABLE_MARKER"
 )
 
 func TestLongPathExecutableHelper(t *testing.T) {

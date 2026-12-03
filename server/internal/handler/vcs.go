@@ -168,7 +168,7 @@ func (h *Handler) ConnectVCS(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !h.isVCSConfigured() {
-		writeFeatureDisabled(w, "vcs_not_configured", "vcs integration not configured (MULTICA_VCS_SECRET_KEY unset)")
+		writeFeatureDisabled(w, "vcs_not_configured", "vcs integration not configured (CODEOPC_VCS_SECRET_KEY unset)")
 		return
 	}
 
@@ -264,7 +264,7 @@ func vcsValidationFailureMessage(err error) string {
 	var verification *tls.CertificateVerificationError
 	switch {
 	case errors.As(err, &unknownCA):
-		return "the provider's TLS certificate is signed by a certificate authority this server does not trust; add that CA to the Multica server's trust store"
+		return "the provider's TLS certificate is signed by a certificate authority this server does not trust; add that CA to the CodeOPC server's trust store"
 	case errors.As(err, &hostname):
 		return "the provider's TLS certificate does not match the instance URL's host name"
 	case errors.As(err, &verification):
@@ -317,7 +317,7 @@ func (h *Handler) RotateVCSConnectionWebhook(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	if !h.isVCSConfigured() {
-		writeFeatureDisabled(w, "vcs_not_configured", "vcs integration not configured (MULTICA_VCS_SECRET_KEY unset)")
+		writeFeatureDisabled(w, "vcs_not_configured", "vcs integration not configured (CODEOPC_VCS_SECRET_KEY unset)")
 		return
 	}
 

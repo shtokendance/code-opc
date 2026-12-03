@@ -75,7 +75,7 @@ func TestNormalizeDaemonReasonEnvironmentPrepareStaysNarrow(t *testing.T) {
 		// The OpenClaw config-discovery stall is a preparation failure too, and
 		// its own rule runs first because it names the specific cause. Losing
 		// that to the generic bucket would drop the copy that tells the user to
-		// raise MULTICA_OPENCLAW_CLI_TIMEOUT.
+		// raise CODEOPC_OPENCLAW_CLI_TIMEOUT.
 		"openclaw cli timeout keeps its own reason": {
 			reason: string(ReasonAgentProviderNetwork),
 			rawError: "prepare execution environment: execenv: prepare openclaw config: " +

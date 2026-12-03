@@ -64,7 +64,7 @@ const USAGE = `Usage: node scripts/dev-fixtures.mjs <all | chat | builder | issu
   --json    print the created ids and URLs as JSON instead of text; task adds task_id, auth_token and agent_id,
             guest adds guest_token and guest_user_id
 
-A held task stays running for the server's reconnect grace (MULTICA_RUNTIME_RECONNECT_GRACE,
+A held task stays running for the server's reconnect grace (CODEOPC_RUNTIME_RECONNECT_GRACE,
 3 hours by default), but without --hold the runtime itself shows offline after about 150 seconds.
 
 The app request goes to the person who started the run for an app the agent lacks or a personal
@@ -121,9 +121,9 @@ function parseCli(argv) {
 }
 
 function loadProfile(env) {
-  if (!env.MULTICA_DEV_PROFILE) fail("MULTICA_DEV_PROFILE is not set; run this through `make env-exec`.");
-  const home = env.MULTICA_DEV_PROFILES_HOME || join(homedir(), ".multica", "profiles");
-  const dir = join(home, env.MULTICA_DEV_PROFILE);
+  if (!env.CODEOPC_DEV_PROFILE) fail("CODEOPC_DEV_PROFILE is not set; run this through `make env-exec`.");
+  const home = env.CODEOPC_DEV_PROFILES_HOME || join(homedir(), ".codeopc", "profiles");
+  const dir = join(home, env.CODEOPC_DEV_PROFILE);
   const file = join(dir, "config.json");
   let config;
   try {
@@ -237,7 +237,7 @@ I drafted **Runtime Watch** around that report. Should it post to an issue every
 // Mirrors encodeBuilderInput in packages/core/agents/builder-protocol.ts, so the
 // studio decodes the user turn the way it decodes one it sent itself.
 function builderInput(runtime) {
-  return `MULTICA_AGENT_BUILDER_INPUT\n${JSON.stringify(
+  return `CODEOPC_AGENT_BUILDER_INPUT\n${JSON.stringify(
     {
       user_request: BUILDER_PROMPT,
       current_draft: {
@@ -539,7 +539,7 @@ const GUEST_ISSUES = {
 
 const guestMention = (guest) => `[@${guest.name}](mention://member/${guest.id})`;
 // `make up` writes the code into the env file, which `make env-exec` exports.
-const devCode = () => process.env.MULTICA_DEV_VERIFICATION_CODE || "888888";
+const devCode = () => process.env.CODEOPC_DEV_VERIFICATION_CODE || "888888";
 
 // -------------------------------------------------------------- fixtures ---
 
@@ -723,7 +723,7 @@ async function ensureMember(request, profile) {
   await post("/auth/send-code", { email: MEMBER_EMAIL });
   const { token } = await post("/auth/verify-code", {
     email: MEMBER_EMAIL,
-    code: process.env.MULTICA_DEV_VERIFICATION_CODE || "888888",
+    code: process.env.CODEOPC_DEV_VERIFICATION_CODE || "888888",
   });
   const asMember = client({ ...profile, token });
   await asMember("PATCH", "/api/me", { name: "Alice" });
@@ -742,7 +742,7 @@ async function ensureMember(request, profile) {
 // Calls the apps gateway the claim handed this run, the way an agent's MCP
 // client does. Null when the claim has none: Composio is off.
 function appsGateway(task) {
-  const server = task.agent?.mcp_config?.mcpServers?.multica_apps ?? task.mcp_config?.mcpServers?.multica_apps;
+  const server = task.agent?.mcp_config?.mcpServers?.codeopc_apps ?? task.mcp_config?.mcpServers?.codeopc_apps;
   if (!server?.url) return null;
   let id = 0;
   return async function call(name, args = {}) {

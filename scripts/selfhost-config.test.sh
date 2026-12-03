@@ -40,9 +40,9 @@ tmp_env="$(mktemp)"
 tmp_dir="$(mktemp -d)"
 trap 'rm -f "$tmp_env"; rm -rf "$tmp_dir"' EXIT
 sed 's/^FRONTEND_PORT=.*/FRONTEND_PORT=3100/' .env.example >"$tmp_env"
-printf '\nBACKEND_PORT=9100\nSMTP_FROM_EMAIL=multica@example.com\n' >>"$tmp_env"
-printf 'MULTICA_LLM_API_KEY=llm-key-from-env\nMULTICA_LLM_BASE_URL=http://gateway.example/v1\nMULTICA_LLM_DEFAULT_MODEL=model-from-env\nMULTICA_LLM_MAX_RETRIES=3\n' >>"$tmp_env"
-printf 'DATABASE_REPLICA_URL=postgres://reader:secret@replica.example.com:5432/multica?sslmode=require\nDATABASE_REPLICA_MAX_CONNS=12\nDATABASE_REPLICA_MIN_CONNS=1\nDATABASE_MAX_CONNS=50\n' >>"$tmp_env"
+printf '\nBACKEND_PORT=9100\nSMTP_FROM_EMAIL=codeopc@example.com\n' >>"$tmp_env"
+printf 'CODEOPC_LLM_API_KEY=llm-key-from-env\nCODEOPC_LLM_BASE_URL=http://gateway.example/v1\nCODEOPC_LLM_DEFAULT_MODEL=model-from-env\nCODEOPC_LLM_MAX_RETRIES=3\n' >>"$tmp_env"
+printf 'DATABASE_REPLICA_URL=postgres://reader:secret@replica.example.com:5432/codeopc?sslmode=require\nDATABASE_REPLICA_MAX_CONNS=12\nDATABASE_REPLICA_MIN_CONNS=1\nDATABASE_MAX_CONNS=50\n' >>"$tmp_env"
 
 config="$(
   docker compose \
@@ -55,10 +55,10 @@ require_config "$config" 'published: "3100"'
 require_config "$config" 'published: "9100"'
 require_config "$config" 'FRONTEND_ORIGIN: http://localhost:3100'
 require_config "$config" 'GOOGLE_REDIRECT_URI: http://localhost:3100/auth/callback'
-require_config "$config" 'MULTICA_APP_URL: http://localhost:3100'
-require_config "$config" 'SMTP_FROM_EMAIL: multica@example.com'
-require_config "$config" 'MULTICA_DATABASE_STARTUP_TIMEOUT: 3m'
-require_config "$config" 'MULTICA_DATABASE_CONNECT_TIMEOUT: 5s'
+require_config "$config" 'CODEOPC_APP_URL: http://localhost:3100'
+require_config "$config" 'SMTP_FROM_EMAIL: codeopc@example.com'
+require_config "$config" 'CODEOPC_DATABASE_STARTUP_TIMEOUT: 3m'
+require_config "$config" 'CODEOPC_DATABASE_CONNECT_TIMEOUT: 5s'
 require_config "$config" 'MAINTENANCE_PORT: ""'
 maintenance_config="$(MAINTENANCE_PORT=6061 docker compose --env-file "$tmp_env" -f docker-compose.selfhost.yml config)"
 require_config "$maintenance_config" 'MAINTENANCE_PORT: "6061"'
@@ -66,7 +66,7 @@ if grep -Eq '(published|target):.*6061' <<<"$maintenance_config"; then
   echo "Maintenance loopback port must not be published"
   exit 1
 fi
-require_config "$config" 'DATABASE_REPLICA_URL: postgres://reader:secret@replica.example.com:5432/multica?sslmode=require'
+require_config "$config" 'DATABASE_REPLICA_URL: postgres://reader:secret@replica.example.com:5432/codeopc?sslmode=require'
 require_config "$config" 'DATABASE_REPLICA_MAX_CONNS: "12"'
 require_config "$config" 'DATABASE_REPLICA_MIN_CONNS: "1"'
 
@@ -126,7 +126,7 @@ node -e '
   want("backend COLLAB_INTERNAL_URL", backend.COLLAB_INTERNAL_URL, "http://collab:8095");
   want("backend COLLAB_SECRET", backend.COLLAB_SECRET, "collab-secret-from-env");
   want("collab COLLAB_SECRET", collab.environment.COLLAB_SECRET, "collab-secret-from-env");
-  want("collab MULTICA_API_URL", collab.environment.MULTICA_API_URL, "http://backend:8080");
+  want("collab CODEOPC_API_URL", collab.environment.CODEOPC_API_URL, "http://backend:8080");
   want("collab image", collab.image, "ghcr.io/multica-ai/multica-collab:latest");
   want("backend FF_DOCS_V1", backend.FF_DOCS_V1, "true");
   if (collab.ports && collab.ports.length) throw new Error("collab must not publish a port; editors reach it through the backend");
@@ -138,10 +138,10 @@ node -e '
 # Assert some values actually land, then hold the allowlist to one rule: every
 # .env.example variable the server reads is passed to the backend, or is listed
 # in not_passed_to_backend below with the reason it is not.
-require_config "$config" 'MULTICA_LLM_API_KEY: llm-key-from-env'
-require_config "$config" 'MULTICA_LLM_BASE_URL: http://gateway.example/v1'
-require_config "$config" 'MULTICA_LLM_DEFAULT_MODEL: model-from-env'
-require_config "$config" 'MULTICA_LLM_MAX_RETRIES: "3"'
+require_config "$config" 'CODEOPC_LLM_API_KEY: llm-key-from-env'
+require_config "$config" 'CODEOPC_LLM_BASE_URL: http://gateway.example/v1'
+require_config "$config" 'CODEOPC_LLM_DEFAULT_MODEL: model-from-env'
+require_config "$config" 'CODEOPC_LLM_MAX_RETRIES: "3"'
 require_config "$config" 'DATABASE_MAX_CONNS: "50"'
 require_config "$config" 'DATABASE_MIN_CONNS: ""'
 
@@ -156,11 +156,11 @@ POSTHOG_API_KEY                      Cloud product analytics (PostHog)
 POSTHOG_HOST                         Cloud product analytics (PostHog)
 FF_BILLING_WORKSPACE_SUBSCRIPTIONS   needs multica-cloud billing, which self-host does not run
 CLOUDFRONT_PRIVATE_KEY_SECRET        Cloud reads the key from AWS Secrets Manager; it outranks CLOUDFRONT_PRIVATE_KEY and .env.example ships a default name, so passing it would break the key self-host does pass
-MULTICA_FEATURE_FLAGS_FILE           a path inside the container: set it in a compose override together with the mount; FF_ variables cover single flags
-MULTICA_APPS_SECRET_KEY              remote MCP apps run inside Connected Apps, which needs Composio; self-host does not configure Composio yet
+CODEOPC_FEATURE_FLAGS_FILE           a path inside the container: set it in a compose override together with the mount; FF_ variables cover single flags
+CODEOPC_APPS_SECRET_KEY              remote MCP apps run inside Connected Apps, which needs Composio; self-host does not configure Composio yet
 LOCAL_UPLOAD_DIR                     uploads must stay on the backend_uploads volume mounted at /app/data/uploads
-MULTICA_SERVER_URL                   the server only writes this name into agent setup commands; the daemon sets it
-MULTICA_WORKSPACE_ID                 the server only writes this name into agent setup commands; the daemon sets it
+CODEOPC_SERVER_URL                   the server only writes this name into agent setup commands; the daemon sets it
+CODEOPC_WORKSPACE_ID                 the server only writes this name into agent setup commands; the daemon sets it
 CHANNEL_WS_LEASE_BACKEND             Redis channel leases are for multi-replica deployments; compose runs one backend on the PostgreSQL lease backend
 CHANNEL_WS_LEASE_ERROR_RETRY_INTERVAL  Redis channel lease timing; see CHANNEL_WS_LEASE_BACKEND
 CHANNEL_WS_LEASE_EXPIRY_SAFETY_MARGIN  Redis channel lease timing; see CHANNEL_WS_LEASE_BACKEND
@@ -194,7 +194,7 @@ documented_vars="$tmp_dir/documented-vars"
 grep -oE '^(# )?[A-Z][A-Z0-9_]*=' .env.example | sed -E 's/^# //;s/=$//' | LC_ALL=C sort -u >"$documented_vars"
 server_literals="$tmp_dir/server-literals"
 grep -roE --include='*.go' --exclude='*_test.go' '"[A-Z][A-Z0-9_]*"' server |
-  grep -vE '^server/(cmd/multica|cmd/qoder-runtime|internal/daemon)/' |
+  grep -vE '^server/(cmd/codeopc|cmd/qoder-runtime|internal/daemon)/' |
   sed -E 's/^[^:]*:"//;s/"$//' | LC_ALL=C sort -u >"$server_literals"
 if ! grep -Fq 'EnvOverridePrefix = "FF_"' server/pkg/featureflag/config.go; then
   echo "server/pkg/featureflag no longer reads FF_ overrides by that prefix; this check"
@@ -295,9 +295,9 @@ local_env="$(
       "PORT=${PORT}" \
       "FRONTEND_PORT=${FRONTEND_PORT}" \
       "FRONTEND_ORIGIN=${FRONTEND_ORIGIN}" \
-      "MULTICA_APP_URL=${MULTICA_APP_URL}" \
+      "CODEOPC_APP_URL=${CODEOPC_APP_URL}" \
       "GOOGLE_REDIRECT_URI=${GOOGLE_REDIRECT_URI}" \
-      "MULTICA_SERVER_URL=${MULTICA_SERVER_URL}" \
+      "CODEOPC_SERVER_URL=${CODEOPC_SERVER_URL}" \
       "LOCAL_UPLOAD_BASE_URL=${LOCAL_UPLOAD_BASE_URL}" \
       "PLAYWRIGHT_BASE_URL=${PLAYWRIGHT_BASE_URL}"
   ' _ "$tmp_env"
@@ -306,16 +306,16 @@ local_env="$(
 require_env "$local_env" 'PORT=9100'
 require_env "$local_env" 'FRONTEND_PORT=3100'
 require_env "$local_env" 'FRONTEND_ORIGIN=http://localhost:3100'
-require_env "$local_env" 'MULTICA_APP_URL=http://localhost:3100'
+require_env "$local_env" 'CODEOPC_APP_URL=http://localhost:3100'
 require_env "$local_env" 'GOOGLE_REDIRECT_URI=http://localhost:3100/auth/callback'
-require_env "$local_env" 'MULTICA_SERVER_URL=ws://localhost:9100/ws'
+require_env "$local_env" 'CODEOPC_SERVER_URL=ws://localhost:9100/ws'
 require_env "$local_env" 'LOCAL_UPLOAD_BASE_URL=http://localhost:9100'
 require_env "$local_env" 'PLAYWRIGHT_BASE_URL=http://localhost:3100'
 
 worktree_env="$tmp_dir/.env.worktree"
 WORKTREE_NAME=selfhost-config-test bash scripts/init-worktree-env.sh "$worktree_env" >/dev/null
 worktree_backend_port="$(sed -n 's/^PORT=//p' "$worktree_env")"
-require_env "$(cat "$worktree_env")" "MULTICA_PUBLIC_URL=http://localhost:${worktree_backend_port}"
+require_env "$(cat "$worktree_env")" "CODEOPC_PUBLIC_URL=http://localhost:${worktree_backend_port}"
 
 resolve_local_public_url() {
   env -i PATH="$PATH" bash -c '
@@ -327,7 +327,7 @@ resolve_local_public_url() {
     set +a
     # shellcheck disable=SC1091
     . scripts/local-env.sh
-    printf "%s\n" "$MULTICA_PUBLIC_URL"
+    printf "%s\n" "$CODEOPC_PUBLIC_URL"
   ' _ "$1"
 }
 
@@ -335,7 +335,7 @@ make_env_probe="$tmp_dir/print-public-url.mk"
 printf '%s\n' \
   '.PHONY: print-public-url' \
   'print-public-url:' \
-  '	@printf "%s\n" "$$MULTICA_PUBLIC_URL"' \
+  '	@printf "%s\n" "$$CODEOPC_PUBLIC_URL"' \
   '.PHONY: print-upload-base-url' \
   'print-upload-base-url:' \
   '	@printf "%s\n" "$$LOCAL_UPLOAD_BASE_URL"' \
@@ -352,7 +352,7 @@ resolve_make_public_url() {
 }
 
 old_worktree_env="$tmp_dir/.env.worktree.old"
-grep -v '^MULTICA_PUBLIC_URL=' "$worktree_env" >"$old_worktree_env"
+grep -v '^CODEOPC_PUBLIC_URL=' "$worktree_env" >"$old_worktree_env"
 require_env \
   "$(resolve_local_public_url "$old_worktree_env")" \
   "http://localhost:${worktree_backend_port}"
@@ -367,7 +367,7 @@ require_env \
 
 explicit_worktree_env="$tmp_dir/.env.worktree.explicit"
 cp "$old_worktree_env" "$explicit_worktree_env"
-printf '\nMULTICA_PUBLIC_URL=https://api.explicit.example\n' >>"$explicit_worktree_env"
+printf '\nCODEOPC_PUBLIC_URL=https://api.explicit.example\n' >>"$explicit_worktree_env"
 require_env \
   "$(resolve_local_public_url "$explicit_worktree_env")" \
   "https://api.explicit.example"

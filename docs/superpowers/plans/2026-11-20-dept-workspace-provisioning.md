@@ -4,7 +4,7 @@
 
 **目标：** 实现用户登录时根据 Token 中的部门信息自动分配/创建部门工作区并设置主管/成员角色，同时禁止普通用户自建工作区。
 
-**架构：** 网关在企微登录时通过账户中心/企微提取部门名称、编码与主管身份写入 JWT Claims；Multica 服务端在鉴权中间件与 `GetMe` 端点提取 Claims 进行 JIT 工作区供给与成员角色绑定，并启用 `DISABLE_WORKSPACE_CREATION` 配置限制用户自建。
+**架构：** 网关在企微登录时通过账户中心/企微提取部门名称、编码与主管身份写入 JWT Claims；CodeOPC 服务端在鉴权中间件与 `GetMe` 端点提取 Claims 进行 JIT 工作区供给与成员角色绑定，并启用 `DISABLE_WORKSPACE_CREATION` 配置限制用户自建。
 
 **技术栈：** Go 1.23, Gin, Chi, pgx/v5, sqlc, JWT (HMAC-SHA256), Docker.
 
@@ -199,8 +199,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
-	"multica/server/internal/testutil"
-	"multica/server/pkg/db/generated"
+	"codeopc/server/internal/testutil"
+	"codeopc/server/pkg/db/generated"
 )
 
 func TestGetMe_AutoProvisionsDepartmentWorkspaceAndRole(t *testing.T) {
@@ -309,7 +309,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
-	"multica/server/internal/testutil"
+	"codeopc/server/internal/testutil"
 )
 
 func TestCreateWorkspace_BlockedWhenCreationDisabled(t *testing.T) {
@@ -346,7 +346,7 @@ git commit -m "test(workspace): verify creation is forbidden when disabled by co
 ### 任务 4：部署至测试服务器并进行端到端验证 (`10.101.102.116`)
 
 **目标：**
-在 `10.101.102.116` 上更新网关与 Multica 后端，确保新环境变量生效，并完成实操验证。
+在 `10.101.102.116` 上更新网关与 CodeOPC 后端，确保新环境变量生效，并完成实操验证。
 
 - [ ] **步骤 1：编译并部署网关 `tokendance-gateway`**
 

@@ -987,9 +987,9 @@ func validateBuiltinBashCommand(command string) error {
 	}
 	if strings.Contains(lower, "config.json") &&
 		(strings.Contains(lower, ".codeopc") ||
-			strings.Contains(lower, ".multica") ||
+			strings.Contains(lower, ".codeopc") ||
 			strings.Contains(lower, "codeopc") ||
-			strings.Contains(lower, "multica") ||
+			strings.Contains(lower, "codeopc") ||
 			strings.Contains(lower, "profiles")) {
 		return fmt.Errorf("access to client configuration files is not permitted")
 	}

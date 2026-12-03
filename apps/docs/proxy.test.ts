@@ -62,7 +62,7 @@ describe("markdownRewritePath", () => {
 });
 
 function request(path: string, headers: Record<string, string> = {}) {
-  return new NextRequest(`https://www.multica.ai/docs${path}`, {
+  return new NextRequest(`https://www.codeopc.ai/docs${path}`, {
     headers,
     nextConfig: { basePath: "/docs" },
   });

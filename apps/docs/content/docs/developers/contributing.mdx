@@ -1,11 +1,11 @@
 ---
 title: Contributing
-description: Set up a local Multica development environment, run tests, and submit changes using the repository conventions.
+description: Set up a local CodeOPC development environment, run tests, and submit changes using the repository conventions.
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Multica is a Go backend and pnpm monorepo. The simplest way to start locally is `make dev`; it prepares the environment, database, and migrations for the current checkout, then starts Web and API.
+CodeOPC is a Go backend and pnpm monorepo. The simplest way to start locally is `make dev`; it prepares the environment, database, and migrations for the current checkout, then starts Web and API.
 
 ## Requirements
 
@@ -21,7 +21,7 @@ Treat the root `package.json`, `server/go.mod`, and CI workflows as the source o
 
 ```bash
 git clone https://github.com/multica-ai/multica.git
-cd multica
+cd codeopc
 make dev
 ```
 
@@ -41,8 +41,8 @@ The fixed local verification code comes from the development configuration. Do n
 The repository supports running the primary checkout and multiple worktrees at the same time. They share one PostgreSQL container but use separate databases and ports.
 
 ```bash
-git worktree add ../multica-feature -b feat/my-change main
-cd ../multica-feature
+git worktree add ../codeopc-feature -b feat/my-change main
+cd ../codeopc-feature
 make setup-worktree
 make start-worktree
 ```
@@ -83,7 +83,7 @@ make build            # Build the server, CLI, and migrate binaries
 ```
 
 `make up` treats an environment as a named object: it allocates the API, Web and Desktop renderer ports,
-database name and CLI profile under a lock and records them in `~/.multica/dev/`,
+database name and CLI profile under a lock and records them in `~/.codeopc/dev/`,
 so two checkouts cannot land on the same slot without one of them being told.
 It verifies the database through `DATABASE_URL` and the backend through
 `GET /health`, which reports `pid`, `commit` and `started_at` — a 200 alone

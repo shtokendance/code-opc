@@ -14,7 +14,7 @@ import (
 func ampRealExecutable(t *testing.T) string {
 	t.Helper()
 	requireRealAgentSmoke(t)
-	if path := os.Getenv("MULTICA_AMP_PATH"); path != "" {
+	if path := os.Getenv("CODEOPC_AMP_PATH"); path != "" {
 		return path
 	}
 	return "amp"

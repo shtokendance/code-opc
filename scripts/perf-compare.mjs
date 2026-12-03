@@ -86,7 +86,7 @@ if (!baseRef || !scenario) {
  */
 let apiUrl;
 if (scenario.core) {
-  const missing = ["MULTICA_DEV_PROFILE", "DATABASE_URL", "PORT"].filter((name) => !process.env[name]);
+  const missing = ["CODEOPC_DEV_PROFILE", "DATABASE_URL", "PORT"].filter((name) => !process.env[name]);
   if (missing.length > 0) {
     console.error(
       `--scenario ${scenarioName} needs a local API: start one with \`make up C=api ARGS="--ephemeral"\`, then run this ` +

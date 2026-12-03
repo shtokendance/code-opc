@@ -11,7 +11,7 @@ import pg from "pg";
 // back to localhost. dotenv sets unset-vs-empty both as "" — treating them
 // the same matches user intent.
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || `http://localhost:${process.env.PORT || "8080"}`;
-const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://multica:multica@localhost:5432/multica?sslmode=disable";
+const DATABASE_URL = process.env.DATABASE_URL ?? "postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable";
 
 interface TestWorkspace {
   id: string;
@@ -84,7 +84,7 @@ export class TestApiClient {
         throw new Error(`No verification code found for ${email}`);
       }
 
-      const configuredDevCode = process.env.MULTICA_DEV_VERIFICATION_CODE?.trim();
+      const configuredDevCode = process.env.CODEOPC_DEV_VERIFICATION_CODE?.trim();
       const code = configuredDevCode || result.rows[0].code;
 
       // Step 3: Verify code to get JWT
@@ -480,7 +480,7 @@ export class TestApiClient {
     return await res.json() as {id: string; status: string; description: string | null; description_revision?: number};
   }
 
-  /** The local edit `multica issue edit-description` sends. */
+  /** The local edit `codeopc issue edit-description` sends. */
   async editIssueDescription(id: string, oldText: string, newText: string) {
     const res = await this.authedFetch(`/api/issues/${id}/description/edits`, {
       method: "POST",

@@ -853,12 +853,12 @@ func TestDiscoverOpenCodeModelsFallsBackAfterMetadataTimeout(t *testing.T) {
 		t.Run(tc.version, func(t *testing.T) {
 			dir := t.TempDir()
 			marker := filepath.Join(dir, "metadata-called")
-			t.Setenv("MULTICA_TEST_OPENCODE_METADATA_MARKER", marker)
+			t.Setenv("CODEOPC_TEST_OPENCODE_METADATA_MARKER", marker)
 			fake := filepath.Join(dir, "opencode")
 			writeTestExecutable(t, fake, []byte(fmt.Sprintf(`#!/bin/sh
 case "$1 ${2:-}" in
   '--version ') echo '%s' ;;
-  '%s') : > "$MULTICA_TEST_OPENCODE_METADATA_MARKER"; exec sleep 60 ;;
+  '%s') : > "$CODEOPC_TEST_OPENCODE_METADATA_MARKER"; exec sleep 60 ;;
   'models ') echo 'openai/gpt-4o' ;;
   *) exit 2 ;;
 esac

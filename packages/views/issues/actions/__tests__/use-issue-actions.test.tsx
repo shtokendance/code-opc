@@ -110,7 +110,7 @@ vi.mock("../../../navigation", () => ({
     hash: "",
     back: vi.fn(),
     replace: vi.fn(),
-    getShareableUrl: (p: string) => `https://app.multica.com${p}`,
+    getShareableUrl: (p: string) => `https://app.codeopc.com${p}`,
   }),
 }));
 
@@ -286,7 +286,7 @@ describe("useIssueActions", () => {
     });
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      "https://app.multica.com/test/issues/TES-1",
+      "https://app.codeopc.com/test/issues/TES-1",
     );
   });
 
@@ -301,7 +301,7 @@ describe("useIssueActions", () => {
     });
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      "https://app.multica.com/test/issues/issue-1",
+      "https://app.codeopc.com/test/issues/issue-1",
     );
   });
 
@@ -313,7 +313,7 @@ describe("useIssueActions", () => {
     });
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      "[TES-1 Example](https://app.multica.com/test/issues/TES-1)",
+      "[TES-1 Example](https://app.codeopc.com/test/issues/TES-1)",
     );
   });
 
@@ -337,7 +337,7 @@ describe("useIssueActions", () => {
     });
 
     expect(navigator.clipboard.writeText).toHaveBeenCalledWith(
-      "https://app.multica.com/test/issues/TES-1#comment-comment-7",
+      "https://app.codeopc.com/test/issues/TES-1#comment-comment-7",
     );
   });
 

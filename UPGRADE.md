@@ -1,6 +1,6 @@
 # Code-OPC 桌面端版本升级与合并指南
 
-本文档专门为 `code-opc` 仓库定制，详细说明如何基于官方 `multica-ai/multica` 的新版本 Release Tag（如 `v0.11.1`、`v0.12.0` 等）进行版本升级合并，并通过 `code-opc` 自己的 Git 源（`shtokendance/code-opc.git`）完成全生命周期管理。
+本文档专门为 `code-opc` 仓库定制，详细说明如何基于官方 `multica-ai/codeopc` 的新版本 Release Tag（如 `v0.11.1`、`v0.12.0` 等）进行版本升级合并，并通过 `code-opc` 自己的 Git 源（`shtokendance/code-opc.git`）完成全生命周期管理。
 
 ---
 
@@ -8,8 +8,8 @@
 
 在升级过程中，必须始终保持当前项目的核心改造宗旨，不能被官方上游代码冲掉：
 
-1. **去掉外部 `multica` CLI 依赖**：客户端运行任务、健康探测、代码执行，完全不依赖系统全局安装或调用外部 `multica` 二进制程序。
-2. **CLI 实现收拢**：官方原 `server/cmd/multica/` 目录下的 CLI 实现全部收归在 `server/pkg/multicacli/`，`server/cmd/multica/main.go` 仅保留调用 `multicacli.Execute(...)` 的薄入口。
+1. **去掉外部 `codeopc` CLI 依赖**：客户端运行任务、健康探测、代码执行，完全不依赖系统全局安装或调用外部 `codeopc` 二进制程序。
+2. **CLI 实现收拢**：官方原 `server/cmd/codeopc/` 目录下的 CLI 实现全部收归在 `server/pkg/multicacli/`，`server/cmd/codeopc/main.go` 仅保留调用 `multicacli.Execute(...)` 的薄入口。
 3. **Daemon 纯内存嵌入模式**：通过 `server/pkg/embeddeddaemon/` 运行，使用 `RunEmbedded` 与 `HealthSnapshot`，**不监听本地 HTTP `/health` 端口**，消除端口冲突与多开问题。
 4. **Wails 原生架构**：桌面端彻底使用 Wails（Go 原生壳 + WebView）替代 Electron，所有前端桥接均在 `apps/desktop/src/renderer/src/platform/wails-desktop-api.ts` 中维护。
 
@@ -22,7 +22,7 @@
 | Remote 名称 | 远程地址 | 用途 |
 |---|---|---|
 | **`origin`** | `git@github.com:shtokendance/code-opc.git` | **企业私有主源**：日常开发、特性分支、升级分支推送、PR 评审、发布 Tag |
-| **`upstream`** | `git@github.com:multica-ai/multica.git` | **官方开源上游**：只读源，仅用于 `fetch` 官方最新代码与 Release 标签 |
+| **`upstream`** | `git@github.com:multica-ai/codeopc.git` | **官方开源上游**：只读源，仅用于 `fetch` 官方最新代码与 Release 标签 |
 
 ### 验证远程源配置
 在项目根目录执行：
@@ -33,10 +33,10 @@ git remote -v
 ```text
 origin    git@github.com:shtokendance/code-opc.git (fetch)
 origin    git@github.com:shtokendance/code-opc.git (push)
-upstream  git@github.com:multica-ai/multica.git (fetch)
-upstream  git@github.com:multica-ai/multica.git (push)
+upstream  git@github.com:multica-ai/codeopc.git (fetch)
+upstream  git@github.com:multica-ai/codeopc.git (push)
 ```
-*(若缺少 upstream，可执行 `git remote add upstream git@github.com:multica-ai/multica.git`)*
+*(若缺少 upstream，可执行 `git remote add upstream git@github.com:multica-ai/codeopc.git`)*
 
 ---
 
@@ -86,7 +86,7 @@ git merge v0.11.1
 ```bash
 # 1. 查看上游变动概览
 git diff --stat HEAD..v0.11.1 -- \
-  server/cmd/multica/ \
+  server/cmd/codeopc/ \
   server/internal/daemon/ \
   apps/desktop/src/preload/ \
   apps/desktop/src/renderer/src/
@@ -98,22 +98,22 @@ git diff --name-only --diff-filter=U
 
 ### 必须审查的 4 大检查点：
 
-#### 检查点 1：CLI 代码归拢 (`server/cmd/multica/` → `server/pkg/multicacli/`)
-- 检查 `server/cmd/multica/` 下是否有官方新增加的 `.go` 文件：
+#### 检查点 1：CLI 代码归拢 (`server/cmd/codeopc/` → `server/pkg/multicacli/`)
+- 检查 `server/cmd/codeopc/` 下是否有官方新增加的 `.go` 文件：
   - 如果有，将其移至 `server/pkg/multicacli/`：
     ```bash
-    mv server/cmd/multica/<new_file>.go server/pkg/multicacli/
+    mv server/cmd/codeopc/<new_file>.go server/pkg/multicacli/
     # 将包名从 package main 改为 package multicacli
     sed -i '' '1s/^package main$/package multicacli/' server/pkg/multicacli/<new_file>.go
     ```
-  - 若 `server/cmd/multica/main.go` 中注册了新子命令（如 `rootCmd.AddCommand(...)`），同步转移到 `server/pkg/multicacli/root.go` 中，确保 `server/cmd/multica/main.go` 保持纯粹的薄入口。
+  - 若 `server/cmd/codeopc/main.go` 中注册了新子命令（如 `rootCmd.AddCommand(...)`），同步转移到 `server/pkg/multicacli/root.go` 中，确保 `server/cmd/codeopc/main.go` 保持纯粹的薄入口。
 
 #### 检查点 2：Daemon 纯内嵌模式与去 CLI 提示词
 - **`server/internal/daemon/daemon.go` & `health.go`**：
   - 必须保留 `RunEmbedded(ctx)` 与 `HealthSnapshot`，绝对不要让 daemon 开启本地 HTTP 端口。
   - 保留任务分发时的 `WithPreloadedIssueContext`，由 Go 进程提前把任务上下文和附件拉取到任务目录。
 - **`server/internal/daemon/prompt.go`**：
-  - 必须保留提示词中的 `formatPreloadedIssueBlock`，并维持明确禁止智能体调用 `multica` CLI 的指令。
+  - 必须保留提示词中的 `formatPreloadedIssueBlock`，并维持明确禁止智能体调用 `codeopc` CLI 的指令。
 
 #### 检查点 3：Preload API 对齐（防前端卡死白屏）
 - 对比检查：`git diff HEAD..v0.11.1 -- apps/desktop/src/preload/index.d.ts`
@@ -148,7 +148,7 @@ pnpm package:all-native
 ```
 
 打包成功后，`apps/desktop/dist/` 会输出带有最新版本号的安装包：
-- `Multica.app`
+- `CodeOPC.app`
 - `Multica-<version>-arm64.dmg`
 - `Multica-<version>-arm64.zip`
 - `Multica-<version>-win-x64.zip`
@@ -189,4 +189,4 @@ git push origin v0.11.1
   **A**: 守护进程已自动连接工作区并上线本机的 4 个运行时（`antigravity`、`claude`、`codex`、`pi`）。如果历史智能体绑定的是旧的 `runtime_id` 或旧电脑设备名，点击智能体属性面板手动将“运行时”切换为当前在线的本机运行时即可。
 
 - **Q: 升级后外部 CLI 提示词死灰复燃？**  
-  **A**: 检查 `server/internal/daemon/prompt.go`，确保 `formatPreloadedIssueBlock` 没有被官方合并覆盖，提示词末尾必须保留“禁止调用 multica CLI”的强约束。
+  **A**: 检查 `server/internal/daemon/prompt.go`，确保 `formatPreloadedIssueBlock` 没有被官方合并覆盖，提示词末尾必须保留“禁止调用 codeopc CLI”的强约束。

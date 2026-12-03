@@ -6,11 +6,11 @@ description: 配置邮箱验证码、Google 登录和新用户注册范围。
 import { Callout } from "fumadocs-ui/components/callout";
 import { Step, Steps } from "fumadocs-ui/components/steps";
 
-Multica 默认使用邮箱验证码登录，也可以增加 Google OAuth。已经存在的用户始终可以再次登录；注册限制只决定是否允许创建新账号。
+CodeOPC 默认使用邮箱验证码登录，也可以增加 Google OAuth。已经存在的用户始终可以再次登录；注册限制只决定是否允许创建新账号。
 
 ## 邮箱验证码
 
-用户输入邮箱后，Multica 会发送一个 6 位验证码。验证码 10 分钟内有效，验证成功后浏览器获得登录 cookie。
+用户输入邮箱后，CodeOPC 会发送一个 6 位验证码。验证码 10 分钟内有效，验证成功后浏览器获得登录 cookie。
 
 邮件可以通过 Resend 或 SMTP 发送。两者同时配置时，`SMTP_HOST` 优先。
 
@@ -48,7 +48,7 @@ RESEND_FROM_EMAIL=noreply@example.com
 ```dotenv
 SMTP_HOST=smtp.example.com
 SMTP_PORT=587
-SMTP_USERNAME=multica
+SMTP_USERNAME=codeopc
 SMTP_PASSWORD=<password>
 SMTP_FROM_EMAIL=noreply@example.com
 ```
@@ -81,13 +81,13 @@ SMTP_EHLO_NAME=mail.example.com
 
 ```dotenv
 APP_ENV=development
-MULTICA_DEV_VERIFICATION_CODE=888888
+CODEOPC_DEV_VERIFICATION_CODE=888888
 ```
 
 验证码必须是 6 位数字。`APP_ENV=production` 时固定验证码会被忽略。
 
 <Callout type="warning">
-不要在公网实例中启用固定验证码。生产环境的组合是 `APP_ENV=production` 加空的 `MULTICA_DEV_VERIFICATION_CODE`。
+不要在公网实例中启用固定验证码。生产环境的组合是 `APP_ENV=production` 加空的 `CODEOPC_DEV_VERIFICATION_CODE`。
 </Callout>
 
 ## Google 登录
@@ -100,7 +100,7 @@ MULTICA_DEV_VERIFICATION_CODE=888888
 </Step>
 <Step>
 
-把 Multica 前端的回调地址加入 **Authorized redirect URIs**：
+把 CodeOPC 前端的回调地址加入 **Authorized redirect URIs**：
 
 ```text
 https://code-opc.benlai.com/auth/callback

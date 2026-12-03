@@ -45,10 +45,10 @@ describe("docsAlternates", () => {
     const { docsAlternates } = await import("./site");
 
     expect(docsAlternates(["agents"])).toEqual({
-      canonical: "https://www.multica.ai/docs/zh/agents",
+      canonical: "https://www.codeopc.ai/docs/zh/agents",
       languages: {
-        zh: "https://www.multica.ai/docs/zh/agents",
-        "x-default": "https://www.multica.ai/docs/zh/agents",
+        zh: "https://www.codeopc.ai/docs/zh/agents",
+        "x-default": "https://www.codeopc.ai/docs/zh/agents",
       },
     });
   });
@@ -71,10 +71,10 @@ describe("docsAlternates", () => {
     const { docsAlternates } = await import("./site");
 
     expect(docsAlternates([])).toEqual({
-      canonical: "https://www.multica.ai/docs/zh",
+      canonical: "https://www.codeopc.ai/docs/zh",
       languages: {
-        zh: "https://www.multica.ai/docs/zh",
-        "x-default": "https://www.multica.ai/docs/zh",
+        zh: "https://www.codeopc.ai/docs/zh",
+        "x-default": "https://www.codeopc.ai/docs/zh",
       },
     });
   });

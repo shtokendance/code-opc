@@ -82,7 +82,7 @@ func TestMethodNotAllowedResources(t *testing.T) {
 			if err := json.Unmarshal(response.Body.Bytes(), &problem); err != nil {
 				t.Fatal(err)
 			}
-			want := api.Problem{Type: "urn:multica:problem:method_not_allowed", Title: "Method Not Allowed", Status: 405, Code: "method_not_allowed", Detail: "method not allowed", RequestID: "request-allow", Error: "method not allowed"}
+			want := api.Problem{Type: "urn:codeopc:problem:method_not_allowed", Title: "Method Not Allowed", Status: 405, Code: "method_not_allowed", Detail: "method not allowed", RequestID: "request-allow", Error: "method not allowed"}
 			if !reflect.DeepEqual(problem, want) {
 				t.Fatalf("problem=%+v want %+v", problem, want)
 			}

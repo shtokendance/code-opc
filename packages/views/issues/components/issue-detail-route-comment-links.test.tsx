@@ -64,7 +64,7 @@ describe("IssueDetailRoute comment deep links", () => {
             pathname: `/acme/issues/${routeId}`,
             searchParams: new URLSearchParams(),
             hash,
-            getShareableUrl: (p: string) => `https://app.multica.com${p}`,
+            getShareableUrl: (p: string) => `https://app.codeopc.com${p}`,
           }}
         >
           <IssueDetailRoute routeId={routeId} />

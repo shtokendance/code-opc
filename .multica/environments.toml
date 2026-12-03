@@ -1,4 +1,4 @@
-# Environments an agent can start for an issue with `multica env start <name>`.
+# Environments an agent can start for an issue with `codeopc env start <name>`.
 # The daemon supervises them, lists them in the issue sidebar and stops them at
 # their TTL. Format: CLI_AND_DAEMON.md → Local Environments.
 #
@@ -7,7 +7,7 @@
 # database. scripts/agent-environment.sh connects it to the daemon; stopping
 # the last of the two runs `make destroy`.
 
-# API + web app. $MULTICA_PORT redirects to the web app's own port.
+# API + web app. $CODEOPC_PORT redirects to the web app's own port.
 [environments.web]
 label = "Web app"
 start = "bash scripts/agent-environment.sh start web"
@@ -15,18 +15,18 @@ stop = "bash scripts/agent-environment.sh stop web"
 ttl = "24h"
 
 # API + Electron Desktop, signed in. It has no URL: Desktop's issue sidebar
-# brings its window forward instead. $MULTICA_PORT answers once the app is up.
+# brings its window forward instead. $CODEOPC_PORT answers once the app is up.
 [environments.desktop]
 label = "Desktop app"
 start = "bash scripts/agent-environment.sh start desktop"
 stop = "bash scripts/agent-environment.sh stop desktop"
 url = ""
-ready = "http://localhost:$MULTICA_PORT"
+ready = "http://localhost:$CODEOPC_PORT"
 ttl = "24h"
 
 # Design prototypes in apps/storybook. Needs no API or database.
 [environments.storybook]
 label = "Storybook"
-start = "pnpm -C apps/storybook exec storybook dev -p $MULTICA_PORT --host 127.0.0.1 --no-open --ci"
-url = "http://127.0.0.1:$MULTICA_PORT"
+start = "pnpm -C apps/storybook exec storybook dev -p $CODEOPC_PORT --host 127.0.0.1 --no-open --ci"
+url = "http://127.0.0.1:$CODEOPC_PORT"
 ttl = "24h"

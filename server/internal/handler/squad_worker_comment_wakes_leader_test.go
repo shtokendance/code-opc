@@ -96,7 +96,7 @@ func TestCreateComment_GuestSquadWorkerRouting_GH8301(t *testing.T) {
 			mode := tc.mode
 			var outsiderID string
 			if mode == "permission_denied" {
-				outsiderID = dbfx.User(t, "GH-8301 outsider", "gh-8301-outsider-"+uuid.NewString()+"@multica.test")
+				outsiderID = dbfx.User(t, "GH-8301 outsider", "gh-8301-outsider-"+uuid.NewString()+"@codeopc.test")
 			}
 			assignedLeaderID := dbfx.Agent(t, "GH-8301 assigned leader "+mode, testRuntimeID)
 			guestLeaderID := dbfx.Agent(t, "GH-8301 exact guest leader "+mode, testRuntimeID)

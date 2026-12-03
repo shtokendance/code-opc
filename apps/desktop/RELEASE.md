@@ -108,7 +108,7 @@ APPLE_NOTARY_PROFILE="codeopc-notary" REQUIRE_APPLE_NOTARIZATION=1 \
   `GET /api/desktop/updates/download/{filename}`
   - 正式环境示例：`https://code-opc.benlai.com/api/desktop/updates/download/CodeOPC-0.11.24-arm64.dmg`
 - **服务器文件目录**：
-  优先读取环境变量 `MULTICA_RELEASES_DIR`；未设置时依次查找 `/data/releases`、`/app/releases`、`/app/data/releases`、`./releases`。将对应环境的产物（`.zip`、`.dmg`、`latest.json`、`latest-codeopc.json`）放入该目录即可生效。
+  优先读取环境变量 `CODEOPC_RELEASES_DIR`；未设置时依次查找 `/data/releases`、`/app/releases`、`/app/data/releases`、`./releases`。将对应环境的产物（`.zip`、`.dmg`、`latest.json`、`latest-codeopc.json`）放入该目录即可生效。
 
 ---
 

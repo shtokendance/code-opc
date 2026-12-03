@@ -112,7 +112,7 @@ describe("deriveVersion (real git describe)", () => {
     const run = (...args) =>
       execFileSync("git", args, { cwd: dir, encoding: "utf-8" });
     run("init", "-q");
-    run("config", "user.email", "test@multica.ai");
+    run("config", "user.email", "test@codeopc.ai");
     run("config", "user.name", "test");
     run("config", "commit.gpgsign", "false");
     run("commit", "-q", "--allow-empty", "-m", "root");

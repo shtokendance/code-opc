@@ -37,7 +37,7 @@ func taskMarkerHint() string {
 		return ""
 	}
 	if owner := taskMarkerOwner(markerPath); owner != "" {
-		return fmt.Sprintf("; the daemon task marker at %s belongs to %s, so without the task's MULTICA_* identity this command may not use local profiles or daemons — the marker is not a leftover, do not remove it", markerPath, owner)
+		return fmt.Sprintf("; the daemon task marker at %s belongs to %s, so without the task's CODEOPC_* identity this command may not use local profiles or daemons — the marker is not a leftover, do not remove it", markerPath, owner)
 	}
 	return leftoverMarkerSuffix(markerPath)
 }
@@ -56,9 +56,9 @@ func leftoverDaemonTaskMarkerPath() string {
 // task-scoped marker is the ONLY reason the CLI considers itself inside a
 // daemon-managed task. It returns "" otherwise.
 //
-// Any MULTICA_* task identity in the environment means the daemon really did
+// Any CODEOPC_* task identity in the environment means the daemon really did
 // launch this process, and the plain refusal already says what is going on.
-// MULTICA_DAEMON_PORT counts here even though it is not sufficient on its own
+// CODEOPC_DAEMON_PORT counts here even though it is not sufficient on its own
 // for identity: it still says a daemon environment is present.
 //
 // A marker that is not task-scoped is the permanent workspaces root marker,
@@ -66,7 +66,7 @@ func leftoverDaemonTaskMarkerPath() string {
 func identitylessTaskMarkerPath() string {
 	if inAgentExecutionContext() ||
 		strings.TrimSpace(os.Getenv(cli.TaskConfigRootEnv)) != "" ||
-		strings.TrimSpace(os.Getenv("MULTICA_DAEMON_PORT")) != "" {
+		strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")) != "" {
 		return ""
 	}
 	markerPath := daemonTaskContextMarkerPath()

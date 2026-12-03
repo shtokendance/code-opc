@@ -156,7 +156,7 @@ export function VCSConnectionRows() {
           <>
             {t(($) => $.vcs.not_configured)}{" "}
             <code className="rounded-xs bg-muted px-1 py-0.5 text-micro">
-              MULTICA_VCS_SECRET_KEY
+              CODEOPC_VCS_SECRET_KEY
             </code>
           </>
         )

@@ -327,7 +327,7 @@ func TestListSquadBriefs(t *testing.T) {
 		}
 	}
 
-	stranger := createPlainMember(t, "squad-briefs-stranger@multica.test")
+	stranger := createPlainMember(t, "squad-briefs-stranger@codeopc.test")
 	w = httptest.NewRecorder()
 	testHandler.ListSquadBriefs(w, squadScopeReq(stranger, http.MethodGet, "/api/squads/"+f.squadID+"/briefs", nil, map[string]string{"id": f.squadID}))
 	if w.Code != http.StatusForbidden {

@@ -59,7 +59,7 @@ describe("daemonSpawnEnv", () => {
     expect(env).toEqual({
       ...USER_ENV,
       PATH: [...userPath, resolve("/usr/local/bin")].join(delimiter),
-      MULTICA_LAUNCHED_BY: "desktop",
+      CODEOPC_LAUNCHED_BY: "desktop",
     });
   });
 
@@ -69,7 +69,7 @@ describe("daemonSpawnEnv", () => {
 
     const env = daemonSpawnEnv(source);
 
-    expect(env).toEqual({ ...source, MULTICA_LAUNCHED_BY: "desktop" });
+    expect(env).toEqual({ ...source, CODEOPC_LAUNCHED_BY: "desktop" });
   });
 
   it("does not mutate the source env", () => {

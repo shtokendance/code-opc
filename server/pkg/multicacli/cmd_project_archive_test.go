@@ -45,9 +45,9 @@ func newProjectArchiveTestServer(t *testing.T, calls *[]string, listQueries *[]s
 			http.NotFound(w, r)
 		}
 	}))
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	return srv
 }
 
@@ -143,7 +143,7 @@ func TestResolveProjectIDPrefersLiveProjectOnSharedPrefix(t *testing.T) {
 		t.Fatalf("read of an archived-only prefix = %+v, %v; want the archived project", ref, err)
 	}
 	if _, err := resolveProjectIDForNewWork(ctx, client, "22222222"); err == nil ||
-		!strings.Contains(err.Error(), "archived") || !strings.Contains(err.Error(), "multica project restore "+shelved) {
+		!strings.Contains(err.Error(), "archived") || !strings.Contains(err.Error(), "codeopc project restore "+shelved) {
 		t.Fatalf("new work into an archived-only prefix: err = %v, want the restore hint", err)
 	}
 }

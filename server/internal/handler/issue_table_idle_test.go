@@ -77,7 +77,7 @@ func TestIssueTableIdleMatchesInboxActivity(t *testing.T) {
 
 func TestIssueTableIdleRespectsAgentVisibilityAndWorkspace(t *testing.T) {
 	projectID := dbfx.Project(t, "idle visibility")
-	memberID := dbfx.User(t, "idle member", "idle-member@multica.test")
+	memberID := dbfx.User(t, "idle member", "idle-member@codeopc.test")
 	dbfx.Member(t, testWorkspaceID, memberID, "member")
 	privateAgent := dbfx.Agent(t, "private idle agent", testRuntimeID)
 	visibleAgent := dbfx.Agent(t, "visible idle agent", testRuntimeID, testutil.Cols{"owner_id": memberID})

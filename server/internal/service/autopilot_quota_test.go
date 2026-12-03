@@ -120,7 +120,7 @@ func addAutopilotQuotaMember(t *testing.T, f *autopilotQuotaFixture, role string
 	t.Helper()
 	ctx := context.Background()
 	var userID pgtype.UUID
-	email := fmt.Sprintf("quota-notice-%s-%d@multica.test", role, time.Now().UnixNano())
+	email := fmt.Sprintf("quota-notice-%s-%d@codeopc.test", role, time.Now().UnixNano())
 	if err := f.pool.QueryRow(ctx, `INSERT INTO "user" (name, email) VALUES ('Quota Notice Member', $1) RETURNING id`, email).Scan(&userID); err != nil {
 		t.Fatalf("insert quota notice user: %v", err)
 	}

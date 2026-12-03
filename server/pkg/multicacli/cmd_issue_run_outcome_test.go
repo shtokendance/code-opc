@@ -63,8 +63,8 @@ func TestRunIssueStatusReportsWhyNoRunStarted(t *testing.T) {
 			}))
 			defer srv.Close()
 			setCLITestServerEnv(t, srv.URL)
-			t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
-			t.Setenv("MULTICA_TOKEN", "mat_test-token")
+			t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
+			t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 			stderr := captureStderr(t)
 			defer stderr.restore()

@@ -47,9 +47,9 @@ func setIssueDeleteFlags(t *testing.T, yes bool, output string) {
 
 func setIssueDeleteTestEnv(t *testing.T, serverURL string) {
 	t.Helper()
-	t.Setenv("MULTICA_SERVER_URL", serverURL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", serverURL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 }
 
 type issueDeleteRequest struct {
@@ -350,7 +350,7 @@ func TestRunIssueDeletePromptWaitDoesNotConsumeDeleteTimeout(t *testing.T) {
 		{"batch", []string{"MUL-1", "MUL-2"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			t.Setenv("MULTICA_HTTP_TIMEOUT", "1s")
+			t.Setenv("CODEOPC_HTTP_TIMEOUT", "1s")
 			resolved := make(chan struct{})
 			var reads, writes atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

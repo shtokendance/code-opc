@@ -1,12 +1,12 @@
 {
   "manifest_version": 1,
-  "key": "ai.multica.schedule-pulse",
+  "key": "ai.codeopc.schedule-pulse",
   "name": "Schedule Pulse",
-  "description": "A scheduled Hook that Multica wakes every five minutes. Each unique delivery is recorded once in workspace storage, including when the host retries.",
+  "description": "A scheduled Hook that CodeOPC wakes every five minutes. Each unique delivery is recorded once in workspace storage, including when the host retries.",
   "version": "1.0.0",
   "author": {
-    "name": "multica",
-    "url": "https://multica.ai"
+    "name": "codeopc",
+    "url": "https://codeopc.ai"
   },
   "scopes": [
     "storage:workspace",

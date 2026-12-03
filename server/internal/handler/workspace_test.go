@@ -237,13 +237,13 @@ INSERT INTO github_pending_check_suite (
 	workspace_id, installation_id, repo_owner, repo_name, pr_number,
 	suite_id, head_sha, app_id, status, suite_updated_at
 )
-VALUES ($1, 123456789, 'multica-ai', 'multica', 3366, 987654321, 'abc123', 15368, 'completed', now())
+VALUES ($1, 123456789, 'multica-ai', 'codeopc', 3366, 987654321, 'abc123', 15368, 'completed', now())
 `, wsID)
 	githubPRID := dbfx.Insert(t, "github_pull_request", testutil.Cols{
 		"workspace_id":    wsID,
 		"installation_id": 123456789,
 		"repo_owner":      "multica-ai",
-		"repo_name":       "multica",
+		"repo_name":       "codeopc",
 		"pr_number":       5265,
 		"title":           "Workspace cleanup snapshot",
 		"state":           "open",
@@ -916,7 +916,7 @@ func setupRevocationFixture(t *testing.T, slug, daemonID string) revocationFixtu
 INSERT INTO member (workspace_id, user_id, role) VALUES ($1, $2, 'owner')
 `, wsID, testUserID)
 
-	targetEmail := fmt.Sprintf("revocation-%s@multica.ai", slug)
+	targetEmail := fmt.Sprintf("revocation-%s@codeopc.ai", slug)
 	targetUserID := dbfx.Insert(t, "user", testutil.Cols{
 		"name":  "Revocation Target " + slug,
 		"email": targetEmail,
@@ -1370,7 +1370,7 @@ INSERT INTO member (workspace_id, user_id, role) VALUES ($1, $2, 'owner')
 
 	targetUserID := dbfx.Insert(t, "user", testutil.Cols{
 		"name":  "Revocation No Runtimes Target",
-		"email": "revocation-no-runtimes@multica.ai",
+		"email": "revocation-no-runtimes@codeopc.ai",
 	})
 	t.Cleanup(func() {
 		_, _ = testPool.Exec(context.Background(), `DELETE FROM workspace WHERE id = $1`, wsID)

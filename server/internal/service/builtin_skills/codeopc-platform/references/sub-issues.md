@@ -44,14 +44,14 @@ immediately. A non-backlog status (e.g. `todo`) enqueues the agent when no unfin
 Parallel children — all start now:
 
 ```bash
-multica issue create --title "..." --parent <issue-id> --assignee <agent> --status todo
+codeopc issue create --title "..." --parent <issue-id> --assignee <agent> --status todo
 ```
 
 Strictly serial children — park later steps, promote one at a time:
 
 ```bash
-multica issue create --title "Step 2: ..." --parent <issue-id> --assignee <agent> --status backlog
-multica issue status <child-id> todo   # promote when the previous step is truly done
+codeopc issue create --title "Step 2: ..." --parent <issue-id> --assignee <agent> --status backlog
+codeopc issue status <child-id> todo   # promote when the previous step is truly done
 ```
 
 For automatic serial work, create later tasks as `todo` with repeatable
@@ -84,10 +84,10 @@ stage waits; a manual edge that cycles through a stage is rejected.
 
 ```bash
 # Stage 1 runs now; later stages parked until promoted
-multica issue create --title "Research A" --parent <id> --assignee <agent> --stage 1 --status todo
-multica issue create --title "Research B" --parent <id> --assignee <agent> --stage 1 --status todo
-multica issue create --title "Build"      --parent <id> --assignee <agent> --stage 2 --status backlog
-multica issue create --title "Ship"       --parent <id> --assignee <agent> --stage 3 --status backlog
+codeopc issue create --title "Research A" --parent <id> --assignee <agent> --stage 1 --status todo
+codeopc issue create --title "Research B" --parent <id> --assignee <agent> --stage 1 --status todo
+codeopc issue create --title "Build"      --parent <id> --assignee <agent> --stage 2 --status backlog
+codeopc issue create --title "Ship"       --parent <id> --assignee <agent> --stage 3 --status backlog
 ```
 
 When both Stage 1 sub-issues finish you (the parent assignee) are woken by the
@@ -95,8 +95,8 @@ sub-issue wakeup; its `[WAKEUP]` block lists every stage and names the next one.
 Inspect the layout, then promote the next stage:
 
 ```bash
-multica issue children <parent-id>             # sub-issues grouped by stage
-multica issue status <stage-2-child-id> todo   # promote when its deps are met
+codeopc issue children <parent-id>             # sub-issues grouped by stage
+codeopc issue status <stage-2-child-id> todo   # promote when its deps are met
 ```
 
 `issue children --output json` reports per-stage `done` counts, including custom
@@ -122,19 +122,19 @@ Splitting one feature:
 MUL-10 Backend: merge API          MUL-11 Frontend: merge button
 
 # correct — one issue, one PR, reviewable commits
-MUL-9: merge PRs from Multica      (api, then UI, then docs as separate commits)
+MUL-9: merge PRs from CodeOPC      (api, then UI, then docs as separate commits)
 ```
 
 Serial / phased sub-issues (don't start the whole chain at once):
 
 ```bash
 # incorrect — all fire immediately, no ordering
-multica issue create --title "Step 2" --parent <issue-id> --assignee <agent> --status todo
-multica issue create --title "Step 3" --parent <issue-id> --assignee <agent> --status todo
+codeopc issue create --title "Step 2" --parent <issue-id> --assignee <agent> --status todo
+codeopc issue create --title "Step 3" --parent <issue-id> --assignee <agent> --status todo
 
 # correct — stage them; Stage 1 runs, later stages park and are promoted as
 # each stage's barrier closes
-multica issue create --title "Step 1" --parent <issue-id> --assignee <agent> --stage 1 --status todo
-multica issue create --title "Step 2" --parent <issue-id> --assignee <agent> --stage 2 --status backlog
-multica issue create --title "Step 3" --parent <issue-id> --assignee <agent> --stage 3 --status backlog
+codeopc issue create --title "Step 1" --parent <issue-id> --assignee <agent> --stage 1 --status todo
+codeopc issue create --title "Step 2" --parent <issue-id> --assignee <agent> --stage 2 --status backlog
+codeopc issue create --title "Step 3" --parent <issue-id> --assignee <agent> --stage 3 --status backlog
 ```

@@ -14,7 +14,7 @@ import (
 )
 
 // The isolated checkout exists so a Codex task can commit inside its own
-// workdir (multica-ai/multica#2925 on Linux, #6449 on Windows). The rest of
+// workdir (multica-ai/codeopc#2925 on Linux, #6449 on Windows). The rest of
 // the suite proves the shape of that checkout on whatever platform CI runs,
 // but two of its guarantees are claims about Windows itself: that Git really
 // puts the gitdir inside the task directory there, and that --no-hardlinks

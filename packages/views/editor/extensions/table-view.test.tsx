@@ -120,7 +120,7 @@ describe("editor TableView", () => {
     });
     expect(editor.getMarkdown()).toContain("now tracks it");
     expect(table).toHaveAttribute("data-column-widths");
-    expect(Object.keys(JSON.parse(window.localStorage.getItem("multica:rich-table-widths") ?? "{}"))).toHaveLength(1);
+    expect(Object.keys(JSON.parse(window.localStorage.getItem("codeopc:rich-table-widths") ?? "{}"))).toHaveLength(1);
   });
 
   it("copies the table's Markdown", async () => {

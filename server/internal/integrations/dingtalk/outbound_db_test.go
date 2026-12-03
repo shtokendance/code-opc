@@ -39,7 +39,7 @@ func testOutboundSealedInput(t *testing.T, scenario string, restart bool) {
 	defer cancel()
 	fx := dbfx.New(pool, "", "")
 	suffix := util.UUIDToString(dbid.NewV7())
-	fx.UserID = fx.User(t, "Sender", "dingtalk-sealed-"+suffix+"@multica.test")
+	fx.UserID = fx.User(t, "Sender", "dingtalk-sealed-"+suffix+"@codeopc.test")
 	fx.WorkspaceID = fx.Workspace(t, "DingTalk sealed input", "dingtalk-sealed-"+suffix)
 	fx.Member(t, fx.WorkspaceID, fx.UserID, "owner")
 	runtimeID := fx.Runtime(t, "Runtime")

@@ -61,7 +61,7 @@ test("Work panel Inbox header keeps every tab label whole and clear of its actio
     await page.addInitScript(
       ({ token, width }) => {
         localStorage.setItem("multica_token", token);
-        localStorage.setItem("multica:chat:isOpen", "false");
+        localStorage.setItem("codeopc:chat:isOpen", "false");
         localStorage.setItem("sidebar_width", String(width));
       },
       { token: api.getToken()!, width: DEFAULT_SIDEBAR_WIDTH },

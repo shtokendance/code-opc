@@ -230,11 +230,11 @@ func TestTextFlagRequests(t *testing.T) {
 					child := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestIssueAttachmentArgvProcess$", "--"}, argv...)...)
 					child.Dir = dir
 					for _, entry := range os.Environ() {
-						if !strings.HasPrefix(entry, "MULTICA_") {
+						if !strings.HasPrefix(entry, "CODEOPC_") {
 							child.Env = append(child.Env, entry)
 						}
 					}
-					child.Env = append(child.Env, "MULTICA_TEST_ATTACHMENT_ARGV=1", "MULTICA_TEST_ATTACHMENT_SERVER="+server.URL)
+					child.Env = append(child.Env, "CODEOPC_TEST_ATTACHMENT_ARGV=1", "CODEOPC_TEST_ATTACHMENT_SERVER="+server.URL)
 					child.Stdin = strings.NewReader(tc.stdin)
 					var stderr bytes.Buffer
 					child.Stderr = &stderr

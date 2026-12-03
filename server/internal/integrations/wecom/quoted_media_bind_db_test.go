@@ -48,7 +48,7 @@ func seedQuotedBindWorld(t *testing.T, pool *pgxpool.Pool) quotedBindWorld {
 	w := quotedBindWorld{botID: "wb-qbind-" + tag, senderID: "T-qbind-" + tag}
 
 	f := dbfx.New(pool, "", "")
-	f.UserID = f.User(t, "wecom quoted bind", "wecom-quoted-bind-"+tag+"@multica.test")
+	f.UserID = f.User(t, "wecom quoted bind", "wecom-quoted-bind-"+tag+"@codeopc.test")
 	f.WorkspaceID = f.Workspace(t, "wecom quoted bind", "wecom-quoted-bind-"+tag)
 	w.workspaceID = f.WorkspaceID
 	f.Member(t, f.WorkspaceID, f.UserID, "owner")

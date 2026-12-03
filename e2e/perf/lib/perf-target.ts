@@ -191,7 +191,7 @@ export async function desktopTarget(cdpUrl: string, token: string): Promise<Targ
 
 export async function perfTarget(browser: Browser, token: string): Promise<Target> {
   if (PLATFORM === "web") return webTarget(browser);
-  const cdpUrl = process.env.PERF_DESKTOP_CDP_URL || process.env.MULTICA_DEV_DESKTOP_CDP_URL;
+  const cdpUrl = process.env.PERF_DESKTOP_CDP_URL || process.env.CODEOPC_DEV_DESKTOP_CDP_URL;
   if (!cdpUrl) throw new Error("PERF_PLATFORM=desktop needs PERF_DESKTOP_CDP_URL (scripts/perf-desktop.mjs sets it)");
   return desktopTarget(cdpUrl, token);
 }

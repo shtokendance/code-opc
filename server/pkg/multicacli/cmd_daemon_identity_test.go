@@ -19,7 +19,7 @@ import (
 
 // blockingChildEnv marks a re-executed copy of this test binary as the
 // stand-in daemon process rather than a normal test run.
-const blockingChildEnv = "MULTICA_TEST_BLOCKING_CHILD"
+const blockingChildEnv = "CODEOPC_TEST_BLOCKING_CHILD"
 
 // TestBlockingChildProcess is not a test. It is the entry point the child from
 // startBlockingChild runs, and it returns immediately unless that child's env
@@ -27,7 +27,7 @@ const blockingChildEnv = "MULTICA_TEST_BLOCKING_CHILD"
 //
 // Re-executing the test binary rather than spawning `sleep` keeps this working
 // on Windows, which ships no sleep.exe for exec.Command to resolve. This file
-// carries no platform build tag, so `go test ./cmd/multica` has to pass there
+// carries no platform build tag, so `go test ./cmd/codeopc` has to pass there
 // even though CI currently only builds the package on Windows.
 func TestBlockingChildProcess(t *testing.T) {
 	if os.Getenv(blockingChildEnv) != "1" {
@@ -403,8 +403,8 @@ func TestDaemonStatusInTaskContextReportsNamedProfileHost(t *testing.T) {
 		stub := serveHealthAs(t, "host-named-profile", map[string]any{
 			"profile": "host-named-profile", "launched_by": "desktop",
 		})
-		t.Setenv("MULTICA_TASK_ID", "task-test")
-		t.Setenv("MULTICA_DAEMON_PORT", strconv.Itoa(stub.port))
+		t.Setenv("CODEOPC_TASK_ID", "task-test")
+		t.Setenv("CODEOPC_DAEMON_PORT", strconv.Itoa(stub.port))
 	}
 
 	t.Run("table reports the host as running", func(t *testing.T) {

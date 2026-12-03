@@ -24,7 +24,7 @@ import (
 func TestAutopilotWebhookTokenIsNotBroadcastToTheWorkspace(t *testing.T) {
 	fx := testutil.New(testPool, testWorkspaceID, testUserID)
 
-	email := fmt.Sprintf("autopilot-broadcast-reader-%d@multica.test", time.Now().UnixNano())
+	email := fmt.Sprintf("autopilot-broadcast-reader-%d@codeopc.test", time.Now().UnixNano())
 	reader := fx.User(t, "Autopilot Broadcast Reader", email)
 	fx.Member(t, testWorkspaceID, reader, "member")
 	readerToken, err := generateTestJWT(reader, email, "Autopilot Broadcast Reader")

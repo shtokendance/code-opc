@@ -137,7 +137,7 @@ const BUNDLED_ICON_PATH = join(__dirname, "../../resources/icon.png").replace(
 // macOS/Linux GUI launches inherit a minimal PATH from launchd that omits
 // the user's shell config (~/.zshrc, Homebrew, nvm, ~/.local/bin, etc.).
 // Run the user's login shell once to recover the real PATH so the bundled
-// multica CLI can find agent binaries like claude/codex/opencode. Must run
+// codeopc CLI can find agent binaries like claude/codex/opencode. Must run
 // before any child_process.spawn / execFile call in the main process —
 // ES module imports are hoisted, so this block executes before createMainWindow
 // or any daemon-manager spawn.
@@ -159,7 +159,7 @@ if (process.platform !== "win32") {
 // Before anything can log: release builds write to stdout/stderr too.
 ignoreBrokenStdio();
 
-const PROTOCOL = "multica";
+const PROTOCOL = "codeopc";
 const devLog = is.dev ? createBestEffortDevLog() : undefined;
 
 // Where the main process parks a freeze/crash breadcrumb until the next
@@ -324,14 +324,14 @@ function handleDeepLink(url: string): void {
     const parsed = new URL(url);
     if (parsed.protocol !== `${PROTOCOL}:`) return;
 
-    // multica://auth/callback?token=<jwt>
+    // codeopc://auth/callback?token=<jwt>
     if (parsed.hostname === "auth" && parsed.pathname === "/callback") {
       const token = parsed.searchParams.get("token");
       if (token) dispatchToMainRenderer("auth:token", token);
       return;
     }
 
-    // multica://invite/<invitationId>
+    // codeopc://invite/<invitationId>
     // Dispatched from the web invite page when the user chooses "Open in
     // desktop app". The renderer opens the invite overlay — no tab, no
     // route persistence, so deep-linking the same invite twice stays safe.
@@ -341,7 +341,7 @@ function handleDeepLink(url: string): void {
       return;
     }
 
-    // multica://open/issue?url=… and multica://open/chat?url=…
+    // codeopc://open/issue?url=… and codeopc://open/chat?url=…
     if (
       parsed.hostname === "open" &&
       (parsed.pathname === "/issue" || parsed.pathname === "/chat")
@@ -394,7 +394,7 @@ function loadRenderer(window: BrowserWindow): void {
 }
 
 function installLocaleRefresh(window: BrowserWindow): void {
-  // Electron has no dedicated OS-language event. Check whenever any Multica
+  // Electron has no dedicated OS-language event. Check whenever any CodeOPC
   // window regains focus, then broadcast so all open windows remain aligned.
   window.on("focus", () => {
     const current = getSystemLocale();
@@ -718,10 +718,10 @@ function createIssueWindow(context: IssueWindowContext): void {
 // without fighting for the shared single-instance lock. The suffix is
 // appended to the app name + userData path, so each worktree gets its own
 // lock file. Default (no env var) keeps behavior unchanged — the common
-// single-worktree case still lands at "Multica Canary".
+// single-worktree case still lands at "CodeOPC Canary".
 const DEV_APP_NAME = process.env.DESKTOP_APP_SUFFIX
-  ? `Multica Canary ${process.env.DESKTOP_APP_SUFFIX}`
-  : "Multica Canary";
+  ? `CodeOPC Canary ${process.env.DESKTOP_APP_SUFFIX}`
+  : "CodeOPC Canary";
 
 if (is.dev) {
   app.setName(DEV_APP_NAME);
@@ -730,10 +730,10 @@ if (is.dev) {
   // Pin the production app name in code. Electron's Linux WM_CLASS is set
   // from app.getName() when the first BrowserWindow is realized; the
   // packaged ASAR's package.json `productName` already steers app.getName()
-  // to "Multica", but anchoring it here makes WM_CLASS ↔ StartupWMClass
+  // to "CodeOPC", but anchoring it here makes WM_CLASS ↔ StartupWMClass
   // (declared in electron-builder.yml) survive a regression in
   // productName / the build pipeline. Must run before requestSingleInstanceLock().
-  app.setName("Multica");
+  app.setName("CodeOPC");
 }
 
 // --- Protocol registration -----------------------------------------------
@@ -785,8 +785,8 @@ if (!gotTheLock) {
   // than argv keeps the token out of other users' `ps`; it is removed before
   // any child process (the daemon, agent CLIs) can inherit it. Packaged builds
   // never read it.
-  const devAuthToken = is.dev ? process.env.MULTICA_DEV_AUTH_TOKEN : undefined;
-  delete process.env.MULTICA_DEV_AUTH_TOKEN;
+  const devAuthToken = is.dev ? process.env.CODEOPC_DEV_AUTH_TOKEN : undefined;
+  delete process.env.CODEOPC_DEV_AUTH_TOKEN;
   if (devAuthToken) dispatchToMainRenderer("auth:token", devAuthToken);
 
   app.whenReady().then(async () => {
@@ -810,7 +810,7 @@ if (!gotTheLock) {
     });
 
     electronApp.setAppUserModelId(
-      is.dev ? "ai.multica.desktop.dev" : "ai.multica.desktop",
+      is.dev ? "ai.codeopc.desktop.dev" : "ai.codeopc.desktop",
     );
 
     // macOS: replace the default Electron dock icon with the bundled logo
@@ -1096,7 +1096,7 @@ if (!gotTheLock) {
     // Register first so the update quit gate can block daemon autoStop.
     setupAutoUpdater(() => mainWindows.all(), {
       // Windows only (the updater ignores it elsewhere): stop the bundled
-      // daemon before the installer runs so multica.exe is replaced. #8823
+      // daemon before the installer runs so codeopc.exe is replaced. #8823
       daemonGate: {
         prepare: prepareDaemonForUpdateInstall,
         resumeAfterAbortedInstall: resumeDaemonAfterAbortedUpdateInstall,

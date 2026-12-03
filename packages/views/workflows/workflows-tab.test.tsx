@@ -107,9 +107,9 @@ describe("WorkflowsTab list (MUL-8377)", () => {
       workflow({ id: "wf-release", name: "版本发布", project_ids: ["p1"] }),
       workflow({ id: "wf-community", name: "Community" }),
     );
-    renderTab([project("p1", "Multica 线上发布", "wf-release")]);
+    renderTab([project("p1", "CodeOPC 线上发布", "wf-release")]);
 
-    expect(screen.getByRole("button", { name: "Multica 线上发布" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "CodeOPC 线上发布" })).toBeTruthy();
     expect(screen.getByText("Not used yet")).toBeTruthy();
     expect(screen.getByText("Issues without a project")).toBeTruthy();
     expect(screen.getByRole("link", { name: "版本发布" }).getAttribute("href")).toBe(

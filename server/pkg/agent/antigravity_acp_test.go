@@ -66,7 +66,7 @@ func TestAntigravityACPWithMcpConfig(t *testing.T) {
 	b := &antigravityBackend{cfg: Config{ExecutablePath: script, Logger: slog.Default()}}
 	sess, err := b.Execute(context.Background(), "open browser", ExecOptions{
 		Cwd:       dir,
-		McpConfig: json.RawMessage(`{"mcpServers":{"multica":{"command":"codeopc","args":["mcp"]}}}`),
+		McpConfig: json.RawMessage(`{"mcpServers":{"codeopc":{"command":"codeopc","args":["mcp"]}}}`),
 	})
 	if err != nil {
 		t.Fatalf("Execute: %v", err)
@@ -98,8 +98,8 @@ func TestAntigravityACPWithMcpConfig(t *testing.T) {
 		t.Fatalf("read reqs: %v", err)
 	}
 	reqs := string(reqData)
-	if !strings.Contains(reqs, `"method":"session/new"`) || !strings.Contains(reqs, `"multica"`) {
-		t.Fatalf("expected session/new with multica mcpServer, got:\n%s", reqs)
+	if !strings.Contains(reqs, `"method":"session/new"`) || !strings.Contains(reqs, `"codeopc"`) {
+		t.Fatalf("expected session/new with codeopc mcpServer, got:\n%s", reqs)
 	}
 }
 
@@ -113,7 +113,7 @@ func TestAntigravityACPResumeRejected(t *testing.T) {
 	sess, err := b.Execute(context.Background(), "continue", ExecOptions{
 		Cwd:             dir,
 		ResumeSessionID: "missing-session",
-		McpConfig:       json.RawMessage(`{"mcpServers":{"multica":{"command":"codeopc","args":["mcp"]}}}`),
+		McpConfig:       json.RawMessage(`{"mcpServers":{"codeopc":{"command":"codeopc","args":["mcp"]}}}`),
 	})
 	if err != nil {
 		t.Fatalf("Execute: %v", err)

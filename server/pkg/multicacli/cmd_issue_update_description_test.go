@@ -85,7 +85,7 @@ func TestRunIssueUpdateDescriptionInputs(t *testing.T) {
 			}))
 			defer srv.Close()
 			setCLITestServerEnv(t, srv.URL)
-			t.Setenv("MULTICA_TOKEN", "mat_synthetic_description_test")
+			t.Setenv("CODEOPC_TOKEN", "mat_synthetic_description_test")
 			cmd := newIssueUpdateTestCmd()
 			cmd.RunE = runIssueUpdate
 			cmd.SetArgs(append([]string{issueID}, tt.args...))

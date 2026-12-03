@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Registry-level behaviour of scripts/dev-env.sh, with no services started.
 #
-# Everything here runs against a throwaway MULTICA_DEV_HOME holding hand-written
+# Everything here runs against a throwaway CODEOPC_DEV_HOME holding hand-written
 # manifests, so the verbs are exercised end to end without a database, a
 # backend, or a port.
 set -euo pipefail
@@ -10,10 +10,10 @@ root_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 tmp_dir="$(mktemp -d)"
 trap 'rm -rf "$tmp_dir"' EXIT
 
-export MULTICA_DEV_HOME="$tmp_dir/dev"
-export MULTICA_DEV_WORKSPACES_PARENT="$tmp_dir/workspaces-parent"
-export MULTICA_DEV_DESKTOP_APP_DATA="$tmp_dir/app-data"
-export MULTICA_DEV_PROFILES_HOME="$tmp_dir/profiles"
+export CODEOPC_DEV_HOME="$tmp_dir/dev"
+export CODEOPC_DEV_WORKSPACES_PARENT="$tmp_dir/workspaces-parent"
+export CODEOPC_DEV_DESKTOP_APP_DATA="$tmp_dir/app-data"
+export CODEOPC_DEV_PROFILES_HOME="$tmp_dir/profiles"
 
 fake_bin="$tmp_dir/bin"
 mkdir -p "$fake_bin"
@@ -50,8 +50,8 @@ dev_env() {
 write_manifest() {
   local name=$1 dir=$2 offset=$3
   local profile="dev-dev-env-test-$offset"
-  mkdir -p "$MULTICA_DEV_HOME/envs/$name/logs"
-  cat > "$MULTICA_DEV_HOME/envs/$name/manifest.env" <<EOF
+  mkdir -p "$CODEOPC_DEV_HOME/envs/$name/logs"
+  cat > "$CODEOPC_DEV_HOME/envs/$name/manifest.env" <<EOF
 NAME=$name
 DIR=$(printf '%q' "$dir")
 CREATED_AT=2026-01-01T00:00:00Z
@@ -62,9 +62,9 @@ OFFSET=$offset
 BACKEND_PORT=$((18080 + offset))
 FRONTEND_PORT=$((13000 + offset))
 DB_NAME=multica_dev_env_test_$offset
-DATABASE_URL=postgres://multica:multica@localhost:5432/multica_dev_env_test_$offset?sslmode=disable
+DATABASE_URL=postgres://codeopc:codeopc@localhost:5432/multica_dev_env_test_$offset?sslmode=disable
 PROFILE=$profile
-WORKSPACES_ROOT=$(printf '%q' "$MULTICA_DEV_WORKSPACES_PARENT/multica_workspaces_$profile")
+WORKSPACES_ROOT=$(printf '%q' "$CODEOPC_DEV_WORKSPACES_PARENT/multica_workspaces_$profile")
 DESKTOP_RENDERER_PORT=$((5174 + offset))
 DESKTOP_APP_SUFFIX=$name
 EOF
@@ -433,7 +433,7 @@ assert_start_collab() {
     launch_detached() {
       local arg wiring=""
       for arg in "$@"; do
-        case "$arg" in COLLAB_PORT=*|MULTICA_API_URL=*) wiring="$wiring $arg" ;; esac
+        case "$arg" in COLLAB_PORT=*|CODEOPC_API_URL=*) wiring="$wiring $arg" ;; esac
       done
       printf 'launch %s%s\n' "$1" "$wiring" >> "$events"
       printf '100\n' > "$(pid_file collab)"
@@ -481,7 +481,7 @@ assert_api_source_fingerprint() (
   [ -n "$clean" ] || fail "fingerprint of a clean tree is empty"
   [ "$(api_source_fingerprint)" = "$clean" ] || fail "fingerprint is not stable"
 
-  printf 'built\n' > "$repo/server/bin/multica"
+  printf 'built\n' > "$repo/server/bin/codeopc"
   printf 'edited\n' >> "$repo/README.md"
   fingerprint_is "ignored file and edit outside server/" same >/dev/null
 
@@ -603,36 +603,36 @@ require_contains "$out" "make down C=daemon"
 # Commands launched through env-exec must not inherit the daemon-task identity
 # hints that make human/profile CLI commands reject --profile.
 write_manifest "clean-env-903" "$root_dir" 903
-# MULTICA_TASK_ENV_FILE counts as identity: the CLI reloads the task's
+# CODEOPC_TASK_ENV_FILE counts as identity: the CLI reloads the task's
 # production token from it, replacing the local one.
-MULTICA_TASK_CONFIG_ROOT=/task/config \
-MULTICA_TASK_WORKSPACES_ROOT=/task/workspaces \
-MULTICA_WORKSPACES_ROOT=/owner/workspaces \
-MULTICA_TASK_ENV_FILE=/task/task-env.json \
+CODEOPC_TASK_CONFIG_ROOT=/task/config \
+CODEOPC_TASK_WORKSPACES_ROOT=/task/workspaces \
+CODEOPC_WORKSPACES_ROOT=/owner/workspaces \
+CODEOPC_TASK_ENV_FILE=/task/task-env.json \
   dev_env exec clean-env-903 -- sh -c '
-    test -z "${MULTICA_TASK_CONFIG_ROOT:-}" &&
-    test -z "${MULTICA_TASK_WORKSPACES_ROOT:-}" &&
-    test -z "${MULTICA_TASK_ENV_FILE:-}" &&
-    test "$MULTICA_WORKSPACES_ROOT" = "$1" &&
-    test "$MULTICA_DEV_ENV" = clean-env-903
-  ' _ "$MULTICA_DEV_WORKSPACES_PARENT/multica_workspaces_dev-dev-env-test-903" \
+    test -z "${CODEOPC_TASK_CONFIG_ROOT:-}" &&
+    test -z "${CODEOPC_TASK_WORKSPACES_ROOT:-}" &&
+    test -z "${CODEOPC_TASK_ENV_FILE:-}" &&
+    test "$CODEOPC_WORKSPACES_ROOT" = "$1" &&
+    test "$CODEOPC_DEV_ENV" = clean-env-903
+  ' _ "$CODEOPC_DEV_WORKSPACES_PARENT/multica_workspaces_dev-dev-env-test-903" \
   > "$out" 2>&1 || fail "env-exec leaked daemon task identity or owner workspaces root, or did not name its environment"
 # Outside a task nothing was stripped, so the CLI must still be free to call a
 # marker in the checkout a leftover.
-env -u MULTICA_TASK_ID -u MULTICA_AGENT_ID -u MULTICA_TASK_CONFIG_ROOT -u MULTICA_DEV_ENV \
-  bash "$root_dir/scripts/dev-env.sh" exec clean-env-903 -- sh -c 'test -z "${MULTICA_DEV_ENV:-}"' \
+env -u CODEOPC_TASK_ID -u CODEOPC_AGENT_ID -u CODEOPC_TASK_CONFIG_ROOT -u CODEOPC_DEV_ENV \
+  bash "$root_dir/scripts/dev-env.sh" exec clean-env-903 -- sh -c 'test -z "${CODEOPC_DEV_ENV:-}"' \
   > "$out" 2>&1 || fail "env-exec named its environment for a run that stripped no task identity"
 
 # scripts/desktop-cdp.mjs finds Desktop through env-exec: a recorded CDP port
 # becomes its endpoint, and an environment without one never inherits a URL.
 write_manifest "cdp-exec-906" "$root_dir" 906
-printf 'DESKTOP_CDP_PORT=10129\n' >> "$MULTICA_DEV_HOME/envs/cdp-exec-906/manifest.env"
+printf 'DESKTOP_CDP_PORT=10129\n' >> "$CODEOPC_DEV_HOME/envs/cdp-exec-906/manifest.env"
 dev_env exec cdp-exec-906 -- sh -c '
-  test "$MULTICA_DEV_DESKTOP_CDP_URL" = http://127.0.0.1:10129 &&
-  test "$MULTICA_DEV_DESKTOP_RENDERER_URL" = http://localhost:6080
+  test "$CODEOPC_DEV_DESKTOP_CDP_URL" = http://127.0.0.1:10129 &&
+  test "$CODEOPC_DEV_DESKTOP_RENDERER_URL" = http://localhost:6080
 ' > "$out" 2>&1 || fail "env-exec did not export the Desktop CDP and renderer URLs"
-MULTICA_DEV_DESKTOP_CDP_URL=http://127.0.0.1:1 dev_env exec clean-env-903 -- sh -c '
-  test -z "${MULTICA_DEV_DESKTOP_CDP_URL:-}"
+CODEOPC_DEV_DESKTOP_CDP_URL=http://127.0.0.1:1 dev_env exec clean-env-903 -- sh -c '
+  test -z "${CODEOPC_DEV_DESKTOP_CDP_URL:-}"
 ' > "$out" 2>&1 || fail "env-exec leaked a CDP URL into an environment without one"
 
 # A health response without process identity is never proof that the process is
@@ -711,9 +711,9 @@ stopped_in="$(bash -c 'source "$1"; stop_order api collab web daemon' _ "$root_d
 assert_collab_secret
 assert_start_collab running 200 1 0 "collab already running on :14000 (pid 200)" ""
 assert_start_collab hung 200 0 0 "is ours but not answering /health; restarting it" \
-  $'stop collab\nlaunch collab COLLAB_PORT=14000 MULTICA_API_URL=http://localhost:18080'
+  $'stop collab\nlaunch collab COLLAB_PORT=14000 CODEOPC_API_URL=http://localhost:18080'
 assert_start_collab fresh "" 1 0 "collab serving ws://localhost:14000 (pid 200)" \
-  $'launch collab COLLAB_PORT=14000 MULTICA_API_URL=http://localhost:18080'
+  $'launch collab COLLAB_PORT=14000 CODEOPC_API_URL=http://localhost:18080'
 assert_start_collab foreign 999 1 1 "Port 14000 is busy: pid 999" ""
 assert_component_state collab-running collab 200 - 1 running "pid 200"
 assert_component_state collab-busy collab 200 - 0 busy "not answering /health"
@@ -730,7 +730,7 @@ daemon_fake="$tmp_dir/daemon-fake"
 mkdir -p "$daemon_fake/server/bin" "$daemon_fake/go-bin"
 printf '#!/usr/bin/env bash\nexit 0\n' > "$daemon_fake/go-bin/go"
 chmod +x "$daemon_fake/go-bin/go"
-cat > "$daemon_fake/server/bin/multica" <<'EOF'
+cat > "$daemon_fake/server/bin/codeopc" <<'EOF'
 #!/usr/bin/env bash
 printf '%s\n' "$*" >> "$FAKE_DAEMON/calls"
 case "$1 $2" in
@@ -741,7 +741,7 @@ case "$1 $2" in
       "$(cat "$FAKE_DAEMON/start_commit")" > "$FAKE_DAEMON/status" ;;
 esac
 EOF
-chmod +x "$daemon_fake/server/bin/multica"
+chmod +x "$daemon_fake/server/bin/codeopc"
 
 # Args: case, commit the running daemon reports, recorded "<pid> <hash>" (or
 # "-" for none), commit a fresh start reports, expected exit, expected output,
@@ -758,8 +758,8 @@ assert_start_daemon() (
   source "$root_dir/scripts/dev-env.sh"
   PATH="$daemon_fake/go-bin:$PATH"
   DIR="$root_dir" PROFILE=dev-test STATE_DIR="$FAKE_DAEMON" PROFILE_DIR="$FAKE_DAEMON"
-  WORKSPACES_ROOT="$FAKE_DAEMON/ws" MULTICA_BIN="$daemon_fake/server/bin/multica"
-  bin_hash="$(file_sha256 "$MULTICA_BIN")"
+  WORKSPACES_ROOT="$FAKE_DAEMON/ws" CODEOPC_BIN="$daemon_fake/server/bin/codeopc"
+  bin_hash="$(file_sha256 "$CODEOPC_BIN")"
   [ -n "$bin_hash" ] || fail "file_sha256 printed nothing"
   case "$recorded" in
     -) ;;
@@ -794,8 +794,8 @@ assert_daemon_state() (
   # shellcheck disable=SC1090
   source "$root_dir/scripts/dev-env.sh"
   DIR="$root_dir" PROFILE=dev-test STATE_DIR="$FAKE_DAEMON" PROFILE_DIR="$FAKE_DAEMON"
-  WORKSPACES_ROOT="$FAKE_DAEMON/ws" MULTICA_BIN="$daemon_fake/server/bin/multica"
-  [ "$recorded" = - ] || printf '5001 %s\n' "$(file_sha256 "$MULTICA_BIN")" > "$(daemon_build_file)"
+  WORKSPACES_ROOT="$FAKE_DAEMON/ws" CODEOPC_BIN="$daemon_fake/server/bin/codeopc"
+  [ "$recorded" = - ] || printf '5001 %s\n' "$(file_sha256 "$CODEOPC_BIN")" > "$(daemon_build_file)"
   row="$(component_state daemon)"
   [ "${row%%|*}" = "$expected_state" ] || fail "$case_name: daemon state row '$row', want $expected_state"
   case "$row" in *"$expected"*) ;; *) fail "$case_name: daemon state row '$row', want '$expected'" ;; esac
@@ -811,7 +811,7 @@ assert_daemon_state unrecorded "$head_commit" - stale "run make up C=daemon to r
 # A recorded CDP port is reported for Playwright, and the next allocation skips
 # a port another environment already holds.
 write_manifest "cdp-905" "$tmp_dir/checkout" 905
-printf 'DESKTOP_CDP_PORT=19999\n' >> "$MULTICA_DEV_HOME/envs/cdp-905/manifest.env"
+printf 'DESKTOP_CDP_PORT=19999\n' >> "$CODEOPC_DEV_HOME/envs/cdp-905/manifest.env"
 dev_env status cdp-905 --json > "$out" 2>&1 || fail "status --json with a CDP port must succeed"
 node -e '
   const payload = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
@@ -874,7 +874,7 @@ wait "$tree_root" 2>/dev/null || true
 # Desktop's own daemon outlives Electron. Stopping Desktop stops it, and only a
 # confirmed stop lets destroy remove the profile Desktop derived from this
 # backend's URL; that profile holds the pid a retried destroy needs.
-desktop_profile_dir="$MULTICA_DEV_PROFILES_HOME/desktop-localhost-18080"
+desktop_profile_dir="$CODEOPC_DEV_PROFILES_HOME/desktop-localhost-18080"
 mkdir -p "$desktop_profile_dir"
 desktop_daemon="$(sleep 60 > /dev/null 2>&1 & printf '%s' "$!")"
 printf '%s\n' "$desktop_daemon" > "$desktop_profile_dir/daemon.pid"
@@ -883,7 +883,7 @@ stop_mode="$tmp_dir/daemon-stop-mode"
 mkdir -p "$fake_checkout/server/bin"
 # The fake CLI stops the daemon only in "kill" mode. "lies" exits 0 with the
 # daemon still alive, like a plain `daemon stop` that is still finishing a run.
-cat > "$fake_checkout/server/bin/multica" <<EOF
+cat > "$fake_checkout/server/bin/codeopc" <<EOF
 #!/usr/bin/env bash
 [ "\$*" = "daemon stop --force --profile desktop-localhost-18080" ] || exit 0
 case "\$(cat "$stop_mode")" in
@@ -895,14 +895,14 @@ case "\$(cat "$stop_mode")" in
   *) exit 1 ;;
 esac
 EOF
-chmod +x "$fake_checkout/server/bin/multica"
+chmod +x "$fake_checkout/server/bin/codeopc"
 
 printf 'lies' > "$stop_mode"
 status=0
 (
   # shellcheck disable=SC1090
   source "$root_dir/scripts/dev-env.sh"
-  OFFSET=0 BACKEND_PORT=18080 MULTICA_BIN="$fake_checkout/server/bin/multica" DIR="$fake_checkout"
+  OFFSET=0 BACKEND_PORT=18080 CODEOPC_BIN="$fake_checkout/server/bin/codeopc" DIR="$fake_checkout"
   stop_desktop_daemon
 ) > "$out" 2>&1 || status=$?
 [ "$status" -ne 0 ] || fail "stop_desktop_daemon trusted a stop that left the daemon running"
@@ -914,7 +914,7 @@ status=0
 dev_env destroy desktop-profile-906 --yes > "$out" 2>&1 || status=$?
 [ "$status" -ne 0 ] || fail "destroy succeeded while Desktop's daemon was still running"
 [ -f "$desktop_profile_dir/daemon.pid" ] || fail "a failed destroy removed Desktop's daemon pid"
-[ -f "$MULTICA_DEV_HOME/envs/desktop-profile-906/manifest.env" ] \
+[ -f "$CODEOPC_DEV_HOME/envs/desktop-profile-906/manifest.env" ] \
   || fail "a failed destroy discarded the manifest"
 require_contains "$out" "kept Desktop's CLI profile desktop-localhost-18080"
 
@@ -926,9 +926,9 @@ dev_env destroy desktop-profile-906 --yes > "$out" 2>&1 \
 
 # ---------------------------------------------------------------------------
 # A slot is one backend port and one database name derived from its offset.
-# `make` exports PORT=8080, POSTGRES_DB=multica and their DATABASE_URL before
+# `make` exports PORT=8080, POSTGRES_DB=codeopc and their DATABASE_URL before
 # this script runs, so an env file that lacks those keys used to register the
-# shared backend and database, and destroy then dropped `multica`.
+# shared backend and database, and destroy then dropped `codeopc`.
 # ---------------------------------------------------------------------------
 assert_slot_identity() (
   local expected=$1
@@ -942,16 +942,16 @@ assert_slot_identity() (
     *) case "$problem" in *"$expected"*) ;; *) fail "slot_identity_problem $* = '$problem', want '$expected'" ;; esac ;;
   esac
 )
-slot_url() { printf 'postgres://multica:multica@localhost:5432/%s?sslmode=disable' "$1"; }
+slot_url() { printf 'postgres://codeopc:codeopc@localhost:5432/%s?sslmode=disable' "$1"; }
 assert_slot_identity ok 283 18363 multica_multica_283 "$(slot_url multica_multica_283)"
 assert_slot_identity ok 790 18870 multica_mul_8357_team_790 "$(slot_url multica_mul_8357_team_790)"
 assert_slot_identity ok 0 18080 multica_env_0 "$(slot_url multica_env_0)"
-assert_slot_identity "outside the slot range" -10000 8080 multica "$(slot_url multica)"
+assert_slot_identity "outside the slot range" -10000 8080 codeopc "$(slot_url codeopc)"
 assert_slot_identity "outside the slot range" 1920 20000 multica_x_1920 "$(slot_url multica_x_1920)"
 assert_slot_identity "not slot 283's port 18363" 283 8080 multica_multica_283 "$(slot_url multica_multica_283)"
-assert_slot_identity "database multica is not slot 283's" 283 18363 multica "$(slot_url multica)"
+assert_slot_identity "database codeopc is not slot 283's" 283 18363 codeopc "$(slot_url codeopc)"
 assert_slot_identity "is not slot 5's" 5 18085 multica_foo_15 "$(slot_url multica_foo_15)"
-assert_slot_identity "DATABASE_URL points at database multica" 283 18363 multica_multica_283 "$(slot_url multica)"
+assert_slot_identity "DATABASE_URL points at database codeopc" 283 18363 multica_multica_283 "$(slot_url codeopc)"
 
 oneline_bin="$tmp_dir/oneline-bin"
 mkdir -p "$oneline_bin"
@@ -981,11 +981,11 @@ oneline_up() (
   else
     printf 'FF_DOCS_V1=true\n%s' "${ONELINE_ENV:-}" > "$checkout/.env"
   fi
-  export MULTICA_DEV_HOME="$tmp_dir/dev-$(basename "$checkout")" MULTICA_DEV_TMPDIR="$tmp_dir/dev-tmp"
+  export CODEOPC_DEV_HOME="$tmp_dir/dev-$(basename "$checkout")" CODEOPC_DEV_TMPDIR="$tmp_dir/dev-tmp"
   export PATH="$oneline_bin:$PATH"
-  export PORT=8080 FRONTEND_PORT=3000 FRONTEND_ORIGIN=http://localhost:3000 POSTGRES_DB=multica
-  export MULTICA_PUBLIC_URL=http://localhost:8080 LOCAL_UPLOAD_BASE_URL=http://localhost:8080 GOOGLE_REDIRECT_URI=http://localhost:3000/auth/callback
-  export DATABASE_URL="$(slot_url multica)"
+  export PORT=8080 FRONTEND_PORT=3000 FRONTEND_ORIGIN=http://localhost:3000 POSTGRES_DB=codeopc
+  export CODEOPC_PUBLIC_URL=http://localhost:8080 LOCAL_UPLOAD_BASE_URL=http://localhost:8080 GOOGLE_REDIRECT_URI=http://localhost:3000/auth/callback
+  export DATABASE_URL="$(slot_url codeopc)"
   for assignment in "$@"; do export "${assignment?}"; done
   bash "$checkout/scripts/dev-env.sh" up --components api --ephemeral
 )
@@ -1003,7 +1003,7 @@ oneline_up "$oneline_checkout" GO_ENV_LOG="$oneline_env_log" > "$out" 2>&1 || st
   [ "$DB_NAME" = "multica_oneline_checkout_$OFFSET" ] || fail "one-line .env registered database $DB_NAME"
   [ "$DATABASE_URL" = "$(slot_url "$DB_NAME")" ] || fail "one-line .env registered DATABASE_URL $DATABASE_URL"
   for line in FF_DOCS_V1=true "PORT=$BACKEND_PORT" "FRONTEND_PORT=$FRONTEND_PORT" "POSTGRES_DB=$DB_NAME" \
-    "DATABASE_URL=$DATABASE_URL" "MULTICA_PUBLIC_URL=http://localhost:$BACKEND_PORT" \
+    "DATABASE_URL=$DATABASE_URL" "CODEOPC_PUBLIC_URL=http://localhost:$BACKEND_PORT" \
     "LOCAL_UPLOAD_BASE_URL=http://localhost:$BACKEND_PORT" \
     "GOOGLE_REDIRECT_URI=http://localhost:$FRONTEND_PORT/auth/callback"; do
     grep -Fqx "$line" "$oneline_checkout/.env" || fail "the rewritten .env lacks the line $line"
@@ -1015,7 +1015,7 @@ oneline_up "$oneline_checkout" GO_ENV_LOG="$oneline_env_log" > "$out" 2>&1 || st
     grep -Fqx "$line" "$oneline_env_log" || fail "the first up launched with $(grep "^${line%%=*}=" "$oneline_env_log"), want $line"
   done
   psql_log="$tmp_dir/psql-oneline.log"
-  MULTICA_DEV_HOME="$tmp_dir/dev-oneline-checkout" PSQL_LOG="$psql_log" \
+  CODEOPC_DEV_HOME="$tmp_dir/dev-oneline-checkout" PSQL_LOG="$psql_log" \
     bash "$oneline_checkout/scripts/dev-env.sh" destroy "$NAME" --yes > "$out" 2>&1 \
     || { sed 's/^/  /' "$out" >&2; fail "destroying the one-line .env environment failed"; }
   grep -Fq "DROP DATABASE IF EXISTS \"$DB_NAME\"" "$psql_log" || fail "destroy did not drop the slot database"
@@ -1029,9 +1029,9 @@ oneline_up "$renewal_checkout" > "$out" 2>&1 || status=$?
 [ "$status" -ne 0 ] || fail "renewal fixture unexpectedly started a backend"
 require_contains "$out" "Migrations failed"
 (
-  export MULTICA_DEV_HOME="$tmp_dir/dev-renewal-checkout"
+  export CODEOPC_DEV_HOME="$tmp_dir/dev-renewal-checkout"
   export PATH="$oneline_bin:$PATH"
-  manifests=("$MULTICA_DEV_HOME"/envs/*/manifest.env)
+  manifests=("$CODEOPC_DEV_HOME"/envs/*/manifest.env)
   manifest="${manifests[0]}"
   # shellcheck disable=SC1090
   . "$manifest"
@@ -1041,7 +1041,7 @@ require_contains "$out" "Migrations failed"
   neighbor_checkout="$tmp_dir/expired-neighbor"
   mkdir -p "$neighbor_checkout"
   write_manifest "$neighbor" "$neighbor_checkout" "$((OFFSET + 1))"
-  printf 'TTL_HOURS=24\nEXPIRES_AT=%s\n' "$expired" >> "$MULTICA_DEV_HOME/envs/$neighbor/manifest.env"
+  printf 'TTL_HOURS=24\nEXPIRES_AT=%s\n' "$expired" >> "$CODEOPC_DEV_HOME/envs/$neighbor/manifest.env"
 
   cd "$renewal_checkout"
   psql_log="$tmp_dir/psql-renewal.log"
@@ -1053,7 +1053,7 @@ require_contains "$out" "Migrations failed"
   if grep -Fq "DROP DATABASE IF EXISTS \"$DB_NAME\"" "$psql_log"; then
     fail "renewing an expired environment dropped its database"
   fi
-  [ ! -f "$MULTICA_DEV_HOME/envs/$neighbor/manifest.env" ] \
+  [ ! -f "$CODEOPC_DEV_HOME/envs/$neighbor/manifest.env" ] \
     || fail "renewal prevented collecting another expired environment"
   # shellcheck disable=SC1090
   . "$manifest"
@@ -1131,12 +1131,12 @@ grep -Fq "Migrations failed" "$out" || { sed 's/^/  /' "$out" >&2; fail "worktre
 )
 
 # A manifest that names the shared backend and database is never acted on:
-# destroy keeps `multica`, Desktop's 8080 profile and its daemon, and the
+# destroy keeps `codeopc`, Desktop's 8080 profile and its daemon, and the
 # manifest so the leftover stays visible.
 write_manifest "poisoned-907" "$fake_checkout" 907
-printf 'BACKEND_PORT=8080\nDB_NAME=multica\nDATABASE_URL=%s\n' "$(slot_url multica)" \
-  >> "$MULTICA_DEV_HOME/envs/poisoned-907/manifest.env"
-shared_profile_dir="$MULTICA_DEV_PROFILES_HOME/desktop-localhost-8080"
+printf 'BACKEND_PORT=8080\nDB_NAME=codeopc\nDATABASE_URL=%s\n' "$(slot_url codeopc)" \
+  >> "$CODEOPC_DEV_HOME/envs/poisoned-907/manifest.env"
+shared_profile_dir="$CODEOPC_DEV_PROFILES_HOME/desktop-localhost-8080"
 mkdir -p "$shared_profile_dir"
 shared_daemon="$(sleep 60 > /dev/null 2>&1 & printf '%s' "$!")"
 printf '%s\n' "$shared_daemon" > "$shared_profile_dir/daemon.pid"
@@ -1147,12 +1147,12 @@ kill -0 "$shared_daemon" 2>/dev/null || fail "destroy stopped the daemon of Desk
 kill "$shared_daemon" 2>/dev/null || true
 [ "$status" -ne 0 ] || fail "destroy reported success while refusing to drop the shared database"
 ! grep -Fq "DROP DATABASE" "$psql_log" 2>/dev/null || fail "destroy dropped a database that is not the slot's: $(cat "$psql_log")"
-require_contains "$out" "refusing to drop database multica"
+require_contains "$out" "refusing to drop database codeopc"
 require_contains "$out" "refusing to remove Desktop's CLI profile desktop-localhost-8080"
 require_contains "$out" "left Desktop's daemon for profile desktop-localhost-8080 alone"
 [ -d "$shared_profile_dir" ] || fail "destroy removed Desktop's shared 8080 profile"
-[ -f "$MULTICA_DEV_HOME/envs/poisoned-907/manifest.env" ] || fail "destroy discarded the poisoned manifest"
-rm -rf "$MULTICA_DEV_HOME/envs/poisoned-907" "$shared_profile_dir"
+[ -f "$CODEOPC_DEV_HOME/envs/poisoned-907/manifest.env" ] || fail "destroy discarded the poisoned manifest"
+rm -rf "$CODEOPC_DEV_HOME/envs/poisoned-907" "$shared_profile_dir"
 
 # ---------------------------------------------------------------------------
 # Unknown names and components fail loudly instead of doing something else.
@@ -1179,7 +1179,7 @@ require_contains "$out" "orphan-902 would be collected"
 if grep -Fq "probe-901 would be collected" "$out"; then
   fail "gc must not collect an environment whose directory still exists"
 fi
-[ -f "$MULTICA_DEV_HOME/envs/orphan-902/manifest.env" ] || fail "gc --dry-run deleted a manifest"
+[ -f "$CODEOPC_DEV_HOME/envs/orphan-902/manifest.env" ] || fail "gc --dry-run deleted a manifest"
 
 # A failed database drop keeps the manifest and slot so cleanup can be retried;
 # destroy must never print success and forget the only deletion recipe.
@@ -1187,7 +1187,7 @@ write_manifest "drop-fails-904" "$root_dir" 904
 status=0
 FAIL_DROP=1 dev_env destroy drop-fails-904 --yes > "$out" 2>&1 || status=$?
 [ "$status" -ne 0 ] || fail "destroy succeeded after DROP DATABASE failed"
-[ -f "$MULTICA_DEV_HOME/envs/drop-fails-904/manifest.env" ] \
+[ -f "$CODEOPC_DEV_HOME/envs/drop-fails-904/manifest.env" ] \
   || fail "destroy discarded the manifest after DROP DATABASE failed"
 require_contains "$out" "manifest and slot were kept"
 dev_env destroy drop-fails-904 --yes > "$out" 2>&1 || fail "retrying destroy after database recovery failed"
@@ -1234,34 +1234,34 @@ status=0
 DOCKER_POSTGRES_UP=0 DOCKER_LOG="$docker_log" no_psql_dev_env destroy no-psql-908 --yes > "$out" 2>&1 || status=$?
 [ "$status" -ne 0 ] || fail "destroy succeeded with neither psql nor the PostgreSQL container"
 require_contains "$out" "psql not found and the shared PostgreSQL container is not reachable"
-[ -f "$MULTICA_DEV_HOME/envs/no-psql-908/manifest.env" ] \
+[ -f "$CODEOPC_DEV_HOME/envs/no-psql-908/manifest.env" ] \
   || fail "destroy discarded the manifest while the database was left in place"
 ! grep -Fq "DROP DATABASE" "$docker_log" || fail "destroy tried to drop through a container that is not running"
 
 : > "$docker_log"
 DOCKER_LOG="$docker_log" no_psql_dev_env destroy no-psql-908 --yes > "$out" 2>&1 \
   || { sed 's/^/  /' "$out" >&2; fail "destroy without psql did not drop the database through the container"; }
-grep -Fq "exec -T postgres psql -U multica -d postgres -v ON_ERROR_STOP=1 -c DROP DATABASE IF EXISTS \"multica_dev_env_test_908\" WITH (FORCE)" "$docker_log" \
+grep -Fq "exec -T postgres psql -U codeopc -d postgres -v ON_ERROR_STOP=1 -c DROP DATABASE IF EXISTS \"multica_dev_env_test_908\" WITH (FORCE)" "$docker_log" \
   || fail "destroy without psql did not drop the slot database in the container: $(cat "$docker_log")"
-[ ! -d "$MULTICA_DEV_HOME/envs/no-psql-908" ] || fail "destroy without psql kept the manifest after dropping the database"
+[ ! -d "$CODEOPC_DEV_HOME/envs/no-psql-908" ] || fail "destroy without psql kept the manifest after dropping the database"
 
 # The container only serves localhost:5432; a database elsewhere is not its to drop.
 write_manifest "no-psql-remote-909" "$root_dir" 909
-sed -i.bak 's#@localhost:5432/#@db.example.com:5432/#' "$MULTICA_DEV_HOME/envs/no-psql-remote-909/manifest.env"
+sed -i.bak 's#@localhost:5432/#@db.example.com:5432/#' "$CODEOPC_DEV_HOME/envs/no-psql-remote-909/manifest.env"
 : > "$docker_log"
 status=0
 DOCKER_LOG="$docker_log" no_psql_dev_env destroy no-psql-remote-909 --yes > "$out" 2>&1 || status=$?
 [ "$status" -ne 0 ] || fail "destroy without psql reported success for a remote database"
 [ ! -s "$docker_log" ] || fail "destroy dropped a remote environment's database through the local container: $(cat "$docker_log")"
-[ -f "$MULTICA_DEV_HOME/envs/no-psql-remote-909/manifest.env" ] || fail "destroy discarded the remote environment's manifest"
-rm -rf "$MULTICA_DEV_HOME/envs/no-psql-remote-909"
+[ -f "$CODEOPC_DEV_HOME/envs/no-psql-remote-909/manifest.env" ] || fail "destroy discarded the remote environment's manifest"
+rm -rf "$CODEOPC_DEV_HOME/envs/no-psql-remote-909"
 
 # ---------------------------------------------------------------------------
 # destroy consumes the manifest: the slot is free afterwards, which is what
 # makes the registry an allocator rather than a second place to leak.
 # ---------------------------------------------------------------------------
 dev_env destroy probe-901 --yes > "$out" 2>&1 || fail "destroy must succeed"
-[ ! -d "$MULTICA_DEV_HOME/envs/probe-901" ] || fail "destroy left the environment directory behind"
+[ ! -d "$CODEOPC_DEV_HOME/envs/probe-901" ] || fail "destroy left the environment directory behind"
 
 dev_env list > "$out" 2>&1 || fail "list must succeed after destroy"
 if grep -Fq "probe-901" "$out"; then
@@ -1271,7 +1271,7 @@ fi
 # Declining the confirmation is a successful no-op, not a failure.
 printf 'n\n' | dev_env destroy orphan-902 > "$out" 2>&1 || fail "declining destroy must exit 0"
 require_contains "$out" "Cancelled."
-[ -d "$MULTICA_DEV_HOME/envs/orphan-902" ] || fail "declined destroy removed the environment anyway"
+[ -d "$CODEOPC_DEV_HOME/envs/orphan-902" ] || fail "declined destroy removed the environment anyway"
 
 # ---------------------------------------------------------------------------
 # uutils mkdir (Ubuntu 26.04) reports success to a caller that lost the race

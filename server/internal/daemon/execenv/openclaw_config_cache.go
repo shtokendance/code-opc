@@ -35,7 +35,7 @@ import (
 // about, and one fewer copy of the user's configuration anywhere.
 const (
 	// openclawDiscoveryCacheFile is the per-profile cache file name. It sits
-	// in the profile directory (~/.multica[/profiles/<name>]) so every task on
+	// in the profile directory (~/.codeopc[/profiles/<name>]) so every task on
 	// this daemon shares one entry.
 	openclawDiscoveryCacheFile = "openclaw-discovery-cache.json"
 
@@ -149,7 +149,7 @@ func resolveOpenclawBinPath(bin string) string {
 }
 
 // openclawProfileCacheDir resolves the directory this daemon profile shares
-// across tasks (~/.multica, or ~/.multica/profiles/<name>). A resolution
+// across tasks (~/.codeopc, or ~/.codeopc/profiles/<name>). A resolution
 // failure only disables caching — preparation still works, it just pays the
 // CLI cost every time.
 func openclawProfileCacheDir(profile string, logger *slog.Logger) string {

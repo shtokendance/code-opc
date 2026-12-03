@@ -624,7 +624,7 @@ func TestRunIssueCommentAddIdempotencyKey(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	run := func(flags map[string]string, attachments ...string) string {
 		t.Helper()
@@ -654,7 +654,7 @@ func TestRunIssueCommentAddIdempotencyKey(t *testing.T) {
 		t.Fatalf("explicit key = %q, want my-key", last())
 	}
 
-	t.Setenv("MULTICA_TASK_ID", taskID)
+	t.Setenv("CODEOPC_TASK_ID", taskID)
 	body := map[string]string{"content": "verdict ![shot](shot.png)", "parent": "33333333-3333-4333-8333-333333333333"}
 	run(body, "shot.png")
 	first := last()
@@ -697,7 +697,7 @@ func TestRunIssueCommentAddIdempotencyKey(t *testing.T) {
 			t.Fatalf("changing %s kept the key %q", name, first)
 		}
 	}
-	t.Setenv("MULTICA_TASK_ID", "44444444-4444-4444-8444-444444444444")
+	t.Setenv("CODEOPC_TASK_ID", "44444444-4444-4444-8444-444444444444")
 	_ = os.WriteFile("shot.png", []byte("png-v1"), 0o644)
 	run(body, "shot.png")
 	if last() == first {
@@ -737,8 +737,8 @@ func TestRunIssueCommentAddTimeoutSaysRerunIsSafe(t *testing.T) {
 	defer srv.Close()
 	defer close(release)
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
-	t.Setenv("MULTICA_HTTP_TIMEOUT", "300ms")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_HTTP_TIMEOUT", "300ms")
 
 	run := func(flags map[string]string) string {
 		t.Helper()
@@ -761,7 +761,7 @@ func TestRunIssueCommentAddTimeoutSaysRerunIsSafe(t *testing.T) {
 	if report := run(map[string]string{"idempotency-key": "k1"}); !strings.Contains(report, "Rerunning with the same --idempotency-key "+hint) {
 		t.Fatalf("explicit-key timeout stderr = %q", report)
 	}
-	t.Setenv("MULTICA_TASK_ID", "22222222-2222-4222-8222-222222222222")
+	t.Setenv("CODEOPC_TASK_ID", "22222222-2222-4222-8222-222222222222")
 	if report := run(nil); !strings.Contains(report, "Rerunning this exact command "+hint) {
 		t.Fatalf("agent timeout stderr = %q", report)
 	}
@@ -808,7 +808,7 @@ func TestRunIssueCommentAddUploadsAttachmentWithoutIssueID(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueCommentAddTestCmd()
 	_ = cmd.Flags().Set("content", "with attachment")
@@ -872,9 +872,9 @@ func TestRunIssueCommentAddSteering(t *testing.T) {
 			}))
 			defer srv.Close()
 			setCLITestServerEnv(t, srv.URL)
-			t.Setenv("MULTICA_TOKEN", "mat_test-token")
-			t.Setenv("MULTICA_TASK_ID", selfTask)
-			t.Setenv("MULTICA_AGENT_ID", selfAgent)
+			t.Setenv("CODEOPC_TOKEN", "mat_test-token")
+			t.Setenv("CODEOPC_TASK_ID", selfTask)
+			t.Setenv("CODEOPC_AGENT_ID", selfAgent)
 
 			cmd := newIssueCommentAddTestCmd()
 			_ = cmd.Flags().Set("content", "Only fix web.")
@@ -969,7 +969,7 @@ func TestRunIssueCommentUpdateSendsExpectedRequest(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueCommentUpdateTestCmd()
 	_ = cmd.Flags().Set("content", `updated\ncomment`)
@@ -1093,7 +1093,7 @@ func TestRunIssueCommentUpdateWrapsAPIError(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueCommentUpdateTestCmd()
 	_ = cmd.Flags().Set("content", "not allowed")
@@ -1134,7 +1134,7 @@ func TestRunIssueCommentAddRejectsExternalAttachmentWithZeroUploads(t *testing.T
 	setCLITestServerEnv(t, srv.URL)
 	// mat_ prefix clears the daemon-managed execution-context guard both in CI
 	// and when the suite runs inside an agent task (leftover daemon marker).
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	// A valid attachment inside the workdir, FOLLOWED BY an external one.
 	t.Chdir(t.TempDir())
@@ -1204,9 +1204,9 @@ func TestRunIssueCreatePropertiesFailClosedBeforePost(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Must stay atomic")
@@ -1253,9 +1253,9 @@ func TestRunIssueCreateSendsCanonicalIDKeyedProperties(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueCreateTestCmd()
 	_ = cmd.Flags().Set("title", "With properties")
@@ -1298,9 +1298,9 @@ func TestRunIssueCreateRejectsDuplicateAndFilterPropertySyntaxBeforePost(t *test
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	for _, test := range []struct {
 		name  string
@@ -1351,9 +1351,9 @@ func TestRunIssueCreateSendsAllowDuplicate(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueCreateTestCmd()
 	_ = cmd.Flags().Set("title", "Duplicate allowed")
@@ -1386,10 +1386,10 @@ func TestRunIssueCreateSendsExistingAttachmentIDs(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
-	t.Setenv("MULTICA_QUICK_CREATE_ATTACHMENT_IDS", `["att-env","att-shared"]`)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
+	t.Setenv("CODEOPC_QUICK_CREATE_ATTACHMENT_IDS", `["att-env","att-shared"]`)
 
 	cmd := newIssueCreateTestCmd()
 	_ = cmd.Flags().Set("title", "With attachments")
@@ -1624,9 +1624,9 @@ func TestRunIssueCreateShowsDuplicateMessage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueCreateTestCmd()
 	_ = cmd.Flags().Set("title", "SH-PM-SYNTH-01 Synthesize recommendation-to-shortlist planning outputs")
@@ -1673,9 +1673,9 @@ func TestRunIssuePullRequestsListsLinkedPRsAsJSON(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssuePullRequestsTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -1743,9 +1743,9 @@ func TestRunIssueUsageReturnsTokenSummaryAsJSON(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueUsageTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -1830,9 +1830,9 @@ func TestRunIssueUsageTableKeepsNonterminalUsage(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	out, err := captureStdout(t, func() error {
 		return runIssueUsage(newIssueUsageTestCmd(), []string{"MUL-2818"})
@@ -1871,9 +1871,9 @@ func TestRunIssueUsageTableSeparatesRunsFromMeteredRuns(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	out, err := captureStdout(t, func() error {
 		return runIssueUsage(newIssueUsageTestCmd(), []string{"MUL-2818"})
@@ -2104,7 +2104,7 @@ func TestResolveIssueRef(t *testing.T) {
 	t.Run("full UUID resolves locally with zero HTTP requests", func(t *testing.T) {
 		// A full UUID is self-identifying — the resolver used to GET
 		// /api/issues/<uuid> just to learn the id it already had, and
-		// agents pay that per `multica issue …` call during run
+		// agents pay that per `codeopc issue …` call during run
 		// bootstrap (GH #7017). Any HTTP call here means the local
 		// resolve regressed.
 		var hits []string
@@ -2344,9 +2344,9 @@ func TestRunIssueRunMessagesResolvesShortTaskPrefix(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := &cobra.Command{Use: "run-messages"}
 	cmd.Flags().String("output", "json", "")
@@ -2716,7 +2716,7 @@ func TestResolveAssigneeRespectsKinds(t *testing.T) {
 }
 
 // TestResolveAssigneeExactMatchWins covers the substring-collision scenario from
-// multica-ai/multica#1620: when one name is a substring of another (e.g.
+// multica-ai/codeopc#1620: when one name is a substring of another (e.g.
 // "reviewer" vs "peer-reviewer"), an exact match on the shorter name must
 // short-circuit substring matching instead of erroring out as ambiguous.
 func TestResolveAssigneeExactMatchWins(t *testing.T) {
@@ -2785,7 +2785,7 @@ func TestResolveAssigneeExactMatchWins(t *testing.T) {
 }
 
 // TestResolveAssigneeByID covers the ID/ShortID escape hatch from
-// multica-ai/multica#1620: passing a full UUID or its 8-char prefix must
+// multica-ai/codeopc#1620: passing a full UUID or its 8-char prefix must
 // resolve directly without going through name matching.
 func TestResolveAssigneeByID(t *testing.T) {
 	membersResp := []map[string]any{
@@ -3143,8 +3143,8 @@ func TestPickAssigneeFromFlags(t *testing.T) {
 // memberOrAgentKinds because their target schema rejects squads
 // (subscriber: server/internal/handler/handler.go:414;
 // project: server/migrations/034_projects.up.sql:10). Without this gating,
-// `multica issue subscriber add --user "<SquadName>"` or
-// `multica project create --lead "<SquadName>"` would resolve to
+// `codeopc issue subscriber add --user "<SquadName>"` or
+// `codeopc project create --lead "<SquadName>"` would resolve to
 // (squad, ...) and surface as a 500/403 server-side instead of a clean
 // CLI-side resolution error.
 func TestPickAssigneeFromFlagsMemberOrAgentKinds(t *testing.T) {
@@ -3449,9 +3449,9 @@ func TestRunIssueCommentResolution(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			cmd := newIssueCommentResolutionTestCmd(tt.cmdUse)
 			out, err := captureStdout(t, func() error {
@@ -3507,9 +3507,9 @@ func TestRunIssueCommentListFlagGuards(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cases := []struct {
 		name    string
@@ -3651,9 +3651,9 @@ func TestRunIssueCommentList_RootsOnlyPassesThroughWithSince(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueCommentListTestCmd()
 	if err := cmd.Flags().Set("roots-only", "true"); err != nil {
@@ -3698,9 +3698,9 @@ func TestRunIssueCommentList_SummaryPassesThrough(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueCommentListTestCmd()
 	if err := cmd.Flags().Set("summary", "true"); err != nil {
@@ -3750,9 +3750,9 @@ func TestRunIssueCommentList_FoldDefaultAndFullEscape(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cases := []struct {
 		name     string
@@ -3826,9 +3826,9 @@ func TestRunIssueCommentList_ThreadTailPassesThroughAndPrintsReplyCursor(t *test
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	// Redirect stderr so we can assert on the "Next reply cursor" line —
 	// that's the user-visible signal that the CLI knew it was paging
@@ -3878,9 +3878,9 @@ func TestRunIssueCommentList_RecentStillLabelsCursorAsThread(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	stderr := captureStderr(t)
 	defer stderr.restore()
@@ -3917,9 +3917,9 @@ func TestRunIssueCommentList_DoesNotPrintShowingPreamble(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	stderr := captureStderr(t)
 	defer stderr.restore()
@@ -4311,9 +4311,9 @@ func TestRunIssueUpdateSendsPosition(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueUpdateTestCmd()
 	_ = cmd.Flags().Set("position", "7.5")
@@ -4342,9 +4342,9 @@ func TestRunIssueUpdateSendsDescriptionBaseRevision(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueUpdateTestCmd()
 	_ = cmd.Flags().Set("description", "new text")
@@ -4362,9 +4362,9 @@ func TestRunIssueUpdateRejectsDescriptionBaseRevisionWithoutDescription(t *testi
 	cmd := newIssueUpdateTestCmd()
 	_ = cmd.Flags().Set("description-base-revision", "4")
 	_ = cmd.Flags().Set("title", "x")
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:1")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:1")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	if err := runIssueUpdate(cmd, []string{"MUL-1"}); err == nil || !strings.Contains(err.Error(), "needs a new description") {
 		t.Fatalf("err = %v, want a refusal before any request", err)
 	}
@@ -4397,9 +4397,9 @@ func TestRunIssueEditDescriptionPostsEdit(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueEditDescriptionTestCmd()
 	_ = cmd.Flags().Set("old", "Status: draft")
@@ -4431,9 +4431,9 @@ func TestRunIssueEditDescriptionExplainsAMissingQuote(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueEditDescriptionTestCmd()
 	_ = cmd.Flags().Set("old", "gone")
@@ -4461,8 +4461,8 @@ func TestRunIssueUpdateNoStartSendsSuppressRun(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueUpdateTestCmd()
 	_ = cmd.Flags().Set("status", "in_progress")
@@ -4492,8 +4492,8 @@ func TestRunIssueStatusNoStartSendsSuppressRun(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueStatusTestCmd()
 	_ = cmd.Flags().Set("no-start", "true")
@@ -4535,8 +4535,8 @@ func newDuplicateMarkTestServer(t *testing.T, recorded bool, body *map[string]an
 	}))
 	t.Cleanup(srv.Close)
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 	return srv
 }
 
@@ -4663,8 +4663,8 @@ func TestRunIssueAssignNoStartSendsSuppressRun(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueAssignTestCmd()
 	_ = cmd.Flags().Set("to-id", agentID)
@@ -4691,11 +4691,11 @@ func TestIssueReadCommandsUseInjectedTaskToken(t *testing.T) {
 	const fakeTaskToken = "mat_task_issue_sentinel"
 	ownerHome := t.TempDir()
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TOKEN", fakeTaskToken)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-task")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TOKEN", fakeTaskToken)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-task")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -4728,7 +4728,7 @@ func TestIssueReadCommandsUseInjectedTaskToken(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
 
 	listCmd := newIssueListTestCmd()
 	_ = listCmd.Flags().Set("output", "json")
@@ -4757,12 +4757,12 @@ func TestIssueReadCommandsUseInjectedTaskToken(t *testing.T) {
 func TestIssueReadCommandsFailClosedWithoutTaskToken(t *testing.T) {
 	ownerHome := t.TempDir()
 	redirectTestHome(t, ownerHome)
-	t.Setenv("MULTICA_AGENT_ID", "agent-test")
-	t.Setenv("MULTICA_TASK_ID", "task-test")
-	t.Setenv("MULTICA_TOKEN", "")
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:1")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-task")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", t.TempDir())
+	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
+	t.Setenv("CODEOPC_TASK_ID", "task-test")
+	t.Setenv("CODEOPC_TOKEN", "")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:1")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-task")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", t.TempDir())
 
 	ownerPath := filepath.Join(ownerHome, ".codeopc", "config.json")
 	if err := os.MkdirAll(filepath.Dir(ownerPath), 0o755); err != nil {
@@ -4791,9 +4791,9 @@ func TestRunIssueListSendsSortAndDirection(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -4811,9 +4811,9 @@ func TestRunIssueListSendsSortAndDirection(t *testing.T) {
 }
 
 func TestRunIssueListRejectsInvalidSortAndDirection(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:0")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:0")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("sort", "nonsense")
@@ -4837,9 +4837,9 @@ func TestRunIssueListRejectsInvalidSortAndDirection(t *testing.T) {
 // always sorts ascending) is rejected up front, rather than silently dropping
 // the flag — a passed-but-ignored flag is a footgun, especially in scripts.
 func TestRunIssueListRejectsDirectionWithoutDirectionalSort(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:0")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:0")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cases := []struct {
 		name string
@@ -4993,9 +4993,9 @@ func TestRunIssueListFieldsFiltersJSONOutput(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cases := []struct {
 		name   string
@@ -5059,8 +5059,8 @@ func TestRunIssueListRequesterFieldProjection(t *testing.T) {
 			}))
 			defer srv.Close()
 			setCLITestServerEnv(t, srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			cmd := newIssueListTestCmd()
 			_ = cmd.Flags().Set("output", "json")
@@ -5097,9 +5097,9 @@ func TestRunIssueListDefaultKeepsFullIssueUnchanged(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -5127,9 +5127,9 @@ func TestRunIssueListDefaultKeepsFullIssueUnchanged(t *testing.T) {
 // field name fails fast with the valid list, instead of silently returning
 // an issue object missing the field the caller expected.
 func TestRunIssueListRejectsInvalidFields(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:0")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:0")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -5153,9 +5153,9 @@ func TestRunIssueListIgnoresFieldsWithTableOutput(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("fields", "id") // table output; --fields must not error or change behavior
@@ -5347,9 +5347,9 @@ func TestRunIssueReorderComputesPosition(t *testing.T) {
 			srv := reorderTestServer(t, &gotPosition)
 			defer srv.Close()
 
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			cmd := newIssueReorderTestCmd()
 			_ = cmd.Flags().Set(tc.flag, tc.val)
@@ -5367,9 +5367,9 @@ func TestRunIssueReorderRejectsCrossColumnTarget(t *testing.T) {
 	srv := reorderTestServer(t, nil)
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueReorderTestCmd()
 	_ = cmd.Flags().Set("before", "MUL-3") // MUL-3 lives in the in_progress column
@@ -5443,9 +5443,9 @@ func TestFetchIssueColumnPaginates(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	client, err := newAPIClient(&cobra.Command{Use: "x"})
 	if err != nil {
@@ -5503,9 +5503,9 @@ func TestRunIssueReorderNoOpSkipsPut(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueReorderTestCmd()
 	_ = cmd.Flags().Set("before", "MUL-2")
@@ -5542,9 +5542,9 @@ func TestRunIssueReorderSingleItemColumnValidatesTarget(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	t.Run("cross-column target errors", func(t *testing.T) {
 		cmd := newIssueReorderTestCmd()
@@ -5595,9 +5595,9 @@ func TestRunIssueReorderOnlyIssueInColumnIsNoOp(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueReorderTestCmd()
 	_ = cmd.Flags().Set("top", "true")
@@ -5628,9 +5628,9 @@ func TestRunIssueUpdateOmitsPositionWhenUnset(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueUpdateTestCmd()
 	_ = cmd.Flags().Set("title", "Renamed")
@@ -5737,7 +5737,7 @@ func TestRunIssueCommentListCompactWiring(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	run := func(compact bool) []map[string]any {
 		t.Helper()
@@ -5791,7 +5791,7 @@ func TestRunIssueCommentListCompactWiring(t *testing.T) {
 }
 
 // TestIsTerminalChildIssue pins the stage-progress terminal test used by
-// `multica issue children --output json`. Since MUL-6243 a workspace can define
+// `codeopc issue children --output json`. Since MUL-6243 a workspace can define
 // custom statuses, so counting only the literal done/cancelled would report
 // wrong progress to an agent reading the stage summary.
 func TestIsTerminalChildIssue(t *testing.T) {
@@ -5897,9 +5897,9 @@ func TestRunIssueRunsScopeFlagsBuildQuery(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			cmd := newIssueRunsTestCmd(t, "json")
 			for _, flag := range tc.flags {
@@ -5958,9 +5958,9 @@ func TestRunIssueRunsSiblingsTableRendersFamilyColumns(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueRunsTestCmd(t, "table")
 	if err := cmd.Flags().Set("siblings", "true"); err != nil {
@@ -6027,9 +6027,9 @@ func TestRunIssueRunsWarnsOnTruncatedFamilyRead(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			cmd := newIssueRunsTestCmd(t, "json")
 			if err := cmd.Flags().Set("siblings", "true"); err != nil {
@@ -6097,9 +6097,9 @@ func newFakeIssueListServer(t *testing.T, rows []map[string]any, total any) (*ht
 // --assignee case pins that the guard runs before the assignee resolver.
 func TestRunIssueListRejectsOutOfRangeLimitAndOffset(t *testing.T) {
 	srv, requests, _ := newFakeIssueListServer(t, nil, 0)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cases := []struct {
 		name     string
@@ -6144,9 +6144,9 @@ func TestRunIssueListUpdatedRange(t *testing.T) {
 	for _, filtered := range []bool{false, true} {
 		t.Run(fmt.Sprintf("filtered=%t", filtered), func(t *testing.T) {
 			srv, requests, query := newFakeIssueListServer(t, fakeIssueRows(1), 1)
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			cmd := newIssueListTestCmd()
 			flags := []string{
@@ -6225,9 +6225,9 @@ func TestRunIssueListRejectsInvalidUpdatedRange(t *testing.T) {
 				_, _ = w.Write([]byte(`{}`))
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 			cmd := newIssueListTestCmd()
 			if err := cmd.ParseFlags(append(tc.flags, "--assignee", "someone")); err != nil {
 				t.Fatal(err)
@@ -6247,9 +6247,9 @@ func TestRunIssueListRejectsInvalidUpdatedRange(t *testing.T) {
 // query as given.
 func TestRunIssueListSendsLimitAndOffset(t *testing.T) {
 	srv, _, query := newFakeIssueListServer(t, nil, 0)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -6316,9 +6316,9 @@ func TestRunIssueListJSONEnvelopeReportsPage(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, _, _ := newFakeIssueListServer(t, fakeIssueRows(tc.rows), tc.total)
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			stderr := captureStderr(t)
 			defer stderr.restore()
@@ -6365,9 +6365,9 @@ func TestRunIssueListJSONEnvelopeReportsPage(t *testing.T) {
 // envelope must still describe the page the server sent.
 func TestRunIssueListJSONEnvelopePagingSurvivesFieldFiltering(t *testing.T) {
 	srv, _, _ := newFakeIssueListServer(t, fakeIssueRows(10), 145)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("output", "json")
@@ -6438,9 +6438,9 @@ func TestRunIssueListTableFooterReportsPage(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			srv, _, _ := newFakeIssueListServer(t, fakeIssueRows(tc.rows), tc.total)
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			stderr := captureStderr(t)
 			defer stderr.restore()
@@ -6509,9 +6509,9 @@ func TestRunIssueCommentDeleteKeepsReplies(t *testing.T) {
 			}))
 			defer srv.Close()
 
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 
 			err := runIssueCommentDelete(newIssueCommentResolutionTestCmd("delete"), []string{commentID})
 			if tt.wantErr == "" && err != nil {
@@ -6550,9 +6550,9 @@ func TestRunIssueSearchSendsProjectID(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueSearchTestCmd()
 	_ = cmd.Flags().Set("project", projectID)
@@ -6596,9 +6596,9 @@ func TestRunIssueSearchResolvesProjectPrefix(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueSearchTestCmd()
 	_ = cmd.Flags().Set("project", "11111111")
@@ -6614,9 +6614,9 @@ func TestRunIssueSearchResolvesProjectPrefix(t *testing.T) {
 }
 
 func TestRunIssueSearchProjectFilterErrors(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:1")
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:1")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
 
 	cmd := newIssueSearchTestCmd()
 	_ = cmd.Flags().Set("project", "xyz")
@@ -6628,7 +6628,7 @@ func TestRunIssueSearchProjectFilterErrors(t *testing.T) {
 		t.Fatalf("expected single 'resolve project:' prefix, got %d in %q", count, err.Error())
 	}
 
-	t.Setenv("MULTICA_WORKSPACE_ID", "")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "")
 	cmdMissingWS := newIssueSearchTestCmd()
 	_ = cmdMissingWS.Flags().Set("project", "11111111")
 	err = runIssueSearch(cmdMissingWS, []string{"deployment"})
@@ -6689,9 +6689,9 @@ func (s *issuePullRequestServer) start(t *testing.T) {
 		}
 	}))
 	t.Cleanup(srv.Close)
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 }
 
 func runQuiet(t *testing.T, run func() error) (string, error) {

@@ -121,12 +121,12 @@ func TestNotification_ProjectSubscriber_IssueEvents(t *testing.T) {
 	queries := db.New(testPool)
 	bus := newNotificationBus(t, queries)
 
-	watcherEmail := "notif-project-watcher@multica.ai"
+	watcherEmail := "notif-project-watcher@codeopc.ai"
 	watcherID := createNotificationMember(t, watcherEmail)
 	t.Cleanup(func() { cleanupTestUser(t, watcherEmail) })
 
 	// Both an issue subscriber and a project watcher: notified once.
-	bothEmail := "notif-project-both@multica.ai"
+	bothEmail := "notif-project-both@codeopc.ai"
 	bothID := createNotificationMember(t, bothEmail)
 	t.Cleanup(func() { cleanupTestUser(t, bothEmail) })
 	enableStatusChanges(t, watcherID, bothID)
@@ -185,11 +185,11 @@ func TestNotification_ProjectSubscriber_LeaveOneIssue(t *testing.T) {
 	queries := db.New(testPool)
 	bus := newNotificationBus(t, queries)
 
-	watcherEmail := "notif-project-leave@multica.ai"
+	watcherEmail := "notif-project-leave@codeopc.ai"
 	watcherID := createNotificationMember(t, watcherEmail)
 	t.Cleanup(func() { cleanupTestUser(t, watcherEmail) })
 
-	commenterEmail := "notif-project-commenter@multica.ai"
+	commenterEmail := "notif-project-commenter@codeopc.ai"
 	commenterID := createNotificationMember(t, commenterEmail)
 	t.Cleanup(func() { cleanupTestUser(t, commenterEmail) })
 
@@ -235,7 +235,7 @@ func TestNotification_ProjectSubscriber_IssueCreatedRespectsMute(t *testing.T) {
 	queries := db.New(testPool)
 	bus := newNotificationBus(t, queries)
 
-	mutedEmail := "notif-project-muted@multica.ai"
+	mutedEmail := "notif-project-muted@codeopc.ai"
 	mutedID := createNotificationMember(t, mutedEmail)
 	t.Cleanup(func() { cleanupTestUser(t, mutedEmail) })
 

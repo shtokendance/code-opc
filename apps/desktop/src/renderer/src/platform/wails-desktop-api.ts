@@ -4,7 +4,7 @@
  * Bridges Wails v3 Go backend services and Events to the existing
  * window.desktopAPI and window.daemonAPI interfaces.
  * 
- * ZERO MOCKS: All methods invoke real Go OS implementations and real multica daemon processes.
+ * ZERO MOCKS: All methods invoke real Go OS implementations and real codeopc daemon processes.
  */
 
 import {
@@ -436,7 +436,7 @@ export async function initWailsDesktopAPI(): Promise<void> {
   }
 
   let appInfo: { version: string; os: "macos" | "windows" | "linux" | "unknown" } = {
-    version: "0.13.34",
+    version: "0.13.35",
     os: "macos",
   };
   let runtimeConfig: RuntimeConfigResult = {

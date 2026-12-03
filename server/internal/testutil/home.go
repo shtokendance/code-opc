@@ -1,4 +1,4 @@
-// Copyright 2026 Multica. All rights reserved.
+// Copyright 2026 CodeOPC. All rights reserved.
 
 package testutil
 

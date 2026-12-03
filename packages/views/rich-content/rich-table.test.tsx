@@ -111,7 +111,7 @@ describe("RichTable", () => {
       expect(table).toHaveAttribute("data-column-widths");
       expect(table.closest(".rich-table")).not.toHaveAttribute("data-resized");
       expect(screen.queryByRole("button", { name: "Reset widths" })).toBeNull();
-      expect(window.localStorage.getItem("multica:rich-table-widths")).toBeNull();
+      expect(window.localStorage.getItem("codeopc:rich-table-widths")).toBeNull();
     } finally {
       rect.mockRestore();
       clientWidth.mockRestore();
@@ -156,7 +156,7 @@ describe("RichTable", () => {
 
     expect(table).toHaveAttribute("data-column-widths");
     expect(table.querySelectorAll("colgroup col")).toHaveLength(3);
-    expect(window.localStorage.getItem("multica:rich-table-widths")).toContain("widths");
+    expect(window.localStorage.getItem("codeopc:rich-table-widths")).toContain("widths");
 
     // Widths belong to the table's content, so a fresh mount restores them.
     unmount();
@@ -166,7 +166,7 @@ describe("RichTable", () => {
     await userEvent.click(screen.getByRole("button", { name: "Reset widths" }));
     expect(remounted.table).not.toHaveAttribute("data-column-widths");
     expect(remounted.table.querySelectorAll("colgroup col")).toHaveLength(0);
-    expect(window.localStorage.getItem("multica:rich-table-widths")).toBe("{}");
+    expect(window.localStorage.getItem("codeopc:rich-table-widths")).toBe("{}");
   });
 
   it("keeps a handle's height after a click, so a double-click lands", () => {

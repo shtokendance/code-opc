@@ -29,7 +29,7 @@ func TestWindowsAutostartRegistryRoundTrip(t *testing.T) {
 	_ = registry.DeleteKey(registry.CURRENT_USER, testKey)
 
 	spec := autostartSpec{
-		Exe:  `C:\Program Files\multica\multica.exe`,
+		Exe:  `C:\Program Files\codeopc\codeopc.exe`,
 		Args: autostartArgs("staging"),
 	}
 
@@ -44,7 +44,7 @@ func TestWindowsAutostartRegistryRoundTrip(t *testing.T) {
 	if state.Mechanism != autostartMechanismWindowsRun {
 		t.Errorf("mechanism = %q, want %q", state.Mechanism, autostartMechanismWindowsRun)
 	}
-	if !strings.Contains(state.Location, `Multica (staging)`) {
+	if !strings.Contains(state.Location, `CodeOPC (staging)`) {
 		t.Errorf("location = %q, want it to name the profile's value", state.Location)
 	}
 	wantCommand := windowsAutostartCommand(spec)
@@ -69,12 +69,12 @@ func TestWindowsAutostartRegistryRoundTrip(t *testing.T) {
 
 	// A moved binary rewrites the value (the self-update heal path).
 	moved := spec
-	moved.Exe = `D:\tools\multica.exe`
+	moved.Exe = `D:\tools\codeopc.exe`
 	if _, changed, err := platformWriteAutostart("staging", moved); err != nil || !changed {
 		t.Fatalf("path change: changed=%v err=%v, want a rewrite", changed, err)
 	}
 	read, _ = platformReadAutostart("staging")
-	if !strings.HasPrefix(read.Command, `D:\tools\multica.exe `) {
+	if !strings.HasPrefix(read.Command, `D:\tools\codeopc.exe `) {
 		t.Errorf("command after move = %q, want the new executable", read.Command)
 	}
 

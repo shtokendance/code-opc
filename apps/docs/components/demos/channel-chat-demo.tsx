@@ -12,7 +12,7 @@ const copy = {
     title: "How messages flow between your chat app and CodeOPC",
     tabs: { mention: "@mention → Quick reply", issue: "/issue → Tracked issue" } as Record<Command, string>,
     channelZone: "SLACK / LARK / TELEGRAM / WECOM / DISCORD",
-    multicaZone: "MULTICA WORKSPACE",
+    codeopcZone: "CODEOPC WORKSPACE",
     msgMention: "@Engineer Summarize today's failed CI checks",
     msgIssue: "/issue Fix flaky checkout test on Safari",
     bridgeTitle: "Connected Bot",
@@ -32,7 +32,7 @@ const copy = {
     title: "外部聊天工具与 CodeOPC 之间的消息流转",
     tabs: { mention: "@提及 → 群内直接回复", issue: "/issue → 建单并启动运行" } as Record<Command, string>,
     channelZone: "SLACK / 飞书 / 钉钉 / 企业微信 / TELEGRAM",
-    multicaZone: "MULTICA 工作区",
+    codeopcZone: "CODEOPC 工作区",
     msgMention: "@Engineer 汇总今天失败的 CI 检查",
     msgIssue: "/issue 修复 Safari 结算页偶发测试失败",
     bridgeTitle: "已接入的智能体 Bot",
@@ -195,7 +195,7 @@ export function ChannelChatDemo() {
         {/* Right: CodeOPC Workspace Result */}
         <rect x="434" y="14" width="194" height="134" rx="5" fill="var(--background)" stroke="var(--border)" />
         <text x="446" y="33" fill="var(--muted-foreground)" fontFamily="var(--font-mono)" fontSize="9" letterSpacing="0.7">
-          {t.multicaZone}
+          {t.codeopcZone}
         </text>
         <rect x="446" y="48" width="170" height="68" rx="4" fill="var(--accent)" stroke="var(--primary)" strokeWidth="1.4" />
         <text x="456" y="72" fill="var(--foreground)" fontSize="12" fontWeight="600">

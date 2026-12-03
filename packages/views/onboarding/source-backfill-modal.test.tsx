@@ -72,7 +72,7 @@ function setUser(partial: Record<string, unknown> | null) {
 function wipeDismissCounters() {
   for (let i = window.localStorage.length - 1; i >= 0; i--) {
     const k = window.localStorage.key(i);
-    if (k && k.startsWith("multica.source_backfill.dismiss.")) {
+    if (k && k.startsWith("codeopc.source_backfill.dismiss.")) {
       window.localStorage.removeItem(k);
     }
   }
@@ -152,7 +152,7 @@ describe("SourceBackfillModal", () => {
     });
     renderModal();
     expect(
-      screen.queryByText(/How did you hear about Multica/i),
+      screen.queryByText(/How did you hear about CodeOPC/i),
     ).not.toBeInTheDocument();
     // A settled user must not even pay for the count query.
     expect(mockListIssues).not.toHaveBeenCalled();
@@ -167,7 +167,7 @@ describe("SourceBackfillModal", () => {
     renderModal();
     await waitFor(() => {
       expect(
-        screen.getByText(/How did you hear about Multica/i),
+        screen.getByText(/How did you hear about CodeOPC/i),
       ).toBeInTheDocument();
     });
   });
@@ -185,7 +185,7 @@ describe("SourceBackfillModal", () => {
       expect(mockListIssues).toHaveBeenCalled();
     });
     expect(
-      screen.queryByText(/How did you hear about Multica/i),
+      screen.queryByText(/How did you hear about CodeOPC/i),
     ).not.toBeInTheDocument();
   });
 
@@ -198,7 +198,7 @@ describe("SourceBackfillModal", () => {
     });
     renderModal();
     expect(
-      screen.queryByText(/How did you hear about Multica/i),
+      screen.queryByText(/How did you hear about CodeOPC/i),
     ).not.toBeInTheDocument();
     expect(mockListIssues).not.toHaveBeenCalled();
   });
@@ -331,19 +331,19 @@ describe("SourceBackfillModal", () => {
         await vi.advanceTimersByTimeAsync(0);
       });
       expect(
-        screen.queryByText(/How did you hear about Multica/i),
+        screen.queryByText(/How did you hear about CodeOPC/i),
       ).not.toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(699);
       });
       expect(
-        screen.queryByText(/How did you hear about Multica/i),
+        screen.queryByText(/How did you hear about CodeOPC/i),
       ).not.toBeInTheDocument();
       await act(async () => {
         await vi.advanceTimersByTimeAsync(50);
       });
       expect(
-        screen.getByText(/How did you hear about Multica/i),
+        screen.getByText(/How did you hear about CodeOPC/i),
       ).toBeInTheDocument();
     } finally {
       vi.useRealTimers();
@@ -351,7 +351,7 @@ describe("SourceBackfillModal", () => {
   });
 
   it("does not open once the per-user dismiss cap is reached on this browser", () => {
-    window.localStorage.setItem("multica.source_backfill.dismiss.u1", "3");
+    window.localStorage.setItem("codeopc.source_backfill.dismiss.u1", "3");
     setUser({
       id: "u1",
       onboarded_at: "2026-01-01T00:00:00Z",
@@ -359,7 +359,7 @@ describe("SourceBackfillModal", () => {
     });
     renderModal();
     expect(
-      screen.queryByText(/How did you hear about Multica/i),
+      screen.queryByText(/How did you hear about CodeOPC/i),
     ).not.toBeInTheDocument();
     expect(mockListIssues).not.toHaveBeenCalled();
   });
@@ -388,7 +388,7 @@ describe("SourceBackfillModal and the other prompts", () => {
     expect(pending()).toBe(true);
 
     await act(async () => answer(3));
-    await screen.findByText(/How did you hear about Multica/i);
+    await screen.findByText(/How did you hear about CodeOPC/i);
     expect(pending()).toBe(true);
 
     await userEvent.setup().click(screen.getByRole("button", { name: "Close" }));
@@ -401,13 +401,13 @@ describe("SourceBackfillModal and the other prompts", () => {
     renderModal();
     await waitFor(() => expect(mockListIssues).toHaveBeenCalled());
     await waitFor(() => expect(pending()).toBe(false));
-    expect(screen.queryByText(/How did you hear about Multica/i)).not.toBeInTheDocument();
+    expect(screen.queryByText(/How did you hear about CodeOPC/i)).not.toBeInTheDocument();
   });
 
   it("opens on demand from the dev toolbar, even for a user who already answered", async () => {
     setUser({ id: "u1", onboarded_at: "2026-01-01T00:00:00Z", onboarding_questionnaire: { source: ["search"] } });
     renderModal();
     act(() => useDevPromptStore.getState().trigger("survey"));
-    expect(await screen.findByText(/How did you hear about Multica/i)).toBeInTheDocument();
+    expect(await screen.findByText(/How did you hear about CodeOPC/i)).toBeInTheDocument();
   });
 });

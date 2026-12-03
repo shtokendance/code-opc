@@ -2095,16 +2095,16 @@ if [ "$3" = "gc" ]; then
   : > "$2/refs/remotes/origin/main.lock"
   : > "$2/objects/pack/tmp_pack_new"
   trap 'exit 143' TERM INT
-  : > "$MULTICA_TEST_MAINTENANCE_STARTED"
+  : > "$CODEOPC_TEST_MAINTENANCE_STARTED"
   while :; do sleep 1; done
 fi
-exec "$MULTICA_TEST_REAL_GIT" "$@"
+exec "$CODEOPC_TEST_REAL_GIT" "$@"
 `
 	if err := os.WriteFile(fakeGit, []byte(script), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("MULTICA_TEST_REAL_GIT", realGit)
-	t.Setenv("MULTICA_TEST_MAINTENANCE_STARTED", startedPath)
+	t.Setenv("CODEOPC_TEST_REAL_GIT", realGit)
+	t.Setenv("CODEOPC_TEST_MAINTENANCE_STARTED", startedPath)
 	t.Setenv("PATH", binDir+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	pruneDone := make(chan struct{})

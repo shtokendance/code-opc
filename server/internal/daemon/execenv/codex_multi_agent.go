@@ -17,22 +17,22 @@ import (
 // Recent Codex `app-server` releases enable `features.multi_agent` by
 // default, exposing spawn_agent / send_input / wait / resume_agent /
 // close_agent tools to the model so a Codex thread can fan out into nested
-// subagents. The Multica daemon currently models only the parent Codex
+// subagents. The CodeOPC daemon currently models only the parent Codex
 // thread per task: when the parent emits `turn/completed`, the task is
 // marked terminal even if spawned children are still running or have not
 // flushed their output. The result is a class of premature-completion
 // failures where useful child-agent work is dropped.
 //
 // Until either Codex exposes a "parent done but children still open"
-// lifecycle state with drain/cancel primitives, or the Multica runtime
+// lifecycle state with drain/cancel primitives, or the CodeOPC runtime
 // models child threads as first-class task entities, the daemon disables
 // Codex native multi-agent by default for daemon-managed task sessions.
 // The override only touches the per-task `CODEX_HOME/config.toml`; the
 // user's global `~/.codex/config.toml` is never modified.
 //
-// Users who explicitly want Codex native subagents inside a Multica task
+// Users who explicitly want Codex native subagents inside a CodeOPC task
 // (and accept the lifecycle risk) can keep the feature enabled by setting
-// `MULTICA_CODEX_MULTI_AGENT=1` in the daemon environment.
+// `CODEOPC_CODEX_MULTI_AGENT=1` in the daemon environment.
 //
 // Newer Codex releases select the multi-agent version per model:
 // an explicit config override wins, otherwise the model catalog's
@@ -69,7 +69,7 @@ import (
 // native multi-agent enabled inside daemon-managed tasks. Anything truthy
 // (1, true, yes, on; case-insensitive) keeps the feature on; everything
 // else (including unset) disables it.
-const MulticaCodexMultiAgentEnv = "MULTICA_CODEX_MULTI_AGENT"
+const MulticaCodexMultiAgentEnv = "CODEOPC_CODEX_MULTI_AGENT"
 
 // multicaMultiAgentBeginMarker / multicaMultiAgentEndMarker delimit the
 // multi-agent-specific managed block. Kept separate from the sandbox
@@ -338,7 +338,7 @@ func hasRootMultiAgentV2Table(content string) bool {
 // stay disabled.
 // Idempotent: running it twice produces the same file.
 //
-// When MULTICA_CODEX_MULTI_AGENT is set to a truthy value, the function is
+// When CODEOPC_CODEX_MULTI_AGENT is set to a truthy value, the function is
 // a no-op — the user has explicitly opted into Codex native subagents and
 // accepts the lifecycle risk. Toggling the env var across prepare runs is
 // not supported: the per-task config is short-lived (recreated per task),
@@ -346,7 +346,7 @@ func hasRootMultiAgentV2Table(content string) bool {
 func ensureCodexMultiAgentConfig(configPath, detectedVersion string, logger *slog.Logger) error {
 	if codexMultiAgentEnabled() {
 		if logger != nil {
-			logger.Info("codex multi-agent: leaving Codex native multi-agent untouched per MULTICA_CODEX_MULTI_AGENT",
+			logger.Info("codex multi-agent: leaving Codex native multi-agent untouched per CODEOPC_CODEX_MULTI_AGENT",
 				"config_path", configPath,
 			)
 		}

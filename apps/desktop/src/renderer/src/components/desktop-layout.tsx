@@ -210,8 +210,8 @@ function useInternalLinkHandler() {
       if (!detail?.path) return;
       routeContentLinkPath(detail.path, detail.disposition);
     };
-    window.addEventListener("multica:navigate", handler);
-    return () => window.removeEventListener("multica:navigate", handler);
+    window.addEventListener("codeopc:navigate", handler);
+    return () => window.removeEventListener("codeopc:navigate", handler);
   }, []);
 }
 

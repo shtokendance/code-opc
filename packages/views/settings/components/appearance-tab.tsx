@@ -351,7 +351,7 @@ function useThemeImport(): ThemeImport {
 }
 
 function themeGuideUrl(language: string): string {
-  return `https://multica.ai/docs${docsLocalePrefix(language)}/developers/themes`;
+  return `https://codeopc.ai/docs${docsLocalePrefix(language)}/developers/themes`;
 }
 
 function downloadFile(data: Uint8Array<ArrayBuffer>, name: string, type: string) {

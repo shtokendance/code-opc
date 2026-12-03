@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { TestApiClient } from "./fixtures";
 
-// Real Multica login and workspace with a fixture agent and channel responses.
+// Real CodeOPC login and workspace with a fixture agent and channel responses.
 // Never needs a WeChat account or launches an agent CLI.
 test("An agent owner can connect and disconnect WeChat as a workspace member", async ({
   page,
@@ -23,7 +23,7 @@ test("An agent owner can connect and disconnect WeChat as a workspace member", a
   if (!token) throw new Error("test login returned no token");
   await page.addInitScript((value) => {
     localStorage.setItem("multica_token", value);
-    localStorage.setItem("multica:chat:isOpen", "false");
+    localStorage.setItem("codeopc:chat:isOpen", "false");
   }, token);
   const agentID = "11111111-1111-4111-8111-111111111111";
   const agent = {

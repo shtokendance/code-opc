@@ -33,7 +33,7 @@ func newTypingDBFixture(t *testing.T) *typingDBFixture {
 	t.Cleanup(pool.Close)
 	fx := dbfx.New(pool, "", "")
 	suffix := uuid.NewString()
-	fx.UserID = fx.User(t, "Typing tester", "typing-"+suffix+"@multica.test")
+	fx.UserID = fx.User(t, "Typing tester", "typing-"+suffix+"@codeopc.test")
 	fx.WorkspaceID = fx.Workspace(t, "Typing workspace", "typing-"+suffix)
 	runtimeID := fx.Runtime(t, "Typing runtime")
 	agentID := fx.Agent(t, "Typing agent", runtimeID)

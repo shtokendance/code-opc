@@ -535,7 +535,7 @@
     "title": "Qoder Cloud Agents 运行时",
     "description": "连接 Qoder Cloud Agents，由 CodeOPC 管理执行并加密保存凭证。工作区管理员可修改配置。",
     "loading": "加载中...",
-    "unavailable": "此服务端尚未启用 Qoder Cloud Agents，需要服务端管理员先配置凭证加密密钥（MULTICA_VCS_SECRET_KEY）。",
+    "unavailable": "此服务端尚未启用 Qoder Cloud Agents，需要服务端管理员先配置凭证加密密钥（CODEOPC_VCS_SECRET_KEY）。",
     "online": "在线",
     "error": "连接异常",
     "starting": "启动中",
@@ -674,7 +674,7 @@
       },
       "remote": {
         "title": "其他机器，两条命令",
-        "description": "在服务器或另一台电脑上装好 CLI，运行 multica setup 就连上了。"
+        "description": "在服务器或另一台电脑上装好 CLI，运行 codeopc setup 就连上了。"
       },
       "cloud": {
         "title": "或者用云端节点",

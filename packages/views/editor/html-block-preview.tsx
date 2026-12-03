@@ -55,7 +55,7 @@ import {
 } from "./utils/html-block-document";
 import { hashSource } from "./utils/source-hash";
 
-const HEIGHT_CACHE_PREFIX = "multica:html-block:height:";
+const HEIGHT_CACHE_PREFIX = "codeopc:html-block:height:";
 
 // A document that never reports (a Content-Security-Policy in the author's
 // HTML can block the bridge) is shown at the old fixed height, scrolling

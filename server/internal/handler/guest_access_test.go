@@ -32,9 +32,9 @@ func TestGuestWorkspaceResponseOmitsConfiguration(t *testing.T) {
 	})
 	dbfx.Cleanup(t, `DELETE FROM member WHERE workspace_id = $1`, workspaceID)
 	dbfx.Member(t, workspaceID, testUserID, "owner")
-	guest := dbfx.User(t, "Shell guest", "shell-guest-"+suffix+"@multica.test")
+	guest := dbfx.User(t, "Shell guest", "shell-guest-"+suffix+"@codeopc.test")
 	dbfx.Member(t, workspaceID, guest, "guest")
-	member := dbfx.User(t, "Shell member", "shell-member-"+suffix+"@multica.test")
+	member := dbfx.User(t, "Shell member", "shell-member-"+suffix+"@codeopc.test")
 	dbfx.Member(t, workspaceID, member, "member")
 
 	get := func(userID string) WorkspaceResponse {
@@ -92,12 +92,12 @@ func TestGuestProjectGrantsFollowTheViewersProjects(t *testing.T) {
 	clearInvitationsForTestWorkspace(t)
 	f := newGuestFixture(t)
 	addProjectMemberRow(t, f.secret, f.guest) // the owner (testUserID) is in secret
-	admin := createWorkspaceAdmin(t, f.marker+"-admin@multica.test")
-	member := createPlainMember(t, f.marker+"-member@multica.test")
+	admin := createWorkspaceAdmin(t, f.marker+"-admin@codeopc.test")
+	member := createPlainMember(t, f.marker+"-member@codeopc.test")
 	dbfx.Insert(t, "workspace_invitation", testutil.Cols{
 		"workspace_id":  testWorkspaceID,
 		"inviter_id":    testUserID,
-		"invitee_email": f.marker + "-invitee@multica.test",
+		"invitee_email": f.marker + "-invitee@codeopc.test",
 		"role":          "guest",
 		"status":        "pending",
 		"expires_at":    testutil.Raw("now() + interval '1 day'"),
@@ -170,7 +170,7 @@ func TestGuestProjectGrantsFollowTheViewersProjects(t *testing.T) {
 	}
 
 	// Demoting a member keeps it in the private projects the admin cannot see.
-	demoted := createPlainMember(t, f.marker+"-demoted@multica.test")
+	demoted := createPlainMember(t, f.marker+"-demoted@codeopc.test")
 	addProjectMemberRow(t, f.secret, demoted)
 	var demotedMember string
 	dbfx.QueryRow(t, `SELECT id FROM member WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, demoted).Scan(&demotedMember)
@@ -188,7 +188,7 @@ func TestGuestProjectGrantsFollowTheViewersProjects(t *testing.T) {
 // projects stay.
 func TestDemotedGuestCannotReadProjectlessNotifications(t *testing.T) {
 	f := newGuestFixture(t)
-	user := createPlainMember(t, f.marker+"-demoted@multica.test")
+	user := createPlainMember(t, f.marker+"-demoted@codeopc.test")
 	notify := func(issueID, title string, archived, read bool) string {
 		cols := testutil.Cols{
 			"workspace_id": testWorkspaceID, "recipient_type": "member", "recipient_id": user,
@@ -289,7 +289,7 @@ func TestUnknownMemberRoleGrantsNothing(t *testing.T) {
 		testPool.Exec(context.Background(), `ALTER TABLE member DROP CONSTRAINT IF EXISTS member_role_check,
 			ADD CONSTRAINT member_role_check CHECK (role IN ('owner', 'admin', 'member', 'guest')) NOT VALID`)
 	})
-	user := createPlainMember(t, fmt.Sprintf("future-role-%s@multica.test", uuid.NewString()[:8]))
+	user := createPlainMember(t, fmt.Sprintf("future-role-%s@codeopc.test", uuid.NewString()[:8]))
 	ok := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) }
 	guestRequest(t, ok, user, http.MethodGet, "/api/projects", nil).Want(http.StatusNoContent)
 
@@ -357,11 +357,11 @@ func TestUnknownMemberRoleGrantsNothing(t *testing.T) {
 func TestJoinShareLinkWithGuestInvitationTakesANewSlot(t *testing.T) {
 	workspaceID := memberLimitWorkspace(t, 3) // owner + 3 members
 	link := createTestShareLink(t, workspaceID, "member", 5, 0)
-	email := "guest-invited-joiner-" + uuid.NewString() + "@multica.ai"
+	email := "guest-invited-joiner-" + uuid.NewString() + "@codeopc.ai"
 	userID := dbfx.User(t, "Guest-invited joiner", email)
 	guestInvitation := pendingInvitation(t, workspaceID, email, userID)
 	dbfx.Exec(t, `UPDATE workspace_invitation SET role = 'guest' WHERE id = $1`, guestInvitation)
-	pendingInvitation(t, workspaceID, "other-"+uuid.NewString()+"@multica.ai", "") // the fifth slot
+	pendingInvitation(t, workspaceID, "other-"+uuid.NewString()+"@codeopc.ai", "") // the fifth slot
 	useMemberLimit(t, workspaceID, entitlement.ActionEnforce, 5)
 
 	wantMemberLimitReached(t, joinWorkspaceByLink(t, link.Code, userID))
@@ -378,9 +378,9 @@ func TestJoinShareLinkWithGuestInvitationTakesANewSlot(t *testing.T) {
 func TestGuestCannotReadWorkspaceConfigThroughDaemonRoutes(t *testing.T) {
 	setHandlerTestWorkspaceRepos(t, []map[string]string{{"url": "git@example.com:acme/private.git"}})
 	marker := fmt.Sprintf("daemon-guest-%d", time.Now().UnixNano())
-	guest := createPlainMember(t, marker+"@multica.test")
+	guest := createPlainMember(t, marker+"@codeopc.test")
 	dbfx.Exec(t, `UPDATE member SET role = 'guest' WHERE workspace_id = $1 AND user_id = $2`, testWorkspaceID, guest)
-	member := createPlainMember(t, marker+"-member@multica.test")
+	member := createPlainMember(t, marker+"-member@codeopc.test")
 	path := "/api/daemon/workspaces/" + testWorkspaceID + "/repos"
 
 	readRepos := func(req *http.Request) *testutil.Response {

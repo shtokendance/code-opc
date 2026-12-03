@@ -99,7 +99,7 @@ describe("VCSConnectionRows", () => {
     listing.current.configured = false;
     renderWithI18n(<VCSConnectionRows />);
 
-    expect(screen.getByText("MULTICA_VCS_SECRET_KEY")).toBeInTheDocument();
+    expect(screen.getByText("CODEOPC_VCS_SECRET_KEY")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Connect" })).toBeDisabled();
   });
 

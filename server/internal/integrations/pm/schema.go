@@ -14,7 +14,7 @@ type schemaMigration struct {
 }
 
 // pmMigrations uses its own independent pm_schema_migrations table so it never
-// collides with upstream Multica migrations in server/internal/migrations/.
+// collides with upstream CodeOPC migrations in server/internal/migrations/.
 var pmMigrations = []schemaMigration{
 	{
 		version: 1,

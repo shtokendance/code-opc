@@ -35,8 +35,8 @@ func TestIssueUnread_RunEndMarksSubscribedMembers(t *testing.T) {
 	registerIssueUnreadListeners(bus, queries)
 
 	emails := []string{
-		"unread-subscriber@multica.ai", "unread-delegated@multica.ai",
-		"unread-opted-out@multica.ai", "unread-outsider@multica.ai",
+		"unread-subscriber@codeopc.ai", "unread-delegated@codeopc.ai",
+		"unread-opted-out@codeopc.ai", "unread-outsider@codeopc.ai",
 	}
 	t.Cleanup(func() {
 		for _, email := range emails {

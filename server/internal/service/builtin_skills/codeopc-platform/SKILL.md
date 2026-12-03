@@ -7,7 +7,7 @@ allowed-tools: mcp__codeopc__*, Bash(git *), Bash(gh *)
 
 # Operating CodeOPC
 
-Use the pre-configured **`codeopc` MCP server tools** (`get_workspace`, `list_projects`, `get_project`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`) for CodeOPC platform operations. **Do NOT run `multica` or `codeopc` CLI commands in the terminal.**
+Use the pre-configured **`codeopc` MCP server tools** (`get_workspace`, `list_projects`, `get_project`, `project_resource_add`, `list_issues`, `get_issue`, `create_issue`, `update_issue`, `list_comments`, `add_comment`, `list_members`, `list_agents`, `upload_attachment`) for CodeOPC platform operations. **Do NOT run `codeopc` or `codeopc` CLI commands in the terminal.**
 
 Your runtime brief owns the per-turn workflow: which issue you are on, when to
 comment, what status to write. This skill owns the platform contracts behind
@@ -29,12 +29,12 @@ Read the invariants below, then open the reference(s) your task actually needs
 | `references/agents.md` | Creating, copying or debugging an agent definition: fields, secrets, MCP config, skill binding |
 | `references/squads.md` | Squads: leader routing, roster, recording leader activity, why a squad did or did not run |
 | `references/autopilots.md` | Autopilots: schedule / webhook / manual triggers, `create_issue` vs `run_only`, why one did not fire |
-| `references/projects.md` | Projects and their durable resources (`github_repo`, `local_directory`, worktree mode); project workflows — status columns, handoffs, a `[Project workflow]` block in your prompt, reading or changing a workflow (`multica workflow`, `multica project workflow`) |
+| `references/projects.md` | Projects and their durable resources (`github_repo`, `local_directory`, worktree mode); project workflows — status columns, handoffs, a `[Project workflow]` block in your prompt, reading or changing a workflow (`codeopc workflow`, `codeopc project workflow`) |
 | `references/runtimes.md` | Runtimes, daemons, `repo checkout`, and the task CLI boundary |
-| `references/environments.md` | Local environments in the issue sidebar: writing `.codeopc/environments.toml`, `multica env start` / `stop` / `list`, detected servers |
+| `references/environments.md` | Local environments in the issue sidebar: writing `.codeopc/environments.toml`, `codeopc env start` / `stop` / `list`, detected servers |
 | `references/skill-import.md` | Importing a skill into this workspace from a URL or a local archive; editing a workspace skill's content without overwriting someone else's save (`--base-revision`) |
 | `references/themes.md` | Building or changing a CodeOPC app theme: the format, the checker, delivering to Desktop's themes folder or as a `.zip` |
-| `references/inbox.md` | Going through the runtime owner's inbox for them: listing unread notifications, marking read or unread, archiving, snoozing, bulk clean-up (`multica inbox`) |
+| `references/inbox.md` | Going through the runtime owner's inbox for them: listing unread notifications, marking read or unread, archiving, snoozing, bulk clean-up (`codeopc inbox`) |
 
 Open what the task needs. A single-domain task usually needs one; a task that
 crosses domains needs each domain it touches — creating a squad, assigning it an
@@ -52,7 +52,7 @@ These hold across every reference and are not repeated there.
 **Read before you write.** Start with the read-only commands the reference you
 opened names — most domains have a `list` and a `get` that take `--output json`
 and have no side effects. Run those before any mutation. When a command's shape
-is unclear, `multica <command> --help` beats guessing at flags.
+is unclear, `codeopc <command> --help` beats guessing at flags.
 
 **A name is not an id.** Mention links, assignment, and every `--*-id` flag take
 a real UUID from the matching `list --output json`. Never type a display name

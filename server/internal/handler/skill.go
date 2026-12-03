@@ -70,7 +70,7 @@ type SkillResponse struct {
 // SkillSummaryResponse is the list-endpoint shape: everything SkillResponse
 // has except `content`. SKILL.md bodies routinely run 50–200KB and shipping
 // them in list payloads bloats responses past CLI timeouts on high-latency
-// links (GH multica-ai/multica#2174). Detail endpoints still return the full
+// links (GH multica-ai/codeopc#2174). Detail endpoints still return the full
 // SkillResponse with content.
 type SkillSummaryResponse struct {
 	ID          string  `json:"id"`
@@ -118,7 +118,7 @@ type SkillFileResponse struct {
 //
 // A ~600KB skill could not be listed at all while every row carried its full
 // body, so the one command that would have diagnosed the problem was itself a
-// casualty of it (GH multica-ai/multica#7498). A list endpoint lists.
+// casualty of it (GH multica-ai/codeopc#7498). A list endpoint lists.
 type SkillFileMetadataResponse struct {
 	ID      string `json:"id"`
 	SkillID string `json:"skill_id"`

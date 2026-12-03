@@ -58,21 +58,21 @@ describe("redactSecrets", () => {
   it.each(["mat_", "mul_", "mdt_", "mcn_"])("redacts %s credentials in stored output", (prefix) => {
     const token = prefix + multicaTokenBody;
     expect(redactSecrets(`retrying with --token ${token} and moving on`))
-      .toBe("retrying with --token [REDACTED_MULTICA_TOKEN] and moving on");
+      .toBe("retrying with --token [REDACTED_CODEOPC_TOKEN] and moving on");
   });
 
-  it("redacts Multica credentials after escaped JSON whitespace", () => {
+  it("redacts CodeOPC credentials after escaped JSON whitespace", () => {
     const token = "mat_" + multicaTokenBody;
     expect(redactSecrets(JSON.stringify({ value: `line1\n${token}\t${token}` })))
-      .toBe(JSON.stringify({ value: "line1\n[REDACTED_MULTICA_TOKEN]\t[REDACTED_MULTICA_TOKEN]" }));
+      .toBe(JSON.stringify({ value: "line1\n[REDACTED_CODEOPC_TOKEN]\t[REDACTED_CODEOPC_TOKEN]" }));
   });
 
-  it("preserves the generic credential marker for Multica environment assignments", () => {
-    expect(redactSecrets("MULTICA_TOKEN=mat_" + multicaTokenBody))
-      .toBe("MULTICA_[REDACTED CREDENTIAL]");
+  it("preserves the generic credential marker for CodeOPC environment assignments", () => {
+    expect(redactSecrets("CODEOPC_TOKEN=mat_" + multicaTokenBody))
+      .toBe("CODEOPC_[REDACTED CREDENTIAL]");
   });
 
-  it("preserves incomplete Multica credentials and identifiers containing a token prefix", () => {
+  it("preserves incomplete CodeOPC credentials and identifiers containing a token prefix", () => {
     const input = "mat_" + multicaTokenBody.slice(1) + " prefix_mat_" + multicaTokenBody;
     expect(redactSecrets(input)).toBe(input);
   });

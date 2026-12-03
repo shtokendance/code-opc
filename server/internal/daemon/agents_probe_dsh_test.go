@@ -13,7 +13,7 @@ import (
 )
 
 // dshProbeFixture writes a fake dsh and controls the one filesystem fact the
-// classification turns on: whether the `multica` profile manifest is present.
+// classification turns on: whether the `codeopc` profile manifest is present.
 // DSH_HOME is pinned so the answer never depends on the machine running the
 // test.
 //
@@ -78,7 +78,7 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 		},
 		{
 			name: "profile absent and the probe says so",
-			body: `printf '%s\n' 'profile "multica" does not exist' >&2; exit 1`,
+			body: `printf '%s\n' 'profile "codeopc" does not exist' >&2; exit 1`,
 			want: dshProbeMissingProfile,
 		},
 		{
@@ -306,16 +306,16 @@ func TestProbeAgentCLIsDiscoversDshWithoutMulticaProfile(t *testing.T) {
 
 	fakeDir := t.TempDir()
 	path := filepath.Join(fakeDir, "dsh")
-	body := "#!/bin/sh\nset -eu\nprintf '%s\\n' 'missing multica profile' >&2\nexit 1\n"
+	body := "#!/bin/sh\nset -eu\nprintf '%s\\n' 'missing codeopc profile' >&2\nexit 1\n"
 	if err := os.WriteFile(path, []byte(body), 0o755); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", fakeDir)
-	t.Setenv("MULTICA_DSH_PATH", "")
+	t.Setenv("CODEOPC_DSH_PATH", "")
 
 	entry, found := probeAgentCLIs()["dsh"]
 	if !found {
-		t.Fatal("dsh was not discovered; discovery must not depend on the Multica runtime profile")
+		t.Fatal("dsh was not discovered; discovery must not depend on the CodeOPC runtime profile")
 	}
 	if want := canonicalExecutablePath(path); entry.Path != want {
 		t.Fatalf("dsh path = %q, want %q", entry.Path, want)
@@ -348,7 +348,7 @@ func TestProbeBuiltinRuntime_DshWithoutMulticaProfile(t *testing.T) {
 		},
 		{
 			name:        "profile missing",
-			probeBody:   `printf '%s\n' 'profile "multica" does not exist' >&2; exit 1`,
+			probeBody:   `printf '%s\n' 'profile "codeopc" does not exist' >&2; exit 1`,
 			wantVerdict: builtinProbeMissingProfile,
 		},
 	}
@@ -393,7 +393,7 @@ func TestProbeBuiltinRuntime_DshBinaryGoneIsNotAProfileVerdict(t *testing.T) {
 }
 
 // dshDesktopBundleFixture writes a fake DSH Desktop bundled CLI that answers
-// `--probe` the way the Multica runtime profile does, and pins discovery to
+// `--probe` the way the CodeOPC runtime profile does, and pins discovery to
 // it. The DSH Desktop app ships its CLI inside the .app bundle and never
 // installs `dsh` onto PATH, so neither LookPath nor the login-shell sweep can
 // find it.
@@ -419,8 +419,8 @@ func dshDesktopBundleFixture(t *testing.T, mode os.FileMode) string {
 	t.Cleanup(func() { dshDesktopAppBundlePaths = originalBundles })
 
 	t.Setenv("PATH", t.TempDir())
-	t.Setenv("MULTICA_DSH_PATH", "")
-	t.Setenv("MULTICA_DSH_MODEL", "deepseek-official/deepseek-chat")
+	t.Setenv("CODEOPC_DSH_PATH", "")
+	t.Setenv("CODEOPC_DSH_MODEL", "deepseek-official/deepseek-chat")
 	return bundle
 }
 
@@ -441,7 +441,7 @@ func TestProbeAgentCLIsUsesDshDesktopAppBundleFallback(t *testing.T) {
 		t.Fatalf("dsh command = %q, want dsh", entry.Command)
 	}
 	if entry.Model != "deepseek-official/deepseek-chat" {
-		t.Fatalf("dsh model = %q, want the MULTICA_DSH_MODEL override", entry.Model)
+		t.Fatalf("dsh model = %q, want the CODEOPC_DSH_MODEL override", entry.Model)
 	}
 }
 
@@ -464,7 +464,7 @@ func TestProbeAgentCLIsIgnoresNonExecutableDshBundle(t *testing.T) {
 // `--version` included.
 //
 // Probing the profile before version detection reported that machine as "the
-// Multica runtime profile is not installed": a repair for a problem it did not
+// CodeOPC runtime profile is not installed": a repair for a problem it did not
 // have, sending the user to install a bundle while the actual fault was a CLI
 // that cannot execute — and, with a bundle configured, starting that install
 // against it. A CLI that cannot answer `--version` is not one this daemon has

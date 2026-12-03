@@ -321,7 +321,7 @@ func TestUploadFileRefusesAGuestWithoutTheFigures(t *testing.T) {
 	workspaceID, _ := storageLimitWorkspace(t, 900)
 	useStorageLimit(t, workspaceID, entitlement.ActionEnforce, 1000)
 	useMockStorage(t)
-	guestID := dbfx.User(t, "Storage guest "+uuid.NewString()[:8], "storage-guest-"+uuid.NewString()[:8]+"@multica.ai")
+	guestID := dbfx.User(t, "Storage guest "+uuid.NewString()[:8], "storage-guest-"+uuid.NewString()[:8]+"@codeopc.ai")
 	dbfx.Member(t, workspaceID, guestID, "guest")
 
 	var body bytes.Buffer

@@ -26,7 +26,7 @@ func TestServerClientInteractions(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":    "user_123",
 				"name":  "Test Engineer",
-				"email": "engineer@multica.ai",
+				"email": "engineer@codeopc.ai",
 			})
 		case "/api/workspaces":
 			w.WriteHeader(http.StatusOK)
@@ -65,7 +65,7 @@ func TestServerClientInteractions(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Whoami failed: %v", err)
 	}
-	if user.Email != "engineer@multica.ai" || user.Name != "Test Engineer" {
+	if user.Email != "engineer@codeopc.ai" || user.Name != "Test Engineer" {
 		t.Errorf("unexpected user: %+v", user)
 	}
 	t.Logf("ServerClient.Whoami succeeded: %+v", user)

@@ -4,7 +4,7 @@ A small, standalone Go SDK for the [Composio v3.1 REST API](https://docs.composi
 
 This package is intentionally self-contained — its only third-party dependency
 is [`github.com/go-resty/resty/v2`](https://github.com/go-resty/resty). It does
-not import any other Multica package, so it can be reused by other services or
+not import any other CodeOPC package, so it can be reused by other services or
 extracted into its own module unchanged.
 
 ## Scope (MVP)
@@ -44,7 +44,7 @@ if err != nil { /* ... */ }
 link, err := client.CreateLink(ctx, composio.CreateLinkRequest{
     AuthConfigID: "ac_xxxxxxxx",          // configured in the Composio dashboard
     UserID:       multicaUserID.String(), // your own user id
-    CallbackURL:  "https://multica.ai/api/integrations/composio/callback",
+    CallbackURL:  "https://codeopc.ai/api/integrations/composio/callback",
 })
 // → http.Redirect(w, r, link.RedirectURL, http.StatusFound)
 
@@ -58,7 +58,7 @@ accounts, err := client.ListConnectedAccounts(ctx, composio.ListConnectedAccount
 session, err := client.CreateSession(ctx, composio.CreateSessionRequest{
     UserID: multicaUserID.String(),
     ManageConnections: &composio.ManageConnections{
-        CallbackURL: "https://multica.ai/settings/integrations",
+        CallbackURL: "https://codeopc.ai/settings/integrations",
     },
 })
 mcpURL  := session.MCP.URL
@@ -154,7 +154,7 @@ a Composio outage does not raise a false alarm. It is not part of PR CI.
 
 ## Design notes
 
-- **Standalone.** Zero coupling to Multica internals — depend on this package
+- **Standalone.** Zero coupling to CodeOPC internals — depend on this package
   from `server/internal/integrations/composio` (Stage 2 integration glue) or
   anywhere else without circular-import risk.
 - **`x-api-key`, not Bearer.** Composio's v3.1 REST API authenticates with an

@@ -22,12 +22,12 @@ import (
 var setupCmd = &cobra.Command{
 	Use:   "setup",
 	Short: "Configure the CLI, authenticate, and start the daemon",
-	Long: `Configures the CLI to connect to Multica Cloud (multica.ai), then
+	Long: `Configures the CLI to connect to CodeOPC Cloud (codeopc.ai), then
 authenticates via browser and starts the agent daemon.
 
 If a configuration already exists, you will be prompted before overwriting.
 
-Use 'multica setup self-host' to connect to a self-hosted server instead.
+Use 'codeopc setup self-host' to connect to a self-hosted server instead.
 
 If you run this command over SSH on a remote machine, keep the localhost
 callback and follow the SSH tunnel hint printed during browser login. If your
@@ -35,28 +35,28 @@ browser can reach this CLI directly on a private network address, pass
 --callback-host <host-or-ip>.
 
 Use --profile to create an isolated configuration for a separate environment:
-  multica setup self-host --profile staging --server-url https://api-staging.co`,
+  codeopc setup self-host --profile staging --server-url https://api-staging.co`,
 	RunE: runSetupCloud,
 }
 
 var setupCloudCmd = &cobra.Command{
 	Use:   "cloud",
-	Short: "Configure the CLI for Multica Cloud (multica.ai)",
-	Long: `Explicitly configures the CLI to connect to Multica Cloud (multica.ai).
+	Short: "Configure the CLI for CodeOPC Cloud (codeopc.ai)",
+	Long: `Explicitly configures the CLI to connect to CodeOPC Cloud (codeopc.ai).
 
 If you run this command over SSH on a remote machine, keep the localhost
 callback and follow the SSH tunnel hint printed during browser login. If your
 browser can reach this CLI directly on a private network address, pass
 --callback-host <host-or-ip>.
 
-This is equivalent to running 'multica setup' without a subcommand.`,
+This is equivalent to running 'codeopc setup' without a subcommand.`,
 	RunE: runSetupCloud,
 }
 
 var setupSelfHostCmd = &cobra.Command{
 	Use:   "self-host",
-	Short: "Configure the CLI for a self-hosted Multica server",
-	Long: `Configures the CLI to connect to a self-hosted Multica server.
+	Short: "Configure the CLI for a self-hosted CodeOPC server",
+	Long: `Configures the CLI to connect to a self-hosted CodeOPC server.
 
 By default, connects to http://localhost:8080 (backend) and http://localhost:3000 (frontend).
 Use --server-url and --app-url to specify a custom server (e.g. an on-premise deployment).
@@ -66,9 +66,9 @@ If you run this command from a different machine than the server, also pass
 the OAuth login flow can return the token to the CLI.
 
 Examples:
-  multica setup self-host
-  multica setup self-host --server-url https://api.internal.co --app-url https://app.internal.co
-  multica setup self-host --port 9090 --frontend-port 4000`,
+  codeopc setup self-host
+  codeopc setup self-host --server-url https://api.internal.co --app-url https://app.internal.co
+  codeopc setup self-host --port 9090 --frontend-port 4000`,
 	RunE: runSetupSelfHost,
 }
 
@@ -76,8 +76,8 @@ func init() {
 	setupCmd.Flags().String(callbackHostFlag, "", callbackHostFlagHelp)
 	setupCloudCmd.Flags().String(callbackHostFlag, "", callbackHostFlagHelp)
 
-	setupSelfHostCmd.Flags().String("server-url", "", "Backend server URL (e.g. https://api.internal.co) (env: MULTICA_SERVER_URL)")
-	setupSelfHostCmd.Flags().String("app-url", "", "Frontend app URL (e.g. https://app.internal.co) (env: MULTICA_APP_URL)")
+	setupSelfHostCmd.Flags().String("server-url", "", "Backend server URL (e.g. https://api.internal.co) (env: CODEOPC_SERVER_URL)")
+	setupSelfHostCmd.Flags().String("app-url", "", "Frontend app URL (e.g. https://app.internal.co) (env: CODEOPC_APP_URL)")
 	setupSelfHostCmd.Flags().Int("port", 8080, "Backend server port (used when --server-url is not set)")
 	setupSelfHostCmd.Flags().Int("frontend-port", 3000, "Frontend port (used when --app-url is not set)")
 	setupSelfHostCmd.Flags().String(callbackHostFlag, "", callbackHostFlagHelp)
@@ -164,7 +164,7 @@ func runSetupCloud(cmd *cobra.Command, args []string) error {
 		return fmt.Errorf("save config: %w", err)
 	}
 
-	fmt.Fprintln(os.Stderr, "Configured for Multica Cloud (https://multica.ai).")
+	fmt.Fprintln(os.Stderr, "Configured for CodeOPC Cloud (https://codeopc.ai).")
 	fmt.Fprintf(os.Stderr, "  server_url: %s\n", cfg.ServerURL)
 	fmt.Fprintf(os.Stderr, "  app_url:    %s\n", cfg.AppURL)
 	printConfigLocation(profile)
@@ -178,7 +178,7 @@ func runSetupCloud(cmd *cobra.Command, args []string) error {
 	if err := runDaemonAfterSetup(cmd, args); err != nil {
 		return fmt.Errorf("start or restart daemon: %w", err)
 	}
-	fmt.Fprintln(os.Stderr, "\n✓ Setup complete! Your machine is now connected to Multica.")
+	fmt.Fprintln(os.Stderr, "\n✓ Setup complete! Your machine is now connected to CodeOPC.")
 
 	return nil
 }
@@ -193,11 +193,11 @@ func runSetupSelfHost(cmd *cobra.Command, args []string) error {
 	// show the incoming values ("old -> new"), making it clear the passed flags
 	// were received.
 	//
-	// Honor MULTICA_SERVER_URL / MULTICA_APP_URL when the matching flag is not
+	// Honor CODEOPC_SERVER_URL / CODEOPC_APP_URL when the matching flag is not
 	// set — consistent with the rest of the CLI (resolveServerURL) and with the
-	// env vars documented on the root --server-url flag and in `multica --help`.
+	// env vars documented on the root --server-url flag and in `codeopc --help`.
 	// Before this, setup self-host read only the flags, so a self-hoster who set
-	// MULTICA_SERVER_URL still got the localhost default and an "unreachable"
+	// CODEOPC_SERVER_URL still got the localhost default and an "unreachable"
 	// error (GitHub #3912).
 	existing, err := cli.LoadCLIConfigForProfile(profile)
 	if err != nil {
@@ -239,13 +239,13 @@ func runSetupSelfHost(cmd *cobra.Command, args []string) error {
 		case 0:
 			fmt.Fprintf(os.Stderr, "\n⚠ Server at %s is not reachable.\n", serverURL)
 		case http.StatusOK:
-			fmt.Fprintf(os.Stderr, "\n⚠ Server at %s did not return a healthy Multica backend response.\n", serverURL)
+			fmt.Fprintf(os.Stderr, "\n⚠ Server at %s did not return a healthy CodeOPC backend response.\n", serverURL)
 			fmt.Fprintln(os.Stderr, "  A login gateway may be intercepting the request to /health.")
 		default:
 			fmt.Fprintf(os.Stderr, "\n⚠ Server at %s returned HTTP %d (%s) from /health.\n", serverURL, probeResult.statusCode, http.StatusText(probeResult.statusCode))
 		}
 		fmt.Fprintln(os.Stderr, "  Your existing configuration was left unchanged.")
-		fmt.Fprintln(os.Stderr, "  Verify the URL, then re-run 'multica setup self-host' once the backend is healthy.")
+		fmt.Fprintln(os.Stderr, "  Verify the URL, then re-run 'codeopc setup self-host' once the backend is healthy.")
 		return nil
 	}
 
@@ -263,7 +263,7 @@ func runSetupSelfHost(cmd *cobra.Command, args []string) error {
 	if err := runDaemonAfterSetup(cmd, args); err != nil {
 		return fmt.Errorf("start or restart daemon: %w", err)
 	}
-	fmt.Fprintln(os.Stderr, "\n✓ Setup complete! Your machine is now connected to Multica.")
+	fmt.Fprintln(os.Stderr, "\n✓ Setup complete! Your machine is now connected to CodeOPC.")
 
 	return nil
 }
@@ -305,7 +305,7 @@ func dispatchDaemonAfterSetup(
 			if activeTasks == 1 {
 				taskLabel = "task"
 			}
-			restartCmd := "multica daemon restart"
+			restartCmd := "codeopc daemon restart"
 			if profile := resolveProfile(cmd); profile != "" {
 				restartCmd += " --profile " + profile
 			}
@@ -338,7 +338,7 @@ func daemonActiveTaskCount(health map[string]any) int64 {
 }
 
 // persistSelfHostConfigIfReachable writes the self-host URLs only after a
-// healthy Multica response, preserving the existing profile on probe failure.
+// healthy CodeOPC response, preserving the existing profile on probe failure.
 func persistSelfHostConfigIfReachable(serverURL, appURL, profile string, expected cli.CLIConfig, probe func(string) serverProbeResult) (serverProbeResult, error) {
 	result := probe(serverURL)
 	if !result.healthy {
@@ -379,7 +379,7 @@ func saveSetupTarget(profile, serverURL, appURL string, expected cli.CLIConfig) 
 }
 
 // resolveSelfHostServerURL picks the backend URL for `setup self-host`: the
-// --server-url flag wins, then the MULTICA_SERVER_URL env var (consistent with
+// --server-url flag wins, then the CODEOPC_SERVER_URL env var (consistent with
 // the rest of the CLI and the env var documented on the root flag), then an
 // already-configured server_url from the existing config, then the localhost
 // default built from --port. userProvided is true when the URL came from the
@@ -392,12 +392,12 @@ func saveSetupTarget(profile, serverURL, appURL string, expected cli.CLIConfig) 
 // back into the localhost path for the local-dev case.
 //
 // A user-supplied URL is run through normalizeAPIBaseURL, the same path
-// resolveServerURL uses: MULTICA_SERVER_URL is documented as a ws:// daemon
+// resolveServerURL uses: CODEOPC_SERVER_URL is documented as a ws:// daemon
 // address (e.g. ws://localhost:8080/ws), so the ws/wss form and a trailing /ws
 // are accepted and converted to the http(s) base that the reachability probe
 // and the stored server_url expect.
 func resolveSelfHostServerURL(cmd *cobra.Command, existing cli.CLIConfig) (serverURL string, userProvided bool) {
-	if v := cli.FlagOrEnv(cmd, "server-url", "MULTICA_SERVER_URL", ""); v != "" {
+	if v := cli.FlagOrEnv(cmd, "server-url", "CODEOPC_SERVER_URL", ""); v != "" {
 		return normalizeAPIBaseURL(v), true
 	}
 	if !cmd.Flags().Changed("port") && existing.ServerURL != "" {
@@ -411,7 +411,7 @@ func resolveSelfHostServerURL(cmd *cobra.Command, existing cli.CLIConfig) (serve
 }
 
 // resolveSelfHostAppURL resolves the frontend URL for `setup self-host`: the
-// --app-url flag wins, then MULTICA_APP_URL, then an already-configured app_url
+// --app-url flag wins, then CODEOPC_APP_URL, then an already-configured app_url
 // from the existing config (unless --frontend-port was passed). Returns "" when
 // none of those is set, leaving the caller to infer it — prompt for a remote
 // host, or fall back to localhost:<frontend-port>.
@@ -421,7 +421,7 @@ func resolveSelfHostServerURL(cmd *cobra.Command, existing cli.CLIConfig) (serve
 // server_url, app_url is a plain frontend URL rather than a ws:// daemon
 // address, so it is used as-is without normalizeAPIBaseURL.
 func resolveSelfHostAppURL(cmd *cobra.Command, existing cli.CLIConfig) string {
-	if v := cli.FlagOrEnv(cmd, "app-url", "MULTICA_APP_URL", ""); v != "" {
+	if v := cli.FlagOrEnv(cmd, "app-url", "CODEOPC_APP_URL", ""); v != "" {
 		return v
 	}
 	if !cmd.Flags().Changed("frontend-port") && existing.AppURL != "" {
@@ -470,7 +470,7 @@ type serverProbeResult struct {
 
 const maxServerHealthResponseBytes = 4 * 1024
 
-// probeServer requires a healthy Multica payload, including after redirects.
+// probeServer requires a healthy CodeOPC payload, including after redirects.
 func probeServer(baseURL string) serverProbeResult {
 	url := strings.TrimRight(baseURL, "/") + "/health"
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)

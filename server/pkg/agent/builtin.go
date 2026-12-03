@@ -145,7 +145,7 @@ func builtinSessionFilePath(sessionID string) (string, error) {
 	if safe == "" || safe == "." || safe == ".." {
 		return "", fmt.Errorf("invalid session id")
 	}
-	return filepath.Join(home, ".multica", "builtin-sessions", safe+".jsonl"), nil
+	return filepath.Join(home, ".codeopc", "builtin-sessions", safe+".jsonl"), nil
 }
 
 func loadBuiltinSession(sessionID string) []builtinChatMessage {

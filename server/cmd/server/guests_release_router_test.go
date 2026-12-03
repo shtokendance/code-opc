@@ -28,7 +28,7 @@ func TestGuestsFailClosedWhenCloudPlansAreUnavailable(t *testing.T) {
 
 	check := func(t *testing.T, cloudURL string, wantOffered bool) {
 		t.Helper()
-		t.Setenv("MULTICA_CLOUD_URL", cloudURL)
+		t.Setenv("CODEOPC_CLOUD_URL", cloudURL)
 		router, _ := NewRouterWithOptions(testPool, realtime.NewHub(), events.New(), analytics.NoopClient{}, nil, RouterOptions{})
 
 		var config struct {

@@ -87,13 +87,13 @@ func TestParsePoolConfigPreservesNativeConnectTimeout(t *testing.T) {
 		wantPGXNative time.Duration
 	}{
 		{
-			name:          "URL longer than Multica fallback",
+			name:          "URL longer than CodeOPC fallback",
 			databaseURL:   "postgres://user:pass@localhost:5432/db?sslmode=disable&connect_timeout=30",
 			multicaValue:  5 * time.Second,
 			wantPGXNative: 30 * time.Second,
 		},
 		{
-			name:          "URL shorter than explicit Multica value",
+			name:          "URL shorter than explicit CodeOPC value",
 			databaseURL:   "postgres://user:pass@localhost:5432/db?sslmode=disable&connect_timeout=1",
 			multicaValue:  30 * time.Second,
 			wantPGXNative: time.Second,
@@ -114,7 +114,7 @@ func TestParsePoolConfigPreservesNativeConnectTimeout(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := ParsePoolConfig(tt.databaseURL, tt.multicaValue)
+			cfg, err := ParsePoolConfig(tt.databaseURL, tt.codeopcValue)
 			if err != nil {
 				t.Fatalf("ParsePoolConfig: %v", err)
 			}

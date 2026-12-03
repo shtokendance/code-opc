@@ -15,7 +15,7 @@ import (
 
 func TestDesktopUpdates(t *testing.T) {
 	tempDir := t.TempDir()
-	t.Setenv("MULTICA_RELEASES_DIR", tempDir)
+	t.Setenv("CODEOPC_RELEASES_DIR", tempDir)
 
 	manifest := DesktopLatestManifest{
 		Version:      "0.11.4",

@@ -24,14 +24,14 @@ const WORKSPACE_SCOPED_KEYS = [
   "multica_issues_view",
   "multica_issues_scope",
   "multica_my_issues_view",
-  "multica:chat:selectedAgentId",
-  "multica:chat:selectedProjectId",
-  "multica:chat:activeSessionId",
-  "multica:chat:expanded",
+  "codeopc:chat:selectedAgentId",
+  "codeopc:chat:selectedProjectId",
+  "codeopc:chat:activeSessionId",
+  "codeopc:chat:expanded",
   "multica_navigation",
   // An invitation held back by the member limit while its workspace upgrades
   // (billing/member-limit.ts). It carries the invitee's email.
-  "multica:upgrade_invite",
+  "codeopc:upgrade_invite",
 ];
 
 /** Remove all workspace-scoped storage entries for the given workspace slug. */

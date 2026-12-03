@@ -37,7 +37,7 @@
 ### 镜像构建说明
 
 1. **服务端（`Dockerfile`）**
-   - 构建阶段（`golang:1.27.4-alpine`）：编译生成 `server`（主 API/WS 服务）、`migrate`（数据库迁移）、`multica`（CLI）、`maintenance` 等二进制。
+   - 构建阶段（`golang:1.27.4-alpine`）：编译生成 `server`（主 API/WS 服务）、`migrate`（数据库迁移）、`codeopc`（CLI）、`maintenance` 等二进制。
    - 运行阶段（`alpine:3.21`）：将二进制、`server/migrations/` 和 `docker/entrypoint.sh` 打包进 `/app`，暴露 `8080` 端口。
    - 启动流程（`./entrypoint.sh`）：启动时先执行 `./migrate up` 自动完成数据库迁移，随后执行 `exec ./server`。
 
@@ -61,7 +61,7 @@
 | `JWT_SECRET` | **是** | JWT 签名共享密钥（需与 `platform-opc` 保持完全一致，可用 `openssl rand -hex 32` 生成） |
 | `PORT` | 否 | 容器内监听端口，默认 `8080`；宿主机映射端口通过 `BACKEND_PORT`（如 `3088`）控制 |
 | `FRONTEND_ORIGIN` | **是** | Web 端访问地址（用于 CORS 与回调校验），如 `http://10.101.102.116:3080` |
-| `MULTICA_APP_URL` | **是** | 应用对外基础 URL，如 `http://10.101.102.116:3080` |
+| `CODEOPC_APP_URL` | **是** | 应用对外基础 URL，如 `http://10.101.102.116:3080` |
 | `ALLOW_SIGNUP` | 否 | 是否允许首次登录自动注册用户（企业 SSO/JIT 建议设为 `"true"`） |
 | `DISABLE_WORKSPACE_CREATION` | 否 | 设为 `"true"` 可禁止普通用户自行新建工作区（仅由部门同步/JIT 预配） |
 | `S3_BUCKET` / `AWS_ENDPOINT_URL` / `AWS_ACCESS_KEY_ID` / `AWS_SECRET_ACCESS_KEY` / `S3_USE_PATH_STYLE` | 按需 | 对象存储配置（对接 MinIO 需设 `S3_USE_PATH_STYLE=true`），用于附件与头像存储 |
@@ -102,7 +102,7 @@ DISABLE_WORKSPACE_CREATION=true
 BACKEND_PORT=3088
 FRONTEND_PORT=3080
 FRONTEND_ORIGIN=http://你的服务器IP:3080
-MULTICA_APP_URL=http://你的服务器IP:3080
+CODEOPC_APP_URL=http://你的服务器IP:3080
 
 # 4. Web 前端代理配置
 REMOTE_API_URL=http://multica-backend:8080
@@ -110,7 +110,7 @@ NEXT_PUBLIC_API_URL=http://你的服务器IP:3080
 NEXT_PUBLIC_WS_URL=
 
 # 5. 对象存储（MinIO / S3，按需填写）
-S3_BUCKET=multica
+S3_BUCKET=codeopc
 S3_REGION=us-east-1
 AWS_ENDPOINT_URL=http://tokendance-knowledge-minio:9000
 S3_USE_PATH_STYLE=true
@@ -121,7 +121,7 @@ AWS_SECRET_ACCESS_KEY=你的SK
 ### 2. 创建 `docker-compose.prod.yml`
 
 ```yaml
-name: multica
+name: codeopc
 
 services:
   backend:
@@ -200,13 +200,13 @@ docker compose -f docker-compose.prod.yml up -d --build
 
 ## 四、 轻量热更新模式（仅更新服务端二进制）
 
-如果仅修改了 Go 服务端代码且容器已将宿主机二进制挂载至 `/app/server`（例如 `/data/multica/server/multica-server-linux:/app/server`），可直接交叉编译后替换文件并重启容器，无需重建镜像：
+如果仅修改了 Go 服务端代码且容器已将宿主机二进制挂载至 `/app/server`（例如 `/data/codeopc/server/multica-server-linux:/app/server`），可直接交叉编译后替换文件并重启容器，无需重建镜像：
 
 ```bash
 cd server
 CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -o server ./cmd/server
 scp server ecs-user@<服务器IP>:/tmp/server-codeopc
-ssh ecs-user@<服务器IP> "sudo cp /tmp/server-codeopc /data/multica/server/multica-server-linux && sudo chmod +x /data/multica/server/multica-server-linux && sudo docker restart multica-backend"
+ssh ecs-user@<服务器IP> "sudo cp /tmp/server-codeopc /data/codeopc/server/multica-server-linux && sudo chmod +x /data/codeopc/server/multica-server-linux && sudo docker restart multica-backend"
 ```
 
 ---

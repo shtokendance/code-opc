@@ -162,7 +162,7 @@ test("comment typing stays responsive beside an image-heavy thread", async ({ pa
     { name: "last_workspace_slug", value: fx.WORKSPACE_SLUG, url: origin },
   ]);
   await context.addInitScript(() => {
-    window.localStorage.setItem("multica:chat:floatingChatEnabled", "false");
+    window.localStorage.setItem("codeopc:chat:floatingChatEnabled", "false");
   });
   await context.addInitScript(() => {
     const tasks: number[] = [];

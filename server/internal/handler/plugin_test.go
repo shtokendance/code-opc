@@ -140,7 +140,7 @@ func writeLocalPluginFile(t *testing.T, dir, entry, content string) {
 	}
 }
 
-// withLocalPluginSource points the service at a temp MULTICA_PLUGIN_DIR,
+// withLocalPluginSource points the service at a temp CODEOPC_PLUGIN_DIR,
 // enables every capability, publishes the plugin, and returns the published
 // version id — which is what an install names now.
 func withLocalPluginSource(t *testing.T, manifest string) string {
@@ -177,7 +177,7 @@ func withLocalPluginSourceIn(t *testing.T, root string, manifest string) string 
 	return publishLocalPlugin(t, "hello")
 }
 
-// publishLocalPlugin publishes a directory under MULTICA_PLUGIN_DIR and returns
+// publishLocalPlugin publishes a directory under CODEOPC_PLUGIN_DIR and returns
 // the id of the version it created. Re-publishing an unchanged version string is
 // what a development loop does, so the service gives those a `+dev.N` suffix
 // rather than a conflict — which is why this always returns a NEW version.
@@ -478,7 +478,7 @@ func TestPluginInstallConfigureAndUninstall(t *testing.T) {
 	}
 
 	params := map[string]string{"id": testWorkspaceID, "installationId": installed.ID}
-	configure, _ := json.Marshal(map[string]any{"values": map[string]any{"repo": "multica-ai/multica", "token": "sk-super-secret"}})
+	configure, _ := json.Marshal(map[string]any{"values": map[string]any{"repo": "multica-ai/codeopc", "token": "sk-super-secret"}})
 	recorder = httptest.NewRecorder()
 	testHandler.ConfigurePlugin(recorder, pluginHandlerRequest(http.MethodPut, "/plugins/config", configure, params))
 	if recorder.Code != http.StatusOK {
@@ -496,7 +496,7 @@ func TestPluginInstallConfigureAndUninstall(t *testing.T) {
 	if err := json.Unmarshal(recorder.Body.Bytes(), &configured); err != nil {
 		t.Fatalf("decode configured installation: %v", err)
 	}
-	if configured.Config["repo"] != "multica-ai/multica" {
+	if configured.Config["repo"] != "multica-ai/codeopc" {
 		t.Fatalf("plain config value was not stored: %v", configured.Config)
 	}
 	if _, present := configured.Config["token"]; present {

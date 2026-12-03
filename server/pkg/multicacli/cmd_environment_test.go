@@ -33,8 +33,8 @@ func fakeEnvironmentDaemon(t *testing.T, handler http.HandlerFunc) {
 	srv := httptest.NewServer(handler)
 	t.Cleanup(srv.Close)
 	u, _ := url.Parse(srv.URL)
-	t.Setenv("MULTICA_DAEMON_PORT", u.Port())
-	t.Setenv("MULTICA_TOKEN", "mat_task")
+	t.Setenv("CODEOPC_DAEMON_PORT", u.Port())
+	t.Setenv("CODEOPC_TOKEN", "mat_task")
 }
 
 func TestEnvironmentStartSendsTheTaskContextAndPrintsTheURL(t *testing.T) {
@@ -101,7 +101,7 @@ func TestEnvironmentCommandsExplainAnOldDaemonAndDaemonErrors(t *testing.T) {
 		http.NotFound(w, r)
 	})
 	err := runEnvironmentList(newEnvironmentTestCmd(nil), nil)
-	if err == nil || !strings.Contains(err.Error(), "multica update") {
+	if err == nil || !strings.Contains(err.Error(), "codeopc update") {
 		t.Fatalf("list against an old daemon = %v", err)
 	}
 	err = runEnvironmentStop(newEnvironmentTestCmd(nil), []string{"web"})
@@ -111,7 +111,7 @@ func TestEnvironmentCommandsExplainAnOldDaemonAndDaemonErrors(t *testing.T) {
 }
 
 func TestEnvironmentCommandsNeedATask(t *testing.T) {
-	t.Setenv("MULTICA_DAEMON_PORT", "")
+	t.Setenv("CODEOPC_DAEMON_PORT", "")
 	if err := runEnvironmentList(newEnvironmentTestCmd(nil), nil); err == nil || !strings.Contains(err.Error(), "inside a daemon task") {
 		t.Fatalf("err = %v", err)
 	}
@@ -137,7 +137,7 @@ func TestEnvironmentUnauthorizedUsesTheFinalRequest(t *testing.T) {
 				locale = "en_US.UTF-8"
 			}
 			t.Setenv("LC_ALL", locale)
-			t.Setenv("MULTICA_DEBUG", "")
+			t.Setenv("CODEOPC_DEBUG", "")
 			final := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if tc.redirect && r.Header.Get("Authorization") != "" {
 					t.Error("cross-host redirect retained Authorization")
@@ -155,7 +155,7 @@ func TestEnvironmentUnauthorizedUsesTheFinalRequest(t *testing.T) {
 				}
 				http.Error(w, message, http.StatusUnauthorized)
 			})
-			t.Setenv("MULTICA_TOKEN", tc.token)
+			t.Setenv("CODEOPC_TOKEN", tc.token)
 			err := runEnvironmentList(newEnvironmentTestCmd(nil), nil)
 			var httpErr *cli.HTTPError
 			if !errors.As(err, &httpErr) || httpErr.StatusCode != http.StatusUnauthorized || httpErr.TaskScoped != tc.wantScoped {
@@ -166,7 +166,7 @@ func TestEnvironmentUnauthorizedUsesTheFinalRequest(t *testing.T) {
 			}
 			formatted := cli.FormatError(err, false)
 			stop := cli.TaskTokenRejectedMessage()
-			if !strings.Contains(formatted, message) || strings.Contains(formatted, "multica login") || strings.Contains(formatted, stop) != tc.wantScoped {
+			if !strings.Contains(formatted, message) || strings.Contains(formatted, "codeopc login") || strings.Contains(formatted, stop) != tc.wantScoped {
 				t.Errorf("formatted error = %q", formatted)
 			}
 		})
@@ -209,24 +209,24 @@ func TestEnvironmentOtherStatusMessages(t *testing.T) {
 
 func TestEnvironmentResponseFailures(t *testing.T) {
 	t.Run("missing token", func(t *testing.T) {
-		t.Setenv("MULTICA_DAEMON_PORT", "1")
-		t.Setenv("MULTICA_TOKEN", "")
+		t.Setenv("CODEOPC_DAEMON_PORT", "1")
+		t.Setenv("CODEOPC_TOKEN", "")
 		err := runEnvironmentList(newEnvironmentTestCmd(nil), nil)
 		if err == nil || !strings.Contains(err.Error(), "active task credential") {
 			t.Fatalf("error = %v", err)
 		}
 	})
 	t.Run("encode", func(t *testing.T) {
-		t.Setenv("MULTICA_DAEMON_PORT", "1")
-		t.Setenv("MULTICA_TOKEN", "mat_synthetic")
+		t.Setenv("CODEOPC_DAEMON_PORT", "1")
+		t.Setenv("CODEOPC_TOKEN", "mat_synthetic")
 		err := callDaemonEnvironment(context.Background(), "/environments/list", make(chan int), nil, time.Second)
 		if err == nil || !strings.Contains(err.Error(), "encode request") {
 			t.Fatalf("error = %v", err)
 		}
 	})
 	t.Run("cancelled", func(t *testing.T) {
-		t.Setenv("MULTICA_DAEMON_PORT", "1")
-		t.Setenv("MULTICA_TOKEN", "mat_synthetic")
+		t.Setenv("CODEOPC_DAEMON_PORT", "1")
+		t.Setenv("CODEOPC_TOKEN", "mat_synthetic")
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
 		err := callDaemonEnvironment(ctx, "/environments/list", map[string]any{}, nil, time.Second)
@@ -238,8 +238,8 @@ func TestEnvironmentResponseFailures(t *testing.T) {
 		server := httptest.NewServer(http.NotFoundHandler())
 		u, _ := url.Parse(server.URL)
 		server.Close()
-		t.Setenv("MULTICA_DAEMON_PORT", u.Port())
-		t.Setenv("MULTICA_TOKEN", "mat_synthetic")
+		t.Setenv("CODEOPC_DAEMON_PORT", u.Port())
+		t.Setenv("CODEOPC_TOKEN", "mat_synthetic")
 		err := runEnvironmentList(newEnvironmentTestCmd(nil), nil)
 		if err == nil || !strings.Contains(err.Error(), "connect to daemon") || cli.ExitCodeFor(err) != cli.ExitGeneric {
 			t.Fatalf("error = %v", err)

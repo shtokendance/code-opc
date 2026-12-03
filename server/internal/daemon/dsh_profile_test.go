@@ -40,11 +40,11 @@ func dshSkeletonProfileManifest() string {
 	return "{\"name\":\"dsh-profile-multica\",\"private\":true,\"dependencies\":{},\"dsh\":{\"profile\":{\"bundles\":[\"@deepseek-ai/dsh-base\"]}}}\n"
 }
 
-// dshProfileWriteCommand is the shell that creates the multica profile manifest.
+// dshProfileWriteCommand is the shell that creates the codeopc profile manifest.
 // The manifest is fed through a quoted heredoc so its JSON quotes need no
 // escaping inside the fixture script.
 func dshProfileWriteCommand(manifest string) string {
-	return "mkdir -p \"$DSH_HOME/profiles/multica\" && cat > \"$DSH_HOME/profiles/multica/package.json\" <<'EOF'\n" + manifest + "EOF"
+	return "mkdir -p \"$DSH_HOME/profiles/codeopc\" && cat > \"$DSH_HOME/profiles/codeopc/package.json\" <<'EOF'\n" + manifest + "EOF"
 }
 
 // fakeDshSilentlySucceeds exits 0 from `add` and writes no profile: a package
@@ -82,7 +82,7 @@ func fakeDshScript(t *testing.T, onSuccess string) (path, record string) {
 //
 // Without this, dshMulticaProfilePresent() reads the developer's real ~/.dsh,
 // so whether a test passes depends on whether the machine running it happens to
-// have a `multica` profile installed. That is the ambient-agent-state
+// have a `codeopc` profile installed. That is the ambient-agent-state
 // dependency the repo forbids, and it hid here until the install path started
 // checking the profile rather than only the exit status.
 func pinnedDshHome(t *testing.T) string {
@@ -93,7 +93,7 @@ func pinnedDshHome(t *testing.T) string {
 }
 
 // installMulticaProfile creates the manifest dshMulticaProfilePresent looks for:
-// one that names the Multica runtime, not a file that merely exists.
+// one that names the CodeOPC runtime, not a file that merely exists.
 func installMulticaProfile(t *testing.T, dshHome string) {
 	t.Helper()
 	writeDshProfileManifest(t, dshHome, installedDshProfileManifest())
@@ -160,11 +160,11 @@ func TestProvisionDshMulticaProfile_InstallsTheFirstWorkingCandidate(t *testing.
 		t.Fatalf("dsh was invoked %d time(s), want 2 (first candidate fails, second succeeds):\n%s", len(lines)/2, got)
 	}
 	// Candidates are trimmed and tried in order.
-	first := "args=plugin --profile multica add FAILME-package"
+	first := "args=plugin --profile codeopc add FAILME-package"
 	if lines[0] != first {
 		t.Errorf("first invocation = %q, want %q", lines[0], first)
 	}
-	second := "args=plugin --profile multica add @multica-ai/dsh-runtime"
+	second := "args=plugin --profile codeopc add @multica-ai/dsh-runtime"
 	if lines[2] != second {
 		t.Errorf("second invocation = %q, want %q", lines[2], second)
 	}
@@ -182,7 +182,7 @@ func TestProvisionDshMulticaProfile_InstallsTheFirstWorkingCandidate(t *testing.
 }
 
 // The whole point of the knob is to be able to point it at a local build before
-// Multica's bridge is published (multica#6936), so a directory spec must reach
+// CodeOPC's bridge is published (codeopc#6936), so a directory spec must reach
 // dsh unmodified.
 func TestProvisionDshMulticaProfile_ForwardsTheSpecVerbatim(t *testing.T) {
 	if runtime.GOOS == "windows" {
@@ -196,7 +196,7 @@ func TestProvisionDshMulticaProfile_ForwardsTheSpecVerbatim(t *testing.T) {
 	if err := provisionDshMulticaProfile(context.Background(), dshPath, logger); err != nil {
 		t.Fatalf("provision returned %v, want nil", err)
 	}
-	want := "args=plugin --profile multica add /Users/someone/builds/dsh-multica-runtime"
+	want := "args=plugin --profile codeopc add /Users/someone/builds/dsh-multica-runtime"
 	if got := readRecord(t, record); !strings.Contains(got, want) {
 		t.Fatalf("recorded %q, want it to contain %q", got, want)
 	}
@@ -275,7 +275,7 @@ func TestProvisionDshMulticaProfile_FailedInstallLeavesTheProfileDirectory(t *te
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			body := dshProfileWriteCommand(tc.manifest) + "\nprintf 'x\\n' > \"$DSH_HOME/profiles/multica/cordis.yml\"\nexit " + strconv.Itoa(tc.code)
+			body := dshProfileWriteCommand(tc.manifest) + "\nprintf 'x\\n' > \"$DSH_HOME/profiles/codeopc/cordis.yml\"\nexit " + strconv.Itoa(tc.code)
 			dshPath, _ := fakeDshScript(t, body)
 			t.Setenv(dshProfileBundleEnv, "@multica-ai/dsh-runtime")
 			t.Setenv(dshPluginPathEnv, "")
@@ -406,7 +406,7 @@ func TestStartDshProfileProvision_RunsAtMostOnce(t *testing.T) {
 	for time.Now().Before(deadline) {
 		if !d.dshInstallInFlight.Load() {
 			got := readRecord(t, record)
-			if count := strings.Count(got, "args=plugin --profile multica add "); count != 1 {
+			if count := strings.Count(got, "args=plugin --profile codeopc add "); count != 1 {
 				t.Fatalf("install invocation count = %d, want 1; recorded %q", count, got)
 			}
 			return
@@ -577,7 +577,7 @@ func TestDshMulticaProfilePresent(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			writeDshProfileManifest(t, home, tc.manifest)
 			if dshMulticaProfilePresent() {
-				t.Fatal("profile reported installed without the Multica runtime")
+				t.Fatal("profile reported installed without the CodeOPC runtime")
 			}
 		})
 	}
@@ -650,7 +650,7 @@ func TestDshProvisionCommand(t *testing.T) {
 	t.Setenv(dshPluginPathEnv, pluginDir)
 
 	cmd := dshProvisionCommand("/usr/local/bin/dsh", "@multica-ai/dsh-runtime")
-	want := []string{"/usr/local/bin/dsh", "plugin", "--profile", "multica", "add", "@multica-ai/dsh-runtime"}
+	want := []string{"/usr/local/bin/dsh", "plugin", "--profile", "codeopc", "add", "@multica-ai/dsh-runtime"}
 	if strings.Join(cmd.Args, "\x00") != strings.Join(want, "\x00") {
 		t.Fatalf("argv = %q, want %q", cmd.Args, want)
 	}

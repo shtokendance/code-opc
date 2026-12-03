@@ -18,7 +18,7 @@ permissions:
 
 jobs:
   promote:
-    if: github.repository == 'multica-ai/multica'
+    if: github.repository == 'multica-ai/codeopc'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     concurrency:
@@ -36,10 +36,10 @@ jobs:
         with:
           node-version: 22
           cache: pnpm
-      - run: pnpm install --frozen-lockfile --ignore-scripts --filter multica
+      - run: pnpm install --frozen-lockfile --ignore-scripts --filter codeopc
       - name: Validate artifacts and promote Latest
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG: ${{ inputs.tag }}
-          GH_REPO: multica-ai/multica
+          GH_REPO: multica-ai/codeopc
         run: node scripts/promote-release.mjs

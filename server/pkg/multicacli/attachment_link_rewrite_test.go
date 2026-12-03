@@ -285,7 +285,7 @@ func TestRunIssueCommentAddRewritesInlineAttachmentLinks(t *testing.T) {
 	}))
 	defer srv.Close()
 	setCLITestServerEnv(t, srv.URL)
-	t.Setenv("MULTICA_TOKEN", "mat_test-token")
+	t.Setenv("CODEOPC_TOKEN", "mat_test-token")
 
 	cmd := newIssueCommentAddTestCmd()
 	_ = cmd.Flags().Set("content-file", "reply.md")

@@ -5,7 +5,7 @@ enforcement-policy endpoint. Commercial inputs stay in Cloud: this package does
 not contain plan names, subscription-state mapping, limit values, or policy
 switches.
 
-Production wiring has one boundary: setting `MULTICA_CLOUD_URL` connects this
+Production wiring has one boundary: setting `CODEOPC_CLOUD_URL` connects this
 consumer as well as the other managed Cloud clients. An empty URL performs no
 HTTP request and the autopilot consumer does not access its quota tables. Self-hosted deployments therefore retain the
 unlimited paths. Request timeout and stale grace use bounded code defaults
@@ -32,7 +32,7 @@ The client reads:
   extend enforcement.
 - `gates`: effective `off`, `observe`, or `enforce` instructions and
   parameters. Cloud chooses the action per gate; `observe` carries the same
-  limit and period parameters as `enforce`. Multica also downgrades an expired
+  limit and period parameters as `enforce`. CodeOPC also downgrades an expired
   cached `enforce` instruction to `observe` locally (see below).
 - `gates.*.notifications`: an optional, additive delivery policy. The autopilot
   quota consumer recognizes two values. `first_rejection_per_period` delivers
@@ -281,7 +281,7 @@ A paid feature is restricted for a workspace whose plan does not include it.
 Cloud decides which workspaces that is and sends one action per feature; this
 consumer never sees plan names. `FeatureProvider` is the only interface
 callers use, so a self-hosted license provider can replace the Cloud client
-without changing them. A nil provider (no `MULTICA_CLOUD_URL`) leaves every
+without changing them. A nil provider (no `CODEOPC_CLOUD_URL`) leaves every
 feature usable.
 
 The rule is the same for every feature:

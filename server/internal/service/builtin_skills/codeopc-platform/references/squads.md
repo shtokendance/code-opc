@@ -21,11 +21,11 @@ it does not run work by itself.
 Inspect first:
 
 ```bash
-multica issue get <issue-id> --output json
-multica squad get <squad-id> --output json
-multica squad member list <squad-id> --output json
-multica issue comment list <issue-id> --roots-only --summary --compact --output json
-multica issue comment list <issue-id> --thread <thread-id> --tail 30 --compact --output json
+codeopc issue get <issue-id> --output json
+codeopc squad get <squad-id> --output json
+codeopc squad member list <squad-id> --output json
+codeopc issue comment list <issue-id> --roots-only --summary --compact --output json
+codeopc issue comment list <issue-id> --thread <thread-id> --tail 30 --compact --output json
 ```
 
 The two comment reads are a sequence: scan the roots first, then open the
@@ -50,13 +50,13 @@ Squad-routed work runs through the squad's `leader_id` agent. Consequences:
 Squad commands:
 
 ```bash
-multica squad list --output json
-multica squad get <squad-id> --output json
-multica squad create --name <name> --leader <agent-name-or-id> --output json
-multica squad update <squad-id> --instructions "<squad coordination policy>" --output json
-multica squad update <squad-id> --handoff-mode leader|direct --output json
-multica squad briefs <squad-id> [--agent <agent-name-or-id>] [--output json]
-multica squad delete <squad-id>
+codeopc squad list --output json
+codeopc squad get <squad-id> --output json
+codeopc squad create --name <name> --leader <agent-name-or-id> --output json
+codeopc squad update <squad-id> --instructions "<squad coordination policy>" --output json
+codeopc squad update <squad-id> --handoff-mode leader|direct --output json
+codeopc squad briefs <squad-id> [--agent <agent-name-or-id>] [--output json]
+codeopc squad delete <squad-id>
 ```
 
 `squad briefs` prints the exact squad section each agent receives (leader
@@ -66,16 +66,16 @@ permission to manage the squad (its creator, or a workspace owner/admin).
 Member commands:
 
 ```bash
-multica squad member list <squad-id> --output json
-multica squad member add <squad-id> --member-id <id> --type agent|member --role <role> --output json
-multica squad member remove <squad-id> --member-id <id> --type agent|member
-multica squad member set-role <squad-id> --member-id <id> --member-type agent|member --role <role> --output json
+codeopc squad member list <squad-id> --output json
+codeopc squad member add <squad-id> --member-id <id> --type agent|member --role <role> --output json
+codeopc squad member remove <squad-id> --member-id <id> --type agent|member
+codeopc squad member set-role <squad-id> --member-id <id> --member-type agent|member --role <role> --output json
 ```
 
 Squad leader evaluation command:
 
 ```bash
-multica squad activity <issue-id> action|no_action|failed --reason "<why>" --output json
+codeopc squad activity <issue-id> action|no_action|failed --reason "<why>" --output json
 ```
 
 `activity` is a write: it records the leader's evaluation decision on an issue.
@@ -98,10 +98,10 @@ outcome instead, and only when this turn has not already commented: on the
 Issue/comment commands often needed with squads:
 
 ```bash
-multica issue get <issue-id> --output json
-multica issue update <issue-id> --help
-multica issue comment list <issue-id> --roots-only --summary --compact --output json
-multica issue comment add <issue-id> --help
+codeopc issue get <issue-id> --output json
+codeopc issue update <issue-id> --help
+codeopc issue comment list <issue-id> --roots-only --summary --compact --output json
+codeopc issue comment add <issue-id> --help
 ```
 
 Comment reads stay bounded — the scan-then-expand sequence above, never one
@@ -152,7 +152,7 @@ the backend adds the new leader as a squad member with role `leader`.
 
 ## Leader briefing
 
-For squad leader tasks, Multica appends a squad leader briefing to the leader
+For squad leader tasks, CodeOPC appends a squad leader briefing to the leader
 agent instructions. The briefing includes:
 
 - Squad Operating Protocol;
@@ -163,7 +163,7 @@ Roster entries include member name, member type, mention markdown, and non-empty
 role. For agent members the roster also lists their assigned skills
 (`skills: a, b`, or `no skills assigned` when the agent has none) so the leader
 can delegate by capability instead of guessing from the role label; human
-members carry no skills segment. Built-in `multica-*` skills are not listed —
+members carry no skills segment. Built-in `codeopc-*` skills are not listed —
 only the workspace skills explicitly attached to the agent. Archived agent
 members are skipped from the briefing roster.
 
@@ -173,7 +173,7 @@ the leader assigns the first step and handles what comes back to it.
 ## Member brief
 
 When a non-leader agent member claims a run on an issue assigned to its squad,
-Multica appends a "Squad Member Brief": the member's role, the rest of the
+CodeOPC appends a "Squad Member Brief": the member's role, the rest of the
 roster with mention markdown, the squad instructions, and how to hand off under
 the squad's handoff mode. It never contains the leader's Squad Operating
 Protocol.
@@ -248,7 +248,7 @@ the leader's current run started before the reply arrived, the reply is
 delivered in a follow-up run after that run completes, so the worker does not
 need to mention the leader again. An explicit `@agent` mention of the leader on
 an issue assigned to its squad also runs it as the leader, so
-`multica squad activity` works on that turn too.
+`codeopc squad activity` works on that turn too.
 
 Squad mention format:
 
@@ -289,7 +289,7 @@ These actions can trigger agent work or mutate durable state:
 - commenting on a squad-assigned issue;
 - mentioning a squad;
 - creating or triggering squad-assigned autopilots;
-- recording squad activity with `multica squad activity`;
+- recording squad activity with `codeopc squad activity`;
 - deleting/archiving a squad.
 
 ## Common wrong assumptions
@@ -313,4 +313,4 @@ These actions can trigger agent work or mutate durable state:
   wakes the leader with an explicit ask (including `in_review` when wrapping up).
 - Getting the leader briefing does NOT imply status authority. A squad
   `@`-mentioned into an issue assigned to someone else is a guest: roster and
-  delegation rules yes, `multica issue status` no.
+  delegation rules yes, `codeopc issue status` no.

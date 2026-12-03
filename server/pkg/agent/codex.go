@@ -1331,7 +1331,7 @@ func (b *codexBackend) executeOnce(ctx context.Context, prompt string, opts Exec
 			_, err := c.request(runCtx, "initialize", map[string]any{
 				"clientInfo": map[string]any{
 					"name":    "multica-agent-sdk",
-					"title":   "Multica Agent SDK",
+					"title":   "CodeOPC Agent SDK",
 					"version": "0.2.0",
 				},
 				"capabilities": map[string]any{
@@ -2085,7 +2085,7 @@ func stopTimer(timer *time.Timer) {
 // wait unless the semantic timeout is raised too; LoadConfig warns when it does
 // not. See the run loop's competing-timer select for the interaction.
 //
-// An explicit configured override (MULTICA_CODEX_FIRST_TURN_TIMEOUT) is honored
+// An explicit configured override (CODEOPC_CODEX_FIRST_TURN_TIMEOUT) is honored
 // as-is, upward included: an operator whose app-server is legitimately slow to
 // its first event (a heavy MCP boot, a cold model catalog) can lift this ceiling
 // past the default that the semantic-inactivity timeout alone can never raise

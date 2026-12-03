@@ -82,9 +82,9 @@ func newPluginConsentFixture(t *testing.T) *pluginConsentFixture {
 		_ = json.NewEncoder(w).Encode(map[string]any{"valid": true, "owner_id": f.UserID})
 	}))
 	t.Cleanup(fleet.Close)
-	t.Setenv("MULTICA_CLOUD_URL", fleet.URL)
-	t.Setenv("MULTICA_PLUGIN_SECRET_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)))
-	t.Setenv("MULTICA_PLUGIN_SURFACE_ORIGIN", "https://plugin-content.example.test")
+	t.Setenv("CODEOPC_CLOUD_URL", fleet.URL)
+	t.Setenv("CODEOPC_PLUGIN_SECRET_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)))
+	t.Setenv("CODEOPC_PLUGIN_SURFACE_ORIGIN", "https://plugin-content.example.test")
 	flags := featureflag.NewStaticProvider()
 	flags.Set(featureflags.PluginsV1, featureflag.Rule{Default: true})
 	router, h := NewRouterWithOptions(testPool, realtime.NewHub(), events.New(), analytics.NoopClient{}, nil,

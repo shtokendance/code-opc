@@ -11,7 +11,7 @@ export const DOCS_URL = `${SITE_ORIGIN}${DOCS_BASE_PATH}`;
 type DocsPage = NonNullable<ReturnType<typeof source.getPage>>;
 
 /**
- * Pages listed first in `llms.txt` for agents that install or operate Multica.
+ * Pages listed first in `llms.txt` for agents that install or operate CodeOPC.
  * `self-hosting-ai` is written for agents only, so it is left out of the
  * sidebar (meta.json); this list, `llms-full.txt` and its `.md` URL serve it.
  */
@@ -97,9 +97,9 @@ export async function docsIndexMarkdown(lang: Lang): Promise<string> {
     .join(" · ");
 
   return [
-    "# Multica Docs",
+    "# CodeOPC Docs",
     "",
-    "> Multica is a source-available workspace where people assign issues to AI coding agents the way they would to a teammate. Agents run on runtimes you control, with the coding tools you already use, and report progress back on the issue. Use Multica Cloud, the desktop app, or self-host it.",
+    "> CodeOPC is a source-available workspace where people assign issues to AI coding agents the way they would to a teammate. Agents run on runtimes you control, with the coding tools you already use, and report progress back on the issue. Use CodeOPC Cloud, the desktop app, or self-host it.",
     "",
     `Every page below is Markdown. On the site, append \`.md\` to a page URL or request it with \`Accept: text/markdown\`. The whole documentation is in [one file](${DOCS_URL}${langPrefix(lang)}/llms-full.txt). Other languages: ${otherLanguages}.`,
     "",

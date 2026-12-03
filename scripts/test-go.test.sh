@@ -13,7 +13,7 @@ cleanup() {
 trap cleanup EXIT
 
 mkdir -p "$BIN_DIR"
-export MULTICA_TEST_GO_CALLS="$CALLS_FILE"
+export CODEOPC_TEST_GO_CALLS="$CALLS_FILE"
 : >"$CALLS_FILE"
 
 cat >"$BIN_DIR/go" <<'FAKE'
@@ -33,7 +33,7 @@ case "${1:-}" in
       github.com/multica-ai/multica/server/pkg/agent/internal/testutil
     ;;
   test)
-    printf '%s\n' "$*" >>"$MULTICA_TEST_GO_CALLS"
+    printf '%s\n' "$*" >>"$CODEOPC_TEST_GO_CALLS"
     ;;
   *)
     echo "unexpected go command: $*" >&2

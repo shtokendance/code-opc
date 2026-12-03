@@ -25,9 +25,9 @@ func TestDeriveProfileName(t *testing.T) {
 		t.Errorf("expected desktop-localhost-8080, got %s", p1)
 	}
 
-	p2 := service.DeriveProfileName("https://api.multica.ai")
-	if p2 != "desktop-api.multica.ai" {
-		t.Errorf("expected desktop-api.multica.ai, got %s", p2)
+	p2 := service.DeriveProfileName("https://api.codeopc.ai")
+	if p2 != "desktop-api.codeopc.ai" {
+		t.Errorf("expected desktop-api.codeopc.ai, got %s", p2)
 	}
 }
 
@@ -83,7 +83,7 @@ func TestServerClientInDesktop(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"id":    "desktop_user_1",
 				"name":  "Desktop Tester",
-				"email": "desktop@multica.ai",
+				"email": "desktop@codeopc.ai",
 			})
 		case "/api/workspaces":
 			_ = json.NewEncoder(w).Encode([]map[string]any{
@@ -136,7 +136,7 @@ func TestServerClientInDesktop(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CheckServerAuth failed: %v", err)
 	}
-	if me.Email != "desktop@multica.ai" {
+	if me.Email != "desktop@codeopc.ai" {
 		t.Errorf("unexpected user email: %s", me.Email)
 	}
 	t.Logf("CheckServerAuth verified: %+v", me)
@@ -153,7 +153,7 @@ func TestServerClientInDesktop(t *testing.T) {
 
 	// 4. UploadAttachment
 	tmpFile := filepath.Join(t.TempDir(), "hello.txt")
-	_ = os.WriteFile(tmpFile, []byte("hello multica desktop"), 0o644)
+	_ = os.WriteFile(tmpFile, []byte("hello codeopc desktop"), 0o644)
 	att, err := service.UploadAttachment(srv.URL, tmpFile, "issue_123")
 	if err != nil {
 		t.Fatalf("UploadAttachment failed: %v", err)
@@ -198,7 +198,7 @@ func TestProxyFetch(t *testing.T) {
 		Method:  "POST",
 		URL:     srv.URL + "/auth/send-code",
 		Headers: map[string]string{"X-Custom-Test": "hello-proxy"},
-		Body:    `{"email":"test@multica.ai"}`,
+		Body:    `{"email":"test@codeopc.ai"}`,
 	})
 	if err != nil {
 		t.Fatalf("ProxyFetch failed: %v", err)

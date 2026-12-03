@@ -46,7 +46,7 @@ func TestFeishuChannelTitleUsesCurrentInstructionDB(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			fx := dbfx.New(pool, "", "")
 			suffix := uuid.NewString()
-			fx.UserID = fx.User(t, "Title tester", "title-"+suffix+"@multica.test")
+			fx.UserID = fx.User(t, "Title tester", "title-"+suffix+"@codeopc.test")
 			fx.WorkspaceID = fx.Workspace(t, "Title workspace", "title-"+suffix)
 			fx.Member(t, fx.WorkspaceID, fx.UserID, "owner")
 			agentID := fx.Agent(t, "Title agent", "")

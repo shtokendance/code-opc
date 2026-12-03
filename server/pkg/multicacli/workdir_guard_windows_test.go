@@ -48,7 +48,7 @@ func createJunction(t *testing.T, src, dst string) {
 // judgments on Windows, where the path grammar the resolution walks is not the
 // one the Linux and macOS jobs exercise: paths carry a volume, both `\` and `/`
 // separate, and several relative kinds do not resolve against the working
-// directory at all. cmd/multica is not part of any Windows job otherwise, so
+// directory at all. cmd/codeopc is not part of any Windows job otherwise, so
 // without this file none of that is covered anywhere. It matters twice over on
 // a non-admin host, where the cross-platform cases skip for want of the symlink
 // privilege while a junction needs none.

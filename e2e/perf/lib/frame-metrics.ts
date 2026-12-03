@@ -60,7 +60,7 @@ declare global {
 export async function installFrameMetrics(page: Page, token: string): Promise<void> {
   await page.addInitScript((authToken) => {
     localStorage.setItem("multica_token", authToken);
-    localStorage.setItem("multica:chat:isOpen", "false");
+    localStorage.setItem("codeopc:chat:isOpen", "false");
   }, token);
   await page.addInitScript(observeFrames);
 }

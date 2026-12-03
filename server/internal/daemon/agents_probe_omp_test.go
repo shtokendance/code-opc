@@ -37,8 +37,8 @@ func TestProbeAgentCLIs_DiscoversPiAndOmpSeparately(t *testing.T) {
 	resetShellResolveCacheForTest(t)
 
 	t.Setenv("PATH", fakeDir)
-	t.Setenv("MULTICA_PI_PATH", "")
-	t.Setenv("MULTICA_OMP_PATH", "")
+	t.Setenv("CODEOPC_PI_PATH", "")
+	t.Setenv("CODEOPC_OMP_PATH", "")
 
 	agents := probeAgentCLIs()
 
@@ -112,8 +112,8 @@ func TestRegisterRuntimes_PiAndOmpBothReachTheServer(t *testing.T) {
 	resetShellResolveCacheForTest(t)
 
 	t.Setenv("PATH", fakeDir)
-	t.Setenv("MULTICA_PI_PATH", "")
-	t.Setenv("MULTICA_OMP_PATH", "")
+	t.Setenv("CODEOPC_PI_PATH", "")
+	t.Setenv("CODEOPC_OMP_PATH", "")
 
 	agents := probeAgentCLIs()
 	piEntry, ok := agents["pi"]

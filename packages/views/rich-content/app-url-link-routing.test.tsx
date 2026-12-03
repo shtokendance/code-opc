@@ -101,12 +101,12 @@ beforeEach(() => {
     configStore.getState().setAttachmentPublicUrl("https://multica-api.erlinerd.com");
     configStore.getState().setCdnConfig({ cdnDomain: CDN_DOMAIN });
   });
-  window.addEventListener("multica:navigate", captureNavigate);
+  window.addEventListener("codeopc:navigate", captureNavigate);
   openSpy = vi.spyOn(window, "open").mockImplementation(() => null);
 });
 
 afterEach(() => {
-  window.removeEventListener("multica:navigate", captureNavigate);
+  window.removeEventListener("codeopc:navigate", captureNavigate);
   vi.restoreAllMocks();
   downloadAttachmentSpy.mockClear();
   getAttachmentForDownload.mockReset();

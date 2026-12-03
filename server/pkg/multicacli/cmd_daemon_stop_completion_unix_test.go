@@ -18,10 +18,10 @@ import (
 // Model a daemon that releases its profile lock without cleaning up an
 // independent run process.
 func TestDaemonStopUnconfirmedExitHelper(t *testing.T) {
-	if os.Getenv("MULTICA_TEST_UNCONFIRMED_EXIT") != "1" {
+	if os.Getenv("CODEOPC_TEST_UNCONFIRMED_EXIT") != "1" {
 		t.Skip("subprocess only")
 	}
-	lock, acquired, err := tryLockDaemonProfile(os.Getenv("MULTICA_TEST_UNCONFIRMED_LOCK"))
+	lock, acquired, err := tryLockDaemonProfile(os.Getenv("CODEOPC_TEST_UNCONFIRMED_LOCK"))
 	if err != nil || !acquired {
 		t.Fatalf("lock: %v, acquired=%v", err, acquired)
 	}
@@ -35,7 +35,7 @@ func TestDaemonStopUnconfirmedExitHelper(t *testing.T) {
 	defer task.Process.Release()
 	deadline := time.Now().Add(10 * time.Second)
 	for time.Now().Before(deadline) {
-		if _, err := os.Stat(os.Getenv("MULTICA_TEST_UNCONFIRMED_RELEASE")); err == nil {
+		if _, err := os.Stat(os.Getenv("CODEOPC_TEST_UNCONFIRMED_RELEASE")); err == nil {
 			return
 		}
 		time.Sleep(10 * time.Millisecond)
@@ -51,9 +51,9 @@ func TestDaemonStopForceRejectsGracefulExitWithSurvivingRun(t *testing.T) {
 	release := filepath.Join(t.TempDir(), "release")
 	child := exec.Command(os.Args[0], "-test.run=^TestDaemonStopUnconfirmedExitHelper$")
 	child.Env = append(os.Environ(),
-		"MULTICA_TEST_UNCONFIRMED_EXIT=1",
-		"MULTICA_TEST_UNCONFIRMED_LOCK="+filepath.Join(daemonDirForProfile(profile), "daemon.lock"),
-		"MULTICA_TEST_UNCONFIRMED_RELEASE="+release)
+		"CODEOPC_TEST_UNCONFIRMED_EXIT=1",
+		"CODEOPC_TEST_UNCONFIRMED_LOCK="+filepath.Join(daemonDirForProfile(profile), "daemon.lock"),
+		"CODEOPC_TEST_UNCONFIRMED_RELEASE="+release)
 	stdout, err := child.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

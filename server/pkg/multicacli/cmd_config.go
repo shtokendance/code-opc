@@ -15,7 +15,7 @@ import (
 
 var configCmd = &cobra.Command{
 	Use:   "config",
-	Short: "Manage configuration for multica",
+	Short: "Manage configuration for codeopc",
 	RunE:  runConfigShow,
 }
 
@@ -69,9 +69,9 @@ var configSetCmd = &cobra.Command{
 		"disable_auto_update, auto_update_check_interval, disable_auto_reload) mirror their " +
 		"--flag / env counterparts and are read by `daemon start` when " +
 		"neither the flag nor the env var is set. " +
-		"Precedence: --flag > MULTICA_… env > config.json > built-in default. " +
+		"Precedence: --flag > CODEOPC_… env > config.json > built-in default. " +
 		"The daemon_log_max_size_mb, daemon_log_max_backups, and daemon_log_max_age_days keys " +
-		"take positive integers (MB, files, and days). Valid MULTICA_DAEMON_LOG_MAX_* env values " +
+		"take positive integers (MB, files, and days). Valid CODEOPC_DAEMON_LOG_MAX_* env values " +
 		"override them; invalid env values fall back to config.json, then defaults (20 MB, 5 files, 30 days). " +
 		"Duration keys take a Go duration (e.g. '10s', '500ms', '1m30s'); " +
 		"most keys require a positive value, while agent_timeout, agent_idle_watchdog, " +

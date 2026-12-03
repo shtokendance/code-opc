@@ -11,8 +11,8 @@ import (
 	"github.com/multica-ai/multica/server/internal/cli"
 )
 
-// multica skill label {list|add|remove} — manages the labels attached to a
-// specific skill. The label itself is managed via `multica label ...`.
+// codeopc skill label {list|add|remove} — manages the labels attached to a
+// specific skill. The label itself is managed via `codeopc label ...`.
 
 var skillLabelCmd = &cobra.Command{
 	Use:   "label",

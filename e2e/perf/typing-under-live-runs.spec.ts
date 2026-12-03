@@ -177,7 +177,7 @@ test("comment typing stays responsive while runs stream", async ({ page, context
   // The floating chat mounts its own queries on every page; this scenario is
   // about the issue thread, and those requests are not part of it.
   await context.addInitScript(() => {
-    window.localStorage.setItem("multica:chat:floatingChatEnabled", "false");
+    window.localStorage.setItem("codeopc:chat:floatingChatEnabled", "false");
   });
   // Long tasks are read from the browser's own observer rather than a
   // threshold invented here. Records still queued at the end are drained.

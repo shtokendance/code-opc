@@ -36,7 +36,7 @@ func TestMain(m *testing.M) {
 	dbURL := os.Getenv("DATABASE_URL")
 	dbConfigured := dbURL != ""
 	if !dbConfigured {
-		dbURL = "postgres://multica:multica@localhost:5432/multica?sslmode=disable"
+		dbURL = "postgres://codeopc:codeopc@localhost:5432/codeopc?sslmode=disable"
 	}
 	pool, err := pgxpool.New(ctx, dbURL)
 	if err == nil {
@@ -72,8 +72,8 @@ func newEnv(t *testing.T) env {
 	t.Helper()
 	fx := testutil.New(testPool, "", "")
 	suffix := uuid.NewString()[:8]
-	ownerID := fx.User(t, "Folder Owner", "folder-owner-"+suffix+"@multica.ai")
-	memberID := fx.User(t, "Folder Member", "folder-member-"+suffix+"@multica.ai")
+	ownerID := fx.User(t, "Folder Owner", "folder-owner-"+suffix+"@codeopc.ai")
+	memberID := fx.User(t, "Folder Member", "folder-member-"+suffix+"@codeopc.ai")
 	workspaceID := fx.Workspace(t, "Folder Tests", "folder-tests-"+suffix)
 	fx.Member(t, workspaceID, ownerID, "owner")
 	fx.Member(t, workspaceID, memberID, "member")

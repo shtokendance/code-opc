@@ -1,11 +1,11 @@
 ---
 title: 開発に参加する
-description: Multica のローカル開発環境を構築し、テストを実行して、リポジトリの規約に従って変更を提出します。
+description: CodeOPC のローカル開発環境を構築し、テストを実行して、リポジトリの規約に従って変更を提出します。
 ---
 
 import { Callout } from "fumadocs-ui/components/callout";
 
-Multica は Go バックエンドと pnpm monorepo で構成されています。ローカルで起動する最も簡単な方法は `make dev` です。現在の checkout 用に環境、データベース、migration を準備し、Web と API を起動します。
+CodeOPC は Go バックエンドと pnpm monorepo で構成されています。ローカルで起動する最も簡単な方法は `make dev` です。現在の checkout 用に環境、データベース、migration を準備し、Web と API を起動します。
 
 ## 必要な環境
 
@@ -21,7 +21,7 @@ Multica は Go バックエンドと pnpm monorepo で構成されています�
 
 ```bash
 git clone https://github.com/multica-ai/multica.git
-cd multica
+cd codeopc
 make dev
 ```
 
@@ -41,8 +41,8 @@ API: http://localhost:8080
 このリポジトリでは、メイン checkout と複数の worktree を同時に実行できます。1 つの PostgreSQL コンテナを共有しますが、データベースとポートは分かれています。
 
 ```bash
-git worktree add ../multica-feature -b feat/my-change main
-cd ../multica-feature
+git worktree add ../codeopc-feature -b feat/my-change main
+cd ../codeopc-feature
 make setup-worktree
 make start-worktree
 ```
@@ -82,7 +82,7 @@ make check            # ローカルの完全な検証フローを実行
 make build            # server、CLI、migrate バイナリをビルド
 ```
 
-`make up` は環境を名前付きオブジェクトとして扱います。ロック下で API、Web、Desktop レンダラーのポート、データベース名、CLI プロファイルを割り当てて `~/.multica/dev/` に記録するため、2 つの checkout が気づかずに同じスロットへ衝突することはありません。データベースは `DATABASE_URL` で検証し、バックエンドは `pid`、`commit`、`started_at` を返す `GET /health` で検証します（200 だけでは同じポートに残ったプロセスと区別できないためです）。`make destroy` はデータベース、CLI プロファイル、デーモンのワークスペース、Desktop の userData、レジストリ項目を削除します。削除に失敗した項目は再試行できるようレジストリに残ります。一時環境は TTL 経過後の次の `make up` でベストエフォートに回収されます。
+`make up` は環境を名前付きオブジェクトとして扱います。ロック下で API、Web、Desktop レンダラーのポート、データベース名、CLI プロファイルを割り当てて `~/.codeopc/dev/` に記録するため、2 つの checkout が気づかずに同じスロットへ衝突することはありません。データベースは `DATABASE_URL` で検証し、バックエンドは `pid`、`commit`、`started_at` を返す `GET /health` で検証します（200 だけでは同じポートに残ったプロセスと区別できないためです）。`make destroy` はデータベース、CLI プロファイル、デーモンのワークスペース、Desktop の userData、レジストリ項目を削除します。削除に失敗した項目は再試行できるようレジストリに残ります。一時環境は TTL 経過後の次の `make up` でベストエフォートに回収されます。
 
 ### フロントエンド
 

@@ -30,7 +30,7 @@ func TestPrivateProjectChatClaimDropsContextAfterRemoval(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			ctx := context.Background()
 			marker := fmt.Sprintf("ppchat%d", time.Now().UnixNano())
-			member := createPlainMember(t, marker+"@multica.test")
+			member := createPlainMember(t, marker+"@codeopc.test")
 			projectID := dbfx.Project(t, marker+" secret project", testutil.Cols{
 				"visibility":  projectaccess.VisibilityPrivate,
 				"description": marker + " secret description",

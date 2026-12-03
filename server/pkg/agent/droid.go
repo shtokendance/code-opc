@@ -125,7 +125,7 @@ func (b *droidBackend) Execute(ctx context.Context, prompt string, opts ExecOpti
 		execPath = "droid"
 	}
 	if _, err := exec.LookPath(execPath); err != nil {
-		return nil, fmt.Errorf("droid executable not found at %q; install Factory Droid or set MULTICA_DROID_PATH: %w", execPath, err)
+		return nil, fmt.Errorf("droid executable not found at %q; install Factory Droid or set CODEOPC_DROID_PATH: %w", execPath, err)
 	}
 	args, err := buildDroidArgs(opts, b.cfg.Logger)
 	if err != nil {

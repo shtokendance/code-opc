@@ -18,7 +18,7 @@ import (
 )
 
 // ClientVersion is the CLI version sent on every request as X-Client-Version.
-// Set by the multica binary at init() so the package doesn't depend on the
+// Set by the codeopc binary at init() so the package doesn't depend on the
 // concrete cmd package. Defaults to "dev" when running unset (e.g. tests).
 var ClientVersion = "dev"
 
@@ -44,7 +44,7 @@ func normalizeGOOS(goos string) string {
 	}
 }
 
-// APIClient is a REST client for the Multica server API.
+// APIClient is a REST client for the CodeOPC server API.
 // Used by ctrl subcommands (agent, runtime, status, etc.). Requests
 // automatically include auth and execution context headers when configured.
 type APIClient struct {
@@ -56,7 +56,7 @@ type APIClient struct {
 	// server strips both headers on entry and re-stamps them from the bound
 	// mat_ task token, so attribution follows the token, not these fields
 	// (MUL-3428). The CLI only sets them inside a daemon-managed task, where
-	// MULTICA_TOKEN is that mat_ token.
+	// CODEOPC_TOKEN is that mat_ token.
 	AgentID    string
 	TaskID     string
 	HTTPClient *http.Client
@@ -100,7 +100,7 @@ func (e *HTTPError) Error() string {
 const maxErrorBodyBytes = 64 << 10
 
 // newHTTPError builds a *HTTPError from an error response (status >= 400),
-// reading a capped slice of the body. Every Multica API helper funnels its
+// reading a capped slice of the body. Every CodeOPC API helper funnels its
 // >= 400 responses through this so the top-level FormatError / ExitCodeFor can
 // classify the failure via errors.As(err, **HTTPError) regardless of which
 // HTTP verb the command used.
@@ -133,19 +133,19 @@ func RequestUsedTaskToken(resp *http.Response) bool {
 }
 
 // defaultHTTPTimeout is the per-request timeout for the CLI's HTTP client.
-// It can be overridden with the MULTICA_HTTP_TIMEOUT environment variable
+// It can be overridden with the CODEOPC_HTTP_TIMEOUT environment variable
 // (see httpTimeout). 30s is chosen over the historical 15s because complex
 // networks (notably in mainland China) routinely need more than 15s to
 // complete the TLS handshake plus request round-trip, which surfaced as an
 // opaque "context deadline exceeded" to users.
 const defaultHTTPTimeout = 30 * time.Second
 
-// httpTimeout returns the HTTP client timeout, honoring MULTICA_HTTP_TIMEOUT.
+// httpTimeout returns the HTTP client timeout, honoring CODEOPC_HTTP_TIMEOUT.
 // The value may be a Go duration string ("45s", "2m") or a plain integer
 // number of seconds ("45"). Invalid or non-positive values fall back to the
 // default.
 func httpTimeout() time.Duration {
-	v := strings.TrimSpace(os.Getenv("MULTICA_HTTP_TIMEOUT"))
+	v := strings.TrimSpace(os.Getenv("CODEOPC_HTTP_TIMEOUT"))
 	if v == "" {
 		return defaultHTTPTimeout
 	}
@@ -166,7 +166,7 @@ const apiContextGrace = 5 * time.Second
 
 // APITimeout returns the deadline budget for a single CLI API command. It is
 // always at least the configured HTTP transport timeout (see httpTimeout,
-// which honors MULTICA_HTTP_TIMEOUT) plus a small grace margin, so a
+// which honors CODEOPC_HTTP_TIMEOUT) plus a small grace margin, so a
 // command-level context never truncates an in-flight request below the timeout
 // the user configured. This is the fix for command contexts that previously
 // hardcoded a 15s deadline shorter than the 30s/env transport timeout.
@@ -188,7 +188,7 @@ func AtLeastAPITimeout(min time.Duration) time.Duration {
 // APIContext derives a command-scoped context whose deadline is APITimeout().
 // The returned cancel func must be called (typically via defer) to release
 // resources. Commands should use this instead of context.WithTimeout with a
-// hardcoded duration so the deadline always respects MULTICA_HTTP_TIMEOUT.
+// hardcoded duration so the deadline always respects CODEOPC_HTTP_TIMEOUT.
 func APIContext(parent context.Context) (context.Context, context.CancelFunc) {
 	if parent == nil {
 		parent = context.Background()
@@ -214,7 +214,7 @@ func NewAPIClient(baseURL, workspaceID, token string) *APIClient {
 // stable_attachment_urls asks bulk responses to return the stable
 // /api/attachments/{id}/download path instead of a ~800-char CloudFront
 // signature that is re-minted on every request (MUL-5372 / GitHub #5999). The
-// CLI never hands an attachment URL to a native loader — `multica attachment
+// CLI never hands an attachment URL to a native loader — `codeopc attachment
 // download <id>` fetches a fresh signature from the single-attachment endpoint,
 // which keeps signing regardless of this capability — so the signature in list
 // payloads was pure cost: raw bytes, a per-attachment RSA sign, and bytes that
@@ -900,7 +900,7 @@ type Project struct {
 	DoneCount   int64   `json:"done_count"`
 }
 
-// Issue represents a task or problem tracked in Multica.
+// Issue represents a task or problem tracked in CodeOPC.
 type Issue struct {
 	ID           string  `json:"id"`
 	WorkspaceID  string  `json:"workspace_id"`
@@ -1071,7 +1071,7 @@ func (c *APIClient) AddIssueComment(ctx context.Context, issueID string, content
 	return &comment, nil
 }
 
-// SetIssueStatus changes the status of an issue (equivalent to `multica issue status`).
+// SetIssueStatus changes the status of an issue (equivalent to `codeopc issue status`).
 func (c *APIClient) SetIssueStatus(ctx context.Context, idOrIdentifier, status string) error {
 	body := map[string]any{"status": status}
 	var result map[string]any
@@ -1081,7 +1081,7 @@ func (c *APIClient) SetIssueStatus(ctx context.Context, idOrIdentifier, status s
 	return nil
 }
 
-// AssignIssue assigns or unassigns an issue (equivalent to `multica issue assign`).
+// AssignIssue assigns or unassigns an issue (equivalent to `codeopc issue assign`).
 func (c *APIClient) AssignIssue(ctx context.Context, idOrIdentifier string, assigneeType, assigneeID *string) error {
 	body := map[string]any{
 		"assignee_type": assigneeType,
@@ -1094,7 +1094,7 @@ func (c *APIClient) AssignIssue(ctx context.Context, idOrIdentifier string, assi
 	return nil
 }
 
-// DeleteIssue deletes an issue (equivalent to `multica issue delete`).
+// DeleteIssue deletes an issue (equivalent to `codeopc issue delete`).
 func (c *APIClient) DeleteIssue(ctx context.Context, idOrIdentifier string) error {
 	if err := c.DeleteJSON(ctx, "/api/issues/"+url.PathEscape(idOrIdentifier)); err != nil {
 		return fmt.Errorf("delete issue: %w", err)
@@ -1113,7 +1113,7 @@ func (c *APIClient) ListIssueChildren(ctx context.Context, idOrIdentifier string
 	return resp.Issues, nil
 }
 
-// SearchIssues searches issues by query string (equivalent to `multica issue search`).
+// SearchIssues searches issues by query string (equivalent to `codeopc issue search`).
 func (c *APIClient) SearchIssues(ctx context.Context, query string) ([]Issue, error) {
 	v := url.Values{}
 	v.Set("q", query)
@@ -1146,19 +1146,19 @@ func (c *APIClient) ResolveIssueComment(ctx context.Context, issueID, commentID 
 	return c.PostJSON(ctx, fmt.Sprintf("/api/issues/%s/comments/%s/%s", url.PathEscape(issueID), url.PathEscape(commentID), action), nil, nil)
 }
 
-// ArchiveProject archives a project (equivalent to `multica project archive`).
+// ArchiveProject archives a project (equivalent to `codeopc project archive`).
 func (c *APIClient) ArchiveProject(ctx context.Context, id string) error {
 	var result map[string]any
 	return c.PostJSON(ctx, "/api/projects/"+url.PathEscape(id)+"/archive", map[string]any{}, &result)
 }
 
-// RestoreProject restores an archived project (equivalent to `multica project restore`).
+// RestoreProject restores an archived project (equivalent to `codeopc project restore`).
 func (c *APIClient) RestoreProject(ctx context.Context, id string) error {
 	var result map[string]any
 	return c.PostJSON(ctx, "/api/projects/"+url.PathEscape(id)+"/restore", map[string]any{}, &result)
 }
 
-// DeleteProject deletes a project (equivalent to `multica project delete`).
+// DeleteProject deletes a project (equivalent to `codeopc project delete`).
 func (c *APIClient) DeleteProject(ctx context.Context, id string) error {
 	return c.DeleteJSON(ctx, "/api/projects/"+url.PathEscape(id))
 }
@@ -1208,7 +1208,7 @@ type WorkspaceAgent struct {
 	Skills       []string `json:"skills,omitempty"`
 }
 
-// ListAgents lists agents configured in the current workspace (equivalent to `multica agent list`).
+// ListAgents lists agents configured in the current workspace (equivalent to `codeopc agent list`).
 func (c *APIClient) ListAgents(ctx context.Context) ([]WorkspaceAgent, error) {
 	var agents []WorkspaceAgent
 	if err := c.GetJSON(ctx, "/api/agents", &agents); err != nil {
@@ -1227,7 +1227,7 @@ type WorkspaceMember struct {
 	AvatarURL string `json:"avatar_url,omitempty"`
 }
 
-// ListWorkspaceMembers lists members in the current workspace (equivalent to `multica workspace member list`).
+// ListWorkspaceMembers lists members in the current workspace (equivalent to `codeopc workspace member list`).
 func (c *APIClient) ListWorkspaceMembers(ctx context.Context) ([]WorkspaceMember, error) {
 	var members []WorkspaceMember
 	if err := c.GetJSON(ctx, "/api/workspaces/members", &members); err != nil {

@@ -11,7 +11,7 @@
 // calls (toolkits, auth configs, connect links, connected accounts, tools, tool
 // execution and tool-router sessions), plus a stand-in for the hosted connect
 // page: Allow finishes the connection, Cancel fails it. OAuth toolkits come
-// with a Composio-managed auth config; API-key toolkits get one when Multica
+// with a Composio-managed auth config; API-key toolkits get one when CodeOPC
 // creates it, and their connect page asks for the key. Tool calls return
 // canned data.
 //
@@ -23,7 +23,7 @@
 // manifest disappears). `down` stops it and removes the block; values the file
 // had before the block apply again. State lives in memory, so accounts
 // connected before a restart of the fake are unknown to it afterwards, while
-// Multica keeps its own rows for them.
+// CodeOPC keeps its own rows for them.
 //
 // `serve [--port N]` runs it in the foreground without touching any
 // environment, for setups other than `make up`.
@@ -78,8 +78,8 @@ const SUPPORT = "Sales & Customer Support";
 
 // [slug, name, category, auth]: "managed" toolkits sign in through Composio's
 // own OAuth app and come with an auth config; "api_key" and "bearer_token"
-// toolkits have none until Multica creates one, and their connect page asks
-// for the key. "none" toolkits need no account, so Multica does not list them.
+// toolkits have none until CodeOPC creates one, and their connect page asks
+// for the key. "none" toolkits need no account, so CodeOPC does not list them.
 const TOOLKITS = [
   ["gmail", "Gmail", COLLAB, "managed"],
   ["googlecalendar", "Google Calendar", "Scheduling & Booking", "managed"],
@@ -391,7 +391,7 @@ function serve({ port, stateFile, watchFile }) {
     const keyLabel = scheme === "BEARER_TOKEN" ? "Token" : scheme === "BASIC" ? "Password" : "API key";
     const body =
       scheme === "OAUTH2"
-        ? `<h1>Multica wants to access your ${name} account</h1>
+        ? `<h1>CodeOPC wants to access your ${name} account</h1>
 <p>In production this step is ${name}'s own consent screen, reached through Composio's connect link.</p>
 <div class="row"><a class="no" id="deny" href="${finish(0)}">Cancel</a><a class="ok" id="allow" href="${finish(1)}">Allow</a></div>`
         : `<h1>Connect ${name}</h1>
@@ -553,7 +553,7 @@ ${body}
       const body = await readBody(req);
       if (!findTool(toolSlug)) return sendError(res, 404, "TOOL_NOT_FOUND", "tool not found");
       // Accounts issued before a restart are unknown here but still live in
-      // Multica's database; only an account revoked since is refused.
+      // CodeOPC's database; only an account revoked since is refused.
       const account = accounts.get(body.connected_account_id);
       if (account && account.status !== "ACTIVE") {
         return send(res, 200, { successful: false, error: "connected account is not active", data: {} });
@@ -565,7 +565,7 @@ ${body}
       const tool = findTool(decodeURIComponent(api.slice("/tools/".length)));
       return tool ? send(res, 200, tool) : sendError(res, 404, "TOOL_NOT_FOUND", "tool not found");
     }
-    // An empty MCP URL tells Multica there is no session to attach.
+    // An empty MCP URL tells CodeOPC there is no session to attach.
     if (method === "POST" && api === "/tool_router/session") {
       const body = await readBody(req);
       return send(res, 201, {

@@ -44,8 +44,8 @@ func TestQuickCreatePickerEnvironment(t *testing.T) {
 	const (
 		agentID = "282bdf4e-b502-4ca9-8fae-0c842f973e63"
 		squadID = "aaaa1111-2222-3333-4444-555555555555"
-		typeKey = "MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE"
-		idKey   = "MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_ID"
+		typeKey = "CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE"
+		idKey   = "CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID"
 	)
 	for _, tc := range []struct {
 		name, prompt, squad, wantType, wantID string

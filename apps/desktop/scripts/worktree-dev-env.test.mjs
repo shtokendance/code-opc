@@ -84,11 +84,11 @@ describe("worktree-dev-env", () => {
   });
 
   it("disambiguates worktrees that share a folder name at different paths", () => {
-    // Same basename "multica", different parent dirs → different offsets/suffixes,
+    // Same basename "codeopc", different parent dirs → different offsets/suffixes,
     // so each gets its own single-instance lock.
-    expect(offsetForPath("/tmp/a/multica")).not.toBe(offsetForPath("/tmp/b/multica"));
-    expect(appSuffixForPath("/tmp/a/multica")).not.toBe(
-      appSuffixForPath("/tmp/b/multica"),
+    expect(offsetForPath("/tmp/a/codeopc")).not.toBe(offsetForPath("/tmp/b/codeopc"));
+    expect(appSuffixForPath("/tmp/a/codeopc")).not.toBe(
+      appSuffixForPath("/tmp/b/codeopc"),
     );
   });
 

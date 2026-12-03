@@ -25,8 +25,8 @@ func setupDevEnvTask(t *testing.T) {
 	t.Helper()
 	chdirWithDaemonTaskMarker(t)
 	clearDaemonTaskEnv(t)
-	t.Setenv("MULTICA_TOKEN", "")
-	t.Setenv("MULTICA_SERVER_URL", "")
+	t.Setenv("CODEOPC_TOKEN", "")
+	t.Setenv("CODEOPC_SERVER_URL", "")
 	redirectTestHome(t, t.TempDir())
 	t.Setenv(devEnvHomeEnv, t.TempDir())
 
@@ -141,23 +141,23 @@ func TestDevEnvDaemonProfileExemptionStaysNarrow(t *testing.T) {
 			name:    "server URL overridden by the task environment",
 			profile: devEnvTestProfile,
 			setup: func(t *testing.T) {
-				t.Setenv("MULTICA_SERVER_URL", "https://api.multica.ai")
+				t.Setenv("CODEOPC_SERVER_URL", "https://api.codeopc.ai")
 			},
 		},
 		{
 			name:    "task ID still in the environment",
 			profile: devEnvTestProfile,
-			setup:   func(t *testing.T) { t.Setenv("MULTICA_TASK_ID", "task-1") },
+			setup:   func(t *testing.T) { t.Setenv("CODEOPC_TASK_ID", "task-1") },
 		},
 		{
 			name:    "task token still in the environment",
 			profile: devEnvTestProfile,
-			setup:   func(t *testing.T) { t.Setenv("MULTICA_TOKEN", "mat_task") },
+			setup:   func(t *testing.T) { t.Setenv("CODEOPC_TOKEN", "mat_task") },
 		},
 		{
 			name:    "task daemon port still in the environment",
 			profile: devEnvTestProfile,
-			setup:   func(t *testing.T) { t.Setenv("MULTICA_DAEMON_PORT", "19514") },
+			setup:   func(t *testing.T) { t.Setenv("CODEOPC_DAEMON_PORT", "19514") },
 		},
 		{
 			name:    "task config root still in the environment",

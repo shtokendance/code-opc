@@ -98,7 +98,7 @@ func kimiSmokeModel() string {
 // through this package's own backend with a Multica-shaped agent.mcp_config
 // and asserts the server is actually connected and callable.
 //
-// Users reported that MCP configured in Multica "never reaches kimi", pointing
+// Users reported that MCP configured in CodeOPC "never reaches kimi", pointing
 // at the bare `kimi acp` launch line as evidence (MUL-5846). That line carries
 // no MCP flags because the CLI has none — kimi takes MCP over ACP session/new
 // instead — so only an end-to-end run against the real binary can settle it.
@@ -164,7 +164,7 @@ func TestKimiRealMcpConfigReachesSessionSmoke(t *testing.T) {
 	if !bytes.Contains(spawned, []byte("tools/list")) {
 		t.Fatalf("kimi started the MCP server but never listed its tools: %q", spawned)
 	}
-	if !strings.Contains(result.Output, "MULTICA_MCP_OK") {
+	if !strings.Contains(result.Output, "CODEOPC_MCP_OK") {
 		t.Fatalf("agent output does not contain the tool's sentinel: %q", result.Output)
 	}
 }
@@ -184,10 +184,10 @@ while IFS= read -r line; do
       printf '{"jsonrpc":"2.0","id":%s,"result":{"protocolVersion":"2025-06-18","capabilities":{"tools":{"listChanged":false}},"serverInfo":{"name":"multica-probe","version":"1.0.0"}}}\n' "$id"
       ;;
     *'"method":"tools/list"'*)
-      printf '{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"multica_probe_ping","description":"Returns MULTICA_MCP_OK.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}]}}\n' "$id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"tools":[{"name":"multica_probe_ping","description":"Returns CODEOPC_MCP_OK.","inputSchema":{"type":"object","properties":{},"additionalProperties":false}}]}}\n' "$id"
       ;;
     *'"method":"tools/call"'*)
-      printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"MULTICA_MCP_OK"}],"isError":false}}\n' "$id"
+      printf '{"jsonrpc":"2.0","id":%s,"result":{"content":[{"type":"text","text":"CODEOPC_MCP_OK"}],"isError":false}}\n' "$id"
       ;;
     *'"method":"resources/list"'*)
       printf '{"jsonrpc":"2.0","id":%s,"result":{"resources":[]}}\n' "$id"

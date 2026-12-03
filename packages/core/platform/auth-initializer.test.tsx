@@ -155,12 +155,12 @@ describe("AuthInitializer recovery", () => {
     });
     expect(commands).toMatchObject({
       status: "ready",
-      setupCmd: "multica setup self-host --server-url https://api.example.com --app-url https://app.example.com",
+      setupCmd: "codeopc setup self-host --server-url https://api.example.com --app-url https://app.example.com",
     });
     if (commands.status !== "ready") throw new Error("expected self-host commands");
     expect(commands.tokenCmd).toContain("server_url https://api.example.com");
     expect(commands.tokenCmd).toContain("app_url https://app.example.com");
-    expect(commands.tokenCmd).not.toContain("multica.ai");
+    expect(commands.tokenCmd).not.toContain("codeopc.ai");
   });
 
   it.each([
@@ -523,7 +523,7 @@ describe("AuthInitializer recovery", () => {
     const storage = makeStorage({
       multica_token: "stale-token",
       "multica_comment_drafts:acme": '{"issue-1":"A private draft"}',
-      "multica:chat:activeSessionId:acme": "session-1",
+      "codeopc:chat:activeSessionId:acme": "session-1",
       multica_tabs: '[{"path":"/acme/issues/secret"}]',
       multica_locale: "zh-Hans",
     });
@@ -561,7 +561,7 @@ describe("AuthInitializer recovery", () => {
     await waitFor(() => {
       expect(useAuthStore.getState().status).toBe("unauthenticated");
     });
-    expect(storage.snapshot().multica_token).toBeUndefined();
+    expect(storage.snapshot().codeopc_token).toBeUndefined();
     expect(onLogout).toHaveBeenCalledOnce();
   });
 });

@@ -26,7 +26,7 @@ const GatewayServerName = "multica_apps"
 const GatewayPath = "/api/apps/mcp"
 
 // Provider tags gateway-served apps in a run's connected-app metadata.
-const Provider = "multica"
+const Provider = "codeopc"
 
 // RequestTTL is how long a confirmation waits before it expires.
 const RequestTTL = 24 * time.Hour
@@ -94,7 +94,7 @@ type Config struct {
 	Composio  *composiointeg.Service
 	// TokenSecret signs gateway tokens. Derive it with DeriveTokenSecret.
 	TokenSecret []byte
-	// PublicBaseURL is the API's public origin, e.g. "https://api.multica.ai".
+	// PublicBaseURL is the API's public origin, e.g. "https://api.codeopc.ai".
 	PublicBaseURL string
 	Bus           *events.Bus
 	Now           func() time.Time
@@ -106,7 +106,7 @@ type Config struct {
 	SecretBox Sealer
 	DB        TxStarter
 	// CallQuota meters the calls sent to Composio against the workspace's
-	// monthly allowance. Nil, as without Multica Cloud, meters nothing.
+	// monthly allowance. Nil, as without CodeOPC Cloud, meters nothing.
 	CallQuota CallQuota
 	// RemoteApps overrides BuiltinRemoteApps; RemoteUpstream overrides the
 	// network client. Both are for tests.

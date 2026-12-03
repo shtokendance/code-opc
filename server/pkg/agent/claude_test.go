@@ -428,7 +428,7 @@ func TestBuildClaudeArgsUsesStrictMCPForManagedConfig(t *testing.T) {
 func TestBuildClaudeArgsIgnoresSystemPrompt(t *testing.T) {
 	t.Parallel()
 
-	const brief = "the entire multica runtime brief"
+	const brief = "the entire codeopc runtime brief"
 	args := buildClaudeArgs(ExecOptions{SystemPrompt: brief}, slog.Default())
 	if slices.Contains(args, "--append-system-prompt") {
 		t.Fatalf("unexpected --append-system-prompt in args: %v", args)
@@ -681,12 +681,12 @@ func TestMergeEnvFiltersClaudeCodeVars(t *testing.T) {
 		"CLAUDE_CODE_GIT_BASH_PATH=C:\\Program Files\\Git\\bin\\bash.exe",
 		"CLAUDE_CODE_USE_BEDROCK=1",
 		"CLAUDE_CODE_TMPDIR=/custom/tmp",
-		"MULTICA_LLM_API_KEY=daemon-secret",
-		"MULTICA_SERVER_URL=https://daemon.example",
+		"CODEOPC_LLM_API_KEY=daemon-secret",
+		"CODEOPC_SERVER_URL=https://daemon.example",
 	}, map[string]string{
 		"FOO":                "bar",
-		"MULTICA_SERVER_URL": "https://task.example",
-		"MULTICA_TOKEN":      "mat_task",
+		"CODEOPC_SERVER_URL": "https://task.example",
+		"CODEOPC_TOKEN":      "mat_task",
 	})
 
 	// Internal runtime/session markers must be stripped so the child does not
@@ -697,8 +697,8 @@ func TestMergeEnvFiltersClaudeCodeVars(t *testing.T) {
 		"CLAUDE_CODE_EXECPATH=/opt/claude",
 		"CLAUDE_CODE_SESSION_ID=abc123",
 		"CLAUDE_CODE_SSE_PORT=9999",
-		"MULTICA_LLM_API_KEY=daemon-secret",
-		"MULTICA_SERVER_URL=https://daemon.example",
+		"CODEOPC_LLM_API_KEY=daemon-secret",
+		"CODEOPC_SERVER_URL=https://daemon.example",
 	}
 	for _, entry := range env {
 		for _, banned := range filteredOut {
@@ -735,8 +735,8 @@ func TestMergeEnvFiltersClaudeCodeVars(t *testing.T) {
 	if !found["FOO=bar"] {
 		t.Fatalf("expected extra env var to be appended, got %v", env)
 	}
-	if !found["MULTICA_SERVER_URL=https://task.example"] || !found["MULTICA_TOKEN=mat_task"] {
-		t.Fatalf("expected explicit task MULTICA_* values to be appended, got %v", env)
+	if !found["CODEOPC_SERVER_URL=https://task.example"] || !found["CODEOPC_TOKEN=mat_task"] {
+		t.Fatalf("expected explicit task CODEOPC_* values to be appended, got %v", env)
 	}
 }
 
@@ -915,7 +915,7 @@ func TestResumeWasRejected(t *testing.T) {
 		want      bool
 	}{
 		{
-			// Verbatim from multica-ai/multica#5704 (Claude Code 2.1.207,
+			// Verbatim from multica-ai/codeopc#5704 (Claude Code 2.1.207,
 			// zh-CN). This is the failure the whole signal exists for: the
 			// session belongs to the account the user switched away from, and
 			// claude echoes the requested id back rather than a fresh one.

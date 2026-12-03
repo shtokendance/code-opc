@@ -24,7 +24,7 @@ func startStopLockHolder(t *testing.T, profile string, daemonName bool) (*exec.C
 	t.Helper()
 	executable := os.Args[0]
 	if daemonName {
-		name := "multica"
+		name := "codeopc"
 		if runtime.GOOS == "windows" {
 			name += ".exe"
 		}
@@ -47,9 +47,9 @@ func startStopLockHolder(t *testing.T, profile string, daemonName bool) (*exec.C
 	release := filepath.Join(t.TempDir(), "release")
 	child := exec.Command(executable, "-test.run=^TestDaemonProfileLockHolderProcess$", "daemon", "start", "--foreground", "--profile", profile)
 	child.Env = append(os.Environ(),
-		"MULTICA_TEST_DAEMON_LOCK_PATH="+filepath.Join(daemonDirForProfile(profile), "daemon.lock"),
-		"MULTICA_TEST_DAEMON_LOCK_RELEASE="+release,
-		"MULTICA_TEST_DAEMON_STOP_RESULT="+daemonShutdownResultPath(profile))
+		"CODEOPC_TEST_DAEMON_LOCK_PATH="+filepath.Join(daemonDirForProfile(profile), "daemon.lock"),
+		"CODEOPC_TEST_DAEMON_LOCK_RELEASE="+release,
+		"CODEOPC_TEST_DAEMON_STOP_RESULT="+daemonShutdownResultPath(profile))
 	stdout, err := child.StdoutPipe()
 	if err != nil {
 		t.Fatal(err)

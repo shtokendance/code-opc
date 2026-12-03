@@ -47,7 +47,7 @@ type AttachmentInfo struct {
 	CreatedAt   string `json:"created_at"`
 }
 
-// ServerClient provides direct, typed HTTP interactions with the Multica server,
+// ServerClient provides direct, typed HTTP interactions with the CodeOPC server,
 // encapsulating the full capabilities previously held by the CLI's APIClient.
 type ServerClient struct {
 	inner *cli.APIClient
@@ -68,7 +68,7 @@ func (m *Manager) ClientForProfile(profile string) (*ServerClient, error) {
 	}
 	serverURL := cfg.ServerURL
 	if serverURL == "" {
-		serverURL = os.Getenv("MULTICA_SERVER_URL")
+		serverURL = os.Getenv("CODEOPC_SERVER_URL")
 	}
 	if serverURL == "" {
 		serverURL = "http://localhost:8080"

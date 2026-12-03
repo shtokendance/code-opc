@@ -1354,14 +1354,14 @@ func writePiMcpExtension(raw json.RawMessage) (string, error) {
 	script := "const servers = JSON.parse(" + string(literal) + ");\n" +
 		"export default function (pi) {\n" +
 		"  if (typeof pi.registerMcpServer !== \"function\") {\n" +
-		"    throw new Error(\"Multica MCP delivery requires Pi " + piMcpMinVersion + " or newer\");\n" +
+		"    throw new Error(\"CodeOPC MCP delivery requires Pi " + piMcpMinVersion + " or newer\");\n" +
 		"  }\n" +
 		"  for (const [name, config] of Object.entries(servers)) {\n" +
 		"    try {\n" +
 		"      pi.registerMcpServer(name, config);\n" +
 		"    } catch (error) {\n" +
 		"      const reason = error instanceof Error ? error.message : String(error);\n" +
-		"      console.error(\"[multica] could not register MCP server \" + JSON.stringify(name) + \": \" + reason);\n" +
+		"      console.error(\"[codeopc] could not register MCP server \" + JSON.stringify(name) + \": \" + reason);\n" +
 		"    }\n" +
 		"  }\n" +
 		"}\n"
@@ -1474,7 +1474,7 @@ func piSessionDir() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(home, ".multica", "pi-sessions"), nil
+	return filepath.Join(home, ".codeopc", "pi-sessions"), nil
 }
 
 func newPiSessionPath() (string, error) {

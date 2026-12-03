@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Writes every text copy of the brand geometry from packages/ui/lib/multica-brand.ts:
 // favicons, the PWA icon source, the README wordmark SVGs, the mobile wordmark and
-// the inline SVG on the `multica login` callback page.
+// the inline SVG on the `codeopc login` callback page.
 //
 //   node scripts/brand/sync.mjs           rewrite the copies
 //   node scripts/brand/sync.mjs --check   exit 1 if any copy drifted (CI)
@@ -26,7 +26,7 @@ export function svgs(brand) {
     return `<path ${attrs} transform="${iconStarTransform(scale)}" d="${starPath(stroke)}"/>`;
   };
   const wordmark = (color, extra = "") =>
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WORDMARK.viewBox}" role="img" aria-label="Multica"${extra}><g fill="none" stroke="${color}" stroke-width="${WORDMARK_STROKE}">${WORDMARK.letters.map((l) => `<path d="${l.d}"/>${l.star ? `<path d="${l.star}" fill="${color}" stroke="none"/>` : ""}`).join("")}</g></svg>`;
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${WORDMARK.viewBox}" role="img" aria-label="CodeOPC"${extra}><g fill="none" stroke="${color}" stroke-width="${WORDMARK_STROKE}">${WORDMARK.letters.map((l) => `<path d="${l.d}"/>${l.star ? `<path d="${l.star}" fill="${color}" stroke="none"/>` : ""}`).join("")}</g></svg>`;
   const tile = (px, { bleed = false, bg = INK, fg = PAPER } = {}) =>
     `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="${px}" height="${px}"><rect width="100" height="100"${bleed ? "" : ` rx="${ICON_TILE_RADIUS}"`} fill="${bg}"/>${star(px, `fill="${fg}"`)}</svg>`;
 
@@ -34,8 +34,8 @@ export function svgs(brand) {
   return {
     tile,
     wordmark,
-    favicon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Multica"><style>.t{fill:${INK}}.m{fill:${PAPER}}@media (prefers-color-scheme:dark){.t{fill:${PAPER}}.m{fill:${INK}}}</style><rect class="t" width="100" height="100" rx="${ICON_TILE_RADIUS}"/>${star(16, `class="m"`)}</svg>\n`,
-    pwaIcon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="Multica">
+    favicon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="CodeOPC"><style>.t{fill:${INK}}.m{fill:${PAPER}}@media (prefers-color-scheme:dark){.t{fill:${PAPER}}.m{fill:${INK}}}</style><rect class="t" width="100" height="100" rx="${ICON_TILE_RADIUS}"/>${star(16, `class="m"`)}</svg>\n`,
+    pwaIcon: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" role="img" aria-label="CodeOPC">
   <!--
     Full-bleed source for the generated home-screen icons (apple-touch-icon.png,
     icon-maskable-512.png). Full-bleed because both surfaces mask the artwork
@@ -76,7 +76,7 @@ export async function targets(root) {
   const s = svgs(brand);
   const read = (rel) => readFileSync(join(root, rel), "utf8");
   const mobile = "apps/mobile/components/brand/multica-logo.tsx";
-  const cli = "server/cmd/multica/cmd_auth.go";
+  const cli = "server/cmd/codeopc/cmd_auth.go";
   const between = new RegExp(`(${escapeRe(MOBILE_BEGIN)})[^]*?(${escapeRe(MOBILE_END)})`);
   return [
     ["apps/web/public/favicon.svg", s.favicon],

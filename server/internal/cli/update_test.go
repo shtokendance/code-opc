@@ -237,7 +237,7 @@ func TestParseChecksumManifest(t *testing.T) {
 }
 
 func TestVerifyAssetSHA256(t *testing.T) {
-	data := []byte("hello multica")
+	data := []byte("hello codeopc")
 	sum := sha256.Sum256(data)
 	good := hex.EncodeToString(sum[:])
 

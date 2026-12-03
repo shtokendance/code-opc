@@ -34,7 +34,7 @@ func resolveSteerTargets(ctx context.Context, client *cli.APIClient, issueID str
 	if err := client.GetJSON(ctx, "/api/issues/"+url.PathEscape(issueID)+"/task-runs", &runs); err != nil {
 		return nil, fmt.Errorf("list runs: %w", err)
 	}
-	selfTask, selfAgent := os.Getenv("MULTICA_TASK_ID"), os.Getenv("MULTICA_AGENT_ID")
+	selfTask, selfAgent := os.Getenv("CODEOPC_TASK_ID"), os.Getenv("CODEOPC_AGENT_ID")
 	isSelf := func(run map[string]any) bool {
 		return (selfTask != "" && strVal(run, "id") == selfTask) || (selfAgent != "" && strVal(run, "agent_id") == selfAgent)
 	}
@@ -126,7 +126,7 @@ func withSteerMentions(content string, targets []steerTarget) string {
 // the listing); those are reported by agent id.
 func reportSteerOutcomes(w io.Writer, targets []steerTarget, result map[string]any) {
 	fallback := "if the turn ends before reading it, this comment is handled in a follow-up run"
-	if os.Getenv("MULTICA_AGENT_ID") == "" {
+	if os.Getenv("CODEOPC_AGENT_ID") == "" {
 		fallback = "the comment shows whether it was read, and offers a retry if it was not"
 	}
 	outcomes, _ := result["trigger_outcomes"].([]any)

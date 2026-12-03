@@ -517,7 +517,7 @@ func (b *reasonixBackend) Execute(ctx context.Context, prompt string, opts ExecO
 }
 
 // reasonixToolNameFromTitle normalises tool names emitted by Reasonix's ACP
-// server into the snake_case identifiers the Multica UI expects.
+// server into the snake_case identifiers the CodeOPC UI expects.
 //
 // Reasonix follows the ACP spec where `title` is a short human-readable
 // label such as "Read file: /path/to/foo.go" or "Run command: ls".
@@ -605,7 +605,7 @@ func selectReasonixPermissionOption(params json.RawMessage) (optionID string, gr
 	}
 
 	if reasonixPermissionIsQuestion(p) {
-		reason := "Reasonix requested interactive user input, which is unavailable in an unattended Multica task"
+		reason := "Reasonix requested interactive user input, which is unavailable in an unattended CodeOPC task"
 		if title := strings.TrimSpace(p.ToolCall.Title); title != "" {
 			reason += ": " + clipReasonixPermissionTitle(title)
 		}

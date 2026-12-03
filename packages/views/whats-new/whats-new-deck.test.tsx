@@ -125,7 +125,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  window.localStorage.removeItem("multica.source_backfill.dismiss.u1");
+  window.localStorage.removeItem("codeopc.source_backfill.dismiss.u1");
   vi.useRealTimers();
   vi.clearAllMocks();
 });

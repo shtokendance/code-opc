@@ -28,11 +28,11 @@ type BuiltinRuntime struct {
 	ProtocolFamily string
 
 	// DefaultCommand is the bare CLI name the probe looks up on PATH
-	// when MULTICA_<ID>_PATH is not set (e.g. "omp").
+	// when CODEOPC_<ID>_PATH is not set (e.g. "omp").
 	DefaultCommand string
 
-	// EnvPrefix is the MULTICA_ prefix for *_PATH and *_MODEL env overrides
-	// (e.g. "MULTICA_OMP" → MULTICA_OMP_PATH / MULTICA_OMP_MODEL).
+	// EnvPrefix is the CODEOPC_ prefix for *_PATH and *_MODEL env overrides
+	// (e.g. "CODEOPC_OMP" → CODEOPC_OMP_PATH / CODEOPC_OMP_MODEL).
 	EnvPrefix string
 
 	// DisplayName is the human-facing runtime name. The daemon and frontend
@@ -88,7 +88,7 @@ var BuiltinRuntimes = []BuiltinRuntime{
 		ID:                "omp",
 		ProtocolFamily:    "pi",
 		DefaultCommand:    "omp",
-		EnvPrefix:         "MULTICA_OMP",
+		EnvPrefix:         "CODEOPC_OMP",
 		DisplayName:       "Oh-My-Pi",
 		SkillsDir:         ".omp/skills",
 		UserSkillsDir:     ".omp/agent/skills",

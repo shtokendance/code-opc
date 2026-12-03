@@ -1025,7 +1025,7 @@ func TestClaimCarriesProjectWorkflow(t *testing.T) {
 	}
 	for _, legacy := range []bool{false, true} {
 		commands := testHandler.claimProjectWorkflow(context.Background(), issue, &assignee, legacy, true)
-		if commands == nil || commands.StatusMap || !strings.Contains(commands.Brief, "Step done      → multica issue status") || strings.Contains(commands.Brief, "Status map for ") {
+		if commands == nil || commands.StatusMap || !strings.Contains(commands.Brief, "Step done      → codeopc issue status") || strings.Contains(commands.Brief, "Status map for ") {
 			t.Fatalf("legacy=%v daemon must keep the command brief: %+v", legacy, commands)
 		}
 	}
@@ -1071,7 +1071,7 @@ func TestWorkflowBriefOmitsMovesAtCustomTerminalStatuses(t *testing.T) {
 				_, column, _ := strings.Cut(brief, "\n- `"+status.Key+"`")
 				column, _, _ = strings.Cut(column, "\n")
 				if !strings.HasSuffix(column, "   ← current") ||
-					strings.Contains(brief, "Your moves:") || strings.Contains(brief, "multica issue status") {
+					strings.Contains(brief, "Your moves:") || strings.Contains(brief, "codeopc issue status") {
 					t.Errorf("%s brief should show %q as current without offering moves:\n%s", source, status.Key, brief)
 				}
 				if tc.instructions != "" && !strings.Contains(brief, tc.instructions) {
@@ -1127,7 +1127,7 @@ func TestClaimExplainsMovedWorkflowStep(t *testing.T) {
 						t.Errorf("brief missing %q:\n%s", want, got.Brief)
 					}
 				}
-				for _, leak := range []string{"Implement it and open a PR.", "Your moves:", "multica issue status", "unless you are explicitly asked", "Before your run ends, either run"} {
+				for _, leak := range []string{"Implement it and open a PR.", "Your moves:", "codeopc issue status", "unless you are explicitly asked", "Before your run ends, either run"} {
 					if strings.Contains(got.Brief, leak) {
 						t.Errorf("stale run received %q:\n%s", leak, got.Brief)
 					}
@@ -1154,7 +1154,7 @@ func TestClaimExplainsMovedWorkflowStep(t *testing.T) {
 	}
 	named := createTestWorkflow(t, "Continuation "+workflowTestSuffix(), "in_progress", "in_review")
 	setProjectWorkflow(t, projectID, map[string]any{"workflow_id": named.ID}).Want(http.StatusOK)
-	if brief := claimBriefForTest(t, issueID, task); !strings.Contains(brief, `bound to "waiting_for_merge"`) || strings.Contains(brief, "multica issue status") {
+	if brief := claimBriefForTest(t, issueID, task); !strings.Contains(brief, `bound to "waiting_for_merge"`) || strings.Contains(brief, "codeopc issue status") {
 		t.Fatalf("named workflow without handoffs lost the step guard:\n%s", brief)
 	}
 	agentUpdateIssue(t, issueID, agentID, taskID, map[string]any{"status": "in_review"}).Want(http.StatusConflict)

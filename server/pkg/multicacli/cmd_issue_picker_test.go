@@ -78,12 +78,12 @@ func TestRunIssueCreatePickerAssignee(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "mat_test-token")
-			t.Setenv("MULTICA_QUICK_CREATE_TASK_ID", tc.taskID)
-			t.Setenv("MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE", tc.pickerType)
-			t.Setenv("MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_ID", tc.pickerID)
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "mat_test-token")
+			t.Setenv("CODEOPC_QUICK_CREATE_TASK_ID", tc.taskID)
+			t.Setenv("CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE", tc.pickerType)
+			t.Setenv("CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID", tc.pickerID)
 			cmd := newIssueCreateTestCmd()
 			if err := cmd.ParseFlags(append([]string{"--title", "Picker regression", "--description", "Unrecognized assignee: unknown"}, tc.args...)); err != nil {
 				t.Fatal(err)

@@ -22,9 +22,9 @@ func TestIssueWakeupCLIPreservesInstructionAndDuration(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "wake", "enabled": true, "kind": "at", "mode": "once"})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	const note = "检查部署\n保留真实换行"
 	if err := os.WriteFile("instruction.md", []byte(note), 0600); err != nil {
 		t.Fatal(err)
@@ -66,9 +66,9 @@ func TestIssueWakeupCreateRetriesOnlyRolledBackSourceConflict(t *testing.T) {
 				_, _ = w.Write([]byte(tc.body))
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 			cmd := newIssueWakeupCommand()
 			cmd.SetArgs([]string{"create", "a57c0511-1ebc-471d-a314-438ca16cc75d", "--event", "task.completed", "--instruction", "inspect"})
 			if (cmd.Execute() == nil) != tc.success || calls != tc.want {
@@ -92,9 +92,9 @@ func TestIssueWakeupCLIActorFilter(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "wake", "enabled": true})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	for _, action := range []string{"create", "update"} {
 		cmd := newIssueWakeupCommand()
 		args := []string{action, issue}
@@ -124,9 +124,9 @@ func TestIssueWakeupCLISendsExpiry(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"id": "wake", "enabled": true})
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	cmd := newIssueWakeupCommand()
 	cmd.SetArgs([]string{"create", "a57c0511-1ebc-471d-a314-438ca16cc75d", "--event", "comment.created", "--instruction", "follow up", "--expires-in", "72h", "--on-timeout", "wake"})
 	if err := cmd.Execute(); err != nil {
@@ -159,9 +159,9 @@ func TestIssueWakeupCLIConditionsAndManagement(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	run := func(args ...string) error {
 		cmd := newIssueWakeupCommand()
 		cmd.SetArgs(args)

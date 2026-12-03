@@ -22,7 +22,7 @@ import (
 // Run the production command tree in a fresh process so each argv uses the real
 // flag registrations without leaking Cobra's global flag state between tests.
 func TestIssueAttachmentArgvProcess(t *testing.T) {
-	if os.Getenv("MULTICA_TEST_ATTACHMENT_ARGV") != "1" {
+	if os.Getenv("CODEOPC_TEST_ATTACHMENT_ARGV") != "1" {
 		return
 	}
 	separator := slices.Index(os.Args, "--")
@@ -34,10 +34,10 @@ func TestIssueAttachmentArgvProcess(t *testing.T) {
 	t.Chdir(testLaunchDir)
 	// TestMain clears task credentials before tests run. Set only synthetic
 	// credentials here, after that isolation, and let TestMain clean up normally.
-	t.Setenv("MULTICA_SERVER_URL", os.Getenv("MULTICA_TEST_ATTACHMENT_SERVER"))
-	t.Setenv("MULTICA_TOKEN", "mat_SYNTHETIC_ONLY")
-	t.Setenv("MULTICA_WORKSPACE_ID", "11111111-1111-4111-8111-111111111111")
-	t.Setenv("MULTICA_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "config"))
+	t.Setenv("CODEOPC_SERVER_URL", os.Getenv("CODEOPC_TEST_ATTACHMENT_SERVER"))
+	t.Setenv("CODEOPC_TOKEN", "mat_SYNTHETIC_ONLY")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "11111111-1111-4111-8111-111111111111")
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "config"))
 	rootCmd.SetArgs(os.Args[separator+1:])
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatal(err)
@@ -166,12 +166,12 @@ func TestIssueAttachmentLiteralArgv(t *testing.T) {
 					child := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestIssueAttachmentArgvProcess$", "--"}, argv...)...)
 					child.Dir = dir
 					for _, entry := range os.Environ() {
-						if !strings.HasPrefix(entry, "MULTICA_") {
+						if !strings.HasPrefix(entry, "CODEOPC_") {
 							child.Env = append(child.Env, entry)
 						}
 					}
 					child.Env = append(child.Env,
-						"MULTICA_TEST_ATTACHMENT_ARGV=1", "MULTICA_TEST_ATTACHMENT_SERVER="+server.URL)
+						"CODEOPC_TEST_ATTACHMENT_ARGV=1", "CODEOPC_TEST_ATTACHMENT_SERVER="+server.URL)
 					output, err := child.CombinedOutput()
 					if ctx.Err() != nil {
 						t.Fatalf("CLI timed out: %s", output)

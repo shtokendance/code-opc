@@ -97,7 +97,7 @@ cat <<EOF > "${CONTENTS_DIR}/Info.plist"
             <array>
                 <string>codeopc</string>
                 <string>onepc</string>
-                <string>multica</string>
+                <string>codeopc</string>
             </array>
         </dict>
     </array>

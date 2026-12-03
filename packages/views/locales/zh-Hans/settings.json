@@ -704,7 +704,7 @@
     },
     "publish": {
       "title": "发布插件",
-      "hint": "一个 .zip，包含 multica.plugin.json 和它引用的所有文件。",
+      "hint": "一个 .zip，包含 codeopc.plugin.json 和它引用的所有文件。",
       "upload": "上传插件包",
       "published": "已发布 {{name}} {{version}}",
       "empty": "这个工作区还没有发布过插件。",
@@ -952,7 +952,7 @@
   },
   "tokens": {
     "title": "API Token",
-    "description": "个人访问 token 让 CLI 和外部集成可以代表你的账号进行身份验证。可通过 multica login --token 使用，或在调用 API 时作为 Bearer token 发送。",
+    "description": "个人访问 token 让 CLI 和外部集成可以代表你的账号进行身份验证。可通过 codeopc login --token 使用，或在调用 API 时作为 Bearer token 发送。",
     "security_note": "Token 拥有你账号的完整访问权限，请像密码一样妥善保管。",
     "empty": "暂无 API token。",
     "load_failed": "无法加载 API token，请刷新页面重试。",
@@ -1544,8 +1544,8 @@
       "auto_stop_description": "关闭桌面端时停止守护进程。",
       "cli_status": "CLI 状态",
       "cli_checking": "检查中...",
-      "cli_installed": "multica CLI 已安装，并可通过 PATH 调用。",
-      "cli_missing": "未找到 multica CLI。安装后才能管理守护进程。",
+      "cli_installed": "codeopc CLI 已安装，并可通过 PATH 调用。",
+      "cli_missing": "未找到 codeopc CLI。安装后才能管理守护进程。",
       "installation_guide": "安装指南",
       "diagnostics_title": "诊断信息",
       "state": "状态",

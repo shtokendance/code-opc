@@ -27,7 +27,7 @@ const ompSkillProbe = `import { writeFileSync } from "node:fs";
 export default function (pi) {
   pi.on("session_start", () => {
     const skills = pi.getCommands().filter(command => command.source === "skill");
-    writeFileSync(process.env.MULTICA_OMP_SKILLS_OUTPUT, JSON.stringify({ skills }), { mode: 0o600 });
+    writeFileSync(process.env.CODEOPC_OMP_SKILLS_OUTPUT, JSON.stringify({ skills }), { mode: 0o600 });
   });
 }
 `
@@ -55,7 +55,7 @@ func DiscoverOmpSkills(ctx context.Context, runtimeCmd Command) ([]OmpSkill, err
 	cmd := runtimeCmd.exec(runCtx, "--mode", "rpc", "--no-session", "--no-title", "--no-ui",
 		"--config", config, "--extension", extension)
 	cmd.Dir = dir
-	cmd.Env = replaceEnvValue(os.Environ(), "MULTICA_OMP_SKILLS_OUTPUT", output)
+	cmd.Env = replaceEnvValue(os.Environ(), "CODEOPC_OMP_SKILLS_OUTPUT", output)
 	cmd.Stdin = strings.NewReader("")
 	cmd.Stdout, cmd.Stderr = io.Discard, io.Discard
 	hideAgentWindow(cmd)

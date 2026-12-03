@@ -221,7 +221,7 @@ export function parseWorkspaceEntityLink(
 }
 
 /**
- * Open a link — internal paths dispatch multica:navigate, external open new tab.
+ * Open a link — internal paths dispatch codeopc:navigate, external open new tab.
  *
  * If `currentSlug` is provided and `href` is a workspace-scoped path lacking a
  * slug (e.g. "/issues/abc" instead of "/{slug}/issues/abc"), the slug is
@@ -232,7 +232,7 @@ export function parseWorkspaceEntityLink(
  * internal route as a relative path.
  *
  * `intent` is how the user clicked (see `resolveClickIntent`); the platform
- * listener answering `multica:navigate` executes it — in-place navigation for
+ * listener answering `codeopc:navigate` executes it — in-place navigation for
  * "push", a new tab otherwise. External links ignore it: they always hand off
  * to the browser / system browser.
  */
@@ -264,7 +264,7 @@ export function openLink(
       // the user wrote what they meant.
     }
     window.dispatchEvent(
-      new CustomEvent("multica:navigate", {
+      new CustomEvent("codeopc:navigate", {
         detail: { path, disposition: intent },
       }),
     );

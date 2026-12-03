@@ -130,7 +130,7 @@ describe("InlineCommentRun", () => {
     vi.mocked(api.listTaskMessages).mockResolvedValue(
       ["queries.sql", "models.go", "schema.sql", "migrations.go"].flatMap((file, index) => [
         { task_id: id, issue_id: "issue", seq: index * 2 + 1, type: "tool_use" as const,
-          tool: "read_file", input: { path: `/workdir/multica/server/db/${file}` } },
+          tool: "read_file", input: { path: `/workdir/codeopc/server/db/${file}` } },
         { task_id: id, issue_id: "issue", seq: index * 2 + 2, type: "tool_result" as const,
           tool: "read_file", output: `Contents of ${file}` },
       ]),
@@ -263,12 +263,12 @@ describe("InlineCommentRun", () => {
     const issueId = "01a07eca-8e82-775e-be06-e4a97ccfa299";
     vi.mocked(api.getIssue).mockResolvedValue({ id: issueId, identifier: "DEV-17" } as Awaited<ReturnType<typeof api.getIssue>>);
     vi.mocked(api.listTaskMessages).mockResolvedValue([
-      { task_id: id, issue_id: issueId, seq: 1, type: "tool_use", tool: "exec_command", input: { command: `multica issue get ${issueId} --output json` } },
+      { task_id: id, issue_id: issueId, seq: 1, type: "tool_use", tool: "exec_command", input: { command: `codeopc issue get ${issueId} --output json` } },
     ]);
     setup(task({ issue_id: issueId }));
-    await screen.findByText("multica issue get DEV-17 --output json");
+    await screen.findByText("codeopc issue get DEV-17 --output json");
     fireEvent.click(screen.getByRole("button", { name: /View activity/ }));
-    expect(screen.getAllByText("multica issue get DEV-17 --output json")).toHaveLength(2);
+    expect(screen.getAllByText("codeopc issue get DEV-17 --output json")).toHaveLength(2);
     expect(api.getIssue).toHaveBeenCalledTimes(1);
   });
 
@@ -548,7 +548,7 @@ describe("PlacedInlineCommentRun below a published reply", () => {
     { task_id: id, issue_id: "issue", seq: 1, type: "tool_use", tool: "run_command", call_id: "a",
       input: { command: "./scripts/build.sh" }, created_at: "2026-09-07T00:10:00Z" },
     { task_id: id, issue_id: "issue", seq: 2, type: "tool_use", tool: "run_command", call_id: "b",
-      input: { command: "multica issue comment add" }, created_at: "2026-09-07T00:10:01Z" },
+      input: { command: "codeopc issue comment add" }, created_at: "2026-09-07T00:10:01Z" },
     { task_id: id, issue_id: "issue", seq: 3, type: "tool_result", tool: "run_command", call_id: "b",
       output: "posted", created_at: "2026-09-07T00:10:02Z" },
   ];

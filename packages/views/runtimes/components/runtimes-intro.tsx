@@ -19,8 +19,8 @@ const MACHINE = "studio-mbp";
 const REMOTE_MACHINE = "ci-runner-02";
 const DETECTED = ["claude", "codex", "cursor", "copilot"];
 const SETUP_COMMANDS = [
-  "curl -fsSL …/multica/main/scripts/n | bash",
-  "multica setup",
+  "curl -fsSL …/codeopc/main/scripts/n | bash",
+  "codeopc setup",
 ];
 const CLOUD_NODES = [
   { name: "cloud-node-01", spec: "t3.medium · ap-southeast-1", online: true },

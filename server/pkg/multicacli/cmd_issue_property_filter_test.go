@@ -82,9 +82,9 @@ func newPropertyFilterTestServer(t *testing.T) (issueQueries *[]url.Values, prop
 	}))
 	t.Cleanup(srv.Close)
 
-	t.Setenv("MULTICA_SERVER_URL", srv.URL)
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 	return queries, calls
 }
 
@@ -544,9 +544,9 @@ func TestRunIssueListPropertySortErrors(t *testing.T) {
 // column whitelist still rejects unknown plain columns, and that the error now
 // tells the user the property:<name-or-id> form exists.
 func TestRunIssueListInvalidSortMentionsPropertyForm(t *testing.T) {
-	t.Setenv("MULTICA_SERVER_URL", "http://127.0.0.1:0")
-	t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-	t.Setenv("MULTICA_TOKEN", "test-token")
+	t.Setenv("CODEOPC_SERVER_URL", "http://127.0.0.1:0")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+	t.Setenv("CODEOPC_TOKEN", "test-token")
 
 	cmd := newIssueListTestCmd()
 	_ = cmd.Flags().Set("sort", "bogus")

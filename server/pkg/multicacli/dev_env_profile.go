@@ -29,8 +29,8 @@ import (
 // real server on localhost.
 
 const (
-	devEnvHomeEnv = "MULTICA_DEV_HOME"
-	devEnvNameEnv = "MULTICA_DEV_ENV"
+	devEnvHomeEnv = "CODEOPC_DEV_HOME"
+	devEnvNameEnv = "CODEOPC_DEV_ENV"
 )
 
 // The registry manifest is written by `printf '%q'`, which leaves values made
@@ -69,8 +69,8 @@ func devEnvOwnsDaemonProfile(cmd *cobra.Command) bool {
 func taskIdentityInEnv() bool {
 	return inAgentExecutionContext() ||
 		strings.TrimSpace(os.Getenv(cli.TaskConfigRootEnv)) != "" ||
-		strings.TrimSpace(os.Getenv("MULTICA_TOKEN")) != "" ||
-		strings.TrimSpace(os.Getenv("MULTICA_DAEMON_PORT")) != ""
+		strings.TrimSpace(os.Getenv("CODEOPC_TOKEN")) != "" ||
+		strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")) != ""
 }
 
 // devEnvBackendPortForProfile returns the backend port of the registered

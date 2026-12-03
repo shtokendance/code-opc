@@ -322,15 +322,15 @@ describe("voice session", () => {
   });
 
   it("offers vocabulary and workspace names to the model as hotwords", async () => {
-    useVoiceSettingsStore.getState().update({ vocabulary: ["Multica"], language: "zh" });
-    setVoiceContextWords(["Lambda", "multica", "Jiayuan"]);
+    useVoiceSettingsStore.getState().update({ vocabulary: ["CodeOPC"], language: "zh" });
+    setVoiceContextWords(["Lambda", "codeopc", "Jiayuan"]);
     target("chat");
     pressVoice("chat");
     releaseVoice();
     await untilPhase("recording");
     pressVoice("chat");
     await untilPhase("idle");
-    const options = { language: "zh", hotwords: ["Multica", "Lambda", "Jiayuan"] };
+    const options = { language: "zh", hotwords: ["CodeOPC", "Lambda", "Jiayuan"] };
     expect(engine.prepare).toHaveBeenCalledWith(MODEL, options);
     expect(engine.transcribe).toHaveBeenCalledWith(expect.any(Blob), MODEL, options);
     setVoiceContextWords([]);

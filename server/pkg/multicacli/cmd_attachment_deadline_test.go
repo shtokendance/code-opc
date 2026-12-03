@@ -59,10 +59,10 @@ func TestRunAttachmentDownloadCallerBudget(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-download-test")
-			t.Setenv("MULTICA_TOKEN", "mat_test-token")
-			t.Setenv("MULTICA_HTTP_TIMEOUT", "100ms")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-download-test")
+			t.Setenv("CODEOPC_TOKEN", "mat_test-token")
+			t.Setenv("CODEOPC_HTTP_TIMEOUT", "100ms")
 			cmd := &cobra.Command{Use: "download"}
 			cmd.Flags().String("output-dir", dir, "")
 			reader, writer, err := os.Pipe()

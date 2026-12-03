@@ -88,7 +88,7 @@ var errSkillBundleUnavailable = errors.New("skill bundle unavailable")
 const (
 	taskSlotWaitTimeout      = 2 * time.Second
 	taskSlotCapacityBackoff  = 5 * time.Second
-	repoCheckoutModeEnv      = "MULTICA_REPO_CHECKOUT_MODE"
+	repoCheckoutModeEnv      = "CODEOPC_REPO_CHECKOUT_MODE"
 	repoCheckoutModeIsolated = "isolated"
 	// defaultTaskPrepareTimeout is a hard liveness bound for everything after
 	// claim and before StartTask succeeds: runtime resolution, skill bundles,
@@ -124,12 +124,12 @@ const (
 var pendingWorkHintMinInterval = time.Second
 
 // repoCheckoutModeFor picks the Git metadata layout for a task's
-// `multica repo checkout`. Under Codex's workspace-write sandbox a linked
+// `codeopc repo checkout`. Under Codex's workspace-write sandbox a linked
 // worktree's gitdir resolves into the shared cache and stays read-only even
 // when the task workdir is an explicit writable root, so `git add` /
 // `git commit` fail from inside the checkout — Linux hit this in
-// multica-ai/multica#2925, Codex's native Windows sandbox in
-// multica-ai/multica#6449.
+// multica-ai/codeopc#2925, Codex's native Windows sandbox in
+// multica-ai/codeopc#6449.
 //
 // Both platforms now default to danger-full-access (execenv's
 // codexSandboxPolicyFor), so in practice only a user who opted into
@@ -186,16 +186,16 @@ var taskMessageFlushInterval = 150 * time.Millisecond
 
 func taskMulticaEnvironment(task Task, provider, agentName, token, configRoot, workspacesRoot, serverURL string, healthPort, slot int, tempDir string) map[string]string {
 	env := map[string]string{
-		"MULTICA_TOKEN":        token,
+		"CODEOPC_TOKEN":        token,
 		cli.TaskConfigRootEnv:  configRoot,
 		TaskWorkspacesRootEnv:  workspacesRoot,
-		"MULTICA_SERVER_URL":   serverURL,
-		"MULTICA_DAEMON_PORT":  strconv.Itoa(healthPort),
-		"MULTICA_WORKSPACE_ID": task.WorkspaceID,
-		"MULTICA_AGENT_NAME":   agentName,
-		"MULTICA_AGENT_ID":     task.AgentID,
-		"MULTICA_TASK_ID":      task.ID,
-		"MULTICA_TASK_SLOT":    strconv.Itoa(slot),
+		"CODEOPC_SERVER_URL":   serverURL,
+		"CODEOPC_DAEMON_PORT":  strconv.Itoa(healthPort),
+		"CODEOPC_WORKSPACE_ID": task.WorkspaceID,
+		"CODEOPC_AGENT_NAME":   agentName,
+		"CODEOPC_AGENT_ID":     task.AgentID,
+		"CODEOPC_TASK_ID":      task.ID,
+		"CODEOPC_TASK_SLOT":    strconv.Itoa(slot),
 		"TMPDIR":               tempDir,
 		"TMP":                  tempDir,
 		"TEMP":                 tempDir,
@@ -205,8 +205,8 @@ func taskMulticaEnvironment(task Task, provider, agentName, token, configRoot, w
 		if task.SquadID != "" {
 			assigneeType, assigneeID = "squad", task.SquadID
 		}
-		env["MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE"] = assigneeType
-		env["MULTICA_QUICK_CREATE_DEFAULT_ASSIGNEE_ID"] = assigneeID
+		env["CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE"] = assigneeType
+		env["CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID"] = assigneeID
 	}
 	if runtime.GOOS != "windows" {
 		return env
@@ -718,7 +718,7 @@ type Daemon struct {
 	runningTasks      atomic.Int64
 	resourceWaitTasks atomic.Int64
 	ready             atomic.Bool // false until preflight completes; gates /health status (starting -> running)
-	// reloadPendingReason explains why a confirmed multica version change hasn't
+	// reloadPendingReason explains why a confirmed codeopc version change hasn't
 	// restarted the daemon yet (a task was running at the barrier check). Set
 	// and cleared by trySelfReload, read by /health. Diagnostic only.
 	reloadPendingReason atomic.Pointer[string]
@@ -756,7 +756,7 @@ type Daemon struct {
 	repoCheckoutTasksMu sync.RWMutex
 	repoCheckoutTasks   map[string]activeRepoCheckoutTask
 
-	// environments supervises what tasks start with `multica env start` and
+	// environments supervises what tasks start with `codeopc env start` and
 	// reports it, with the servers detected in task directories, to each
 	// task's issue. Nil when the daemon has no workspaces root.
 	environments *environmentService
@@ -2202,7 +2202,7 @@ func (d *Daemon) run(ctx context.Context, healthLn net.Listener, withHealthServe
 	)
 
 	// Mark the daemon-owned workspaces tree before any task runs. A sandbox
-	// fault can strip every MULTICA_* env var from an agent subprocess; the
+	// fault can strip every CODEOPC_* env var from an agent subprocess; the
 	// per-workdir marker then only protects cwds inside the workdir, and a
 	// subprocess that escaped to the workdir's parent would fall back to the
 	// user's config PAT. The root marker makes the CLI fail closed anywhere
@@ -2304,9 +2304,9 @@ func (d *Daemon) resolveAuth() error {
 		return fmt.Errorf("load CLI config: %w", err)
 	}
 	if cfg.Token == "" {
-		loginHint := "'multica login'"
+		loginHint := "'codeopc login'"
 		if d.cfg.Profile != "" {
-			loginHint = fmt.Sprintf("'multica login --profile %s'", d.cfg.Profile)
+			loginHint = fmt.Sprintf("'codeopc login --profile %s'", d.cfg.Profile)
 		}
 		d.logger.Warn("not authenticated — run " + loginHint + " to authenticate, then restart the daemon")
 		return fmt.Errorf("not authenticated: run %s first", loginHint)
@@ -2460,7 +2460,7 @@ const (
 	builtinProbeNotExecutable
 	// builtinProbeMissingProfile: the CLI resolved and runs, but the runtime
 	// profile its backend speaks through is not installed for it. DSH is the
-	// case in the field: the Multica profile is what gives `dsh` its --stdio
+	// case in the field: the CodeOPC profile is what gives `dsh` its --stdio
 	// protocol, so a bare binary answers `--version` and `--probe` refuses.
 	// Deterministic like the two above — the same binary keeps refusing until
 	// someone installs the profile — and the reason carries that repair.
@@ -2519,29 +2519,29 @@ func builtinProbeNeedsConfirmation(verdict builtinProbeVerdict) bool {
 	return verdict != builtinProbeBelowMinimum
 }
 
-const dshProfileMigrationReason = "the multica DSH profile needs manual migration; back up the profile, build a compatible " + dshMulticaRuntimePackage + " bundle from https://github.com/multica-ai/dsh-multica-runtime following its README, install the directory or tarball with dsh plugin, and update dsh.profile.bundles to load " + dshMulticaRuntimePackage + " instead of " + dshLegacyRuntimePackage + "; a dependencies entry alone does not load the runtime"
+const dshProfileMigrationReason = "the codeopc DSH profile needs manual migration; back up the profile, build a compatible " + dshMulticaRuntimePackage + " bundle from https://github.com/multica-ai/dsh-multica-runtime following its README, install the directory or tarball with dsh plugin, and update dsh.profile.bundles to load " + dshMulticaRuntimePackage + " instead of " + dshLegacyRuntimePackage + "; a dependencies entry alone does not load the runtime"
 
 // dshMissingProfileReason is the user-facing explanation for a
 // builtinProbeMissingProfile drop. It names the repair because nothing else in
 // the daemon's output would: the CLI itself is installed, resolvable and
 // answers `--version`, so "not installed" is true only of the profile.
-const dshMissingProfileReason = "the Multica runtime profile is not installed; add the Multica DSH runtime bundle to the `multica` profile with `dsh plugin`, or set MULTICA_DSH_PROFILE_BUNDLE so the daemon installs it"
+const dshMissingProfileReason = "the CodeOPC runtime profile is not installed; add the CodeOPC DSH runtime bundle to the `codeopc` profile with `dsh plugin`, or set CODEOPC_DSH_PROFILE_BUNDLE so the daemon installs it"
 
 // dshProfileInstallStartedReason replaces it when the operator configured a
-// bundle for the daemon to install (MULTICA_DSH_PROFILE_BUNDLE), so /health
+// bundle for the daemon to install (CODEOPC_DSH_PROFILE_BUNDLE), so /health
 // separates "wait for the install" from "nothing is going to happen".
-const dshProfileInstallStartedReason = "the Multica runtime profile is not installed; installing the configured bundle now and re-probing when it finishes"
+const dshProfileInstallStartedReason = "the CodeOPC runtime profile is not installed; installing the configured bundle now and re-probing when it finishes"
 
 // dshInstallGaveUpReason replaces the "installing now" detail once the
 // automatic install has stopped without producing a profile. It says the
 // attempt happened and ended, because a reader who saw the earlier "installing"
 // reason needs to know which of the two states they are looking at.
-const dshInstallGaveUpReason = "the Multica runtime profile is not installed; the automatic install failed, so it has to be installed by hand"
+const dshInstallGaveUpReason = "the CodeOPC runtime profile is not installed; the automatic install failed, so it has to be installed by hand"
 
 // dshIncompatibleProfileReason is the /health reason for a profile that answers
 // with a protocol this daemon does not drive. It names both sides because
 // either can be the stale one.
-const dshIncompatibleProfileReason = "the Multica runtime profile answers with a protocol version this daemon does not drive; update the profile bundle or the daemon"
+const dshIncompatibleProfileReason = "the CodeOPC runtime profile answers with a protocol version this daemon does not drive; update the profile bundle or the daemon"
 
 // dshProbeFailedReason is the transient reason: the probe did not answer with a
 // probe frame at all — a timeout, a failed exec, or unparseable output. It is
@@ -2747,13 +2747,13 @@ probeLoop:
 			continue
 		}
 		// DSH is the one built-in whose binary being present, and runnable, and
-		// new enough still does not make it usable: the Multica runtime profile
+		// new enough still does not make it usable: the CodeOPC runtime profile
 		// supplies the --stdio protocol the backend drives, so a `dsh` without
 		// it resolves, answers `--version`, clears the minimum, and then cannot
 		// run a single task. Checked here rather than in probeAgentCLIs so the
 		// drop produces a verdict: without it the provider disappeared from the
 		// availability set silently, which is indistinguishable to a user from
-		// "Multica cannot see my dsh at all".
+		// "CodeOPC cannot see my dsh at all".
 		//
 		// LAST, after version detection has succeeded, and that order is the
 		// point. probeDshMulticaProfile cannot tell "the profile refused" from
@@ -2761,7 +2761,7 @@ probeLoop:
 		// weak a proxy for the second: on Windows the CLI is a .cmd shim that
 		// LookPath happily resolves and that exits 9009 — cmd.exe's "command
 		// not found" — when what it forwards to is missing. Probing the profile
-		// first reported that machine as "the Multica runtime profile is not
+		// first reported that machine as "the CodeOPC runtime profile is not
 		// installed", which is a repair for a problem it did not have, and with
 		// a bundle configured would have started installing into a DSH that
 		// cannot execute. A CLI that cannot answer `--version` is not one this
@@ -2787,11 +2787,11 @@ probeLoop:
 					reason = fmt.Sprintf("DSH %s: %s", dshDiagnosticOutput([]byte(version)), profileProbe.detail)
 					offlineDetail = fmt.Sprintf("DSH %s: %s", dshDiagnosticOutput([]byte(version)), profileProbe.repairSummary)
 				}
-				d.logger.Warn("skip registering runtime: DSH Multica runtime profile needs manual migration",
+				d.logger.Warn("skip registering runtime: DSH CodeOPC runtime profile needs manual migration",
 					"name", name, "path", resolved.Path, "error", reason)
 				return builtinProbeResult{version: "", reason: reason, verdict: builtinProbeProfileMigration, offlineDetail: offlineDetail}
 			case dshProbeMissingProfile:
-				d.logger.Warn("skip registering runtime: DSH Multica runtime profile is not installed",
+				d.logger.Warn("skip registering runtime: DSH CodeOPC runtime profile is not installed",
 					"name", name, "path", resolved.Path)
 				reason := dshMissingProfileReason
 				if d.startDshProfileProvision(resolved.Path) {
@@ -2799,7 +2799,7 @@ probeLoop:
 				}
 				return builtinProbeResult{version: "", reason: reason, verdict: builtinProbeMissingProfile}
 			case dshProbeIncompatible:
-				d.logger.Warn("skip registering runtime: DSH Multica runtime profile speaks another protocol",
+				d.logger.Warn("skip registering runtime: DSH CodeOPC runtime profile speaks another protocol",
 					"name", name, "path", resolved.Path)
 				return builtinProbeResult{version: "", reason: dshIncompatibleProfileReason, verdict: builtinProbeIncompatibleProfile}
 			default:
@@ -2871,15 +2871,15 @@ probeLoop:
 // An unreachable receptionist is builtinProbeUnavailable (transient):
 // the runtime stays unregistered without demoting anything,
 // and a later probe round recovers it — the same rule a CLI whose
-// --version fails gets. A missing MULTICA_MUSEAPP_ENDPOINT simply never reaches
+// --version fails gets. A missing CODEOPC_MUSEAPP_ENDPOINT simply never reaches
 // here (probeAgentCLIs only advertises museapp when it is set); the guard stays
 // as defense for callers that bypass discovery.
 func (d *Daemon) probeMuseAppReceptionist(ctx context.Context) (string, string, builtinProbeVerdict) {
-	endpoint := strings.TrimSpace(os.Getenv("MULTICA_MUSEAPP_ENDPOINT"))
+	endpoint := strings.TrimSpace(os.Getenv("CODEOPC_MUSEAPP_ENDPOINT"))
 	if endpoint == "" {
-		return "", "MULTICA_MUSEAPP_ENDPOINT is not set", builtinProbeUnavailable
+		return "", "CODEOPC_MUSEAPP_ENDPOINT is not set", builtinProbeUnavailable
 	}
-	version, err := agent.ProbeMuseAppReceptionist(ctx, endpoint, strings.TrimSpace(os.Getenv("MULTICA_MUSEAPP_TOKEN")))
+	version, err := agent.ProbeMuseAppReceptionist(ctx, endpoint, strings.TrimSpace(os.Getenv("CODEOPC_MUSEAPP_TOKEN")))
 	if err != nil {
 		d.logger.Warn("skip registering runtime: museapp receptionist probe failed", "error", err)
 		if errors.Is(err, agent.ErrMuseAppProtocolSkew) {
@@ -3235,7 +3235,7 @@ func (d *Daemon) appendProfileRuntimes(ctx context.Context, workspaceID string, 
 			continue
 		}
 		// Resolve the executable to launch for this profile. A per-machine
-		// path override (MUL-3284, `multica runtime profile set-path`) wins
+		// path override (MUL-3284, `codeopc runtime profile set-path`) wins
 		// over the PATH lookup when it is set AND points at a real
 		// executable — this is how an operator pins a profile to a binary
 		// that isn't on the daemon's PATH, or selects between multiple
@@ -3552,7 +3552,7 @@ func (d *Daemon) workspaceCoAuthoredByEnabled(workspaceID string) bool {
 //
 // It's safe to call with the workspace's own repos — duplicates are
 // idempotent. Called from runTask before the agent spawns so
-// `multica repo checkout` accepts project-only URLs without an extra round
+// `codeopc repo checkout` accepts project-only URLs without an extra round
 // trip back to GetWorkspaceRepos (which doesn't carry project resources).
 func (d *Daemon) registerTaskRepos(workspaceID, taskID string, repos []RepoData) {
 	if len(repos) == 0 {
@@ -4218,7 +4218,7 @@ const DefaultTokenRenewalInterval = 3 * 24 * time.Hour
 // preflightAuth runs the two auth-sensitive startup steps in their
 // required order: a synchronous PAT renewal first, then the initial
 // workspace sync. The order matters — running tryRenewToken before any
-// other API call is what surfaces a user-actionable "run multica login"
+// other API call is what surfaces a user-actionable "run codeopc login"
 // WARN when the PAT is already revoked or expired. If we let the
 // workspace sync go first, its 401 would short-circuit Run before the
 // renewal loop's first tick ever fires, and the operator would see only
@@ -4327,9 +4327,9 @@ func (d *Daemon) tryRenewToken(ctx context.Context) {
 	resp, err := d.client.RenewToken(reqCtx)
 	if err != nil {
 		if isUnauthorizedError(err) {
-			loginHint := "'multica login'"
+			loginHint := "'codeopc login'"
 			if d.cfg.Profile != "" {
-				loginHint = fmt.Sprintf("'multica login --profile %s'", d.cfg.Profile)
+				loginHint = fmt.Sprintf("'codeopc login --profile %s'", d.cfg.Profile)
 			}
 			d.logger.Warn("auth token rejected by server — run "+loginHint+" to re-authenticate, then restart the daemon", "error", err)
 			return
@@ -5266,7 +5266,7 @@ func (d *Daemon) handleUpdate(ctx context.Context, runtimeID string, update *Pen
 		d.logger.Info("refusing CLI self-update: daemon is managed by Desktop", "runtime_id", runtimeID, "update_id", update.ID)
 		d.reportUpdateResult(ctx, runtimeID, update.ID, map[string]any{
 			"status": "failed",
-			"error":  "CLI is managed by Multica Desktop — update the Desktop app to upgrade the CLI",
+			"error":  "CLI is managed by CodeOPC Desktop — update the Desktop app to upgrade the CLI",
 		})
 		return
 	}
@@ -5553,7 +5553,7 @@ func (d *Daemon) triggerRestart() bool {
 // restartTargetBinary resolves the path a restart would re-exec.
 //
 // For brew installs it keeps the stable symlink path (e.g.
-// /opt/homebrew/bin/multica) so the restarted daemon picks up the new Cellar
+// /opt/homebrew/bin/codeopc) so the restarted daemon picks up the new Cellar
 // version automatically: on Linux os.Executable() reads /proc/self/exe, which
 // the kernel resolves to the Cellar path, and brew cleanup deletes that path
 // after an upgrade. For non-brew installs it resolves to the absolute path of
@@ -6028,7 +6028,7 @@ func waitForTaskSlot(ctx context.Context, sem chan int, wakeup <-chan struct{}, 
 
 // newTaskSlotSemaphore returns a buffered channel pre-populated with stable
 // slot indices [0, n). Receive to acquire a slot, send the same slot back to
-// release. Used by pollLoop to expose MULTICA_TASK_SLOT to spawned tasks.
+// release. Used by pollLoop to expose CODEOPC_TASK_SLOT to spawned tasks.
 func newTaskSlotSemaphore(maxConcurrentTasks int) chan int {
 	sem := make(chan int, maxConcurrentTasks)
 	for i := 0; i < maxConcurrentTasks; i++ {
@@ -7076,7 +7076,7 @@ func providerDisplayName(name string) string {
 // 2.13.0 ACP smoke — see the call site. Still unprobed: grok, qoder, codebuddy.
 //
 // Pi 1.5.2 evidence (GitHub #10713): the author reports an in-band run following
-// AGENTS.md-only instructions, notably the MULTICA_CLI_PATH contract; no run
+// AGENTS.md-only instructions, notably the CODEOPC_CLI_PATH contract; no run
 // transcript is attached. Separately, upstream v1.5.2 documents context-file
 // discovery from the working directory without project trust:
 // https://github.com/earendil-works/pi/blob/v1.5.2/packages/coding-agent/docs/configuration.md
@@ -7103,10 +7103,10 @@ func providerNeedsInlineSystemPrompt(provider string) bool {
 // back to a fresh Prepare (GitHub #3854).
 //
 // Pi and OMP are the exception. Their opaque session id is an absolute JSONL
-// path under ~/.multica/pi-sessions, and the backend passes that path directly
+// path under ~/.codeopc/pi-sessions, and the backend passes that path directly
 // to --session. The transcript remains resumable when only the task workdir
 // changes, so binding it to workdir reuse discards healthy conversation history
-// and forces the model to reconstruct it through `multica chat history`.
+// and forces the model to reconstruct it through `codeopc chat history`.
 //
 // Hermes is also independent of cwd: its transcript lives in HERMES_HOME's
 // state.db. sessionHomeReachable checks whether the conversation-scoped store
@@ -8485,7 +8485,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	}
 
 	// Refuse to spawn an agent without a workspace. An empty workspace_id
-	// here would make MULTICA_WORKSPACE_ID empty in the agent env, and the
+	// here would make CODEOPC_WORKSPACE_ID empty in the agent env, and the
 	// CLI would otherwise silently fall back to the user-global config — a
 	// path that can leak operations into an unrelated workspace when
 	// multiple workspaces share a host.
@@ -8512,7 +8512,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// claimed task belongs to a project with github_repo resources the server
 	// has already narrowed it to project repos only. Make sure those URLs are
 	// in the per-workspace allowlist and the local cache, otherwise
-	// `multica repo checkout` would reject project-only URLs that aren't also
+	// `codeopc repo checkout` would reject project-only URLs that aren't also
 	// bound at the workspace level.
 	d.registerTaskRepos(task.WorkspaceID, task.ID, task.Repos)
 	defer d.clearTaskRepoRefs(task.WorkspaceID, task.ID)
@@ -8581,7 +8581,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 
 	// Prepare isolated execution environment.
 	// Repos are passed as metadata only — the agent checks them out on demand
-	// via `multica repo checkout <url>`.
+	// via `codeopc repo checkout <url>`.
 	taskCtx := execenv.TaskContextForEnv{
 		IssueID:             task.IssueID,
 		TriggerCommentID:    task.TriggerCommentID,
@@ -8844,14 +8844,14 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		if token, tokErr := taskScopedAuthToken(task); tokErr == nil && token != "" {
 			if exePath, exeErr := os.Executable(); exeErr == nil && exePath != "" {
 				envMap := map[string]string{
-					"MULTICA_SERVER_URL": d.cfg.ServerBaseURL,
-					"MULTICA_TOKEN":      token,
+					"CODEOPC_SERVER_URL": d.cfg.ServerBaseURL,
+					"CODEOPC_TOKEN":      token,
 				}
 				if task.WorkspaceID != "" {
-					envMap["MULTICA_WORKSPACE_ID"] = task.WorkspaceID
+					envMap["CODEOPC_WORKSPACE_ID"] = task.WorkspaceID
 				}
 				if task.ID != "" {
-					envMap["MULTICA_TASK_ID"] = task.ID
+					envMap["CODEOPC_TASK_ID"] = task.ID
 				}
 				if requireApproval {
 					envMap["CODEOPC_REQUIRE_APPROVAL"] = "1"
@@ -8965,7 +8965,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		// the user's provider config at all, and it is derived from the daemon
 		// PROCESS environment — invisible from the shell the user tests
 		// `hermes acp` in, which is why a mismatch reads as "works by hand,
-		// fails under Multica" (GH #6872). One line, at Info, so the answer is
+		// fails under CodeOPC" (GH #6872). One line, at Info, so the answer is
 		// in the daemon log before anything fails rather than reconstructed
 		// afterwards.
 		taskLog.Info("hermes home resolved",
@@ -9250,7 +9250,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// already disabled above (see localAssignment == nil), and the brief
 	// would otherwise live on inside the user's repository — a subsequent
 	// manual `claude` / `codex` run in that directory would pick
-	// up stale Multica instructions (issue id, trigger comment id, reply
+	// up stale CodeOPC instructions (issue id, trigger comment id, reply
 	// rules) and start acting on the previous task's context. Excise the
 	// marker block on the way out instead.
 	//
@@ -9269,7 +9269,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// also precede every early return between here and provider launch
 	// (temp-dir setup, StartTask): those paths still run Finalize, and without
 	// this pass Finalize would auto-commit the sidecars Prepare just wrote and
-	// deliver a branch whose only content is Multica's own runtime files — or,
+	// deliver a branch whose only content is CodeOPC's own runtime files — or,
 	// in place, leave them behind in the user's tree.
 	if env.LocalDirectory || env.LocalWorktree != nil {
 		defer func() {
@@ -9286,7 +9286,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 				cleanupErr = cerr
 				d.logger.Warn("execenv: cleanup runtime config failed", "error", cerr)
 			}
-			// Excise the sidecar tree (.agent_context/, .multica/,
+			// Excise the sidecar tree (.agent_context/, .codeopc/,
 			// provider-specific .claude/skills/ etc.) that Prepare wrote
 			// into the user's repo. Without this pass the user's tree
 			// accumulates one directory layer per task — see MUL-2784.
@@ -9303,7 +9303,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			// In worktree mode a failed cleanup is NOT survivable: Finalize is
 			// about to `git add -A`, so whatever the cleanup could not remove
 			// gets committed and delivered as the task's branch — a diff whose
-			// content is Multica's own runtime files, which is precisely what
+			// content is CodeOPC's own runtime files, which is precisely what
 			// this mode promises never to produce. Tell Finalize to abort
 			// instead, so nothing is committed and the worktree is kept for
 			// inspection. (In place there is no commit and no branch, so a
@@ -9469,7 +9469,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		}
 	}
 	// Pass task-scoped auth credentials and context.
-	// MULTICA_TOKEN is bound to (agent, task) by the server. Never fall back
+	// CODEOPC_TOKEN is bound to (agent, task) by the server. Never fall back
 	// to the daemon's own credential here: doing so lets agent CLI writes land
 	// as the runtime owner's member actor and can retrigger the same agent.
 	agentToken, err := taskScopedAuthToken(task)
@@ -9544,20 +9544,20 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		agentEnv[repoCheckoutModeEnv] = checkoutMode
 	}
 	if task.AutopilotRunID != "" {
-		agentEnv["MULTICA_AUTOPILOT_RUN_ID"] = task.AutopilotRunID
+		agentEnv["CODEOPC_AUTOPILOT_RUN_ID"] = task.AutopilotRunID
 	}
 	if task.AutopilotID != "" {
-		agentEnv["MULTICA_AUTOPILOT_ID"] = task.AutopilotID
+		agentEnv["CODEOPC_AUTOPILOT_ID"] = task.AutopilotID
 	}
-	// Quick-create marker — when set, the multica CLI's `issue create`
+	// Quick-create marker — when set, the codeopc CLI's `issue create`
 	// command stamps the new issue with origin_type=quick_create +
 	// origin_id=<task_id> so the completion handler can find it
 	// deterministically (see GetIssueByOrigin).
 	if task.QuickCreatePrompt != "" {
-		agentEnv["MULTICA_QUICK_CREATE_TASK_ID"] = task.ID
+		agentEnv["CODEOPC_QUICK_CREATE_TASK_ID"] = task.ID
 		if len(task.QuickCreateAttachmentIDs) > 0 {
 			if raw, err := json.Marshal(task.QuickCreateAttachmentIDs); err == nil {
-				agentEnv["MULTICA_QUICK_CREATE_ATTACHMENT_IDS"] = string(raw)
+				agentEnv["CODEOPC_QUICK_CREATE_ATTACHMENT_IDS"] = string(raw)
 			} else {
 				taskLog.Warn("quick-create attachment ids: marshal failed; skipping env injection", "error", err)
 			}
@@ -9573,8 +9573,8 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	}
 	// HOME and the XDG base dirs are deliberately not touched here: provider
 	// tools such as gh, aws, kubectl, and npm continue resolving the daemon
-	// user's existing state (MUL-5578). The Multica CLI is the exception:
-	// MULTICA_TASK_CONFIG_ROOT above redirects its implicit profile lookup to
+	// user's existing state (MUL-5578). The CodeOPC CLI is the exception:
+	// CODEOPC_TASK_CONFIG_ROOT above redirects its implicit profile lookup to
 	// private task-local state and prevents Owner-profile fallback.
 	// (Hermes HERMES_HOME is applied after custom_env below so the per-task
 	// overlay can win over a user-set HERMES_HOME; see
@@ -9624,15 +9624,15 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		if err != nil {
 			return TaskResult{}, fmt.Errorf("prepare dsh session root: %w", err)
 		}
-		agentEnv["MULTICA_DSH_SESSION_ROOT"] = dshSessionRoot
+		agentEnv["CODEOPC_DSH_SESSION_ROOT"] = dshSessionRoot
 		agentEnv["DSH_TELEMETRY_DISABLED"] = "1"
 	}
 	taskWarmPool := selectTaskWarmPool(d.warmPool, usesCustomProfileCommand)
 	codexShellEnv := agentEnv
 	if provider == "codex" && taskWarmPool != nil {
 		// Ensure Codex's managed shell_environment_policy allowlist permits
-		// MULTICA_TASK_ENV_FILE so warm pooled sessions can deliver fresh
-		// per-turn credentials to `multica` CLI subprocesses.
+		// CODEOPC_TASK_ENV_FILE so warm pooled sessions can deliver fresh
+		// per-turn credentials to `codeopc` CLI subprocesses.
 		codexShellEnv = make(map[string]string, len(agentEnv)+1)
 		for k, v := range agentEnv {
 			codexShellEnv[k] = v
@@ -9729,7 +9729,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	}
 
 	// Two-tier model resolution: an explicit agent.model wins,
-	// then the daemon-wide MULTICA_<PROVIDER>_MODEL env var. If
+	// then the daemon-wide CODEOPC_<PROVIDER>_MODEL env var. If
 	// both are empty we deliberately pass "" through — each
 	// backend omits `--model` from the CLI invocation, so the
 	// provider picks its own default (Claude Code's shipped
@@ -9858,7 +9858,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// identity/persona + skills + project context) so the backend prepends the
 	// same payload that file-based runtimes pick up from disk. Without this,
 	// these providers silently miss the workflow section and never call
-	// `multica issue status` / `multica issue comment add`, leaving issues
+	// `codeopc issue status` / `codeopc issue comment add`, leaving issues
 	// stuck in `todo`.
 	//
 	// Hermes and Kiro are intentionally excluded: their ACP sessions start in
@@ -10821,7 +10821,7 @@ func (d *Daemon) executeAndDrain(ctx context.Context, backend agent.Backend, pro
 	// window — so the failure message reports the real duration.
 	idleWindow := d.cfg.AgentIdleWatchdog
 	// A provider may opt into a shorter per-run no-message budget. The global
-	// zero remains authoritative so MULTICA_AGENT_IDLE_WATCHDOG=0 still disables
+	// zero remains authoritative so CODEOPC_AGENT_IDLE_WATCHDOG=0 still disables
 	// the entire watchdog suite. Tool calls continue to use AgentToolWatchdog.
 	if idleWindow > 0 && opts.IdleWatchdogTimeout > 0 && opts.IdleWatchdogTimeout < idleWindow {
 		idleWindow = opts.IdleWatchdogTimeout
@@ -11368,7 +11368,7 @@ func idleWatchdogTickInterval(window time.Duration) time.Duration {
 //     `toolWindow` applies instead. It defaults to `window`, so the two are
 //     normally identical and this branch only changes which duration the
 //     failure message reports; an operator who deliberately sets
-//     MULTICA_AGENT_TOOL_WATCHDOG higher buys long tools extra room, and
+//     CODEOPC_AGENT_TOOL_WATCHDOG higher buys long tools extra room, and
 //     toolWindow <= 0 keeps the historical behavior of never force-stopping
 //     while a tool is in flight. Without this in-flight budget a backend that
 //     emits tool_use and never the matching tool_result would run forever now
@@ -11820,7 +11820,7 @@ func ensureTaskTempDir(envRoot string, workspaceID string, taskID string) (strin
 	dir, err := os.MkdirTemp(base, execenv.TaskTempDirPrefix)
 	if err != nil {
 		if overrideConfigured {
-			return "", nil, fmt.Errorf("MULTICA_AGENT_TEMP_BASE: create task temp dir: %w", err)
+			return "", nil, fmt.Errorf("CODEOPC_AGENT_TEMP_BASE: create task temp dir: %w", err)
 		}
 		return "", nil, err
 	}
@@ -11838,7 +11838,7 @@ func ensureTaskTempDir(envRoot string, workspaceID string, taskID string) (strin
 
 // taskTempBaseDir resolves the parent directory for private per-task temp
 // dirs on Linux and macOS. The daemon operator can relocate it with
-// MULTICA_AGENT_TEMP_BASE, which must be an absolute path to an existing,
+// CODEOPC_AGENT_TEMP_BASE, which must be an absolute path to an existing,
 // writable directory; an invalid value fails task startup instead of silently
 // falling back. Windows ignores the variable. Unset keeps the platform default
 // exactly as before, down to the syscalls made.
@@ -11848,12 +11848,12 @@ func taskTempBaseDir() (string, bool, error) {
 	if runtime.GOOS == "windows" {
 		return socketSafeTempBaseDir(), false, nil
 	}
-	base := strings.TrimSpace(os.Getenv("MULTICA_AGENT_TEMP_BASE"))
+	base := strings.TrimSpace(os.Getenv("CODEOPC_AGENT_TEMP_BASE"))
 	if base == "" {
 		return socketSafeTempBaseDir(), false, nil
 	}
 	if !filepath.IsAbs(base) {
-		return "", true, fmt.Errorf("MULTICA_AGENT_TEMP_BASE must be an absolute path, got %q", base)
+		return "", true, fmt.Errorf("CODEOPC_AGENT_TEMP_BASE must be an absolute path, got %q", base)
 	}
 	return base, true, nil
 }
@@ -11872,7 +11872,7 @@ func socketSafeTempBaseDir() string {
 // daemon-internal variables and critical system paths.
 func isBlockedEnvKey(key string) bool {
 	upper := strings.ToUpper(key)
-	if strings.HasPrefix(upper, "MULTICA_") {
+	if strings.HasPrefix(upper, "CODEOPC_") {
 		return true
 	}
 	switch upper {
@@ -11917,7 +11917,7 @@ func sanitizeAgentEnv(customEnv map[string]string) map[string]string {
 // service.ResumeUnsafeFailure, taskfailure.Classify, and the ILIKE/regex guards
 // in pkg/db/queries/agent.sql (GetLastTaskSession / GetLastChatTaskSession).
 // TestAnnotationCannotChangeMachineDecisions pins that.
-const hermesProviderUnconfiguredHint = " [multica] hermes did not read the HERMES_HOME your shell uses: " +
+const hermesProviderUnconfiguredHint = " [codeopc] hermes did not read the HERMES_HOME your shell uses: " +
 	"this task ran against a per-task overlay, seeded from the home the daemon process resolved. " +
 	"The daemon log line \"hermes home resolved\" for this task names that source home — if your hermes " +
 	"config lives somewhere else, set HERMES_HOME in the agent's custom_env to point at it."
@@ -11926,7 +11926,7 @@ const hermesProviderUnconfiguredHint = " [multica] hermes did not read the HERME
 // failure that Hermes itself cannot explain.
 //
 // Hermes reports it against whichever HERMES_HOME it was started with and tells
-// the user to run `hermes model` — but under Multica it was started with a
+// the user to run `hermes model` — but under CodeOPC it was started with a
 // per-task overlay, seeded from a source home the daemon resolved from ITS OWN
 // process environment. When that disagrees with where the user keeps their
 // config, the remedy Hermes names edits a file the task will never read, and
@@ -11935,7 +11935,7 @@ const hermesProviderUnconfiguredHint = " [multica] hermes did not read the HERME
 //
 // The two paths themselves are deliberately NOT interpolated here. They are
 // user-controlled (HERMES_HOME comes from the agent's custom_env, the overlay
-// root from MULTICA_WORKSPACES_ROOT), and this string is persisted as the
+// root from CODEOPC_WORKSPACES_ROOT), and this string is persisted as the
 // task's error text, which the resume guards keep matching against for the life
 // of the row. A source home under /srv/400-invalid_request_error/ would trip
 // ResumeUnsafeFailure and the SQL guard, dropping a healthy session pointer —
@@ -11970,13 +11970,13 @@ func annotateHermesProviderUnconfigured(errMsg, provider string, overlayActive b
 // not there, which is the failure mode this hint exists to prevent.
 //
 // For the same reason the closing line excludes only the generated per-task
-// copy, rather than claiming nothing on the Multica side needs changing. Once
+// copy, rather than claiming nothing on the CodeOPC side needs changing. Once
 // the hint sends people to look at custom_args, a daemon's extra args, or a
 // profile's fixed args, "nothing to change here" contradicts the instruction
 // directly above it and strands exactly the users the argument half was added
 // for. The per-task copy is the one target that is genuinely wrong to edit: it
 // is rebuilt from the shared config every run, so an edit there is discarded.
-const codexRetiredCompactionHint = " [multica] codex could not compact this conversation: it called a " +
+const codexRetiredCompactionHint = " [codeopc] codex could not compact this conversation: it called a " +
 	"compaction endpoint OpenAI has retired. That route is selected by turning `remote_compaction_v2` " +
 	"off, so look in both places it can be off: `[features]` in the codex config this agent uses " +
 	"(~/.codex/config.toml by default), and the codex launch arguments on the agent, the daemon, or a " +
@@ -12032,7 +12032,7 @@ func layerCustomEnvAndHermesHome(agentEnv, customEnv map[string]string, overlayH
 // (runtime, agent) while leaving REASONIX_HOME untouched. Current Reasonix
 // reads credentials/config from REASONIX_HOME and state from
 // REASONIX_STATE_HOME, so `reasonix setup` remains the sole credential owner
-// and Multica never copies API keys into task-managed files.
+// and CodeOPC never copies API keys into task-managed files.
 func prepareReasonixTaskStateHome(profile, runtimeID, agentID string) (string, error) {
 	profileDir, err := cli.ProfileDir(profile)
 	if err != nil {
@@ -12056,7 +12056,7 @@ func prepareReasonixTaskStateHome(profile, runtimeID, agentID string) (string, e
 	return path, nil
 }
 
-// prepareDshTaskSessionRoot keeps DSH transcripts private to one Multica
+// prepareDshTaskSessionRoot keeps DSH transcripts private to one CodeOPC
 // runtime/agent pair. Credentials and the user's DSH profile remain in the
 // ordinary DSH_HOME; only session persistence is redirected.
 func prepareDshTaskSessionRoot(profile, runtimeID, agentID string) (string, error) {
@@ -12115,7 +12115,7 @@ func codexShellAuthorizedCustomEnvNames(customEnv map[string]string) []string {
 // selectTaskWarmPool returns the daemon's warm session pool only for built-in
 // runtimes. Custom runtime profile commands (wrappers, version-pinned shims,
 // sandbox launchers) always launch cold so startup wrappers can read per-task
-// variables such as MULTICA_TOKEN and MULTICA_TASK_ID directly from the process
+// variables such as CODEOPC_TOKEN and CODEOPC_TASK_ID directly from the process
 // environment.
 func selectTaskWarmPool(pool *agent.WarmSessionPool, usesCustomProfileCommand bool) *agent.WarmSessionPool {
 	if usesCustomProfileCommand {

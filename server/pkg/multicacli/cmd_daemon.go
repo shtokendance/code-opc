@@ -40,7 +40,7 @@ var daemonStartCmd = &cobra.Command{
 	Long: "Start the daemon process that polls for runs and executes them using local agent CLIs (Claude, Codex).\n" +
 		"Runs in the background by default. Use --foreground to run in the current terminal.\n" +
 		"Boot autostart is opt-in: when this profile's daemon has none, a hint points at " +
-		"'multica daemon autostart enable'; an existing Multica-created entry is refreshed in place.",
+		"'codeopc daemon autostart enable'; an existing Multica-created entry is refreshed in place.",
 	RunE: runDaemonStart,
 }
 
@@ -82,11 +82,11 @@ var daemonDiskUsageCmd = &cobra.Command{
 		"Default view is per-run, sorted by size descending. --by-workspace switches to a per-workspace summary;\n" +
 		"--top N keeps only the largest N entries.\n\n" +
 		"By default only the current profile's root is scanned. --all-profiles aggregates across every workspace\n" +
-		"root — the default root plus each ~/.multica/profiles/* root, including the Desktop app's dedicated\n" +
+		"root — the default root plus each ~/.codeopc/profiles/* root, including the Desktop app's dedicated\n" +
 		"`desktop-<host>` root — and prints a per-root breakdown with a combined grand total. In that mode --top\n" +
 		"applies within each root and --workspaces-root is not allowed.\n\n" +
 		"Bytes are split into total and the artifact-cleanable subset (node_modules, .next, .turbo by default,\n" +
-		"overridable via MULTICA_GC_ARTIFACT_PATTERNS) so the report stays in sync with what the GC reclaims.\n" +
+		"overridable via CODEOPC_GC_ARTIFACT_PATTERNS) so the report stays in sync with what the GC reclaims.\n" +
 		"A .git directory counts toward the total but never toward the artifact subset — the GC frees it only\n" +
 		"when it removes the whole run directory. Symlinks are never followed.\n\n" +
 		"The MODE column marks in-place runs when recorded in local metadata. JSON includes local_directory: true for those runs.\n\n" +
@@ -100,22 +100,22 @@ var daemonDiskUsageCmd = &cobra.Command{
 func init() {
 	f := daemonStartCmd.Flags()
 	f.Bool("foreground", false, "Run in the foreground instead of background")
-	f.String("daemon-id", "", "Unique daemon identifier (env: MULTICA_DAEMON_ID)")
-	f.String("device-name", "", "Human-readable device name (env: MULTICA_DAEMON_DEVICE_NAME)")
-	f.String("runtime-name", "", "Runtime display name (env: MULTICA_AGENT_RUNTIME_NAME)")
-	f.String("workspaces-root", "", "Base directory for run workspaces (env: MULTICA_WORKSPACES_ROOT)")
-	f.Duration("poll-interval", 0, "Run poll interval (env: MULTICA_DAEMON_POLL_INTERVAL)")
-	f.Duration("ws-claim-poll-interval", 0, "Healthy WebSocket claim safety-poll upper bound (env: MULTICA_DAEMON_WS_CLAIM_POLL_INTERVAL)")
-	f.Duration("heartbeat-interval", 0, "Heartbeat interval (env: MULTICA_DAEMON_HEARTBEAT_INTERVAL)")
-	f.Duration("agent-timeout", 0, "Absolute per-run wall-clock cap; 0 = no cap, rely on the watchdogs (env: MULTICA_AGENT_TIMEOUT)")
-	f.Duration("agent-idle-watchdog", 0, "No-message watchdog window; 0 = disabled (env: MULTICA_AGENT_IDLE_WATCHDOG)")
-	f.Duration("agent-tool-watchdog", 0, "Silent in-flight tool watchdog window; 0 = disabled (env: MULTICA_AGENT_TOOL_WATCHDOG)")
-	f.Duration("codex-semantic-inactivity-timeout", 0, "Codex semantic inactivity timeout (env: MULTICA_CODEX_SEMANTIC_INACTIVITY_TIMEOUT)")
-	f.Duration("codex-handshake-timeout", 0, "Codex app-server startup RPC timeout (env: MULTICA_CODEX_HANDSHAKE_TIMEOUT)")
-	f.Int("max-concurrent-tasks", 0, "Maximum concurrent runs (env: MULTICA_DAEMON_MAX_CONCURRENT_TASKS)")
-	f.Bool("no-auto-update", false, "Disable periodic CLI self-update (env: MULTICA_DAEMON_AUTO_UPDATE=false)")
-	f.Duration("auto-update-interval", 0, "How often to poll GitHub for a newer release (env: MULTICA_DAEMON_AUTO_UPDATE_INTERVAL)")
-	f.Bool("no-auto-reload", false, "Disable restarting when the multica binary on disk changes version (env: MULTICA_DAEMON_AUTO_RELOAD=false)")
+	f.String("daemon-id", "", "Unique daemon identifier (env: CODEOPC_DAEMON_ID)")
+	f.String("device-name", "", "Human-readable device name (env: CODEOPC_DAEMON_DEVICE_NAME)")
+	f.String("runtime-name", "", "Runtime display name (env: CODEOPC_AGENT_RUNTIME_NAME)")
+	f.String("workspaces-root", "", "Base directory for run workspaces (env: CODEOPC_WORKSPACES_ROOT)")
+	f.Duration("poll-interval", 0, "Run poll interval (env: CODEOPC_DAEMON_POLL_INTERVAL)")
+	f.Duration("ws-claim-poll-interval", 0, "Healthy WebSocket claim safety-poll upper bound (env: CODEOPC_DAEMON_WS_CLAIM_POLL_INTERVAL)")
+	f.Duration("heartbeat-interval", 0, "Heartbeat interval (env: CODEOPC_DAEMON_HEARTBEAT_INTERVAL)")
+	f.Duration("agent-timeout", 0, "Absolute per-run wall-clock cap; 0 = no cap, rely on the watchdogs (env: CODEOPC_AGENT_TIMEOUT)")
+	f.Duration("agent-idle-watchdog", 0, "No-message watchdog window; 0 = disabled (env: CODEOPC_AGENT_IDLE_WATCHDOG)")
+	f.Duration("agent-tool-watchdog", 0, "Silent in-flight tool watchdog window; 0 = disabled (env: CODEOPC_AGENT_TOOL_WATCHDOG)")
+	f.Duration("codex-semantic-inactivity-timeout", 0, "Codex semantic inactivity timeout (env: CODEOPC_CODEX_SEMANTIC_INACTIVITY_TIMEOUT)")
+	f.Duration("codex-handshake-timeout", 0, "Codex app-server startup RPC timeout (env: CODEOPC_CODEX_HANDSHAKE_TIMEOUT)")
+	f.Int("max-concurrent-tasks", 0, "Maximum concurrent runs (env: CODEOPC_DAEMON_MAX_CONCURRENT_TASKS)")
+	f.Bool("no-auto-update", false, "Disable periodic CLI self-update (env: CODEOPC_DAEMON_AUTO_UPDATE=false)")
+	f.Duration("auto-update-interval", 0, "How often to poll GitHub for a newer release (env: CODEOPC_DAEMON_AUTO_UPDATE_INTERVAL)")
+	f.Bool("no-auto-reload", false, "Disable restarting when the codeopc binary on disk changes version (env: CODEOPC_DAEMON_AUTO_RELOAD=false)")
 	daemonStopCmd.Flags().Bool("force", false, "Wait for graceful shutdown, then force termination if needed")
 
 	daemonLogsCmd.Flags().BoolP("follow", "f", false, "Follow log output")
@@ -126,22 +126,22 @@ func init() {
 	// restart shares all the same flags as start
 	rf := daemonRestartCmd.Flags()
 	rf.Bool("foreground", false, "Run in the foreground instead of background")
-	rf.String("daemon-id", "", "Unique daemon identifier (env: MULTICA_DAEMON_ID)")
-	rf.String("device-name", "", "Human-readable device name (env: MULTICA_DAEMON_DEVICE_NAME)")
-	rf.String("runtime-name", "", "Runtime display name (env: MULTICA_AGENT_RUNTIME_NAME)")
-	rf.String("workspaces-root", "", "Base directory for run workspaces (env: MULTICA_WORKSPACES_ROOT)")
-	rf.Duration("poll-interval", 0, "Run poll interval (env: MULTICA_DAEMON_POLL_INTERVAL)")
-	rf.Duration("ws-claim-poll-interval", 0, "Healthy WebSocket claim safety-poll upper bound (env: MULTICA_DAEMON_WS_CLAIM_POLL_INTERVAL)")
-	rf.Duration("heartbeat-interval", 0, "Heartbeat interval (env: MULTICA_DAEMON_HEARTBEAT_INTERVAL)")
-	rf.Duration("agent-timeout", 0, "Absolute per-run wall-clock cap; 0 = no cap, rely on the watchdogs (env: MULTICA_AGENT_TIMEOUT)")
-	rf.Duration("agent-idle-watchdog", 0, "No-message watchdog window; 0 = disabled (env: MULTICA_AGENT_IDLE_WATCHDOG)")
-	rf.Duration("agent-tool-watchdog", 0, "Silent in-flight tool watchdog window; 0 = disabled (env: MULTICA_AGENT_TOOL_WATCHDOG)")
-	rf.Duration("codex-semantic-inactivity-timeout", 0, "Codex semantic inactivity timeout (env: MULTICA_CODEX_SEMANTIC_INACTIVITY_TIMEOUT)")
-	rf.Duration("codex-handshake-timeout", 0, "Codex app-server startup RPC timeout (env: MULTICA_CODEX_HANDSHAKE_TIMEOUT)")
-	rf.Int("max-concurrent-tasks", 0, "Maximum concurrent runs (env: MULTICA_DAEMON_MAX_CONCURRENT_TASKS)")
-	rf.Bool("no-auto-update", false, "Disable periodic CLI self-update (env: MULTICA_DAEMON_AUTO_UPDATE=false)")
-	rf.Duration("auto-update-interval", 0, "How often to poll GitHub for a newer release (env: MULTICA_DAEMON_AUTO_UPDATE_INTERVAL)")
-	rf.Bool("no-auto-reload", false, "Disable restarting when the multica binary on disk changes version (env: MULTICA_DAEMON_AUTO_RELOAD=false)")
+	rf.String("daemon-id", "", "Unique daemon identifier (env: CODEOPC_DAEMON_ID)")
+	rf.String("device-name", "", "Human-readable device name (env: CODEOPC_DAEMON_DEVICE_NAME)")
+	rf.String("runtime-name", "", "Runtime display name (env: CODEOPC_AGENT_RUNTIME_NAME)")
+	rf.String("workspaces-root", "", "Base directory for run workspaces (env: CODEOPC_WORKSPACES_ROOT)")
+	rf.Duration("poll-interval", 0, "Run poll interval (env: CODEOPC_DAEMON_POLL_INTERVAL)")
+	rf.Duration("ws-claim-poll-interval", 0, "Healthy WebSocket claim safety-poll upper bound (env: CODEOPC_DAEMON_WS_CLAIM_POLL_INTERVAL)")
+	rf.Duration("heartbeat-interval", 0, "Heartbeat interval (env: CODEOPC_DAEMON_HEARTBEAT_INTERVAL)")
+	rf.Duration("agent-timeout", 0, "Absolute per-run wall-clock cap; 0 = no cap, rely on the watchdogs (env: CODEOPC_AGENT_TIMEOUT)")
+	rf.Duration("agent-idle-watchdog", 0, "No-message watchdog window; 0 = disabled (env: CODEOPC_AGENT_IDLE_WATCHDOG)")
+	rf.Duration("agent-tool-watchdog", 0, "Silent in-flight tool watchdog window; 0 = disabled (env: CODEOPC_AGENT_TOOL_WATCHDOG)")
+	rf.Duration("codex-semantic-inactivity-timeout", 0, "Codex semantic inactivity timeout (env: CODEOPC_CODEX_SEMANTIC_INACTIVITY_TIMEOUT)")
+	rf.Duration("codex-handshake-timeout", 0, "Codex app-server startup RPC timeout (env: CODEOPC_CODEX_HANDSHAKE_TIMEOUT)")
+	rf.Int("max-concurrent-tasks", 0, "Maximum concurrent runs (env: CODEOPC_DAEMON_MAX_CONCURRENT_TASKS)")
+	rf.Bool("no-auto-update", false, "Disable periodic CLI self-update (env: CODEOPC_DAEMON_AUTO_UPDATE=false)")
+	rf.Duration("auto-update-interval", 0, "How often to poll GitHub for a newer release (env: CODEOPC_DAEMON_AUTO_UPDATE_INTERVAL)")
+	rf.Bool("no-auto-reload", false, "Disable restarting when the codeopc binary on disk changes version (env: CODEOPC_DAEMON_AUTO_RELOAD=false)")
 
 	df := daemonDiskUsageCmd.Flags()
 	df.Bool("by-workspace", false, "Aggregate output by workspace instead of by run")
@@ -149,7 +149,7 @@ func init() {
 	df.Int("top", 0, "Keep only the largest N entries (per root in --all-profiles mode)")
 	df.String("output", "table", "Output format: table or json")
 	df.String("workspaces-root", "", "Override the workspaces root path (default: same as the daemon)")
-	df.Bool("all-profiles", false, "Scan every workspace root (default root + all ~/.multica/profiles/* roots, incl. the Desktop app's) and report a combined total")
+	df.Bool("all-profiles", false, "Scan every workspace root (default root + all ~/.codeopc/profiles/* roots, incl. the Desktop app's) and report a combined total")
 
 	daemonCmd.AddCommand(daemonStartCmd)
 	daemonCmd.AddCommand(daemonStopCmd)
@@ -194,7 +194,7 @@ func daemonRuntimeProbeFromAgents(agents map[string]daemon.AgentEntry) daemonRun
 }
 
 // daemonDirForProfile returns the state directory for the given profile.
-// Empty profile → ~/.multica/, named profile → ~/.multica/profiles/<name>/.
+// Empty profile → ~/.codeopc/, named profile → ~/.codeopc/profiles/<name>/.
 func daemonDirForProfile(profile string) string {
 	dir, err := cli.ProfileDir(profile)
 	if err != nil {
@@ -251,9 +251,9 @@ const (
 func newDaemonLogRotator(logPath string, cfg cli.CLIConfig) *lumberjack.Logger {
 	return &lumberjack.Logger{
 		Filename:   logPath,
-		MaxSize:    daemonLogInt("MULTICA_DAEMON_LOG_MAX_SIZE_MB", cfg.DaemonLogMaxSizeMB, defaultDaemonLogMaxSizeMB, maxDaemonLogSizeMB),
-		MaxBackups: daemonLogInt("MULTICA_DAEMON_LOG_MAX_BACKUPS", cfg.DaemonLogMaxBackups, defaultDaemonLogMaxBackups, maxDaemonLogBackups),
-		MaxAge:     daemonLogInt("MULTICA_DAEMON_LOG_MAX_AGE_DAYS", cfg.DaemonLogMaxAgeDays, defaultDaemonLogMaxAgeDays, maxDaemonLogAgeDays),
+		MaxSize:    daemonLogInt("CODEOPC_DAEMON_LOG_MAX_SIZE_MB", cfg.DaemonLogMaxSizeMB, defaultDaemonLogMaxSizeMB, maxDaemonLogSizeMB),
+		MaxBackups: daemonLogInt("CODEOPC_DAEMON_LOG_MAX_BACKUPS", cfg.DaemonLogMaxBackups, defaultDaemonLogMaxBackups, maxDaemonLogBackups),
+		MaxAge:     daemonLogInt("CODEOPC_DAEMON_LOG_MAX_AGE_DAYS", cfg.DaemonLogMaxAgeDays, defaultDaemonLogMaxAgeDays, maxDaemonLogAgeDays),
 		Compress:   true,
 	}
 }
@@ -401,7 +401,7 @@ func daemonIdentityMismatch(health map[string]any, profile string, port int) err
 }
 
 // unknownProfileError reports an explicitly named --profile that has no
-// directory under ~/.multica/profiles. It carries the known profile names so
+// directory under ~/.codeopc/profiles. It carries the known profile names so
 // both the text and JSON renderings can list them without re-reading the disk.
 type unknownProfileError struct {
 	Profile string
@@ -412,7 +412,7 @@ func (e *unknownProfileError) Error() string {
 	if len(e.Known) == 0 {
 		// The command is left unquoted so the shell-quoted profile name below
 		// stays the only quoting in the line and the hint pastes cleanly.
-		return fmt.Sprintf("unknown profile %q: no named profiles exist yet.\nCreate one with: multica login --profile %s", e.Profile, shellQuoteArg(e.Profile))
+		return fmt.Sprintf("unknown profile %q: no named profiles exist yet.\nCreate one with: codeopc login --profile %s", e.Profile, shellQuoteArg(e.Profile))
 	}
 	return fmt.Sprintf("unknown profile %q\nKnown profiles: %s", e.Profile, strings.Join(e.Known, ", "))
 }
@@ -440,8 +440,8 @@ const profileConfigFileName = "config.json"
 //
 // The name is resolved through the same path logic the config layer uses
 // rather than matched against a flat directory listing, because a profile name
-// may contain separators: `multica --profile team/dev config set ...` creates
-// ~/.multica/profiles/team/dev. Matching against top-level entries would
+// may contain separators: `codeopc --profile team/dev config set ...` creates
+// ~/.codeopc/profiles/team/dev. Matching against top-level entries would
 // reject that profile while offering its parent "team" as a suggestion.
 func profileExists(profile string) (bool, error) {
 	dir, err := cli.ProfileDir(profile)
@@ -510,7 +510,7 @@ func knownProfiles() ([]string, error) {
 // port (#6694). Failing loudly with the known names turns that dead end into a
 // one-glance fix.
 //
-// The default profile is never validated: it owns ~/.multica directly, has no
+// The default profile is never validated: it owns ~/.codeopc directly, has no
 // entry under profiles/, and is always legitimate.
 //
 // Callers must invoke this AFTER their daemon-managed-task guard
@@ -544,22 +544,22 @@ func requireKnownProfile(profile string) error {
 // the test binary itself, which ignores the daemon args and re-runs the suite.
 var daemonExecutable = selfexec.Resolve
 
-// requireDaemonAuth fails fast when the user never ran `multica login`. The
+// requireDaemonAuth fails fast when the user never ran `codeopc login`. The
 // daemon child performs the same check (resolveAuth) and dies immediately,
 // but the background parent can't see that exit — it would poll the health
 // port for the full 45s readiness window and then print a vague "check logs"
 // warning. Checking before spawning turns that silent stall into an
 // immediate, actionable error. Mirrors daemon.resolveAuth: the daemon only
-// authenticates via the stored config token, never MULTICA_TOKEN.
+// authenticates via the stored config token, never CODEOPC_TOKEN.
 func requireDaemonAuth(profile string) error {
 	cfg, err := cli.LoadCLIConfigForProfile(profile)
 	if err != nil {
 		return fmt.Errorf("load CLI config: %w", err)
 	}
 	if cfg.Token == "" {
-		loginHint := "multica login"
+		loginHint := "codeopc login"
 		if profile != "" {
-			loginHint = fmt.Sprintf("multica login --profile %s", profile)
+			loginHint = fmt.Sprintf("codeopc login --profile %s", profile)
 		}
 		return fmt.Errorf("you are not logged in. Run '%s' first, then start the daemon", loginHint)
 	}
@@ -592,7 +592,7 @@ func runDaemonBackground(cmd *cobra.Command) error {
 			fmt.Fprintf(os.Stderr, "Preferred health port %d belongs to another profile; trying a fallback port.\n", healthPort)
 		} else {
 			// Even a no-op start keeps the autostart contract: hint when nothing
-			// is registered, silently refresh an entry Multica owns.
+			// is registered, silently refresh an entry CodeOPC owns.
 			syncDaemonAutostart(profile, true)
 			label := "daemon"
 			if profile != "" {
@@ -608,7 +608,7 @@ func runDaemonBackground(cmd *cobra.Command) error {
 	}
 
 	// Hint about boot autostart / refresh an owned entry. Never creates a
-	// registration — only 'multica daemon autostart enable' does that.
+	// registration — only 'codeopc daemon autostart enable' does that.
 	syncDaemonAutostart(profile, true)
 
 	// Resolve current executable so the foreground child reuses this binary.
@@ -764,9 +764,9 @@ func waitForDaemonStartup(waitCh <-chan error, pid int, profile string, startupT
 
 // resolveDaemonServerURL resolves the server URL the daemon will talk to,
 // in the same precedence order the foreground daemon uses: --server-url flag,
-// MULTICA_SERVER_URL env, then the stored CLI config for the profile.
+// CODEOPC_SERVER_URL env, then the stored CLI config for the profile.
 func resolveDaemonServerURL(cmd *cobra.Command, profile string) string {
-	serverURL := cli.FlagOrEnv(cmd, "server-url", "MULTICA_SERVER_URL", "")
+	serverURL := cli.FlagOrEnv(cmd, "server-url", "CODEOPC_SERVER_URL", "")
 	if serverURL == "" {
 		if c, err := cli.LoadCLIConfigForProfile(profile); err == nil && c.ServerURL != "" {
 			serverURL = c.ServerURL
@@ -799,7 +799,7 @@ func daemonStartupFailureError(logs daemonStartupLogs, waitErr error, profile, s
 	crashLines := readLogTailSince(logs.errLogPath, logs.errLogOffset, 40)
 	joined := strings.Join(append(append([]string{}, lines...), crashLines...), "\n")
 
-	loginHint := "multica login"
+	loginHint := "codeopc login"
 	if profile != "" {
 		loginHint += " --profile " + profile
 	}
@@ -808,16 +808,16 @@ func daemonStartupFailureError(logs daemonStartupLogs, waitErr error, profile, s
 	case strings.Contains(joined, "auth token rejected") ||
 		strings.Contains(joined, "returned 401") ||
 		strings.Contains(joined, "not authenticated"):
-		return fmt.Errorf("daemon failed to start: the server rejected your login token (it may have expired or been revoked).\nRun '%s' to sign in again, then rerun 'multica daemon start'.\nFull log: %s", loginHint, logs.logPath)
+		return fmt.Errorf("daemon failed to start: the server rejected your login token (it may have expired or been revoked).\nRun '%s' to sign in again, then rerun 'codeopc daemon start'.\nFull log: %s", loginHint, logs.logPath)
 	case strings.Contains(joined, "connection refused") ||
 		strings.Contains(joined, "no such host") ||
 		strings.Contains(joined, "i/o timeout") ||
 		strings.Contains(joined, "network is unreachable"):
-		target := "the Multica server"
+		target := "the CodeOPC server"
 		if serverURL != "" {
 			target += " at " + serverURL
 		}
-		return fmt.Errorf("daemon failed to start: cannot reach %s.\nMake sure the server is running and reachable, then rerun 'multica daemon start'.\nFull log: %s", target, logs.logPath)
+		return fmt.Errorf("daemon failed to start: cannot reach %s.\nMake sure the server is running and reachable, then rerun 'codeopc daemon start'.\nFull log: %s", target, logs.logPath)
 	}
 
 	var b strings.Builder
@@ -926,7 +926,7 @@ func buildDaemonStartArgs(cmd *cobra.Command) []string {
 		args = append(args, "--heartbeat-interval", d.String())
 	}
 	// Forward agent-timeout when explicitly set, including an explicit 0
-	// (= no cap), so it can override an environment MULTICA_AGENT_TIMEOUT.
+	// (= no cap), so it can override an environment CODEOPC_AGENT_TIMEOUT.
 	if cmd.Flags().Changed("agent-timeout") {
 		d, _ := cmd.Flags().GetDuration("agent-timeout")
 		args = append(args, "--agent-timeout", d.String())
@@ -1020,7 +1020,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 	serverURL := resolveDaemonServerURL(cmd, profile)
 	// Each persistable daemon knob follows the same three-tier precedence:
 	//
-	//   --flag  >  MULTICA_… env  >  config.json  >  built-in default
+	//   --flag  >  CODEOPC_… env  >  config.json  >  built-in default
 	//
 	// The flag/env pair is resolved inside daemon.LoadConfig (via
 	// Overrides + envOrDefault). Here we only substitute the config-file
@@ -1029,12 +1029,12 @@ func runDaemonForeground(cmd *cobra.Command) error {
 	// matches server_url's precedence above and resolves #3824.
 	deviceNameFlag := resolveDaemonStringOverride(
 		flagString(cmd, "device-name"),
-		"MULTICA_DAEMON_DEVICE_NAME",
+		"CODEOPC_DAEMON_DEVICE_NAME",
 		fileCfg.DeviceName,
 	)
 	runtimeNameFlag := resolveDaemonStringOverride(
 		flagString(cmd, "runtime-name"),
-		"MULTICA_AGENT_RUNTIME_NAME",
+		"CODEOPC_AGENT_RUNTIME_NAME",
 		fileCfg.RuntimeName,
 	)
 	workspacesRoot, err := resolveWorkspacesRootForProfile(profile, flagString(cmd, "workspaces-root"))
@@ -1052,7 +1052,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		HealthPort:     healthPortForProfile(profile),
 	}
 	pollFlag, _ := cmd.Flags().GetDuration("poll-interval")
-	pollOverride, err := resolveDaemonDurationOverride(pollFlag, "MULTICA_DAEMON_POLL_INTERVAL", fileCfg.PollInterval)
+	pollOverride, err := resolveDaemonDurationOverride(pollFlag, "CODEOPC_DAEMON_POLL_INTERVAL", fileCfg.PollInterval)
 	if err != nil {
 		return err
 	}
@@ -1060,7 +1060,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		overrides.PollInterval = pollOverride
 	}
 	wsClaimPollFlag, _ := cmd.Flags().GetDuration("ws-claim-poll-interval")
-	wsClaimPollOverride, err := resolveDaemonDurationOverride(wsClaimPollFlag, "MULTICA_DAEMON_WS_CLAIM_POLL_INTERVAL", fileCfg.WSClaimPollInterval)
+	wsClaimPollOverride, err := resolveDaemonDurationOverride(wsClaimPollFlag, "CODEOPC_DAEMON_WS_CLAIM_POLL_INTERVAL", fileCfg.WSClaimPollInterval)
 	if err != nil {
 		return err
 	}
@@ -1068,7 +1068,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		overrides.WSClaimPollInterval = wsClaimPollOverride
 	}
 	heartbeatFlag, _ := cmd.Flags().GetDuration("heartbeat-interval")
-	heartbeatOverride, err := resolveDaemonDurationOverride(heartbeatFlag, "MULTICA_DAEMON_HEARTBEAT_INTERVAL", fileCfg.HeartbeatInterval)
+	heartbeatOverride, err := resolveDaemonDurationOverride(heartbeatFlag, "CODEOPC_DAEMON_HEARTBEAT_INTERVAL", fileCfg.HeartbeatInterval)
 	if err != nil {
 		return err
 	}
@@ -1079,21 +1079,21 @@ func runDaemonForeground(cmd *cobra.Command) error {
 	// user can turn off an env-configured cap from the CLI. The persisted
 	// config.json value uses the same tri-state (see cli.CLIConfig.AgentTimeout)
 	// so `config set agent_timeout 0s` can survive daemon restarts.
-	agentTimeoutOverride, err := resolveDaemonAgentTimeoutOverride(cmd, "MULTICA_AGENT_TIMEOUT", fileCfg.AgentTimeout)
+	agentTimeoutOverride, err := resolveDaemonAgentTimeoutOverride(cmd, "CODEOPC_AGENT_TIMEOUT", fileCfg.AgentTimeout)
 	if err != nil {
 		return err
 	}
 	if agentTimeoutOverride != nil {
 		overrides.AgentTimeout = agentTimeoutOverride
 	}
-	idleWatchdogOverride, err := resolveDaemonWatchdogOverride(cmd, "agent-idle-watchdog", "MULTICA_AGENT_IDLE_WATCHDOG", fileCfg.AgentIdleWatchdog)
+	idleWatchdogOverride, err := resolveDaemonWatchdogOverride(cmd, "agent-idle-watchdog", "CODEOPC_AGENT_IDLE_WATCHDOG", fileCfg.AgentIdleWatchdog)
 	if err != nil {
 		return err
 	}
 	if idleWatchdogOverride != nil {
 		overrides.AgentIdleWatchdog = idleWatchdogOverride
 	}
-	toolWatchdogOverride, err := resolveDaemonWatchdogOverride(cmd, "agent-tool-watchdog", "MULTICA_AGENT_TOOL_WATCHDOG", fileCfg.AgentToolWatchdog)
+	toolWatchdogOverride, err := resolveDaemonWatchdogOverride(cmd, "agent-tool-watchdog", "CODEOPC_AGENT_TOOL_WATCHDOG", fileCfg.AgentToolWatchdog)
 	if err != nil {
 		return err
 	}
@@ -1101,7 +1101,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		overrides.AgentToolWatchdog = toolWatchdogOverride
 	}
 	semanticFlag, _ := cmd.Flags().GetDuration("codex-semantic-inactivity-timeout")
-	semanticOverride, err := resolveDaemonDurationOverride(semanticFlag, "MULTICA_CODEX_SEMANTIC_INACTIVITY_TIMEOUT", fileCfg.CodexSemanticInactivityTimeout)
+	semanticOverride, err := resolveDaemonDurationOverride(semanticFlag, "CODEOPC_CODEX_SEMANTIC_INACTIVITY_TIMEOUT", fileCfg.CodexSemanticInactivityTimeout)
 	if err != nil {
 		return err
 	}
@@ -1109,7 +1109,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		overrides.CodexSemanticInactivityTimeout = semanticOverride
 	}
 	handshakeFlag, _ := cmd.Flags().GetDuration("codex-handshake-timeout")
-	handshakeOverride, err := resolveDaemonDurationOverride(handshakeFlag, "MULTICA_CODEX_HANDSHAKE_TIMEOUT", fileCfg.CodexHandshakeTimeout)
+	handshakeOverride, err := resolveDaemonDurationOverride(handshakeFlag, "CODEOPC_CODEX_HANDSHAKE_TIMEOUT", fileCfg.CodexHandshakeTimeout)
 	if err != nil {
 		return err
 	}
@@ -1117,27 +1117,27 @@ func runDaemonForeground(cmd *cobra.Command) error {
 		overrides.CodexHandshakeTimeout = handshakeOverride
 	}
 	maxFlag, _ := cmd.Flags().GetInt("max-concurrent-tasks")
-	if n := resolveDaemonIntOverride(maxFlag, "MULTICA_DAEMON_MAX_CONCURRENT_TASKS", fileCfg.MaxConcurrentTasks); n > 0 {
+	if n := resolveDaemonIntOverride(maxFlag, "CODEOPC_DAEMON_MAX_CONCURRENT_TASKS", fileCfg.MaxConcurrentTasks); n > 0 {
 		overrides.MaxConcurrentTasks = n
 	}
-	// --no-auto-update / MULTICA_DAEMON_AUTO_UPDATE=false / config.json
+	// --no-auto-update / CODEOPC_DAEMON_AUTO_UPDATE=false / config.json
 	// disable_auto_update are all single-direction: none of them can force
 	// auto-update *on*, they can only turn it off. Env "true" is not
 	// treated as an override signal here — LoadConfig honors the raw env
 	// itself for the affirmative case.
 	noAutoUpdateFlag, _ := cmd.Flags().GetBool("no-auto-update")
-	if resolveDaemonDisableSignal(noAutoUpdateFlag, "MULTICA_DAEMON_AUTO_UPDATE", fileCfg.DisableAutoUpdate) {
+	if resolveDaemonDisableSignal(noAutoUpdateFlag, "CODEOPC_DAEMON_AUTO_UPDATE", fileCfg.DisableAutoUpdate) {
 		overrides.DisableAutoUpdate = true
 	}
 	// Same single-direction shape for the on-disk version watcher, resolved
 	// through its own env var: turning off GitHub polling must not also stop the
 	// daemon from following a binary the operator replaced by hand.
 	noAutoReloadFlag, _ := cmd.Flags().GetBool("no-auto-reload")
-	if resolveDaemonDisableSignal(noAutoReloadFlag, "MULTICA_DAEMON_AUTO_RELOAD", fileCfg.DisableAutoReload) {
+	if resolveDaemonDisableSignal(noAutoReloadFlag, "CODEOPC_DAEMON_AUTO_RELOAD", fileCfg.DisableAutoReload) {
 		overrides.DisableAutoReload = true
 	}
 	autoUpdateFlag, _ := cmd.Flags().GetDuration("auto-update-interval")
-	autoUpdateOverride, err := resolveDaemonDurationOverride(autoUpdateFlag, "MULTICA_DAEMON_AUTO_UPDATE_INTERVAL", fileCfg.AutoUpdateCheckInterval)
+	autoUpdateOverride, err := resolveDaemonDurationOverride(autoUpdateFlag, "CODEOPC_DAEMON_AUTO_UPDATE_INTERVAL", fileCfg.AutoUpdateCheckInterval)
 	if err != nil {
 		return err
 	}
@@ -1154,13 +1154,13 @@ func runDaemonForeground(cmd *cobra.Command) error {
 	cfg.CLICommit = buildCommit
 	// Set by the Electron Desktop app when it spawns the CLI so the server
 	// can mark those runtimes as "managed" and hide CLI self-update UI.
-	cfg.LaunchedBy = os.Getenv("MULTICA_LAUNCHED_BY")
-	lock, err := acquireDaemonProfileLock(profile, os.Getenv("MULTICA_DAEMON_HANDOFF") == "1")
+	cfg.LaunchedBy = os.Getenv("CODEOPC_LAUNCHED_BY")
+	lock, err := acquireDaemonProfileLock(profile, os.Getenv("CODEOPC_DAEMON_HANDOFF") == "1")
 	if err != nil {
 		return err
 	}
 	defer lock.Close()
-	_ = os.Unsetenv("MULTICA_DAEMON_HANDOFF")
+	_ = os.Unsetenv("CODEOPC_DAEMON_HANDOFF")
 	// An older daemon has no profile lock. A direct --foreground start must
 	// still refuse to launch a second daemon for that same profile.
 	port := resolveHealthPort(profile)
@@ -1237,7 +1237,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 
 		args := buildDaemonStartArgs(cmd)
 		child := exec.Command(restartBin, args...)
-		child.Env = append(os.Environ(), "MULTICA_DAEMON_HANDOFF=1")
+		child.Env = append(os.Environ(), "CODEOPC_DAEMON_HANDOFF=1")
 
 		// The successor is a fresh foreground daemon that will open daemon.log
 		// through its own rotating writer; hand it the raw-stderr sink so its
@@ -1263,7 +1263,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 			// duplicate cleanup here.
 			if isAccessDeniedSpawnErr(err) {
 				child = exec.Command(restartBin, args...)
-				child.Env = append(os.Environ(), "MULTICA_DAEMON_HANDOFF=1")
+				child.Env = append(os.Environ(), "CODEOPC_DAEMON_HANDOFF=1")
 				child.Stdout = logFile
 				child.Stderr = logFile
 				child.SysProcAttr = daemonSysProcAttr(false)
@@ -1300,7 +1300,7 @@ func runDaemonForeground(cmd *cobra.Command) error {
 // kills the working daemon in the stop phase, and then fails the replacement
 // child's preflight, leaving no daemon at all (#5165). So probe the server
 // the daemon will talk to with the stored token (same whoami call as
-// `multica auth status`) and refuse to touch the running daemon on failure.
+// `codeopc auth status`) and refuse to touch the running daemon on failure.
 func requireDaemonRestartPreflight(cmd *cobra.Command, profile string) error {
 	if err := requireDaemonAuth(profile); err != nil {
 		return err
@@ -1319,7 +1319,7 @@ func requireDaemonRestartPreflight(cmd *cobra.Command, profile string) error {
 		return fmt.Errorf("refusing to restart: invalid server URL %q: %w", rawURL, err)
 	}
 
-	loginHint := "multica login"
+	loginHint := "codeopc login"
 	if profile != "" {
 		loginHint += " --profile " + profile
 	}
@@ -1330,11 +1330,11 @@ func requireDaemonRestartPreflight(cmd *cobra.Command, profile string) error {
 		var httpErr *cli.HTTPError
 		if errors.As(err, &httpErr) {
 			if httpErr.StatusCode == http.StatusUnauthorized {
-				return fmt.Errorf("refusing to restart: the server rejected your login token (it may have expired or been revoked); the running daemon was left untouched.\nRun '%s' to sign in again, then rerun 'multica daemon restart'", loginHint)
+				return fmt.Errorf("refusing to restart: the server rejected your login token (it may have expired or been revoked); the running daemon was left untouched.\nRun '%s' to sign in again, then rerun 'codeopc daemon restart'", loginHint)
 			}
 			return fmt.Errorf("refusing to restart: preflight check against %s failed (%w); the running daemon was left untouched", baseURL, err)
 		}
-		return fmt.Errorf("refusing to restart: cannot reach the Multica server at %s (%w); the running daemon was left untouched.\nMake sure the server is running and reachable, then rerun 'multica daemon restart'", baseURL, err)
+		return fmt.Errorf("refusing to restart: cannot reach the CodeOPC server at %s (%w); the running daemon was left untouched.\nMake sure the server is running and reachable, then rerun 'codeopc daemon restart'", baseURL, err)
 	}
 	return nil
 }
@@ -1583,7 +1583,7 @@ func runDaemonStatus(cmd *cobra.Command, _ []string) error {
 
 // daemonStatusHealthPort resolves which daemon `status` should probe. Outside a
 // task that is the --profile-derived port, even when a stale
-// MULTICA_DAEMON_PORT remains in the host environment. Inside a managed task it
+// CODEOPC_DAEMON_PORT remains in the host environment. Inside a managed task it
 // is the daemon-injected port and nothing else: healthPortForProfile hashes
 // whatever profile name the caller passes, so deriving the port there would let
 // a task report on a daemon that is not the one hosting it — and for a task
@@ -1598,13 +1598,13 @@ func daemonStatusHealthPort(cmd *cobra.Command) (int, error) {
 	if profile != "" {
 		return 0, fmt.Errorf("daemon status --profile is not available inside a daemon-managed task")
 	}
-	raw := strings.TrimSpace(os.Getenv("MULTICA_DAEMON_PORT"))
+	raw := strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT"))
 	if raw == "" {
-		return 0, fmt.Errorf("daemon status inside a daemon-managed task requires the daemon-injected MULTICA_DAEMON_PORT")
+		return 0, fmt.Errorf("daemon status inside a daemon-managed task requires the daemon-injected CODEOPC_DAEMON_PORT")
 	}
 	port, err := strconv.Atoi(raw)
 	if err != nil || port <= 0 {
-		return 0, fmt.Errorf("invalid MULTICA_DAEMON_PORT %q inside a daemon-managed task", raw)
+		return 0, fmt.Errorf("invalid CODEOPC_DAEMON_PORT %q inside a daemon-managed task", raw)
 	}
 	return port, nil
 }
@@ -1614,7 +1614,7 @@ func daemonStatusHealthPort(cmd *cobra.Command) (int, error) {
 // newer daemon naming a manager this CLI predates is still worth showing.
 func describeDaemonManager(launchedBy string) string {
 	if launchedBy == "desktop" {
-		return "Multica Desktop app (start and stop it from the app)"
+		return "CodeOPC Desktop app (start and stop it from the app)"
 	}
 	return launchedBy
 }
@@ -1691,8 +1691,8 @@ func profileLabel(profile string) string {
 }
 
 // daemonLogSourcePath resolves the daemon.log path for a profile —
-// ~/.multica/daemon.log for the default profile,
-// ~/.multica/profiles/<name>/daemon.log for a named one — and guarantees it is
+// ~/.codeopc/daemon.log for the default profile,
+// ~/.codeopc/profiles/<name>/daemon.log for a named one — and guarantees it is
 // absolute, because this path is shown to the user to paste into an editor or
 // another shell.
 //
@@ -1823,7 +1823,7 @@ func resolveWorkspacesRootForProfile(profile, flagValue string) (string, error) 
 	fileCfg, _ := cli.LoadCLIConfigForProfile(profile)
 	override := resolveDaemonStringOverride(
 		flagValue,
-		"MULTICA_WORKSPACES_ROOT",
+		"CODEOPC_WORKSPACES_ROOT",
 		fileCfg.WorkspacesRoot,
 	)
 	return daemon.ResolveWorkspacesRoot(profile, override)
@@ -1886,7 +1886,7 @@ func resolveDaemonIntOverride(flagValue int, envName string, cfgValue int) int {
 //
 //  1. --agent-timeout was explicitly passed (even as `--agent-timeout 0`)
 //     -> use that value; daemon.LoadConfig then bypasses env/default.
-//  2. MULTICA_AGENT_TIMEOUT is set -> return nil so LoadConfig reads the
+//  2. CODEOPC_AGENT_TIMEOUT is set -> return nil so LoadConfig reads the
 //     env itself (matches the other duration helpers).
 //  3. cfgValue non-nil -> parse the persisted string and use it. "0s" is
 //     valid here (it's the "disabled" sentinel).
@@ -1943,7 +1943,7 @@ func resolveDaemonWatchdogOverride(cmd *cobra.Command, flagName, envName, cfgVal
 // shape. Precedence, using auto-update as the example:
 //
 //  1. --no-auto-update flag passed -> disable.
-//  2. MULTICA_DAEMON_AUTO_UPDATE explicitly set to a falsy value ->
+//  2. CODEOPC_DAEMON_AUTO_UPDATE explicitly set to a falsy value ->
 //     disable. Env values other than false/0/no/off are handled inside
 //     daemon.LoadConfig (they may enable auto-update on self-host, which
 //     is not something we can express via CLI overrides today).
@@ -2040,7 +2040,7 @@ func runDaemonDiskUsage(cmd *cobra.Command, _ []string) error {
 
 // checkTaskDiskUsageScope keeps a managed task's disk-usage view inside the
 // daemon root that hosts it. Each rejected input widens the report past that
-// boundary: --all-profiles enumerates ~/.multica/profiles and discloses the
+// boundary: --all-profiles enumerates ~/.codeopc/profiles and discloses the
 // Owner's profile names, while --workspaces-root and --profile aim the scan at
 // a directory this daemon does not manage.
 func checkTaskDiskUsageScope(profile, rootOverride string, allProfiles bool) error {
@@ -2143,7 +2143,7 @@ func newParentStatusFetcher(cmd *cobra.Command, profile string) daemon.ParentSta
 }
 
 // runDaemonDiskUsageAggregate scans every workspace root (the default root plus
-// each ~/.multica/profiles/* root) and renders a per-root breakdown with a
+// each ~/.codeopc/profiles/* root) and renders a per-root breakdown with a
 // combined grand total. This is the path that surfaces the Desktop app's
 // `desktop-<host>` root, which the default single-root scan never sees.
 func runDaemonDiskUsageAggregate(cmd *cobra.Command, byWorkspace bool, top int, output string) error {
@@ -2189,9 +2189,9 @@ func runDaemonDiskUsageAggregate(cmd *cobra.Command, byWorkspace bool, top int, 
 
 // enumerateDiskUsageRoots returns the ordered, de-duplicated set of workspace
 // roots to scan in --all-profiles mode: the default root first (always, for
-// orientation even when empty), then each ~/.multica/profiles/* root that
+// orientation even when empty), then each ~/.codeopc/profiles/* root that
 // exists on disk, sorted by profile name. Roots that resolve to the same path
-// (e.g. when MULTICA_WORKSPACES_ROOT pins every profile to one directory) are
+// (e.g. when CODEOPC_WORKSPACES_ROOT pins every profile to one directory) are
 // collapsed to a single entry.
 func enumerateDiskUsageRoots() ([]daemon.DiskUsageRoot, error) {
 	out := make([]daemon.DiskUsageRoot, 0)
@@ -2317,7 +2317,7 @@ func printRepoCacheLine(w io.Writer, report daemon.DiskUsageReport) {
 	if report.RepoCacheCount == 0 && report.RepoCacheSizeBytes == 0 {
 		return
 	}
-	fmt.Fprintf(w, "Repo cache (.repos): %s across %d repo(s), not included above. Evicted once a repo is unused for MULTICA_GC_REPO_TTL and no longer attached to a workspace.\n",
+	fmt.Fprintf(w, "Repo cache (.repos): %s across %d repo(s), not included above. Evicted once a repo is unused for CODEOPC_GC_REPO_TTL and no longer attached to a workspace.\n",
 		formatBytes(report.RepoCacheSizeBytes), report.RepoCacheCount)
 }
 
@@ -2367,7 +2367,7 @@ func printDiskUsageOtherRootsHint(w io.Writer, report daemon.DiskUsageReport, pr
 	if rootOverride != "" {
 		return
 	}
-	// The suggestions are built by listing ~/.multica/profiles, so printing
+	// The suggestions are built by listing ~/.codeopc/profiles, so printing
 	// them inside a task would disclose the Owner's profile names — exactly
 	// what rejecting --all-profiles prevents — and every command they suggest
 	// is rejected there anyway.
@@ -2384,7 +2384,7 @@ func printDiskUsageOtherRootsHint(w io.Writer, report daemon.DiskUsageReport, pr
 		fmt.Fprintf(w, "  %s  # %s (%d run%s)\n",
 			s.Command, s.Root, s.TaskCount, pluralS(s.TaskCount))
 	}
-	fmt.Fprintln(w, "Run 'multica daemon disk-usage --all-profiles' for a combined total across all roots.")
+	fmt.Fprintln(w, "Run 'codeopc daemon disk-usage --all-profiles' for a combined total across all roots.")
 }
 
 type diskUsageProfileSuggestion struct {
@@ -2401,7 +2401,7 @@ func diskUsageProfileSuggestions(currentProfile, currentRoot string) []diskUsage
 			if taskCount := countDiskUsageTaskDirs(root); taskCount > 0 {
 				out = append(out, diskUsageProfileSuggestion{
 					Profile:   "",
-					Command:   "multica daemon disk-usage",
+					Command:   "codeopc daemon disk-usage",
 					Root:      root,
 					TaskCount: taskCount,
 				})
@@ -2435,7 +2435,7 @@ func diskUsageProfileSuggestions(currentProfile, currentRoot string) []diskUsage
 		}
 		out = append(out, diskUsageProfileSuggestion{
 			Profile:   profile,
-			Command:   "multica --profile " + shellQuoteArg(profile) + " daemon disk-usage",
+			Command:   "codeopc --profile " + shellQuoteArg(profile) + " daemon disk-usage",
 			Root:      root,
 			TaskCount: taskCount,
 		})

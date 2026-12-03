@@ -449,7 +449,7 @@ func TestAutoArchivePromptResolvesEveryPendingWorkspace(t *testing.T) {
 	suffix := strings.ReplaceAll(t.Name(), "/", "-")
 	otherWorkspaceID := dbfx.Workspace(t, "Auto-archive prompt", strings.ToLower(suffix))
 	dbfx.Member(t, otherWorkspaceID, testUserID, "member")
-	otherUserID := dbfx.User(t, "Auto-archive teammate", strings.ToLower(suffix)+"@multica.test")
+	otherUserID := dbfx.User(t, "Auto-archive teammate", strings.ToLower(suffix)+"@codeopc.test")
 	dbfx.Member(t, testWorkspaceID, otherUserID, "member")
 
 	pending := `{"auto_archive_on_agent_trigger": "muted", "auto_archive_on_comment": "muted", "auto_archive_on_status": "muted",

@@ -76,9 +76,9 @@ func TestRunIssueReorderPaginationIntegrity(t *testing.T) {
 				}
 			}))
 			defer srv.Close()
-			t.Setenv("MULTICA_SERVER_URL", srv.URL)
-			t.Setenv("MULTICA_WORKSPACE_ID", "ws-1")
-			t.Setenv("MULTICA_TOKEN", "test-token")
+			t.Setenv("CODEOPC_SERVER_URL", srv.URL)
+			t.Setenv("CODEOPC_WORKSPACE_ID", "ws-1")
+			t.Setenv("CODEOPC_TOKEN", "test-token")
 			cmd := newIssueReorderTestCmd()
 			_ = cmd.Flags().Set("bottom", "true")
 			_, err := captureStdout(t, func() error { return runIssueReorder(cmd, []string{strVal(target, "id")}) })

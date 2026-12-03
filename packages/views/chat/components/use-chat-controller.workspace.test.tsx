@@ -89,9 +89,9 @@ describe("useChatController workspace rehydration", () => {
     data.projects = { "ws-source": [], "ws-target": [targetProject] };
     await act(async () => setCurrentWorkspace("source", "ws-source"));
     const values = new Map<string, string>([
-      ["multica:chat:activeSessionId:source", sourceSession.id],
-      ["multica:chat:activeSessionId:target", targetSession.id],
-      ["multica:chat:selectedProjectId:target", targetProject.id],
+      ["codeopc:chat:activeSessionId:source", sourceSession.id],
+      ["codeopc:chat:activeSessionId:target", targetSession.id],
+      ["codeopc:chat:selectedProjectId:target", targetProject.id],
     ]);
     storage = {
       getItem: (key) => values.get(key) ?? null,
@@ -111,10 +111,10 @@ describe("useChatController workspace rehydration", () => {
 
   function expectTargetSelection() {
     expect(store.getState().activeSessionId).toBe(targetSession.id);
-    expect(storage.getItem("multica:chat:activeSessionId:target")).toBe(targetSession.id);
+    expect(storage.getItem("codeopc:chat:activeSessionId:target")).toBe(targetSession.id);
     expect(store.getState().selectedProjectId).toBe(targetProject.id);
-    expect(storage.getItem("multica:chat:selectedProjectId:target")).toBe(targetProject.id);
-    expect(storage.getItem("multica:chat:activeSessionId:source")).toBe(sourceSession.id);
+    expect(storage.getItem("codeopc:chat:selectedProjectId:target")).toBe(targetProject.id);
+    expect(storage.getItem("codeopc:chat:activeSessionId:source")).toBe(sourceSession.id);
   }
 
   it.each([false, true])("preserves the target selection while the source controller remains mounted (isActive=%s)", async (isActive) => {
@@ -159,8 +159,8 @@ describe("useChatController workspace rehydration", () => {
 
     expect(store.getState().activeSessionId).toBeNull();
     expect(store.getState().selectedProjectId).toBeNull();
-    expect(storage.getItem("multica:chat:activeSessionId:target")).toBeNull();
-    expect(storage.getItem("multica:chat:selectedProjectId:target")).toBeNull();
-    expect(storage.getItem("multica:chat:activeSessionId:source")).toBe(sourceSession.id);
+    expect(storage.getItem("codeopc:chat:activeSessionId:target")).toBeNull();
+    expect(storage.getItem("codeopc:chat:selectedProjectId:target")).toBeNull();
+    expect(storage.getItem("codeopc:chat:activeSessionId:source")).toBe(sourceSession.id);
   });
 });

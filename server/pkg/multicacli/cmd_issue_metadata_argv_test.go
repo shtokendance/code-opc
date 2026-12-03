@@ -21,16 +21,16 @@ import (
 
 // Each child parses the production command tree with fresh Cobra flag state.
 func TestIssueMetadataArgvProcess(t *testing.T) {
-	if os.Getenv("MULTICA_TEST_METADATA_ARGV") != "1" {
+	if os.Getenv("CODEOPC_TEST_METADATA_ARGV") != "1" {
 		return
 	}
 	separator := slices.Index(os.Args, "--")
 	if separator < 0 {
 		t.Fatal("missing CLI argv")
 	}
-	t.Setenv("MULTICA_SERVER_URL", os.Getenv("MULTICA_TEST_METADATA_SERVER"))
-	t.Setenv("MULTICA_TOKEN", "mat_SYNTHETIC_ONLY")
-	t.Setenv("MULTICA_WORKSPACE_ID", "11111111-1111-4111-8111-111111111111")
+	t.Setenv("CODEOPC_SERVER_URL", os.Getenv("CODEOPC_TEST_METADATA_SERVER"))
+	t.Setenv("CODEOPC_TOKEN", "mat_SYNTHETIC_ONLY")
+	t.Setenv("CODEOPC_WORKSPACE_ID", "11111111-1111-4111-8111-111111111111")
 	rootCmd.SetArgs(os.Args[separator+1:])
 	if err := rootCmd.Execute(); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestIssueMetadataMutationKeyArgv(t *testing.T) {
 					ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 					defer cancel()
 					child := exec.CommandContext(ctx, executable, append([]string{"-test.run=^TestIssueMetadataArgvProcess$", "--"}, argv...)...)
-					child.Env = append(os.Environ(), "MULTICA_TEST_METADATA_ARGV=1", "MULTICA_TEST_METADATA_SERVER="+server.URL)
+					child.Env = append(os.Environ(), "CODEOPC_TEST_METADATA_ARGV=1", "CODEOPC_TEST_METADATA_SERVER="+server.URL)
 					output, runErr := child.CombinedOutput()
 					if ctx.Err() != nil {
 						t.Fatal(ctx.Err())

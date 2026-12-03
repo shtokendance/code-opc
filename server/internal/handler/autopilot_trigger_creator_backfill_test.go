@@ -22,9 +22,9 @@ func TestMigration467BackfillsTriggerCreatorFromAutopilot(t *testing.T) {
 	}
 	ctx := context.Background()
 
-	otherMemberID := dbfx.User(t, "Backfill Other Member", "mul7267-member@multica.test")
+	otherMemberID := dbfx.User(t, "Backfill Other Member", "mul7267-member@codeopc.test")
 	dbfx.Member(t, testWorkspaceID, otherMemberID, "member")
-	departedID := dbfx.User(t, "Backfill Departed Member", "mul7267-departed@multica.test")
+	departedID := dbfx.User(t, "Backfill Departed Member", "mul7267-departed@codeopc.test")
 	agentID := dbfx.Agent(t, "Backfill Agent", handlerTestRuntimeID(t))
 
 	autopilot := func(creatorID string) string {

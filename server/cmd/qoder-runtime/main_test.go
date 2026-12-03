@@ -9,7 +9,7 @@ import (
 
 func TestLoadConfigPrecedenceAndValidation(t *testing.T) {
 	env := func(key string) string {
-		if key == "MULTICA_TOKEN" {
+		if key == "CODEOPC_TOKEN" {
 			return "private-env-token"
 		}
 		if key == "QODER_CLOUD_ENVIRONMENT_ID" {

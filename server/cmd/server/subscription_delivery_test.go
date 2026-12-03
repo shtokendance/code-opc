@@ -25,12 +25,12 @@ func TestSubscriberDeliveryMatchesFanout(t *testing.T) {
 		t.Cleanup(func() { cleanupTestUser(t, email) })
 		return id
 	}
-	owner := member("delivery-owner@multica.ai")
-	bystander := member("delivery-bystander@multica.ai")
-	follower := member("delivery-follower@multica.ai")
-	projectWatcher := member("delivery-project-watcher@multica.ai")
-	delegate := member("delivery-delegate@multica.ai")
-	optedIn := member("delivery-opted-in@multica.ai")
+	owner := member("delivery-owner@codeopc.ai")
+	bystander := member("delivery-bystander@codeopc.ai")
+	follower := member("delivery-follower@codeopc.ai")
+	projectWatcher := member("delivery-project-watcher@codeopc.ai")
+	delegate := member("delivery-delegate@codeopc.ai")
+	optedIn := member("delivery-opted-in@codeopc.ai")
 	setOthersIssuesPref(t, optedIn, "all")
 	// Status changes are muted by default; this test is about the tiers.
 	enableStatusChanges(t, owner, bystander, follower, projectWatcher, delegate, optedIn)

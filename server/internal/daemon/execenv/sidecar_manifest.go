@@ -28,7 +28,7 @@ const sidecarManifestFile = ".codeopc_sidecar_manifest.json"
 //
 //   - For per-skill directories the caller allocates a collision-free
 //     alternative slug (see allocateCollisionFreeSkillDir) and retries
-//     so the agent still discovers the Multica skill, just under a
+//     so the agent still discovers the CodeOPC skill, just under a
 //     different directory name.
 //   - For the CodeOPC-only namespace (.codeopc/project/resources.json)
 //     the caller swallows the error and proceeds — the agent's runtime
@@ -166,7 +166,7 @@ func recordWriteFile(path string, data []byte, perm os.FileMode, m *sidecarManif
 
 // allocateCollisionFreeSkillDir picks a directory under skillsParent
 // whose path does NOT currently exist, so writeSkillFiles can lay
-// down a Multica skill without colliding with a user-installed skill
+// down a CodeOPC skill without colliding with a user-installed skill
 // of the same slug. The first attempt is always the natural baseSlug
 // — that's the path provider-native discovery already knows. On
 // collision we append `-multica`, then `-multica-2`, `-multica-3`,
@@ -349,7 +349,7 @@ func rollBackManifest(m sidecarManifest, manifestPath string) error {
 // that tree on disk with no on-disk record of it, and the caller never receives
 // an Environment, so no teardown defer downstream knows there is anything to
 // clean (MUL-6132). For a local_directory task the workdir is the user's own
-// repository, so "left on disk" means a marker that disables every multica
+// repository, so "left on disk" means a marker that disables every codeopc
 // command in that directory tree until someone deletes it by hand.
 //
 // There is no manifest file to remove, so manifestPath is empty.
