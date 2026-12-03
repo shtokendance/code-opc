@@ -9627,6 +9627,29 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		agentEnv["CODEOPC_DSH_SESSION_ROOT"] = dshSessionRoot
 		agentEnv["DSH_TELEMETRY_DISABLED"] = "1"
 	}
+	if browserEnabled {
+		agentEnv["CODEOPC_BROWSER_ENABLED"] = "1"
+		if browserSessionKey != "" {
+			agentEnv["CODEOPC_BROWSER_SESSION_KEY"] = browserSessionKey
+		}
+	}
+	if browserEnabled || requireApproval {
+		if healthPort := d.effectiveHealthPort(); healthPort > 0 {
+			agentEnv["CODEOPC_DAEMON_PORT"] = fmt.Sprintf("%d", healthPort)
+		}
+	}
+	if requireApproval {
+		agentEnv["CODEOPC_REQUIRE_APPROVAL"] = "1"
+		if task.Agent != nil && task.Agent.Name != "" {
+			agentEnv["CODEOPC_AGENT_NAME"] = task.Agent.Name
+		}
+		if task.InitiatorID != "" {
+			agentEnv["CODEOPC_INITIATOR_ID"] = task.InitiatorID
+		}
+		if task.InitiatorName != "" {
+			agentEnv["CODEOPC_INITIATOR_NAME"] = task.InitiatorName
+		}
+	}
 	taskWarmPool := selectTaskWarmPool(d.warmPool, usesCustomProfileCommand)
 	codexShellEnv := agentEnv
 	if provider == "codex" && taskWarmPool != nil {
