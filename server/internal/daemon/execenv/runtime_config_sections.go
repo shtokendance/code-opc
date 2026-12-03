@@ -259,7 +259,7 @@ func sanitizeBriefCodeToken(s string) string {
 func writeAvailableCommands(b *strings.Builder, ctx TaskContextForEnv) {
 	b.WriteString("## Execution Mode (Desktop Integrated + Embedded CLI)\n\n")
 	b.WriteString("- The CodeOPC desktop client preloads issue details and discussion history directly into your prompt, automatically manages issue status transitions (`in_progress` -> `in_review`), and automatically publishes your final assistant response as a comment on the issue.\n")
-	b.WriteString("- The embedded `codeopc` CLI is available on `PATH` and pre-authenticated via your task environment for any platform actions you need (`codeopc squad activity`, `codeopc issue`, `codeopc project`, `codeopc repo checkout`, etc.).\n")
+	b.WriteString("- The embedded `codeopc` CLI is available on `PATH` and pre-authenticated via your task environment for any platform actions you need (`codeopc squad activity`, `codeopc issue`, `codeopc project`, `codeopc repo checkout`, and `codeopc browser open <url>` / `snapshot` / `click` / `type` / `screenshot` / `close` when browser is enabled).\n")
 	b.WriteString("- Work directly in your current working directory and output your final result or deliverable directly in your response.\n\n")
 	b.WriteString("Commits use the user's configured Git identity; keep it unless asked. For a requested override in a managed checkout use `git config --worktree user.name` / `git config --worktree user.email` — plain or `--local` config can leak into a shared cache; never change the global identity.\n\n")
 	// refs/stash belongs to the shared repository cache, not to a worktree, so

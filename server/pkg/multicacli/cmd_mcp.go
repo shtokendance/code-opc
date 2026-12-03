@@ -527,21 +527,7 @@ func dispatchMCPTool(ctx context.Context, client *cli.APIClient, wsID string, br
 		}
 		err = client.PostJSON(ctx, "/api/issues/"+url.PathEscape(issueRef.ID)+"/squad-evaluated", payload, &rawOut)
 	case "use_browser":
-		if os.Getenv("CODEOPC_BROWSER_ENABLED") != "1" {
-			return "use_browser is disabled for this agent", true
-		}
-		wd, _ := os.Getwd()
-		if port := strings.TrimSpace(os.Getenv("CODEOPC_DAEMON_PORT")); port != "" {
-			return callDaemonBrowser(ctx, port, os.Getenv("CODEOPC_BROWSER_SESSION_KEY"), wd, args)
-		}
-		if browserMgr == nil {
-			browserMgr = browser.DefaultPool.Get(os.Getenv("CODEOPC_BROWSER_SESSION_KEY"))
-		}
-		out, bErr := browserMgr.UseBrowser(ctx, wd, args)
-		if bErr != nil {
-			return bErr.Error(), true
-		}
-		return out, false
+		return runBrowserAction(ctx, args)
 	case "permission_prompt":
 		toolName := str("tool_name")
 		rawInput, _ := args["input"].(map[string]any)
