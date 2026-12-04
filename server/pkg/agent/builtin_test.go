@@ -128,7 +128,7 @@ func TestListModels_Builtin(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`{"configured":true,"provider_name":"Platform","models":[{"id":"m1","model_name":"deepseek-chat","name":"DeepSeek Chat","is_default":true},{"id":"m2","model_name":"gpt-4o","name":"GPT-4o"}]}`))
+		_, _ = w.Write([]byte(`{"configured":true,"provider_name":"Platform","models":[{"id":"m1","model_name":"deepseek-chat","name":"DeepSeek Chat","is_default":true,"supports_reasoning":true},{"id":"m2","model_name":"gpt-4o","name":"GPT-4o","supports_reasoning":false}]}`))
 	}))
 	defer srv.Close()
 
@@ -141,6 +141,12 @@ func TestListModels_Builtin(t *testing.T) {
 	}
 	if discovered.Models[0].ID != "deepseek-chat" || !discovered.Models[0].Default || discovered.Models[0].Provider != "Platform" {
 		t.Fatalf("unexpected first model: %+v", discovered.Models[0])
+	}
+	if discovered.Models[0].Thinking == nil || discovered.Models[0].Thinking.DefaultLevel != "low" || len(discovered.Models[0].Thinking.SupportedLevels) != 4 {
+		t.Fatalf("expected thinking catalog with default low on reasoning model, got: %+v", discovered.Models[0].Thinking)
+	}
+	if discovered.Models[1].Thinking != nil {
+		t.Fatalf("expected nil thinking catalog on non-reasoning model, got: %+v", discovered.Models[1].Thinking)
 	}
 }
 
@@ -391,5 +397,78 @@ func TestBuiltinChatCompletion_SendsWeComUserAndCodeOPCTeam(t *testing.T) {
 	}
 	if gotHeaders.Get("x-user-id") != "fangmin" || gotHeaders.Get("x-litellm-customer-member-id") != "fangmin" {
 		t.Fatalf("unexpected user headers: %v", gotHeaders)
+	}
+}
+
+func TestBuiltinBackend_ReasoningEffort(t *testing.T) {
+	var capturedPayloads []map[string]any
+	llmSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatal(err)
+		}
+		capturedPayloads = append(capturedPayloads, body)
+		w.Header().Set("Content-Type", "text/event-stream")
+		fmt.Fprintf(w, "data: %s\n\n", `{"choices":[{"delta":{"content":"ok"}}]}`)
+		fmt.Fprintf(w, "data: [DONE]\n\n")
+	}))
+	defer llmSrv.Close()
+
+	platformSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/integration/v1/llm/models" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = fmt.Fprintf(w, `{"configured":true,"provider_name":"Platform","models":[{"id":"m1","model_name":"reasoning-model","name":"Reasoning","base_url":%q,"api_key":"k1","is_default":true,"supports_reasoning":true},{"id":"m2","model_name":"plain-model","name":"Plain","base_url":%q,"api_key":"k2","supports_reasoning":false}]}`, llmSrv.URL, llmSrv.URL)
+	}))
+	defer platformSrv.Close()
+
+	t.Setenv("CODEOPC_BUILTIN_LLM_BASE_URL", "")
+	t.Setenv("CODEOPC_BUILTIN_LLM_API_KEY", "")
+	t.Setenv("CODEOPC_BUILTIN_REASONING_EFFORT", "")
+	t.Setenv("CODEOPC_PLATFORM_URL", platformSrv.URL)
+	t.Setenv("CODEOPC_USER_TOKEN", "tok-test")
+
+	backend, err := ResolveBackend("builtin", Config{})
+	if err != nil {
+		t.Fatalf("ResolveBackend failed: %v", err)
+	}
+
+	cases := []struct {
+		name          string
+		model         string
+		thinkingLevel string
+		wantSet       bool
+		wantEffort    string
+	}{
+		{name: "reasoning model defaults to low", model: "reasoning-model", thinkingLevel: "", wantSet: true, wantEffort: "low"},
+		{name: "reasoning model honors explicit level", model: "reasoning-model", thinkingLevel: "high", wantSet: true, wantEffort: "high"},
+		{name: "non-reasoning model omits reasoning_effort", model: "plain-model", thinkingLevel: "", wantSet: false},
+	}
+
+	for i, tc := range cases {
+		sess, err := backend.Execute(context.Background(), "hi", ExecOptions{
+			Cwd:           t.TempDir(),
+			MaxTurns:      1,
+			Model:         tc.model,
+			ThinkingLevel: tc.thinkingLevel,
+		})
+		if err != nil {
+			t.Fatalf("%s: Execute failed: %v", tc.name, err)
+		}
+		for range sess.Messages {
+		}
+		res := <-sess.Result
+		if res.Status != "completed" {
+			t.Fatalf("%s: Status = %q, want completed (error=%q)", tc.name, res.Status, res.Error)
+		}
+		got, has := capturedPayloads[i]["reasoning_effort"]
+		if has != tc.wantSet {
+			t.Fatalf("%s: reasoning_effort present = %v, want %v (payload=%v)", tc.name, has, tc.wantSet, capturedPayloads[i])
+		}
+		if tc.wantSet && got != tc.wantEffort {
+			t.Fatalf("%s: reasoning_effort = %v, want %q", tc.name, got, tc.wantEffort)
+		}
 	}
 }

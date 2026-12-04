@@ -33,10 +33,11 @@ type builtinBackend struct {
 }
 
 type builtinLLMConfig struct {
-	BaseURL string
-	APIKey  string
-	Model   string
-	WeComID string
+	BaseURL         string
+	APIKey          string
+	Model           string
+	WeComID         string
+	ReasoningEffort string
 }
 
 type builtinChatMessage struct {
@@ -84,7 +85,20 @@ func extractWeComIDFromToken(rawToken string) string {
 	return strings.TrimSpace(wecomID)
 }
 
-func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel string) (builtinLLMConfig, error) {
+func (b *builtinBackend) resolveReasoningEffort(requestedThinkingLevel string, supportsReasoning bool) string {
+	if effort := strings.TrimSpace(requestedThinkingLevel); effort != "" {
+		return effort
+	}
+	if effort := b.envValue("CODEOPC_BUILTIN_REASONING_EFFORT"); effort != "" {
+		return effort
+	}
+	if supportsReasoning {
+		return "low"
+	}
+	return ""
+}
+
+func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel, requestedThinkingLevel string) (builtinLLMConfig, error) {
 	wecomID := extractWeComIDFromToken(b.envValue("CODEOPC_USER_TOKEN"))
 	if baseURL, apiKey := b.envValue("CODEOPC_BUILTIN_LLM_BASE_URL"), b.envValue("CODEOPC_BUILTIN_LLM_API_KEY"); baseURL != "" && apiKey != "" {
 		model := strings.TrimSpace(requestedModel)
@@ -95,10 +109,11 @@ func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel st
 			model = "gpt-4o"
 		}
 		return builtinLLMConfig{
-			BaseURL: strings.TrimRight(baseURL, "/"),
-			APIKey:  apiKey,
-			Model:   model,
-			WeComID: wecomID,
+			BaseURL:         strings.TrimRight(baseURL, "/"),
+			APIKey:          apiKey,
+			Model:           model,
+			WeComID:         wecomID,
+			ReasoningEffort: b.resolveReasoningEffort(requestedThinkingLevel, false),
 		}, nil
 	}
 
@@ -145,10 +160,11 @@ func (b *builtinBackend) resolveLLMConfig(ctx context.Context, requestedModel st
 		return builtinLLMConfig{}, fmt.Errorf("selected LLM model %q has empty api_key", chosen.ModelName)
 	}
 	return builtinLLMConfig{
-		BaseURL: baseURL,
-		APIKey:  chosen.APIKey,
-		Model:   chosen.ModelName,
-		WeComID: wecomID,
+		BaseURL:         baseURL,
+		APIKey:          chosen.APIKey,
+		Model:           chosen.ModelName,
+		WeComID:         wecomID,
+		ReasoningEffort: b.resolveReasoningEffort(requestedThinkingLevel, chosen.SupportsReasoning),
 	}, nil
 }
 
@@ -296,7 +312,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 			SessionID: sessionID,
 		}
 
-		llmCfg, err := b.resolveLLMConfig(runCtx, opts.Model)
+		llmCfg, err := b.resolveLLMConfig(runCtx, opts.Model, opts.ThinkingLevel)
 		if err != nil {
 			messagesCh <- Message{Type: MessageError, Content: err.Error()}
 			resultCh <- Result{
@@ -527,6 +543,9 @@ func streamBuiltinChatCompletion(
 		payload["user"] = cfg.WeComID
 		metadata["user_id"] = cfg.WeComID
 	}
+	if cfg.ReasoningEffort != "" {
+		payload["reasoning_effort"] = cfg.ReasoningEffort
+	}
 	payload["metadata"] = metadata
 	bodyBytes, err := json.Marshal(payload)
 	if err != nil {
@@ -693,11 +712,24 @@ func DiscoverBuiltinModels(ctx context.Context, platformURL, userToken string) (
 		if label == "" {
 			label = id
 		}
+		var thinking *ModelThinking
+		if m.SupportsReasoning {
+			thinking = &ModelThinking{
+				SupportedLevels: []ThinkingLevel{
+					{Value: "low", Label: "Low"},
+					{Value: "medium", Label: "Medium"},
+					{Value: "high", Label: "High"},
+					{Value: "max", Label: "Max"},
+				},
+				DefaultLevel: "low",
+			}
+		}
 		models = append(models, Model{
 			ID:       id,
 			Label:    label,
 			Provider: strings.TrimSpace(resp.ProviderName),
 			Default:  m.IsDefault,
+			Thinking: thinking,
 		})
 	}
 	return Catalog{Models: models}, nil
