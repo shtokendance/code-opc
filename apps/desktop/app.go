@@ -504,7 +504,10 @@ func (s *AppService) SetApp(app *application.App) {
 		approval.DefaultBroker.SetPrompter(approval.PrompterFunc(func(ctx context.Context, req approval.Request) (approval.Decision, error) {
 			ch := approval.DefaultBroker.RegisterPending(req.ID)
 			defer approval.DefaultBroker.UnregisterPending(req.ID)
-			if win := app.Window.Current(); win != nil {
+			if win := s.mainWindow; win != nil {
+				win.Show()
+				win.Focus()
+			} else if win := app.Window.Current(); win != nil {
 				win.Show()
 				win.Focus()
 			}
@@ -577,7 +580,7 @@ func (s *AppService) BrowserResumeControl(sessionKey string) {
 }
 
 var (
-	appVersion     = "0.13.39"
+	appVersion     = "0.13.40"
 	appProductName = "CodeOPC"
 )
 

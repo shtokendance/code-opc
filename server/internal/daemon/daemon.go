@@ -8816,6 +8816,9 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		} else {
 			effectiveMcpConfig = merged
 		}
+		if cliCfg, cfgErr := cli.LoadCLIConfigForProfile(d.cfg.Profile); cfgErr == nil {
+			effectiveMcpConfig = injectUserTokenIntoMcpConfig(effectiveMcpConfig, cliCfg.Token)
+		}
 		if len(remoteMCPConfig) > 0 {
 			merged, mergeErr := mergeTaskRemoteMCPConfig(effectiveMcpConfig, remoteMCPConfig)
 			if mergeErr != nil {

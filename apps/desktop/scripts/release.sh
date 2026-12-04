@@ -26,10 +26,10 @@ UPLOAD=0
 
 usage() {
     cat <<EOF
-Usage: $(basename "$0") --env <test|prod|both> [options]
+Usage: $(basename "$0") --env <test|prod|both|env> [options]
 
 Options:
-  --env <test|prod|both>   Release target environment (required)
+  --env <test|prod|both|env>  Release target environment (test, prod, both, or any <env> with config/endpoints.<env>.json)
   --version <X.Y.Z>        Bump desktop version before building (optional; defaults to package.json version)
   --upload                 Upload build artifacts to server (currently uploads test builds to test server; prod ignored)
   -h, --help               Show this help
@@ -62,10 +62,18 @@ while [[ $# -gt 0 ]]; do
     esac
 done
 
-if [[ "${TARGET_ENV}" != "test" && "${TARGET_ENV}" != "prod" && "${TARGET_ENV}" != "both" ]]; then
-    echo "Error: --env must be one of: test, prod, both" >&2
+if [[ -z "${TARGET_ENV}" ]]; then
+    echo "Error: --env is required (test, prod, both, or a custom env with config/endpoints.<env>.json)" >&2
     usage
     exit 1
+fi
+
+if [[ "${TARGET_ENV}" != "test" && "${TARGET_ENV}" != "prod" && "${TARGET_ENV}" != "both" ]]; then
+    if [[ ! -f "${DESKTOP_DIR}/config/endpoints.${TARGET_ENV}.json" ]]; then
+        echo "Error: --env '${TARGET_ENV}' is not test/prod/both and ${DESKTOP_DIR}/config/endpoints.${TARGET_ENV}.json does not exist" >&2
+        usage
+        exit 1
+    fi
 fi
 
 ensure_apple_signing_cert() {
@@ -169,7 +177,7 @@ fi
 
 echo "==> Target version: ${VERSION} | Env: ${TARGET_ENV}"
 
-if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" ]]; then
+if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" || "${REQUIRE_APPLE_SIGNING:-0}" == "1" ]]; then
     ensure_apple_signing_cert
 fi
 
@@ -218,11 +226,34 @@ if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" ]]; then
     verify_signed_app 1 "${PROD_OUT_DIR}/CodeOPC.app"
 fi
 
+if [[ "${TARGET_ENV}" != "test" && "${TARGET_ENV}" != "prod" && "${TARGET_ENV}" != "both" ]]; then
+    echo "=========================================================="
+    echo " Building ${TARGET_ENV} release (v${VERSION})"
+    echo "=========================================================="
+
+    ENV_OUT_DIR="${DIST_DIR}/${TARGET_ENV}"
+    echo "==> Building ${TARGET_ENV} artifacts directly into ${ENV_OUT_DIR}/..."
+    rm -rf "${ENV_OUT_DIR}"
+    mkdir -p "${ENV_OUT_DIR}"
+
+    cd "${DESKTOP_DIR}"
+    DIST_DIR="${ENV_OUT_DIR}" DESKTOP_ENV="${TARGET_ENV}" REQUIRE_APPLE_SIGNING="${REQUIRE_APPLE_SIGNING:-0}" pnpm run package:all-native
+    DIST_DIR="${ENV_OUT_DIR}" DESKTOP_ENV="${TARGET_ENV}" pnpm run package:manifest
+    if [[ "${REQUIRE_APPLE_SIGNING:-0}" == "1" ]]; then
+        verify_signed_app 1 "${ENV_OUT_DIR}/CodeOPC.app"
+    else
+        verify_signed_app 0 "${ENV_OUT_DIR}/CodeOPC.app"
+    fi
+fi
+
 echo "=========================================================="
 echo " Release v${VERSION} (${TARGET_ENV}) completed!"
 if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" ]]; then
     echo " Production artifacts in ${DIST_DIR}/release:"
     ls -lh "${DIST_DIR}/release/CodeOPC-${VERSION}"* "${DIST_DIR}/release/latest"*.json
+elif [[ "${TARGET_ENV}" != "test" ]]; then
+    echo " ${TARGET_ENV} artifacts in ${DIST_DIR}/${TARGET_ENV}:"
+    ls -lh "${DIST_DIR}/${TARGET_ENV}/CodeOPC-${VERSION}"* "${DIST_DIR}/${TARGET_ENV}/latest"*.json
 else
     echo " Artifacts in ${DIST_DIR}:"
     ls -lh "${DIST_DIR}/CodeOPC-${VERSION}"* "${DIST_DIR}/latest"*.json

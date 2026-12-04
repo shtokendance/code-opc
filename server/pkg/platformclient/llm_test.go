@@ -20,6 +20,9 @@ func TestListLLMModels(t *testing.T) {
 		if got := r.Header.Get("x-from"); got != "codeopc" {
 			t.Fatalf("unexpected x-from header: %q", got)
 		}
+		if got := r.Header.Get("X-OPC-App"); got != "codeopc" {
+			t.Fatalf("unexpected X-OPC-App header: %q", got)
+		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(ListLLMModelsResponse{
 			Configured:       true,

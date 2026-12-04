@@ -809,3 +809,60 @@ func mergeTaskRemoteMCPConfig(base, overlay json.RawMessage) (json.RawMessage, e
 	}
 	return json.Marshal(baseDocument)
 }
+
+// injectUserTokenIntoMcpConfig adds Authorization: Bearer <userToken> to every
+// HTTP/SSE MCP server entry (identified by a non-empty "url") that does not
+// already specify an explicit Authorization header.
+func injectUserTokenIntoMcpConfig(raw json.RawMessage, userToken string) json.RawMessage {
+	token := strings.TrimSpace(userToken)
+	trimmed := bytes.TrimSpace(raw)
+	if token == "" || len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return raw
+	}
+	var doc map[string]any
+	if err := json.Unmarshal(trimmed, &doc); err != nil || doc == nil {
+		return raw
+	}
+	servers, ok := doc["mcpServers"].(map[string]any)
+	if !ok || len(servers) == 0 {
+		return raw
+	}
+	changed := false
+	for _, rawEntry := range servers {
+		entry, ok := rawEntry.(map[string]any)
+		if !ok {
+			continue
+		}
+		urlVal, _ := entry["url"].(string)
+		if strings.TrimSpace(urlVal) == "" {
+			continue
+		}
+		headers, _ := entry["headers"].(map[string]any)
+		hasAuth := false
+		for k, v := range headers {
+			if strings.EqualFold(k, "authorization") {
+				if s, ok := v.(string); ok && strings.TrimSpace(s) != "" {
+					hasAuth = true
+				}
+				break
+			}
+		}
+		if hasAuth {
+			continue
+		}
+		if headers == nil {
+			headers = map[string]any{}
+			entry["headers"] = headers
+		}
+		headers["Authorization"] = "Bearer " + token
+		changed = true
+	}
+	if !changed {
+		return raw
+	}
+	out, err := json.Marshal(doc)
+	if err != nil {
+		return raw
+	}
+	return out
+}
