@@ -7,9 +7,25 @@ import {
   resolveDevDocsUrl,
   resolveDevRemoteApiUrl,
   resolveDocsUrl,
+  resolvePlatformUrl,
   resolveRemoteApiUrl,
   runtimeRewriteDestination,
 } from "./runtime-urls";
+
+describe("resolvePlatformUrl", () => {
+  it("prefers the running deployment's Platform URL", () => {
+    expect(resolvePlatformUrl({
+      CODE_OPC_PLATFORM_URL: "https://aiwork.tejingc.cn/",
+      NEXT_PUBLIC_PLATFORM_URL: "https://aiwork.benlai.com",
+    })).toBe("https://aiwork.tejingc.cn");
+  });
+
+  it("accepts the legacy setting and has no hard-coded default", () => {
+    expect(resolvePlatformUrl({ NEXT_PUBLIC_PLATFORM_URL: "https://aiwork.benlai.com" }))
+      .toBe("https://aiwork.benlai.com");
+    expect(resolvePlatformUrl({ CODE_OPC_PLATFORM_URL: "invalid" })).toBeUndefined();
+  });
+});
 
 describe("resolveRemoteApiUrl", () => {
   it("prefers REMOTE_API_URL when explicitly configured", () => {

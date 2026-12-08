@@ -63,6 +63,10 @@ export function resolveRemoteApiUrl(env: RuntimeEnv): string | undefined {
   return undefined;
 }
 
+export function resolvePlatformUrl(env: RuntimeEnv): string | undefined {
+  return cleanHttpUrl(env.CODE_OPC_PLATFORM_URL) ?? cleanHttpUrl(env.NEXT_PUBLIC_PLATFORM_URL);
+}
+
 export function resolveDocsUrl(env: RuntimeEnv): string | undefined {
   return cleanHttpUrl(env.DOCS_URL);
 }
