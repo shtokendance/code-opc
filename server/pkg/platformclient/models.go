@@ -18,7 +18,17 @@ type EnterpriseMcpService struct {
 	ServiceID   string           `json:"service_id"`
 	Name        string           `json:"name,omitempty"`
 	Description string           `json:"description,omitempty"`
+	TenantID    string           `json:"tenant_id,omitempty"`
+	TenantName  string           `json:"tenant_name,omitempty"`
 	Tools       []ToolDefinition `json:"tools"`
+}
+
+type UserInvocationRequest struct {
+	ServiceID      string          `json:"service_id"`
+	ToolName       string          `json:"tool_name"`
+	Arguments      json.RawMessage `json:"arguments,omitempty"`
+	IdempotencyKey string          `json:"idempotency_key,omitempty"`
+	TenantID       string          `json:"tenant_id,omitempty"`
 }
 
 type ListServicesResponse struct {

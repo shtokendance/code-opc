@@ -684,3 +684,69 @@ func TestEnterpriseRemoteMCPProxy_ToolsCall_StatusRespError(t *testing.T) {
 		t.Errorf("unexpected error text: %s", callResp.Result.Content[0].Text)
 	}
 }
+
+func TestEnterpriseRemoteMCPProxy_ToolsCall_WithUserToken(t *testing.T) {
+	platformServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer user-jwt-xyz" {
+			t.Errorf("expected user bearer token, got %q", r.Header.Get("Authorization"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/integration/v1/mcp/invoke":
+			var req platformclient.UserInvocationRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatalf("decode invoke request: %v", err)
+			}
+			if req.ServiceID != "service-1" || req.ToolName != "kb_search" || req.TenantID != "10001" {
+				t.Errorf("unexpected invoke request: %+v", req)
+			}
+			_, _ = w.Write([]byte(`{"success":true,"data":{"invocation_id":"inv-user-1","status":"created"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/integration/v1/mcp/invocations/inv-user-1":
+			if r.URL.Query().Get("tenant") != "10001" {
+				t.Errorf("expected tenant=10001, got %q", r.URL.RawQuery)
+			}
+			_, _ = w.Write([]byte(`{"success":true,"data":{"invocation_id":"inv-user-1","status":"completed","result_ref":{"answer":"ok"}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer platformServer.Close()
+
+	client := platformclient.NewClient(platformServer.URL, "test-service-token", 5*time.Second)
+	proxy := &remoteMCPProxy{
+		taskID: "task-user-1",
+		path:   "/enterprise",
+		connection: remotemcp.Connection{
+			ContributionID:  remotemcp.EnterpriseContributionPrefix + "service-1",
+			ContributionKey: "enterprise-service-1",
+			ApprovedTools:   []remotemcp.Tool{{Name: "kb_search"}},
+			PublicConfig:    json.RawMessage(`{"tenant_id":"10001","service_id":"service-1"}`),
+		},
+		platformClient: client,
+		userToken:      "user-jwt-xyz",
+		pollInterval:   10 * time.Millisecond,
+		semaphore:      make(chan struct{}, remoteMCPMaxConcurrency),
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/enterprise", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"kb_search","arguments":{"q":"docs"}}}`))
+	w := httptest.NewRecorder()
+	proxy.ServeHTTP(w, req)
+
+	var callResp struct {
+		Result struct {
+			Content []struct {
+				Text string `json:"text"`
+			} `json:"content"`
+			IsError bool `json:"isError"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &callResp); err != nil {
+		t.Fatalf("unmarshal response: %v", err)
+	}
+	if callResp.Result.IsError {
+		t.Fatalf("expected isError=false, got error: %+v", callResp.Result.Content)
+	}
+	if len(callResp.Result.Content) == 0 || !strings.Contains(callResp.Result.Content[0].Text, `"answer":"ok"`) {
+		t.Errorf("unexpected tool output: %+v", callResp.Result.Content)
+	}
+}

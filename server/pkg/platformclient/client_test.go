@@ -332,3 +332,108 @@ func TestListKnowledgeBases_IncludesShared(t *testing.T) {
 		t.Fatalf("unexpected items: %+v", resp.Items)
 	}
 }
+
+func TestListUserServices_Success(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer user-jwt-123" {
+			t.Errorf("expected user bearer token, got %q", r.Header.Get("Authorization"))
+		}
+		if r.URL.Path != "/integration/v1/mcp/services" {
+			t.Errorf("unexpected path: %s", r.URL.Path)
+		}
+		if r.URL.Query().Get("all_spaces") != "true" {
+			t.Errorf("expected all_spaces=true, got %q", r.URL.RawQuery)
+		}
+		if r.URL.Query().Get("include_schema") != "true" {
+			t.Errorf("expected include_schema=true, got %q", r.URL.RawQuery)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{
+			"success": true,
+			"data": {
+				"services": [
+					{
+						"service_id": "svc-erp",
+						"name": "ERP Service",
+						"description": "ERP tools",
+						"tenant_id": "10001",
+						"tenant_name": "本来生活",
+						"tools": [
+							{
+								"name": "get_price",
+								"description": "Get price",
+								"input_schema": {"type": "object"}
+							}
+						]
+					}
+				]
+			}
+		}`))
+	}))
+	defer ts.Close()
+
+	client := NewClient(ts.URL, "service-token", 5*time.Second)
+	services, err := client.ListUserServices(context.Background(), " user-jwt-123 ", true)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if len(services) != 1 {
+		t.Fatalf("expected 1 service, got %d", len(services))
+	}
+	if services[0].ServiceID != "svc-erp" || services[0].TenantID != "10001" || services[0].TenantName != "本来生活" {
+		t.Fatalf("unexpected service: %+v", services[0])
+	}
+}
+
+func TestInvokeUser_And_GetUserInvocation(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer user-jwt-123" {
+			t.Errorf("expected user bearer token, got %q", r.Header.Get("Authorization"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/integration/v1/mcp/invoke":
+			var req UserInvocationRequest
+			if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+				t.Fatalf("decode request: %v", err)
+			}
+			if req.ServiceID != "svc-erp" || req.ToolName != "get_price" || req.TenantID != "10001" {
+				t.Errorf("unexpected invoke request: %+v", req)
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"success":true,"data":{"invocation_id":"inv-u-1","status":"created"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/integration/v1/mcp/invocations/inv-u-1":
+			if r.URL.Query().Get("tenant") != "10001" {
+				t.Errorf("expected tenant=10001, got %q", r.URL.RawQuery)
+			}
+			w.WriteHeader(http.StatusOK)
+			_, _ = w.Write([]byte(`{"success":true,"data":{"invocation_id":"inv-u-1","status":"completed","result_ref":{"ok":true}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer ts.Close()
+
+	client := NewClient(ts.URL, "service-token", 5*time.Second)
+	inv, err := client.InvokeUser(context.Background(), "user-jwt-123", UserInvocationRequest{
+		ServiceID: "svc-erp",
+		ToolName:  "get_price",
+		Arguments: json.RawMessage(`{"id":1}`),
+		TenantID:  "10001",
+	})
+	if err != nil {
+		t.Fatalf("InvokeUser failed: %v", err)
+	}
+	if inv.Data.InvocationID != "inv-u-1" {
+		t.Fatalf("unexpected invocation_id: %q", inv.Data.InvocationID)
+	}
+
+	status, err := client.GetUserInvocation(context.Background(), "user-jwt-123", "inv-u-1", "10001")
+	if err != nil {
+		t.Fatalf("GetUserInvocation failed: %v", err)
+	}
+	if status.Data.Status != "completed" {
+		t.Fatalf("unexpected status: %q", status.Data.Status)
+	}
+}

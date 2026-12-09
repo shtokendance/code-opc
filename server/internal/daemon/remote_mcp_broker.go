@@ -56,6 +56,10 @@ func (set *remoteMCPBrokerSet) Close() {
 }
 
 func startTaskRemoteMCPBrokers(setupCtx, lifetimeCtx context.Context, taskID, provider string, connections []remotemcp.Connection, resolveCredential remoteMCPCredentialResolver, logger *slog.Logger) (json.RawMessage, []string, *remoteMCPBrokerSet, error) {
+	return startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx, taskID, provider, connections, resolveCredential, "", logger)
+}
+
+func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Context, taskID, provider string, connections []remotemcp.Connection, resolveCredential remoteMCPCredentialResolver, userToken string, logger *slog.Logger) (json.RawMessage, []string, *remoteMCPBrokerSet, error) {
 	if len(connections) == 0 {
 		return nil, nil, nil, nil
 	}
@@ -106,6 +110,7 @@ func startTaskRemoteMCPBrokers(setupCtx, lifetimeCtx context.Context, taskID, pr
 			proxy := &remoteMCPProxy{
 				taskID: taskID, connection: connection, endpoint: endpoint,
 				platformClient: platformCli,
+				userToken:      strings.TrimSpace(userToken),
 				path:           "/" + pathToken,
 				semaphore:      make(chan struct{}, remoteMCPMaxConcurrency), logger: logger,
 			}
@@ -269,6 +274,7 @@ type remoteMCPProxy struct {
 	client            *http.Client
 	platformClient    *platformclient.Client
 	platformOnce      sync.Once
+	userToken         string
 	pollInterval      time.Duration
 	pollTimeout       time.Duration
 	credentialHeaders http.Header
@@ -564,17 +570,29 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 		}
 
 		client := proxy.getPlatformClient()
-		invokeReq := platformclient.TaskInvocationRequest{
-			Subject:   publicConfig.Subject,
-			TenantID:  publicConfig.TenantID,
-			ServiceID: serviceID,
-			ToolName:  params.Name,
-			Arguments: params.Arguments,
-			TaskID:    taskID,
-			Device:    publicConfig.DeviceID,
+		userToken := strings.TrimSpace(proxy.userToken)
+		var (
+			invokeResp *platformclient.TaskInvocationResponse
+			err        error
+		)
+		if userToken != "" {
+			invokeResp, err = client.InvokeUser(request.Context(), userToken, platformclient.UserInvocationRequest{
+				ServiceID: serviceID,
+				ToolName:  params.Name,
+				Arguments: params.Arguments,
+				TenantID:  publicConfig.TenantID,
+			})
+		} else {
+			invokeResp, err = client.InvokeTask(request.Context(), platformclient.TaskInvocationRequest{
+				Subject:   publicConfig.Subject,
+				TenantID:  publicConfig.TenantID,
+				ServiceID: serviceID,
+				ToolName:  params.Name,
+				Arguments: params.Arguments,
+				TaskID:    taskID,
+				Device:    publicConfig.DeviceID,
+			})
 		}
-
-		invokeResp, err := client.InvokeTask(request.Context(), invokeReq)
 		if err != nil {
 			*resultClass = "remote_error"
 			writeMCPToolCallResult(w, rpcRequest.ID, err.Error(), true)
@@ -589,6 +607,12 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 		invocationID := invokeResp.Data.InvocationID
 		status := invokeResp.Data.Status
 		var finalStatus *platformclient.InvocationStatusResponse
+		fetchStatus := func(ctx context.Context) (*platformclient.InvocationStatusResponse, error) {
+			if userToken != "" {
+				return client.GetUserInvocation(ctx, userToken, invocationID, publicConfig.TenantID)
+			}
+			return client.GetInvocation(ctx, invocationID, publicConfig.Subject, publicConfig.TenantID, taskID, publicConfig.DeviceID)
+		}
 
 		if status == "created" || status == "executing" {
 			interval := proxy.pollInterval
@@ -616,7 +640,7 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 					writeMCPToolCallResult(w, rpcRequest.ID, "task invocation timed out waiting for completion", true)
 					return
 				case <-ticker.C:
-					statusResp, err := client.GetInvocation(request.Context(), invocationID, publicConfig.Subject, publicConfig.TenantID, taskID, publicConfig.DeviceID)
+					statusResp, err := fetchStatus(request.Context())
 					if err != nil {
 						*resultClass = "remote_error"
 						writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("failed to get invocation status: %v", err), true)
@@ -632,7 +656,7 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 				}
 			}
 		} else {
-			statusResp, err := client.GetInvocation(request.Context(), invocationID, publicConfig.Subject, publicConfig.TenantID, taskID, publicConfig.DeviceID)
+			statusResp, err := fetchStatus(request.Context())
 			if err != nil {
 				*resultClass = "remote_error"
 				writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("failed to get invocation status: %v", err), true)

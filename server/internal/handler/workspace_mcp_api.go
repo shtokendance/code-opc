@@ -12,6 +12,7 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/multica-ai/multica/server/internal/logger"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
+	"github.com/multica-ai/multica/server/pkg/platformclient"
 )
 
 // WorkspaceMcpServerResponse is the intentionally non-secret shape of one
@@ -132,7 +133,7 @@ func (h *Handler) ListWorkspaceMcpServers(w http.ResponseWriter, r *http.Request
 	if err != nil {
 		slog.Warn("failed to load workspace for workspace mcp aggregation", "workspace_id", workspaceID, "error", err)
 	} else {
-		resp = h.appendEnterpriseMcpServers(r.Context(), ws, resp)
+		resp = h.appendEnterpriseMcpServers(r.Context(), extractUserBearerToken(r), ws, resp)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -379,7 +380,7 @@ func (h *Handler) ListAgentMcpServers(w http.ResponseWriter, r *http.Request) {
 	if err != nil {
 		slog.Warn("failed to load workspace for agent mcp aggregation", "workspace_id", uuidToString(agent.WorkspaceID), "error", err)
 	} else {
-		resp = h.appendEnterpriseMcpServers(r.Context(), ws, resp)
+		resp = h.appendEnterpriseMcpServers(r.Context(), extractUserBearerToken(r), ws, resp)
 	}
 	writeJSON(w, http.StatusOK, resp)
 }
@@ -566,7 +567,7 @@ func (h *Handler) writeAgentMcpServers(w http.ResponseWriter, r *http.Request, a
 	}
 	if agent, err := h.Queries.GetAgent(r.Context(), agentID); err == nil {
 		if ws, err := h.Queries.GetWorkspace(r.Context(), agent.WorkspaceID); err == nil {
-			resp = h.appendEnterpriseMcpServers(r.Context(), ws, resp)
+			resp = h.appendEnterpriseMcpServers(r.Context(), extractUserBearerToken(r), ws, resp)
 		}
 	}
 	writeJSON(w, http.StatusOK, resp)
@@ -597,22 +598,33 @@ func ResolveWorkspaceTenant(slug string) string {
 	return "296492"
 }
 
-func (h *Handler) appendEnterpriseMcpServers(ctx context.Context, workspace db.Workspace, resp []WorkspaceMcpServerResponse) []WorkspaceMcpServerResponse {
-	if !strings.HasPrefix(workspace.Slug, "dept-") && !strings.HasPrefix(workspace.Slug, "ent-") && workspace.Slug != "default" {
-		return resp
-	}
-	tenant := ResolveWorkspaceTenant(workspace.Slug)
-
+func (h *Handler) appendEnterpriseMcpServers(ctx context.Context, userToken string, workspace db.Workspace, resp []WorkspaceMcpServerResponse) []WorkspaceMcpServerResponse {
 	client := h.getPlatformClient()
 	if client == nil {
 		return resp
 	}
-	services, err := client.ListServices(ctx, tenant, true)
+
+	userToken = strings.TrimSpace(userToken)
+	var (
+		services []platformclient.EnterpriseMcpService
+		err      error
+		tenant   string
+	)
+	if userToken != "" {
+		services, err = client.ListUserServices(ctx, userToken, true)
+	} else {
+		if !strings.HasPrefix(workspace.Slug, "dept-") && !strings.HasPrefix(workspace.Slug, "ent-") && workspace.Slug != "default" {
+			return resp
+		}
+		tenant = ResolveWorkspaceTenant(workspace.Slug)
+		services, err = client.ListServices(ctx, tenant, true)
+	}
 	if err != nil {
 		slog.Warn("failed to fetch enterprise mcp services",
 			"workspace_id", uuidToString(workspace.ID),
 			"slug", workspace.Slug,
 			"tenant", tenant,
+			"user_scoped", userToken != "",
 			"error", err,
 		)
 		return resp
@@ -638,6 +650,7 @@ func (h *Handler) appendEnterpriseMcpServers(ctx context.Context, workspace db.W
 			Name:        name,
 			Transport:   "remote_bridge",
 			Source:      "enterprise",
+			Description: s.Description,
 			Enabled:     &trueVal,
 			Tools:       tools,
 		}

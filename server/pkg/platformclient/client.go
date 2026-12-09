@@ -86,6 +86,148 @@ func (c *Client) ListServices(ctx context.Context, tenant string, includeSchema 
 	return res.Services, nil
 }
 
+// ListUserServices queries /integration/v1/mcp/services?all_spaces=true using the
+// caller's user bearer token so platform-opc returns all services entitled to the user.
+func (c *Client) ListUserServices(ctx context.Context, userToken string, includeSchema bool) ([]EnterpriseMcpService, error) {
+	if c.baseURL == "" {
+		return nil, fmt.Errorf("platform client base URL is empty")
+	}
+	userToken = strings.TrimSpace(userToken)
+	if userToken == "" {
+		return nil, fmt.Errorf("user token is required")
+	}
+	q := url.Values{}
+	q.Set("all_spaces", "true")
+	if includeSchema {
+		q.Set("include_schema", "true")
+	}
+	fullURL := fmt.Sprintf("%s/integration/v1/mcp/services?%s", c.baseURL, q.Encode())
+
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create list user services request: %w", err)
+	}
+	req.Header.Set("Authorization", "Bearer "+userToken)
+
+	resp, err := c.httpClient.Do(req)
+	if err != nil {
+		return nil, fmt.Errorf("execute list user services: %w", err)
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK {
+		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1024))
+		return nil, fmt.Errorf("list user services failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	var res ListServicesResponse
+	if err := json.NewDecoder(resp.Body).Decode(&res); err != nil {
+		return nil, fmt.Errorf("decode list user services response: %w", err)
+	}
+	if len(res.Services) == 0 && len(res.Data.Services) > 0 {
+		return res.Data.Services, nil
+	}
+	return res.Services, nil
+}
+
+// InvokeUser invokes an enterprise MCP tool via /integration/v1/mcp/invoke using
+// the user's bearer token.
+func (c *Client) InvokeUser(ctx context.Context, userToken string, req UserInvocationRequest) (*TaskInvocationResponse, error) {
+	if c.baseURL == "" {
+		return nil, fmt.Errorf("platform client base URL is empty")
+	}
+	userToken = strings.TrimSpace(userToken)
+	if userToken == "" {
+		return nil, fmt.Errorf("user token is required")
+	}
+	endpoint := fmt.Sprintf("%s/integration/v1/mcp/invoke", c.baseURL)
+	bodyBytes, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("marshal invoke user request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("create invoke user request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Authorization", "Bearer "+userToken)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("execute invoke user: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("read invoke user response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted && resp.StatusCode != http.StatusCreated {
+		var errResp TaskInvocationResponse
+		if jsonErr := json.Unmarshal(body, &errResp); jsonErr == nil && errResp.Error != nil {
+			return &errResp, fmt.Errorf("invoke user failed with status %d: [%s] %s", resp.StatusCode, errResp.Error.Code, errResp.Error.Message)
+		}
+		return nil, fmt.Errorf("invoke user failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	var res TaskInvocationResponse
+	if err := json.Unmarshal(body, &res); err != nil {
+		return nil, fmt.Errorf("decode invoke user response: %w", err)
+	}
+	return &res, nil
+}
+
+// GetUserInvocation polls /integration/v1/mcp/invocations/{id} using the user's bearer token.
+func (c *Client) GetUserInvocation(ctx context.Context, userToken, invocationID, tenantID string) (*InvocationStatusResponse, error) {
+	if c.baseURL == "" {
+		return nil, fmt.Errorf("platform client base URL is empty")
+	}
+	userToken = strings.TrimSpace(userToken)
+	if userToken == "" {
+		return nil, fmt.Errorf("user token is required")
+	}
+	endpoint := fmt.Sprintf("%s/integration/v1/mcp/invocations/%s", c.baseURL, url.PathEscape(invocationID))
+	fullURL := endpoint
+	if tenantID != "" {
+		q := url.Values{}
+		q.Set("tenant", tenantID)
+		fullURL += "?" + q.Encode()
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodGet, fullURL, nil)
+	if err != nil {
+		return nil, fmt.Errorf("create get user invocation request: %w", err)
+	}
+	httpReq.Header.Set("Authorization", "Bearer "+userToken)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("execute get user invocation: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("read get user invocation response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		var errResp InvocationStatusResponse
+		if jsonErr := json.Unmarshal(body, &errResp); jsonErr == nil && errResp.Error != nil {
+			return &errResp, fmt.Errorf("get user invocation failed with status %d: [%s] %s", resp.StatusCode, errResp.Error.Code, errResp.Error.Message)
+		}
+		return nil, fmt.Errorf("get user invocation failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	var res InvocationStatusResponse
+	if err := json.Unmarshal(body, &res); err != nil {
+		return nil, fmt.Errorf("decode get user invocation response: %w", err)
+	}
+	return &res, nil
+}
+
 func (c *Client) InvokeTask(ctx context.Context, req TaskInvocationRequest) (*TaskInvocationResponse, error) {
 	if c.baseURL == "" {
 		return nil, fmt.Errorf("platform client base URL is empty")

@@ -37,6 +37,7 @@ import (
 	"github.com/multica-ai/multica/server/pkg/agent"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/dbid"
+	"github.com/multica-ai/multica/server/pkg/platformclient"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
 	"github.com/multica-ai/multica/server/pkg/redact"
@@ -4309,16 +4310,26 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 		if ws.Context.Valid {
 			resp.WorkspaceContext = ws.Context.String
 		}
-		if strings.HasPrefix(ws.Slug, "dept-") || strings.HasPrefix(ws.Slug, "ent-") || ws.Slug == "default" {
-			tenantID := ResolveWorkspaceTenant(ws.Slug)
+		userToken := extractUserBearerToken(r)
+		if userToken != "" || strings.HasPrefix(ws.Slug, "dept-") || strings.HasPrefix(ws.Slug, "ent-") || ws.Slug == "default" {
+			defaultTenantID := ResolveWorkspaceTenant(ws.Slug)
 			client := h.getPlatformClient()
 			if client != nil {
-				services, err := client.ListServices(r.Context(), tenantID, true)
+				var (
+					services []platformclient.EnterpriseMcpService
+					err      error
+				)
+				if userToken != "" {
+					services, err = client.ListUserServices(r.Context(), userToken, true)
+				} else {
+					services, err = client.ListServices(r.Context(), defaultTenantID, true)
+				}
 				if err != nil {
 					slog.Warn("daemon claim: failed to list enterprise mcp services",
 						"task_id", uuidToString(task.ID),
 						"workspace_id", resp.WorkspaceID,
-						"tenant_id", tenantID,
+						"tenant_id", defaultTenantID,
+						"user_scoped", userToken != "",
 						"error", err,
 					)
 				} else {
@@ -4338,6 +4349,10 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 					}
 
 					for _, s := range services {
+						svcTenantID := strings.TrimSpace(s.TenantID)
+						if svcTenantID == "" {
+							svcTenantID = defaultTenantID
+						}
 						approvedTools := make([]remotemcp.Tool, len(s.Tools))
 						for i, tool := range s.Tools {
 							approvedTools[i] = remotemcp.Tool{
@@ -4350,7 +4365,7 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 						}
 						publicConfigBytes, _ := json.Marshal(map[string]string{
 							"subject":    subject,
-							"tenant_id":  tenantID,
+							"tenant_id":  svcTenantID,
 							"device_id":  deviceID,
 							"service_id": s.ServiceID,
 							"task_id":    uuidToString(task.ID),

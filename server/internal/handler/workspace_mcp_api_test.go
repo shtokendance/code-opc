@@ -845,3 +845,60 @@ func TestListWorkspaceMcpServers_EnterpriseWorkspace(t *testing.T) {
 		t.Fatal("enterprise mcp services not found in response for ent-* workspace")
 	}
 }
+
+func TestListWorkspaceMcpServers_UserToken_CustomWorkspace(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer user-token-abc" {
+			t.Errorf("expected user bearer token, got %q", r.Header.Get("Authorization"))
+		}
+		if r.URL.Query().Get("all_spaces") != "true" {
+			t.Errorf("expected all_spaces=true, got %q", r.URL.RawQuery)
+		}
+		if r.URL.Query().Get("include_schema") != "true" {
+			t.Errorf("expected include_schema=true, got %q", r.URL.RawQuery)
+		}
+		resp := platformclient.ListServicesResponse{}
+		resp.Data.Services = []platformclient.EnterpriseMcpService{
+			{
+				ServiceID:   "svc-user-erp",
+				Name:        "ERP服务",
+				Description: "用户有权限的ERP服务",
+				TenantID:    "10001",
+				Tools: []platformclient.ToolDefinition{
+					{Name: "query_price", Description: "查询价格"},
+				},
+			},
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(resp)
+	}))
+	defer ts.Close()
+
+	origClient := testHandler.PlatformClient
+	testHandler.PlatformClient = platformclient.NewClient(ts.URL, "service-token", time.Second)
+	t.Cleanup(func() {
+		testHandler.PlatformClient = origClient
+	})
+
+	code, resp, raw := listWorkspaceMcpServersForTest(t, func(req *http.Request) {
+		req.Header.Set("Authorization", "Bearer user-token-abc")
+	})
+	if code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", code, raw)
+	}
+	var found bool
+	for _, s := range resp {
+		if s.Source == "enterprise" && s.ID == "enterprise-svc-user-erp" {
+			found = true
+			if s.Name != "ERP服务" || s.Description != "用户有权限的ERP服务" {
+				t.Errorf("unexpected server metadata: %+v", s)
+			}
+			if len(s.Tools) != 1 || s.Tools[0].Name != "query_price" {
+				t.Errorf("unexpected tools: %+v", s.Tools)
+			}
+		}
+	}
+	if !found {
+		t.Fatalf("expected enterprise service for user-token request on custom workspace, got %+v", resp)
+	}
+}
