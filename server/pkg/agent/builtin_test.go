@@ -472,3 +472,141 @@ func TestBuiltinBackend_ReasoningEffort(t *testing.T) {
 		}
 	}
 }
+
+func TestBuiltinBackend_PreservesReasoningContentAcrossToolCallsAndResume(t *testing.T) {
+	t.Setenv("HOME", t.TempDir())
+
+	type capturedMessage struct {
+		Role             string `json:"role"`
+		Content          any    `json:"content"`
+		ReasoningContent string `json:"reasoning_content"`
+		ToolCalls        []any  `json:"tool_calls"`
+	}
+
+	var calls [][]capturedMessage
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			Messages []capturedMessage `json:"messages"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode request body: %v", err)
+		}
+		calls = append(calls, body.Messages)
+		callNum := len(calls)
+
+		w.Header().Set("Content-Type", "text/event-stream")
+		switch callNum {
+		case 1:
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"think-1 \"}}]}\n\n"))
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"think-2\",\"tool_calls\":[{\"index\":0,\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}}]}}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+		case 2:
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"final-think\",\"content\":\"done-1\"}}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+		case 3:
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"reasoning_content\":\"resume-think\",\"tool_calls\":[{\"index\":0,\"id\":\"call_2\",\"type\":\"function\",\"function\":{\"name\":\"list_dir\",\"arguments\":\"{}\"}}]}}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+		case 4:
+			_, _ = w.Write([]byte("data: {\"choices\":[{\"delta\":{\"content\":\"done-2\"}}]}\n\n"))
+			_, _ = w.Write([]byte("data: [DONE]\n\n"))
+		default:
+			t.Fatalf("unexpected call number %d", callNum)
+		}
+	}))
+	defer srv.Close()
+
+	t.Setenv("CODEOPC_BUILTIN_LLM_BASE_URL", srv.URL)
+	t.Setenv("CODEOPC_BUILTIN_LLM_API_KEY", "test-key")
+	t.Setenv("CODEOPC_BUILTIN_LLM_MODEL", "deepseek-reasoner")
+
+	backend, err := ResolveBackend("builtin", Config{})
+	if err != nil {
+		t.Fatalf("ResolveBackend failed: %v", err)
+	}
+
+	cwd := t.TempDir()
+	sess1, err := backend.Execute(context.Background(), "step 1", ExecOptions{
+		Cwd:      cwd,
+		MaxTurns: 4,
+	})
+	if err != nil {
+		t.Fatalf("Execute 1 failed: %v", err)
+	}
+	var thinkings1 []string
+	for msg := range sess1.Messages {
+		if msg.Type == MessageThinking {
+			thinkings1 = append(thinkings1, msg.Content)
+		}
+	}
+	res1 := <-sess1.Result
+	if res1.Status != "completed" || res1.Output != "done-1" {
+		t.Fatalf("Run 1 = (%q, %q, err=%q), want (completed, done-1)", res1.Status, res1.Output, res1.Error)
+	}
+	if strings.Join(thinkings1, "") != "think-1 think-2final-think" {
+		t.Fatalf("thinking events = %q, want %q", strings.Join(thinkings1, ""), "think-1 think-2final-think")
+	}
+
+	sess2, err := backend.Execute(context.Background(), "step 2", ExecOptions{
+		Cwd:             cwd,
+		MaxTurns:        4,
+		ResumeSessionID: res1.SessionID,
+	})
+	if err != nil {
+		t.Fatalf("Execute 2 failed: %v", err)
+	}
+	for range sess2.Messages {
+	}
+	res2 := <-sess2.Result
+	if res2.Status != "completed" || res2.Output != "done-2" {
+		t.Fatalf("Run 2 = (%q, %q, err=%q), want (completed, done-2)", res2.Status, res2.Output, res2.Error)
+	}
+
+	if len(calls) != 4 {
+		t.Fatalf("LLM calls = %d, want 4", len(calls))
+	}
+
+	// Call 2: same-turn tool-result continuation must carry prior assistant reasoning_content.
+	var assistantCall2 *capturedMessage
+	for i := range calls[1] {
+		if calls[1][i].Role == "assistant" {
+			assistantCall2 = &calls[1][i]
+			break
+		}
+	}
+	if assistantCall2 == nil {
+		t.Fatalf("call 2 missing assistant message: %+v", calls[1])
+	}
+	if assistantCall2.ReasoningContent != "think-1 think-2" || len(assistantCall2.ToolCalls) != 1 {
+		t.Fatalf("call 2 assistant = %+v, want reasoning_content=%q and 1 tool call", *assistantCall2, "think-1 think-2")
+	}
+
+	// Call 3: resumed session must restore reasoning_content on both prior assistant turns.
+	var resumedAssistants []capturedMessage
+	for _, m := range calls[2] {
+		if m.Role == "assistant" {
+			resumedAssistants = append(resumedAssistants, m)
+		}
+	}
+	if len(resumedAssistants) != 2 {
+		t.Fatalf("call 3 assistant count = %d, want 2 (%+v)", len(resumedAssistants), calls[2])
+	}
+	if resumedAssistants[0].ReasoningContent != "think-1 think-2" || resumedAssistants[1].ReasoningContent != "final-think" {
+		t.Fatalf("call 3 assistant reasoning = [%q, %q], want [%q, %q]",
+			resumedAssistants[0].ReasoningContent, resumedAssistants[1].ReasoningContent,
+			"think-1 think-2", "final-think")
+	}
+
+	// Call 4: tool-result continuation after resume must carry resumed turn's reasoning_content.
+	var call4Assistants []capturedMessage
+	for _, m := range calls[3] {
+		if m.Role == "assistant" {
+			call4Assistants = append(call4Assistants, m)
+		}
+	}
+	if len(call4Assistants) != 3 {
+		t.Fatalf("call 4 assistant count = %d, want 3", len(call4Assistants))
+	}
+	if call4Assistants[2].ReasoningContent != "resume-think" || len(call4Assistants[2].ToolCalls) != 1 {
+		t.Fatalf("call 4 latest assistant = %+v, want reasoning_content=%q and 1 tool call", call4Assistants[2], "resume-think")
+	}
+}

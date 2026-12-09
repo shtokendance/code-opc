@@ -41,10 +41,11 @@ type builtinLLMConfig struct {
 }
 
 type builtinChatMessage struct {
-	Role       string            `json:"role"`
-	Content    any               `json:"content,omitempty"`
-	ToolCalls  []builtinToolCall `json:"tool_calls,omitempty"`
-	ToolCallID string            `json:"tool_call_id,omitempty"`
+	Role             string            `json:"role"`
+	Content          any               `json:"content,omitempty"`
+	ReasoningContent string            `json:"reasoning_content,omitempty"`
+	ToolCalls        []builtinToolCall `json:"tool_calls,omitempty"`
+	ToolCallID       string            `json:"tool_call_id,omitempty"`
 }
 
 type builtinToolCall struct {
@@ -581,6 +582,7 @@ func streamBuiltinChatCompletion(
 	}
 
 	var textBuf strings.Builder
+	var reasoningBuf strings.Builder
 	toolMap := make(map[int]*builtinToolCall)
 	var toolOrder []int
 	usage := TokenUsage{}
@@ -627,6 +629,7 @@ func streamBuiltinChatCompletion(
 		}
 		for _, ch := range chunk.Choices {
 			if ch.Delta.ReasoningContent != "" {
+				reasoningBuf.WriteString(ch.Delta.ReasoningContent)
 				outCh <- Message{Type: MessageThinking, Content: ch.Delta.ReasoningContent}
 			}
 			if ch.Delta.Content != "" {
@@ -675,6 +678,9 @@ func streamBuiltinChatCompletion(
 	msg := builtinChatMessage{
 		Role:      "assistant",
 		ToolCalls: toolCalls,
+	}
+	if reasoningBuf.Len() > 0 {
+		msg.ReasoningContent = reasoningBuf.String()
 	}
 	if textBuf.Len() > 0 {
 		msg.Content = textBuf.String()
