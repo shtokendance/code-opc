@@ -139,7 +139,7 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 		return apiURL, appURL, platformURL
 	}
 
-	// 2. ~/.codeopc/desktop.json (auto-migrated from ~/.codeopc if needed)
+	// 2. ~/.codeopc/desktop.json (auto-migrated from ~/.multica if needed)
 	if cfgDir := getAppConfigDir(); cfgDir != "" {
 		desktopPath := filepath.Join(cfgDir, "desktop.json")
 		if data, err := os.ReadFile(desktopPath); err == nil {
@@ -154,7 +154,7 @@ func resolveDefaultRuntimeEndpoints() (string, string, string) {
 			}
 		}
 	}
-	// Fallback: check legacy ~/.codeopc/desktop.json if ~/.codeopc/desktop.json wasn't present
+	// Fallback: check legacy ~/.multica/desktop.json if ~/.codeopc/desktop.json wasn't present
 	home, _ := os.UserHomeDir()
 	if home != "" {
 		legacyPath := filepath.Join(home, legacyAppConfigDirName, "desktop.json")

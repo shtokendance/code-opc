@@ -114,7 +114,7 @@ func TestParsePoolConfigPreservesNativeConnectTimeout(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			cfg, err := ParsePoolConfig(tt.databaseURL, tt.codeopcValue)
+			cfg, err := ParsePoolConfig(tt.databaseURL, tt.multicaValue)
 			if err != nil {
 				t.Fatalf("ParsePoolConfig: %v", err)
 			}

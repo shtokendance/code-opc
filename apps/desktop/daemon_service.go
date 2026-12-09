@@ -140,8 +140,8 @@ func (d *DaemonService) StartDaemon(targetURL string) error {
 		ServerURL:   targetURL,
 		PlatformURL: d.platformURL,
 		LaunchedBy:  "desktop",
-		CLIVersion: "0.11.0",
-		CLICommit:  "wails-desktop",
+		CLIVersion:  appVersion,
+		CLICommit:   "wails-desktop",
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
@@ -164,7 +164,7 @@ func (d *DaemonService) StartDaemon(targetURL string) error {
 	return nil
 }
 
-// ensureEmbeddedCLIShims exposes `codeopc` and `codeopc` CLI commands backed by
+// ensureEmbeddedCLIShims exposes the `codeopc` CLI command backed by
 // the current desktop executable on PATH so embedded-daemon agent subprocesses
 // can invoke platform CLI commands directly.
 func ensureEmbeddedCLIShims() {
@@ -182,17 +182,12 @@ func ensureEmbeddedCLIShims() {
 	}
 
 	if runtime.GOOS == "windows" {
-		for _, name := range []string{"codeopc.cmd", "codeopc.cmd"} {
-			shimPath := filepath.Join(binDir, name)
-			content := fmt.Sprintf("@echo off\r\n\"%s\" %%*\r\n", exe)
-			_ = os.WriteFile(shimPath, []byte(content), 0o755)
-		}
+		shimPath := filepath.Join(binDir, "codeopc.cmd")
+		content := fmt.Sprintf("@echo off\r\n\"%s\" %%*\r\n", exe)
+		_ = os.WriteFile(shimPath, []byte(content), 0o755)
 	} else {
-		for _, name := range []string{"codeopc", "codeopc"} {
-			shimPath := filepath.Join(binDir, name)
-			if target, readErr := os.Readlink(shimPath); readErr == nil && target == exe {
-				continue
-			}
+		shimPath := filepath.Join(binDir, "codeopc")
+		if target, readErr := os.Readlink(shimPath); readErr != nil || target != exe {
 			_ = os.Remove(shimPath)
 			_ = os.Symlink(exe, shimPath)
 		}
@@ -228,8 +223,8 @@ func (d *DaemonService) RestartDaemon(targetURL string) error {
 		ServerURL:   targetURL,
 		PlatformURL: d.platformURL,
 		LaunchedBy:  "desktop",
-		CLIVersion: "0.11.0",
-		CLICommit:  "wails-desktop",
+		CLIVersion:  appVersion,
+		CLICommit:   "wails-desktop",
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)

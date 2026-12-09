@@ -49,6 +49,7 @@ server/tmp/
 server/migrate
 server/daemon
 server/multica
+server/codeopc
 
 # Test artifacts
 test-results/
@@ -59,6 +60,8 @@ apps/web/test-results/
 .agent_context/
 .multica/*
 !.multica/environments.toml
+.codeopc/*
+!.codeopc/environments.toml
 
 # local settings
 .claude/
@@ -86,3 +89,11 @@ perf-report/
 # The production example is a tracked template; `.env*` above would hide it.
 !apps/mobile/.env.production.example
 server/multica-server-linux
+server/codeopc-server-linux
+
+# signing & certificates
+apple-signing/
+apple-signing.zip
+*.p12
+*.cer
+*.mobileprovision

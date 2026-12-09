@@ -2,6 +2,11 @@ node_modules
 dist
 out
 multica-desktop
+/codeopc-desktop
+/desktop
+/desktop.exe
+/CodeOPC
+/CodeOPC.exe
 .DS_Store
 .eslintcache
 *.log*
