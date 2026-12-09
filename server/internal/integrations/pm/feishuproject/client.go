@@ -85,7 +85,7 @@ func (c *Client) getPluginToken(ctx context.Context, conn pm.ConnectionConfig) (
 		payload := map[string]any{
 			"plugin_id":     conn.PluginID,
 			"plugin_secret": conn.PluginSecret,
-			"type":          0,
+			"type":          1,
 		}
 		body, _ := json.Marshal(payload)
 		req, err := http.NewRequestWithContext(ctx, http.MethodPost, base+"/open_api/authen/plugin_token", bytes.NewReader(body))

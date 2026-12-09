@@ -413,19 +413,41 @@ func (s *Service) loadConnectionAndProvider(ctx context.Context, wsID, connID st
 	return cfg, prov, nil
 }
 
-func (s *Service) TestConnection(ctx context.Context, wsID, connID string) error {
+func (s *Service) TestConnection(ctx context.Context, wsID, connID, actorUserID string) error {
 	cfg, prov, err := s.loadConnectionAndProvider(ctx, wsID, connID)
 	if err != nil {
 		return err
 	}
+	uk := ""
+	if strings.TrimSpace(actorUserID) != "" {
+		uk = strings.TrimSpace(s.lookupUserExternalID(ctx, wsID, actorUserID, cfg.Provider))
+	}
+	if uk == "" {
+		return fmt.Errorf("请先绑定飞书项目账号")
+	}
+	if cfg.Extra == nil {
+		cfg.Extra = map[string]string{}
+	}
+	cfg.Extra["default_user_key"] = uk
 	return prov.TestConnection(ctx, cfg)
 }
 
-func (s *Service) PullSchema(ctx context.Context, wsID, connID, projectKey string) (*RemoteSchema, error) {
+func (s *Service) PullSchema(ctx context.Context, wsID, connID, actorUserID, projectKey string) (*RemoteSchema, error) {
 	cfg, prov, err := s.loadConnectionAndProvider(ctx, wsID, connID)
 	if err != nil {
 		return nil, err
 	}
+	uk := ""
+	if strings.TrimSpace(actorUserID) != "" {
+		uk = strings.TrimSpace(s.lookupUserExternalID(ctx, wsID, actorUserID, cfg.Provider))
+	}
+	if uk == "" {
+		return nil, fmt.Errorf("请先绑定飞书项目账号")
+	}
+	if cfg.Extra == nil {
+		cfg.Extra = map[string]string{}
+	}
+	cfg.Extra["default_user_key"] = uk
 	return prov.PullSchema(ctx, cfg, projectKey)
 }
 
@@ -465,22 +487,18 @@ func (s *Service) GetOverview(ctx context.Context, wsID, userID string) (*Overvi
 		view.UserKey = binding.ExternalUserID
 	}
 
-	if connID != "" {
+	if connID != "" && view.UserBound && strings.TrimSpace(view.UserKey) != "" {
 		cfg, prov, err := s.loadConnectionAndProvider(ctx, wsID, connID)
 		if err == nil {
 			if cfg.Extra == nil {
 				cfg.Extra = map[string]string{}
 			}
-			if cfg.Extra["default_user_key"] == "" && view.UserKey != "" {
-				cfg.Extra["default_user_key"] = view.UserKey
-			}
-			if cfg.Extra["default_user_key"] != "" {
-				schema, pullErr := prov.PullSchema(ctx, cfg, "")
-				if pullErr != nil {
-					view.SchemaError = pullErr.Error()
-				} else if schema != nil {
-					view.RemoteProjects = schema.Projects
-				}
+			cfg.Extra["default_user_key"] = strings.TrimSpace(view.UserKey)
+			schema, pullErr := prov.PullSchema(ctx, cfg, "")
+			if pullErr != nil {
+				view.SchemaError = pullErr.Error()
+			} else if schema != nil {
+				view.RemoteProjects = schema.Projects
 			}
 		}
 	}
@@ -489,6 +507,9 @@ func (s *Service) GetOverview(ctx context.Context, wsID, userID string) (*Overvi
 }
 
 func (s *Service) CreateProjectSync(ctx context.Context, wsID, actorUserID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
+	if strings.TrimSpace(actorUserID) != "" && strings.TrimSpace(s.lookupUserExternalID(ctx, wsID, actorUserID, "feishu_project")) == "" {
+		return nil, fmt.Errorf("请先绑定飞书项目账号后再添加同步项目")
+	}
 	id := dbid.NewV7()
 	idStr := uuidString(id)
 	if in.ConnectionID == "" {
@@ -621,14 +642,14 @@ func (s *Service) SyncProject(ctx context.Context, wsID, syncID, actorUserID str
 	if cfg.Extra == nil {
 		cfg.Extra = map[string]string{}
 	}
-	if cfg.Extra["default_user_key"] == "" && actorUserID != "" {
-		if uk := s.lookupUserExternalID(ctx, wsID, actorUserID, cfg.Provider); uk != "" {
-			cfg.Extra["default_user_key"] = uk
-		}
+	uk := ""
+	if strings.TrimSpace(actorUserID) != "" {
+		uk = strings.TrimSpace(s.lookupUserExternalID(ctx, wsID, actorUserID, cfg.Provider))
 	}
-	if cfg.Extra["default_user_key"] == "" {
+	if uk == "" {
 		return 0, fmt.Errorf("请先绑定飞书项目账号后再同步")
 	}
+	cfg.Extra["default_user_key"] = uk
 
 	var since *time.Time
 	if !full {

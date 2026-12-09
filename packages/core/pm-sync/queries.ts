@@ -171,7 +171,10 @@ export function useUpsertPMUserBinding(wsId: string, provider = "feishu_project"
         method: "PUT",
         body: JSON.stringify({ provider, user_key: userKey ?? "" }),
       }) as Promise<PMUserBindingResponse>,
-    onSuccess: () => qc.invalidateQueries({ queryKey: pmKeys.userBinding(wsId, provider) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: pmKeys.userBinding(wsId, provider) });
+      void qc.invalidateQueries({ queryKey: pmKeys.overview(wsId) });
+    },
   });
 }
 
@@ -182,7 +185,10 @@ export function useDeletePMUserBinding(wsId: string, provider = "feishu_project"
       api.request(`/api/pm/user-binding?provider=${encodeURIComponent(provider)}`, {
         method: "DELETE",
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: pmKeys.userBinding(wsId, provider) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: pmKeys.userBinding(wsId, provider) });
+      void qc.invalidateQueries({ queryKey: pmKeys.overview(wsId) });
+    },
   });
 }
 

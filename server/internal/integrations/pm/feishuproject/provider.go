@@ -61,8 +61,28 @@ func (p *Provider) PullSchema(ctx context.Context, conn pm.ConnectionConfig, pro
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &projectKeys); err != nil {
 		return nil, fmt.Errorf("list feishu projects: %w", err)
 	}
+	projectNames := map[string]string{}
+	if len(projectKeys) > 0 {
+		var details map[string]struct {
+			Name string `json:"name"`
+		}
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects/detail", userKey, "", map[string]any{
+			"project_keys": projectKeys,
+			"user_key":     userKey,
+		}, &details); err == nil {
+			for k, d := range details {
+				if name := strings.TrimSpace(d.Name); name != "" {
+					projectNames[k] = name
+				}
+			}
+		}
+	}
 	for _, k := range projectKeys {
-		schema.Projects = append(schema.Projects, pm.RemoteProject{Key: k, Name: k})
+		name := projectNames[k]
+		if name == "" {
+			name = k
+		}
+		schema.Projects = append(schema.Projects, pm.RemoteProject{Key: k, Name: name})
 	}
 
 	if strings.TrimSpace(projectKey) != "" {
@@ -136,9 +156,25 @@ func (p *Provider) PullIncremental(ctx context.Context, conn pm.ConnectionConfig
 		pageNum = n
 	}
 
+	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
 	reqBody := map[string]any{
 		"page_num":  pageNum,
 		"page_size": 50,
+	}
+	var allTypes []struct {
+		TypeKey string `json:"type_key"`
+	}
+	typesPath := fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey)
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, typesPath, userKey, "", nil, &allTypes); err == nil && len(allTypes) > 0 {
+		typeKeys := make([]string, 0, len(allTypes))
+		for _, wt := range allTypes {
+			if k := strings.TrimSpace(wt.TypeKey); k != "" {
+				typeKeys = append(typeKeys, k)
+			}
+		}
+		if len(typeKeys) > 0 {
+			reqBody["work_item_type_keys"] = typeKeys
+		}
 	}
 	if since != nil && !since.IsZero() {
 		reqBody["updated_at"] = map[string]any{
@@ -148,7 +184,7 @@ func (p *Provider) PullIncremental(ctx context.Context, conn pm.ConnectionConfig
 
 	var items []rawWorkItem
 	path := fmt.Sprintf("/open_api/%s/work_item/filter", projectKey)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, conn.Extra["default_user_key"], "", reqBody, &items); err != nil {
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", reqBody, &items); err != nil {
 		return nil, cursor, err
 	}
 
@@ -208,39 +244,50 @@ func (p *Provider) ResolveUserIdentity(ctx context.Context, conn pm.ConnectionCo
 	if uk := strings.TrimSpace(manualUserKey); uk != "" {
 		return uk, map[string]any{"source": "manual", "user_key": uk}, nil
 	}
-	reqBody := map[string]any{}
-	if strings.TrimSpace(unionID) != "" {
-		reqBody["out_ids"] = []string{strings.TrimSpace(unionID)}
-	} else if strings.TrimSpace(email) != "" {
-		reqBody["emails"] = []string{strings.TrimSpace(email)}
-	} else {
+	var candidates []map[string]any
+	if u := strings.TrimSpace(unionID); u != "" {
+		candidates = append(candidates, map[string]any{"out_ids": []string{u}})
+	}
+	if em := strings.TrimSpace(email); em != "" {
+		candidates = append(candidates, map[string]any{"emails": []string{em}})
+	}
+	if len(candidates) == 0 {
 		return "", nil, fmt.Errorf("union_id, email, or manual user_key is required")
 	}
 
-	var users []struct {
+	type feishuUser struct {
 		UserKey   string `json:"user_key"`
 		NameCn    string `json:"name_cn"`
 		NameEn    string `json:"name_en"`
 		Email     string `json:"email"`
 		AvatarURL string `json:"avatar_url"`
 	}
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", "", "", reqBody, &users); err != nil {
-		return "", nil, err
+	var lastErr error
+	for _, reqBody := range candidates {
+		var users []feishuUser
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", "", "", reqBody, &users); err != nil {
+			lastErr = err
+			continue
+		}
+		if len(users) == 0 || strings.TrimSpace(users[0].UserKey) == "" {
+			continue
+		}
+		u := users[0]
+		name := u.NameCn
+		if name == "" {
+			name = u.NameEn
+		}
+		return u.UserKey, map[string]any{
+			"name":       name,
+			"email":      u.Email,
+			"avatar_url": u.AvatarURL,
+			"user_key":   u.UserKey,
+		}, nil
 	}
-	if len(users) == 0 || strings.TrimSpace(users[0].UserKey) == "" {
-		return "", nil, fmt.Errorf("no matching feishu project user found")
+	if lastErr != nil {
+		return "", nil, lastErr
 	}
-	u := users[0]
-	name := u.NameCn
-	if name == "" {
-		name = u.NameEn
-	}
-	return u.UserKey, map[string]any{
-		"name":       name,
-		"email":      u.Email,
-		"avatar_url": u.AvatarURL,
-		"user_key":   u.UserKey,
-	}, nil
+	return "", nil, fmt.Errorf("no matching feishu project user found")
 }
 
 func (p *Provider) PushTransition(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, req pm.TransitionRequest) (*pm.TransitionResult, error) {

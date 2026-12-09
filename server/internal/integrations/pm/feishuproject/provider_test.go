@@ -22,6 +22,13 @@ func TestProvider_TokenCachingAndPullIncremental(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
 		case "/open_api/authen/plugin_token":
+			var reqBody map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&reqBody); err != nil {
+				t.Fatalf("decode plugin_token request: %v", err)
+			}
+			if reqBody["type"] != float64(1) {
+				t.Fatalf("plugin_token type = %v, want 1", reqBody["type"])
+			}
 			tokenCalls.Add(1)
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"err_code": 0,
@@ -169,5 +176,156 @@ func TestProvider_ParseWebhookSignature(t *testing.T) {
 	}
 	if len(deltas) != 1 || deltas[0].ExternalIssueID != "2002" || deltas[0].RemoteStatus != "done" {
 		t.Fatalf("unexpected webhook deltas: %+v", deltas)
+	}
+}
+
+func TestProvider_PullSchemaResolvesProjectNamesWithUserKey(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     map[string]any{"token": "p-tok", "expire_time": 7200},
+			})
+		case "/open_api/projects":
+			if r.Header.Get("X-USER-KEY") != "7403191982325088259" {
+				t.Fatalf("X-USER-KEY = %q, want 7403191982325088259", r.Header.Get("X-USER-KEY"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     []string{"proj_1", "proj_2"},
+			})
+		case "/open_api/projects/detail":
+			if r.Header.Get("X-USER-KEY") != "7403191982325088259" {
+				t.Fatalf("projects/detail X-USER-KEY = %q", r.Header.Get("X-USER-KEY"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": map[string]any{
+					"proj_1": map[string]any{"name": "核心交易项目"},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	schema, err := prov.PullSchema(context.Background(), pm.ConnectionConfig{
+		Provider:     ProviderName,
+		BaseURL:      srv.URL,
+		PluginID:     "pid",
+		PluginSecret: "psec",
+		Extra:        map[string]string{"default_user_key": "7403191982325088259"},
+	}, "")
+	if err != nil {
+		t.Fatalf("PullSchema error: %v", err)
+	}
+	if len(schema.Projects) != 2 {
+		t.Fatalf("projects len = %d, want 2", len(schema.Projects))
+	}
+	if schema.Projects[0].Key != "proj_1" || schema.Projects[0].Name != "核心交易项目" {
+		t.Fatalf("project[0] = %+v, want proj_1/核心交易项目", schema.Projects[0])
+	}
+	if schema.Projects[1].Key != "proj_2" || schema.Projects[1].Name != "proj_2" {
+		t.Fatalf("project[1] = %+v, want fallback proj_2/proj_2", schema.Projects[1])
+	}
+}
+
+func TestProvider_PullIncrementalIncludesWorkItemTypeKeys(t *testing.T) {
+	var gotTypeKeys []any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     map[string]any{"token": "p-tok", "expire_time": 7200},
+			})
+		case "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{"type_key": "story", "name": "需求"},
+					{"type_key": "bug", "name": "缺陷"},
+				},
+			})
+		case "/open_api/proj_a/work_item/filter":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			gotTypeKeys, _ = body["work_item_type_keys"].([]any)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     []any{},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	_, _, err := prov.PullIncremental(context.Background(), pm.ConnectionConfig{
+		Provider:     ProviderName,
+		BaseURL:      srv.URL,
+		PluginID:     "pid",
+		PluginSecret: "psec",
+		Extra:        map[string]string{"default_user_key": "7403191982325088259"},
+	}, "proj_a", nil, "1")
+	if err != nil {
+		t.Fatalf("PullIncremental error: %v", err)
+	}
+	if len(gotTypeKeys) != 2 || gotTypeKeys[0] != "story" || gotTypeKeys[1] != "bug" {
+		t.Fatalf("work_item_type_keys = %v, want [story bug]", gotTypeKeys)
+	}
+}
+
+func TestProvider_ResolveUserIdentityFallsBackToEmail(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/open_api/authen/plugin_token" {
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     map[string]any{"token": "p-tok", "expire_time": 7200},
+			})
+			return
+		}
+		if r.URL.Path == "/open_api/user/query" {
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if _, hasOutIDs := body["out_ids"]; hasOutIDs {
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+				return
+			}
+			if emails, ok := body["emails"].([]any); ok && len(emails) == 1 && emails[0] == "alice@benlai.com" {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code": 0,
+					"data": []map[string]any{
+						{"user_key": "7403191982325088259", "name_cn": "Alice", "email": "alice@benlai.com"},
+					},
+				})
+				return
+			}
+		}
+		http.NotFound(w, r)
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	uk, _, err := prov.ResolveUserIdentity(context.Background(), pm.ConnectionConfig{
+		Provider:     ProviderName,
+		BaseURL:      srv.URL,
+		PluginID:     "pid",
+		PluginSecret: "psec",
+	}, "", "on_missing", "alice@benlai.com", "")
+	if err != nil {
+		t.Fatalf("ResolveUserIdentity error: %v", err)
+	}
+	if uk != "7403191982325088259" {
+		t.Fatalf("user_key = %q, want 7403191982325088259", uk)
 	}
 }

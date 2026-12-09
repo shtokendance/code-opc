@@ -253,11 +253,7 @@ func (s *Service) bindUserFromOAuth(ctx context.Context, wsID, userID string, in
 	}
 
 	if extID == "" {
-		// Fallback to union_id if user_key query isn't enabled yet; still records verified Feishu identity.
-		extID = info.UnionID
-	}
-	if extID == "" {
-		return fmt.Errorf("未获取到有效的飞书用户标识")
+		return fmt.Errorf("未能从飞书项目查询到当前账号的 user_key，请确认服务端已配置飞书项目插件凭证，或使用手动填写 user_key")
 	}
 
 	now := time.Now().UTC()

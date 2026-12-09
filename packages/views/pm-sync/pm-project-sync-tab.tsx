@@ -128,6 +128,11 @@ export function PMProjectSyncTab() {
 
       <SettingsSection title="已关联的飞书项目">
         <SettingsCard>
+          {syncs.length > 0 && !overview?.user_bound ? (
+            <div className="border-b px-4 py-2 text-xs text-muted-foreground bg-muted/30">
+              请先在上方绑定飞书项目账号后再执行同步。
+            </div>
+          ) : null}
           {syncs.length === 0 ? (
             <div className="px-4 py-6 text-center text-xs text-muted-foreground">
               {overview?.server_configured
@@ -151,7 +156,7 @@ export function PMProjectSyncTab() {
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={triggerSync.isPending}
+                      disabled={triggerSync.isPending || !overview?.user_bound}
                       onClick={() =>
                         triggerSync.mutate(
                           { syncId: s.id, full: false },

@@ -100,8 +100,9 @@ func (s *Service) deleteConnection(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) testConnection(w http.ResponseWriter, r *http.Request) {
 	wsID := middleware.WorkspaceIDFromContext(r.Context())
+	member, _ := middleware.MemberFromContext(r.Context())
 	connID := chi.URLParam(r, "connectionId")
-	if err := s.TestConnection(r.Context(), wsID, connID); err != nil {
+	if err := s.TestConnection(r.Context(), wsID, connID, uuidString(member.UserID)); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
 	}
@@ -110,9 +111,10 @@ func (s *Service) testConnection(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) getConnectionSchema(w http.ResponseWriter, r *http.Request) {
 	wsID := middleware.WorkspaceIDFromContext(r.Context())
+	member, _ := middleware.MemberFromContext(r.Context())
 	connID := chi.URLParam(r, "connectionId")
 	projectKey := r.URL.Query().Get("project_key")
-	schema, err := s.PullSchema(r.Context(), wsID, connID, projectKey)
+	schema, err := s.PullSchema(r.Context(), wsID, connID, uuidString(member.UserID), projectKey)
 	if err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": err.Error()})
 		return
