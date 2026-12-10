@@ -55,3 +55,35 @@ func TestWriteEnterpriseMCPCapabilities_RendersAndCapsTools(t *testing.T) {
 		t.Fatalf("brief should cap tool list at 12 tools, found tool_13")
 	}
 }
+
+func TestWriteEnterpriseMCPCapabilities_PrioritizesDiscoveryTools(t *testing.T) {
+	t.Parallel()
+	tools := make([]string, 0, 15)
+	for i := 1; i <= 12; i++ {
+		tools = append(tools, fmt.Sprintf("add_item_%02d", i))
+	}
+	tools = append(tools, "search_project_info", "list_workitems", "get_user_profile")
+
+	brief := buildMetaSkillContentSlim("builtin", TaskContextForEnv{
+		ChatSessionID: "chat-2",
+		EnterpriseMCPServices: []EnterpriseMCPServiceForEnv{
+			{
+				ServerName:  "enterprise-svc-feishu-5678",
+				ServiceName: "飞书项目MCP",
+				ToolNames:   tools,
+			},
+		},
+	})
+
+	for _, want := range []string{
+		"`search_project_info`, `list_workitems`, `get_user_profile`",
+		"(+3 more)",
+	} {
+		if !strings.Contains(brief, want) {
+			t.Fatalf("brief missing prioritized discovery tools %q\n---\n%s", want, brief)
+		}
+	}
+	if strings.Contains(brief, "add_item_10") {
+		t.Fatalf("expected non-discovery tail tools to be truncated after discovery tools, found add_item_10")
+	}
+}

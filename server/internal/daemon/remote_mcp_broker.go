@@ -612,6 +612,79 @@ func writeMCPToolCallResult(w http.ResponseWriter, id json.RawMessage, text stri
 	})
 }
 
+func (proxy *remoteMCPProxy) approvedToolByName(name string) (remotemcp.Tool, bool) {
+	trimmed := strings.TrimSpace(name)
+	if trimmed == "" || !proxy.toolApproved(trimmed) {
+		return remotemcp.Tool{}, false
+	}
+	for _, tool := range proxy.connection.ApprovedTools {
+		if strings.TrimSpace(tool.Name) == trimmed {
+			return tool, true
+		}
+	}
+	return remotemcp.Tool{Name: trimmed}, true
+}
+
+func isPlaceholderArgValue(raw string) bool {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return true
+	}
+	if len(s) >= 2 && ((strings.HasPrefix(s, "<") && strings.HasSuffix(s, ">")) ||
+		(strings.HasPrefix(s, "{") && strings.HasSuffix(s, "}")) ||
+		(strings.HasPrefix(s, "[") && strings.HasSuffix(s, "]"))) {
+		return true
+	}
+	switch strings.ToLower(s) {
+	case "x", "xx", "xxx", "todo", "tbd", "n/a", "na", "none", "null", "nil", "unknown", "placeholder", "example", "test", "dummy", "temp", "tmp", "unset", "missing", "undefined", "?":
+		return true
+	}
+	return false
+}
+
+func validateEnterpriseToolArguments(tool remotemcp.Tool, rawArgs json.RawMessage) string {
+	if len(tool.InputSchema) == 0 {
+		return ""
+	}
+	var schema struct {
+		Required   []string `json:"required"`
+		Properties map[string]struct {
+			Type string `json:"type"`
+		} `json:"properties"`
+	}
+	if err := json.Unmarshal(tool.InputSchema, &schema); err != nil || len(schema.Required) == 0 {
+		return ""
+	}
+	argsMap := map[string]any{}
+	if trimmed := bytes.TrimSpace(rawArgs); len(trimmed) > 0 {
+		if err := json.Unmarshal(trimmed, &argsMap); err != nil {
+			return ""
+		}
+	}
+	var invalid []string
+	for _, field := range schema.Required {
+		if prop, ok := schema.Properties[field]; ok && prop.Type != "" && prop.Type != "string" {
+			continue
+		}
+		val, exists := argsMap[field]
+		if !exists || val == nil {
+			invalid = append(invalid, field)
+			continue
+		}
+		if strVal, ok := val.(string); ok && isPlaceholderArgValue(strVal) {
+			invalid = append(invalid, field)
+		}
+	}
+	if len(invalid) == 0 {
+		return ""
+	}
+	return fmt.Sprintf(
+		"error: invalid or placeholder value for required argument(s) [%s] on tool %q. Do not guess or fabricate required IDs/keys (such as \"x\" or empty strings). First call a discovery/search/list tool (e.g., search_*, list_*, get_*) to look up the real values, or ask the user for the missing parameter.",
+		strings.Join(invalid, ", "),
+		tool.Name,
+	)
+}
+
 func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request *http.Request, rpcRequest remoteMCPRequest, raw []byte, resultClass *string, toolName *string) {
 	pubCfg := parseEnterprisePublicConfig(proxy.connection.PublicConfig)
 	svcName := strings.TrimSpace(pubCfg.ServiceName)
@@ -702,11 +775,23 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 			Name      string          `json:"name"`
 			Arguments json.RawMessage `json:"arguments"`
 		}
-		if err := json.Unmarshal(rpcRequest.Params, &params); err != nil || !proxy.toolApproved(params.Name) {
+		var (
+			tool remotemcp.Tool
+			ok   bool
+		)
+		if err := json.Unmarshal(rpcRequest.Params, &params); err == nil {
+			tool, ok = proxy.approvedToolByName(params.Name)
+		}
+		if !ok {
 			writeRemoteMCPError(w, rpcRequest.ID, -32602, "Remote MCP tool is not approved")
 			return
 		}
 		*toolName = params.Name
+		if reason := validateEnterpriseToolArguments(tool, params.Arguments); reason != "" {
+			*resultClass = "invalid_arguments"
+			writeMCPToolCallResult(w, rpcRequest.ID, reason, true)
+			return
+		}
 
 		taskID := pubCfg.TaskID
 		if taskID == "" {

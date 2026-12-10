@@ -1230,3 +1230,91 @@ func TestEnterpriseRemoteMCPProxy_WaitingApproval_Deny(t *testing.T) {
 		t.Fatalf("expected denied error response, got %s", rec.Body.String())
 	}
 }
+
+func TestEnterpriseRemoteMCPProxy_RejectsPlaceholderRequiredArgs(t *testing.T) {
+	pubCfg, _ := json.Marshal(map[string]string{
+		"service_id":   "svc-feishu",
+		"service_name": "飞书项目MCP",
+	})
+
+	upstreamCalls := 0
+	platformServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodPost && r.URL.Path == "/integration/v1/mcp/invoke" {
+			upstreamCalls++
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"success":true,"data":{"invocation_id":"inv-ok","status":"succeeded","result":{"content":[{"type":"text","text":"ok"}],"isError":false}}}`)
+	}))
+	defer platformServer.Close()
+
+	addCommentSchema := json.RawMessage(`{
+		"type": "object",
+		"required": ["project_key", "work_item_id", "content"],
+		"properties": {
+			"project_key": {"type": "string"},
+			"work_item_id": {"type": "string"},
+			"content": {"type": "string"}
+		}
+	}`)
+	searchSchema := json.RawMessage(`{
+		"type": "object",
+		"properties": {
+			"keyword": {"type": "string"}
+		}
+	}`)
+
+	proxy := &remoteMCPProxy{
+		taskID:         "task-feishu-placeholder",
+		path:           "/mcp",
+		platformClient: platformclient.NewClient(platformServer.URL, "", 5*time.Second),
+		userToken:      "jwt-user-1",
+		semaphore:      make(chan struct{}, 2),
+		connection: remotemcp.Connection{
+			ContributionID: remotemcp.EnterpriseContributionPrefix + "svc-feishu",
+			PublicConfig:   pubCfg,
+			ApprovedTools: []remotemcp.Tool{
+				{Name: "add_comment", InputSchema: addCommentSchema},
+				{Name: "search_project_info", InputSchema: searchSchema},
+			},
+		},
+	}
+
+	call := func(name string, argsJSON string) string {
+		body := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":%q,"arguments":%s}}`, name, argsJSON)
+		req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(body))
+		rec := httptest.NewRecorder()
+		proxy.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", rec.Code, rec.Body.String())
+		}
+		return rec.Body.String()
+	}
+
+	for _, badArgs := range []string{
+		`{"project_key":"x","work_item_id":"x","content":"hello"}`,
+		`{"project_key":"","work_item_id":"123","content":"hello"}`,
+		`{"project_key":"unknown","work_item_id":"<id>","content":"hello"}`,
+		`{"project_key":"benlai-dev"}`,
+	} {
+		resp := call("add_comment", badArgs)
+		if !strings.Contains(resp, `"isError":true`) || !strings.Contains(resp, "placeholder") {
+			t.Fatalf("expected placeholder rejection for %s, got %s", badArgs, resp)
+		}
+		if upstreamCalls != 0 {
+			t.Fatalf("expected 0 upstream calls for placeholder args %s, got %d", badArgs, upstreamCalls)
+		}
+	}
+
+	// Valid arguments and optional-only discovery tools should pass through to upstream.
+	resp := call("search_project_info", `{}`)
+	if !strings.Contains(resp, `"isError":false`) {
+		t.Fatalf("expected discovery tool to succeed, got %s", resp)
+	}
+	resp = call("add_comment", `{"project_key":"benlai-dev","work_item_id":"7235354848","content":"done"}`)
+	if !strings.Contains(resp, `"isError":false`) {
+		t.Fatalf("expected valid add_comment to succeed, got %s", resp)
+	}
+	if upstreamCalls != 2 {
+		t.Fatalf("expected 2 upstream calls for valid requests, got %d", upstreamCalls)
+	}
+}

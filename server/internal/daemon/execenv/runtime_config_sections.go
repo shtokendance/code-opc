@@ -543,7 +543,7 @@ func writeEnterpriseMCPCapabilities(b *strings.Builder, ctx TaskContextForEnv) {
 		return
 	}
 	b.WriteString("## Enterprise MCP Capabilities\n\n")
-	b.WriteString("The following enterprise MCP services are connected in this session. When the user's request is brief or uses informal domain phrasing (for example messaging, warehouse/ERP queries, project tracking, or BI analytics), match their intent against these services and inspect or call the corresponding MCP tool rather than claiming the capability is unavailable. If a required parameter (such as recipient, user ID, order ID, or project) is missing, check whether another tool can look it up first or ask the user concisely for the missing parameter. Call tools by their exact tool name from your tool definitions (do not prepend a server ID). If none of the listed services or tools clearly match the user's request, tell the user directly that no matching tool is available — never guess parameters or call an unrelated tool (such as a write/comment tool for a lookup), and do not repeatedly retry a tool after it returns an error.\n\n")
+	b.WriteString("The following enterprise MCP services are connected in this session. When the user's request is brief or uses informal domain phrasing (for example messaging, warehouse/ERP queries, project tracking, or BI analytics), match their intent against these services and inspect or call the corresponding MCP tool rather than claiming the capability is unavailable. If a required parameter (such as recipient, user ID, order ID, or project key) is unknown or missing, first call a discovery/read tool (such as `search_*`, `list_*`, `get_*`, or `query_*`) to look it up, or ask the user concisely for the missing parameter — never fill required fields with placeholder values like `\"x\"`, `\"unknown\"`, or empty strings. Call tools by their exact tool name from your tool definitions (do not prepend a server ID). If none of the listed services or tools clearly match the user's request, tell the user directly that no matching tool is available — never guess parameters or call an unrelated tool (such as a write/comment tool for a lookup), and do not repeatedly retry a tool after it returns an error.\n\n")
 	for _, svc := range ctx.EnterpriseMCPServices {
 		displayName := strings.TrimSpace(svc.ServiceName)
 		if displayName == "" {
@@ -554,7 +554,7 @@ func writeEnterpriseMCPCapabilities(b *strings.Builder, ctx TaskContextForEnv) {
 			fmt.Fprintf(b, ": %s", desc)
 		}
 		if len(svc.ToolNames) > 0 {
-			shown := svc.ToolNames
+			shown := prioritizeDiscoveryTools(svc.ToolNames)
 			extra := 0
 			if len(shown) > enterpriseMCPToolSummaryCap {
 				extra = len(shown) - enterpriseMCPToolSummaryCap
@@ -568,6 +568,37 @@ func writeEnterpriseMCPCapabilities(b *strings.Builder, ctx TaskContextForEnv) {
 		b.WriteString("\n")
 	}
 	b.WriteString("\n")
+}
+
+func isDiscoveryToolName(name string) bool {
+	lower := strings.ToLower(strings.TrimSpace(name))
+	for _, prefix := range []string{"search_", "list_", "get_", "query_", "find_", "describe_", "fetch_", "read_"} {
+		if strings.HasPrefix(lower, prefix) {
+			return true
+		}
+	}
+	for _, substr := range []string{"_list", "_query", "_search", "_get"} {
+		if strings.Contains(lower, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+func prioritizeDiscoveryTools(toolNames []string) []string {
+	if len(toolNames) <= 1 {
+		return toolNames
+	}
+	discovery := make([]string, 0, len(toolNames))
+	other := make([]string, 0, len(toolNames))
+	for _, name := range toolNames {
+		if isDiscoveryToolName(name) {
+			discovery = append(discovery, name)
+		} else {
+			other = append(other, name)
+		}
+	}
+	return append(discovery, other...)
 }
 
 // writeInstructionPrecedence emits the "Agent Identity wins over the issue
