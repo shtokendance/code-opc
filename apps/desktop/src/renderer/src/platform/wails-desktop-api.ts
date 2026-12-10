@@ -436,7 +436,7 @@ export async function initWailsDesktopAPI(): Promise<void> {
   }
 
   let appInfo: { version: string; os: "macos" | "windows" | "linux" | "unknown" } = {
-    version: "0.13.41",
+    version: "0.13.42",
     os: "macos",
   };
   let runtimeConfig: RuntimeConfigResult = {
