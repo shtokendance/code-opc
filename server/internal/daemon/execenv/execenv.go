@@ -241,6 +241,10 @@ type TaskContextForEnv struct {
 	// MCP overlays. Rendered briefly so the agent can map app names such as
 	// Notion to the actual MCP server name (`composio`).
 	ConnectedApps []runtimeapps.ConnectedApp
+	// EnterpriseMCPServices lists enterprise MCP services attached to this task
+	// so the brief can surface human-readable service names, descriptions, and
+	// tool summaries for semantic routing.
+	EnterpriseMCPServices []EnterpriseMCPServiceForEnv
 	// RequestingUserName + RequestingUserProfileDescription describe the
 	// human the agent is acting on behalf of. v1 sources them from the
 	// runtime owner (the user who registered the daemon). Rendered into the
@@ -256,6 +260,15 @@ type TaskContextForEnv struct {
 	InitiatorID    string
 	InitiatorName  string
 	InitiatorEmail string
+}
+
+// EnterpriseMCPServiceForEnv summarizes an attached enterprise MCP server for
+// prompt-level semantic routing.
+type EnterpriseMCPServiceForEnv struct {
+	ServerName  string
+	ServiceName string
+	Description string
+	ToolNames   []string
 }
 
 // SkillContextForEnv represents a skill to be written into the execution environment.

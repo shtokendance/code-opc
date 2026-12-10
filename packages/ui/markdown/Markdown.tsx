@@ -180,7 +180,7 @@ function createComponents(
         )
       }
 
-      if (href?.startsWith('slash://skill/')) {
+      if (href?.startsWith('slash://skill/') || href?.startsWith('slash://mcp/')) {
         return (
           <span className="slash-command text-primary font-semibold mx-0.5">
             {children}

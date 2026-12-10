@@ -19,7 +19,12 @@ import { getCurrentWsId } from "@multica/core/platform";
 import { canAssignAgentToIssue } from "@multica/core/permissions";
 import { isImeComposing } from "@multica/core/utils";
 import { workspaceKeys } from "@multica/core/workspace/queries";
-import type { Agent, AgentSkillSummary, MemberWithUser } from "@multica/core/types";
+import type {
+  Agent,
+  AgentSkillSummary,
+  MemberWithUser,
+  WorkspaceMcpServer,
+} from "@multica/core/types";
 import { useT } from "../../i18n";
 import {
   createSuggestionPopupRender,
@@ -38,7 +43,9 @@ export type BuiltinCommandKey = "note";
 export interface SlashCommandItem {
   id: string;
   label: string;
-  /** Raw description (skill picker). Built-in commands use descriptionKey. */
+  /** Item source: skill (default) or enterprise MCP server. */
+  kind?: "skill" | "mcp";
+  /** Raw description (skill/MCP picker). Built-in commands use descriptionKey. */
   description?: string;
   /**
    * For built-in commands: the i18n key under editor `slash_command.commands`.
@@ -157,7 +164,14 @@ export const SlashCommandList = forwardRef<
             }`}
             onClick={() => selectItem(index)}
           >
-            <span className="font-medium">/{item.label}</span>
+            <span className="flex items-center gap-1.5 font-medium">
+              <span>/{item.label}</span>
+              {item.kind === "mcp" && (
+                <span className="rounded bg-muted px-1 py-0.5 text-[10px] font-medium leading-none text-muted-foreground">
+                  MCP
+                </span>
+              )}
+            </span>
             {description && (
               <span className="truncate text-muted-foreground">
                 {description}
@@ -222,12 +236,36 @@ function buildItems(qc: QueryClient, query: string): SlashCommandItem[] {
     null;
 
   const q = query.toLowerCase();
-  return rankSkillMatches(
+  const skillItems: SlashCommandItem[] = rankSkillMatches(
     (activeAgent?.skills ?? []).filter((skill) => skill.enabled !== false),
     q,
-  )
-    .slice(0, MAX_ITEMS)
-    .map((s) => ({ id: s.id, label: s.name, description: s.description ?? "" }));
+  ).map((s) => ({
+    id: s.id,
+    label: s.name,
+    description: s.description ?? "",
+  }));
+
+  const mcpServers: WorkspaceMcpServer[] =
+    qc.getQueryData(workspaceKeys.mcpServers(wsId)) ?? [];
+  const enterpriseMcps = mcpServers.filter(
+    (s) => s.source === "enterprise" && s.enabled !== false,
+  );
+  const queryTargetsMcp = q.length > 0 && "mcp".startsWith(q);
+  const matchedMcps = queryTargetsMcp
+    ? enterpriseMcps
+    : rankSkillMatches(enterpriseMcps, q);
+  const mcpItems: SlashCommandItem[] = matchedMcps.map((s) => ({
+    id: s.id,
+    label: s.name,
+    description:
+      s.description || (s.tools?.length ? `${s.tools.length} tools` : ""),
+    kind: "mcp",
+  }));
+
+  const combined = queryTargetsMcp
+    ? [...mcpItems, ...skillItems]
+    : [...skillItems, ...mcpItems];
+  return combined.slice(0, MAX_ITEMS);
 }
 
 function insertSlashSkill(
@@ -235,6 +273,7 @@ function insertSlashSkill(
   range: { from: number; to: number },
   id: string,
   label: string,
+  kind?: "skill" | "mcp",
 ) {
   const nodeAfter = editor.view.state.selection.$to.nodeAfter;
   const overrideSpace = nodeAfter?.text?.startsWith(" ");
@@ -252,6 +291,7 @@ function insertSlashSkill(
           id,
           label,
           mentionSuggestionChar: "/",
+          ...(kind === "mcp" ? { kind: "mcp" } : {}),
         },
       },
       { type: "text", text: " " },
@@ -275,7 +315,7 @@ export function createSlashCommandSuggestion(qc: QueryClient): Omit<
     shouldShow: ({ editor, range }) => isTriggerArmedAt(editor, range.from),
     items: ({ query }) => buildItems(qc, query),
     command: ({ editor, range, props }) => {
-      insertSlashSkill(editor, range, props.id, props.label);
+      insertSlashSkill(editor, range, props.id, props.label, props.kind);
     },
     render: createSuggestionPopupRender<SlashCommandItem, SlashCommandItem, SlashCommandListRef, SlashCommandListProps>({
       pluginKey,

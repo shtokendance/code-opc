@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -4348,6 +4349,10 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 						deviceID = uuidToString(runtime.ID)
 					}
 
+					services = filterEnterpriseServicesBySlashSelection(
+						services,
+						extractSlashMCPIDs(resp.ChatMessage, resp.TriggerCommentContent),
+					)
 					for _, s := range services {
 						svcTenantID := strings.TrimSpace(s.TenantID)
 						if svcTenantID == "" {
@@ -4364,16 +4369,18 @@ func (h *Handler) buildClaimedTaskResponse(r *http.Request, task *db.AgentTaskQu
 							}
 						}
 						publicConfigBytes, _ := json.Marshal(map[string]string{
-							"subject":    subject,
-							"tenant_id":  svcTenantID,
-							"device_id":  deviceID,
-							"service_id": s.ServiceID,
-							"task_id":    uuidToString(task.ID),
+							"subject":             subject,
+							"tenant_id":           svcTenantID,
+							"device_id":           deviceID,
+							"service_id":          s.ServiceID,
+							"service_name":        s.Name,
+							"service_description": s.Description,
+							"task_id":             uuidToString(task.ID),
 						})
 						resp.RemoteMCPConnections = append(resp.RemoteMCPConnections, remotemcp.Connection{
 							InstallationID:   "enterprise",
 							ContributionID:   remotemcp.EnterpriseContributionPrefix + s.ServiceID,
-							ContributionKey:  "enterprise-" + s.ServiceID,
+							ContributionKey:  s.ServiceID,
 							Endpoint:         client.BaseURL(),
 							Transport:        "remote_bridge",
 							ProtocolVersions: []string{"2024-11-05"},
@@ -4864,6 +4871,60 @@ func trailingUserMessages(msgs []db.ChatMessage) []db.ChatMessage {
 		}
 	}
 	return msgs
+}
+
+var slashMCPRe = regexp.MustCompile(`\[/(?:[^\]\\]|\\.)+\]\(slash://mcp/([^)]+)\)`)
+
+// extractSlashMCPIDs collects explicit MCP service selections written as
+// `[/label](slash://mcp/<id>)` across user-authored task messages.
+func extractSlashMCPIDs(messages ...string) map[string]struct{} {
+	var selected map[string]struct{}
+	for _, msg := range messages {
+		if !strings.Contains(msg, "slash://mcp/") {
+			continue
+		}
+		for _, match := range slashMCPRe.FindAllStringSubmatch(msg, -1) {
+			if len(match) < 2 {
+				continue
+			}
+			id := strings.TrimSpace(match[1])
+			if id == "" {
+				continue
+			}
+			if selected == nil {
+				selected = make(map[string]struct{})
+			}
+			selected[id] = struct{}{}
+			if trimmed := strings.TrimPrefix(id, "enterprise-"); trimmed != "" {
+				selected[trimmed] = struct{}{}
+			}
+		}
+	}
+	return selected
+}
+
+// filterEnterpriseServicesBySlashSelection restricts enterprise MCP services to
+// those explicitly chosen via `/` in the current turn. When no selection is
+// present—or none of the selected IDs match active services—it returns all
+// services unchanged.
+func filterEnterpriseServicesBySlashSelection(services []platformclient.EnterpriseMcpService, selected map[string]struct{}) []platformclient.EnterpriseMcpService {
+	if len(selected) == 0 || len(services) == 0 {
+		return services
+	}
+	matched := make([]platformclient.EnterpriseMcpService, 0, len(selected))
+	for _, s := range services {
+		if _, ok := selected[s.ServiceID]; ok {
+			matched = append(matched, s)
+			continue
+		}
+		if _, ok := selected["enterprise-"+s.ServiceID]; ok {
+			matched = append(matched, s)
+		}
+	}
+	if len(matched) == 0 {
+		return services
+	}
+	return matched
 }
 
 // ListPendingTasksByRuntime returns queued/dispatched tasks for a runtime.

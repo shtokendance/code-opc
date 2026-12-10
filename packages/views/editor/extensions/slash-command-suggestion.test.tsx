@@ -79,10 +79,21 @@ function agent(overrides: Partial<Agent>): Agent {
 function fakeQc(data: {
   members?: Array<Pick<MemberWithUser, "user_id" | "name" | "role">>;
   agents?: Agent[];
+  mcpServers?: Array<{
+    id: string;
+    name: string;
+    description?: string;
+    source?: "local" | "enterprise" | "plugin";
+    enabled?: boolean;
+    tools?: Array<{ name: string }>;
+  }>;
 }): QueryClient {
   const map = new Map<string, unknown>();
   map.set(JSON.stringify(workspaceKeys.members("ws-1")), data.members ?? []);
   map.set(JSON.stringify(workspaceKeys.agents("ws-1")), data.agents ?? []);
+  if (data.mcpServers) {
+    map.set(JSON.stringify(workspaceKeys.mcpServers("ws-1")), data.mcpServers);
+  }
   return {
     getQueryData: (key: readonly unknown[]) => map.get(JSON.stringify(key)),
   } as unknown as QueryClient;
@@ -745,5 +756,67 @@ describe("builtin `/` menu — cached quick action content", () => {
       { type: "text", text: "/note " },
     ]);
     collapse.mockRestore();
+  });
+
+  it("includes enabled enterprise MCP servers in chat / suggestion and prioritizes them on /mcp", () => {
+    chatState.selectedAgentId = "agent-1";
+    const qc = fakeQc({
+      members: [{ user_id: "u1", name: "Alice", role: "member" }],
+      agents: [
+        agent({
+          id: "agent-1",
+          skills: [{ id: "s1", name: "deploy", description: "Ship changes" }],
+        }),
+      ],
+      mcpServers: [
+        {
+          id: "enterprise-svc-wecom",
+          name: "企业微信消息",
+          description: "发送企业微信消息",
+          source: "enterprise",
+          enabled: true,
+        },
+        {
+          id: "local-mcp-1",
+          name: "local-tool",
+          source: "local",
+          enabled: true,
+        },
+        {
+          id: "enterprise-svc-disabled",
+          name: "已停用服务",
+          source: "enterprise",
+          enabled: false,
+        },
+      ],
+    });
+
+    const all = items(qc, "");
+    expect(all).toEqual([
+      { id: "s1", label: "deploy", description: "Ship changes" },
+      {
+        id: "enterprise-svc-wecom",
+        label: "企业微信消息",
+        description: "发送企业微信消息",
+        kind: "mcp",
+      },
+    ]);
+
+    const onMcp = items(qc, "mcp");
+    expect(onMcp[0]).toMatchObject({
+      id: "enterprise-svc-wecom",
+      label: "企业微信消息",
+      kind: "mcp",
+    });
+
+    const onChinese = items(qc, "微信");
+    expect(onChinese).toEqual([
+      {
+        id: "enterprise-svc-wecom",
+        label: "企业微信消息",
+        description: "发送企业微信消息",
+        kind: "mcp",
+      },
+    ]);
   });
 });

@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 	"github.com/multica-ai/multica/server/pkg/platformclient"
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
 	"github.com/multica-ai/multica/server/pkg/remotemcp/remotemcptest"
@@ -836,6 +837,215 @@ func TestStartTaskRemoteMCPBrokers_PrefersPlatformURLAndSupportsAntigravityAndBu
 		}
 		if callResp.Result.IsError || len(callResp.Result.Content) == 0 || !strings.Contains(callResp.Result.Content[0].Text, `"sent":true`) {
 			t.Fatalf("provider %s: unexpected tool call result: %+v", provider, callResp)
+		}
+	}
+}
+
+func TestRemoteMCPServerName_DeduplicatesEnterprisePrefix(t *testing.T) {
+	id := "2f6ceee0-7699-4c99-8449-7f917117b6ce"
+	withLegacyKey := remoteMCPServerName(remotemcp.Connection{
+		ContributionKey: "enterprise-" + id,
+		ContributionID:  remotemcp.EnterpriseContributionPrefix + id,
+	})
+	withCleanKey := remoteMCPServerName(remotemcp.Connection{
+		ContributionKey: id,
+		ContributionID:  remotemcp.EnterpriseContributionPrefix + id,
+	})
+	if strings.HasPrefix(withLegacyKey, "enterprise-enterprise-") {
+		t.Fatalf("double enterprise- prefix remained: %q", withLegacyKey)
+	}
+	if withLegacyKey != withCleanKey {
+		t.Fatalf("legacy vs clean server name mismatch: %q != %q", withLegacyKey, withCleanKey)
+	}
+}
+
+func TestEnterpriseRemoteMCPProxy_EnrichesServiceMetadataAndJWTHeader(t *testing.T) {
+	pubCfg, _ := json.Marshal(map[string]string{
+		"service_id":          "svc-wecom",
+		"service_name":        "企业微信消息",
+		"service_description": "发送企业微信文本或卡片消息",
+		"tenant_id":           "tenant-1",
+	})
+	var gotAuthHeader string
+	platformServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/integration/v1/mcp/invoke":
+			gotAuthHeader = r.Header.Get("Authorization")
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"data":{"invocation_id":"inv-jwt-1","status":"succeeded"}}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/integration/v1/mcp/invocations/inv-jwt-1":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, `{"data":{"invocation_id":"inv-jwt-1","status":"succeeded","result":{"ok":true}}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer platformServer.Close()
+
+	connections := []remotemcp.Connection{
+		{
+			InstallationID:  "enterprise",
+			ContributionID:  remotemcp.EnterpriseContributionPrefix + "svc-wecom",
+			ContributionKey: "svc-wecom",
+			Endpoint:        platformServer.URL,
+			PublicConfig:    pubCfg,
+			ApprovedTools: []remotemcp.Tool{
+				{Name: "send_text", Description: "发送文本消息"},
+				{Name: "send_card", Description: "[企业微信消息] 发送卡片消息"},
+			},
+		},
+	}
+
+	cfg, diags, set, err := startTaskRemoteMCPBrokersWithUserToken(
+		context.Background(),
+		context.Background(),
+		"task-jwt",
+		"builtin",
+		connections,
+		nil,
+		"jwt-token-xyz",
+		platformServer.URL,
+		nil,
+	)
+	if err != nil {
+		t.Fatalf("startTaskRemoteMCPBrokersWithUserToken failed: %v", err)
+	}
+	defer set.Close()
+	if len(diags) != 0 {
+		t.Fatalf("unexpected diagnostics: %v", diags)
+	}
+
+	var parsed struct {
+		MCPServers map[string]struct {
+			URL     string            `json:"url"`
+			Headers map[string]string `json:"headers"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(cfg, &parsed); err != nil {
+		t.Fatalf("unmarshal cfg: %v", err)
+	}
+	var brokerURL string
+	var authHeader string
+	for _, srv := range parsed.MCPServers {
+		brokerURL = srv.URL
+		authHeader = srv.Headers["Authorization"]
+		break
+	}
+	if authHeader != "Bearer jwt-token-xyz" {
+		t.Fatalf("expected Authorization header in broker config, got %q", authHeader)
+	}
+
+	// Check initialize serverInfo.name
+	initResp, err := http.Post(brokerURL, "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`))
+	if err != nil {
+		t.Fatalf("initialize failed: %v", err)
+	}
+	defer initResp.Body.Close()
+	var initBody struct {
+		Result struct {
+			ServerInfo struct {
+				Name string `json:"name"`
+			} `json:"serverInfo"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(initResp.Body).Decode(&initBody); err != nil {
+		t.Fatalf("decode initialize: %v", err)
+	}
+	if initBody.Result.ServerInfo.Name != "企业微信消息" {
+		t.Fatalf("serverInfo.name = %q, want 企业微信消息", initBody.Result.ServerInfo.Name)
+	}
+
+	// Check tools/list description prefixing (and no double-prefix)
+	listResp, err := http.Post(brokerURL, "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`))
+	if err != nil {
+		t.Fatalf("tools/list failed: %v", err)
+	}
+	defer listResp.Body.Close()
+	var listBody struct {
+		Result struct {
+			Tools []struct {
+				Name        string `json:"name"`
+				Description string `json:"description"`
+			} `json:"tools"`
+		} `json:"result"`
+	}
+	if err := json.NewDecoder(listResp.Body).Decode(&listBody); err != nil {
+		t.Fatalf("decode tools/list: %v", err)
+	}
+	if len(listBody.Result.Tools) != 2 {
+		t.Fatalf("tools len = %d, want 2", len(listBody.Result.Tools))
+	}
+	if listBody.Result.Tools[0].Description != "[企业微信消息] 发送文本消息" {
+		t.Fatalf("tool[0].Description = %q", listBody.Result.Tools[0].Description)
+	}
+	if listBody.Result.Tools[1].Description != "[企业微信消息] 发送卡片消息" {
+		t.Fatalf("tool[1].Description = %q (double prefixed?)", listBody.Result.Tools[1].Description)
+	}
+
+	// Check fallback: proxy without static userToken extracts Bearer token from incoming request header.
+	proxy := &remoteMCPProxy{
+		taskID:         "task-header-fallback",
+		connection:     connections[0],
+		platformClient: platformclient.NewClient(platformServer.URL, "", 5*time.Second),
+		semaphore:      make(chan struct{}, 2),
+	}
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"send_text","arguments":{}}}`))
+	req.Header.Set("Authorization", "Bearer header-jwt-999")
+	rec := httptest.NewRecorder()
+	proxy.serveEnterpriseHTTP(rec, req, remoteMCPRequest{JSONRPC: "2.0", ID: json.RawMessage("3"), Method: "tools/call", Params: json.RawMessage(`{"name":"send_text","arguments":{}}`)}, nil, new(string), new(string))
+	if gotAuthHeader != "Bearer header-jwt-999" {
+		t.Fatalf("upstream Authorization = %q, want Bearer header-jwt-999", gotAuthHeader)
+	}
+}
+
+func TestExtractEnterpriseMCPServicesForEnv_AndInjectRuntimeConfig(t *testing.T) {
+	pubCfg, _ := json.Marshal(map[string]string{
+		"service_id":          "svc-wecom",
+		"service_name":        "企业微信消息",
+		"service_description": "发送企业微信消息",
+	})
+	conns := []remotemcp.Connection{
+		{
+			InstallationID:  "enterprise",
+			ContributionID:  remotemcp.EnterpriseContributionPrefix + "svc-wecom",
+			ContributionKey: "svc-wecom",
+			PublicConfig:    pubCfg,
+			ApprovedTools: []remotemcp.Tool{
+				{Name: "send_text"},
+				{Name: "send_markdown"},
+			},
+		},
+		{
+			InstallationID:  "plugin-1",
+			ContributionID:  "plugin:123:toolbox",
+			ContributionKey: "toolbox",
+			ApprovedTools:   []remotemcp.Tool{{Name: "ignored_plugin_tool"}},
+		},
+	}
+
+	svcs := extractEnterpriseMCPServicesForEnv(conns)
+	if len(svcs) != 1 {
+		t.Fatalf("expected 1 enterprise service, got %d", len(svcs))
+	}
+	if svcs[0].ServiceName != "企业微信消息" || svcs[0].Description != "发送企业微信消息" {
+		t.Fatalf("unexpected service metadata: %+v", svcs[0])
+	}
+
+	brief, err := execenv.InjectRuntimeConfig(t.TempDir(), "claude", execenv.TaskContextForEnv{
+		ChatSessionID:         "chat-1",
+		EnterpriseMCPServices: svcs,
+	})
+	if err != nil {
+		t.Fatalf("InjectRuntimeConfig failed: %v", err)
+	}
+	for _, want := range []string{
+		"## Enterprise MCP Capabilities",
+		"**企业微信消息**",
+		"发送企业微信消息",
+		"`send_text`, `send_markdown`",
+	} {
+		if !strings.Contains(brief, want) {
+			t.Fatalf("brief missing %q\n---\n%s", want, brief)
 		}
 	}
 }

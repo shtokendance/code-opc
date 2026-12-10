@@ -227,7 +227,7 @@ function RichLink({ href, children }: { href?: string; children?: ReactNode }) {
   // real background tab.
   const desktopTabs = !!useOptionalNavigation()?.openInNewTab;
 
-  if (href?.startsWith("slash://skill/")) {
+  if (href?.startsWith("slash://skill/") || href?.startsWith("slash://mcp/")) {
     return <span className="slash-command">{children}</span>;
   }
 

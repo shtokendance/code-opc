@@ -66,7 +66,7 @@ export const markdownSanitizeSchema: Options = {
  */
 export function markdownUrlTransform(url: string): string {
   if (url.startsWith('mention://')) return url
-  if (url.startsWith('slash://skill/')) return url
+  if (url.startsWith('slash://skill/') || url.startsWith('slash://mcp/')) return url
   // defaultUrlTransform strips every data: URL to '', which would blank the src
   // even after rehype-sanitize keeps it. Kept in sync with the image/* narrowing
   // in markdownSanitizeSchema so both gates agree on what a valid inline image is.

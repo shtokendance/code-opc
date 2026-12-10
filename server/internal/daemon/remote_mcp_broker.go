@@ -21,6 +21,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 	"github.com/multica-ai/multica/server/pkg/platformclient"
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
 )
@@ -112,10 +113,16 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 				}
 			}()
 			name := remoteMCPServerName(connection)
-			servers[name] = map[string]any{
+			entry := map[string]any{
 				"type": "http",
 				"url":  "http://" + listener.Addr().String() + proxy.path,
 			}
+			if tok := strings.TrimSpace(userToken); tok != "" {
+				entry["headers"] = map[string]string{
+					"Authorization": "Bearer " + tok,
+				}
+			}
+			servers[name] = entry
 			continue
 		}
 		headers := make(http.Header)
@@ -251,9 +258,70 @@ func remoteMCPServerName(connection remotemcp.Connection) string {
 	digest := sha256.Sum256([]byte(connection.ContributionID))
 	suffix := hex.EncodeToString(digest[:8])
 	if strings.HasPrefix(connection.ContributionID, remotemcp.EnterpriseContributionPrefix) {
+		name = strings.TrimPrefix(name, "enterprise-")
+		if name == "" {
+			name = "mcp"
+		}
 		return "enterprise-" + name + "-" + suffix
 	}
 	return "plugin-" + name + "-" + suffix
+}
+
+type enterpriseMCPPublicConfig struct {
+	Subject            string `json:"subject"`
+	TenantID           string `json:"tenant_id"`
+	DeviceID           string `json:"device_id"`
+	ServiceID          string `json:"service_id"`
+	ServiceName        string `json:"service_name"`
+	ServiceDescription string `json:"service_description"`
+	TaskID             string `json:"task_id"`
+}
+
+func parseEnterprisePublicConfig(raw json.RawMessage) enterpriseMCPPublicConfig {
+	var cfg enterpriseMCPPublicConfig
+	if len(raw) > 0 {
+		_ = json.Unmarshal(raw, &cfg)
+	}
+	return cfg
+}
+
+func extractBearerToken(headerValue string) string {
+	const prefix = "bearer "
+	trimmed := strings.TrimSpace(headerValue)
+	if len(trimmed) <= len(prefix) || !strings.EqualFold(trimmed[:len(prefix)], prefix) {
+		return ""
+	}
+	return strings.TrimSpace(trimmed[len(prefix):])
+}
+
+func extractEnterpriseMCPServicesForEnv(conns []remotemcp.Connection) []execenv.EnterpriseMCPServiceForEnv {
+	var out []execenv.EnterpriseMCPServiceForEnv
+	for _, conn := range conns {
+		if !strings.HasPrefix(conn.ContributionID, remotemcp.EnterpriseContributionPrefix) {
+			continue
+		}
+		pubCfg := parseEnterprisePublicConfig(conn.PublicConfig)
+		svcName := strings.TrimSpace(pubCfg.ServiceName)
+		if svcName == "" {
+			svcName = strings.TrimSpace(pubCfg.ServiceID)
+		}
+		if svcName == "" {
+			svcName = strings.TrimSpace(conn.ContributionKey)
+		}
+		toolNames := make([]string, 0, len(conn.ApprovedTools))
+		for _, tool := range conn.ApprovedTools {
+			if name := strings.TrimSpace(tool.Name); name != "" {
+				toolNames = append(toolNames, name)
+			}
+		}
+		out = append(out, execenv.EnterpriseMCPServiceForEnv{
+			ServerName:  remoteMCPServerName(conn),
+			ServiceName: svcName,
+			Description: strings.TrimSpace(pubCfg.ServiceDescription),
+			ToolNames:   toolNames,
+		})
+	}
+	return out
 }
 
 type remoteMCPProxy struct {
@@ -467,8 +535,15 @@ func writeMCPToolCallResult(w http.ResponseWriter, id json.RawMessage, text stri
 }
 
 func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request *http.Request, rpcRequest remoteMCPRequest, raw []byte, resultClass *string, toolName *string) {
+	pubCfg := parseEnterprisePublicConfig(proxy.connection.PublicConfig)
+	svcName := strings.TrimSpace(pubCfg.ServiceName)
+
 	switch rpcRequest.Method {
 	case "initialize":
+		serverName := "enterprise-mcp"
+		if svcName != "" {
+			serverName = svcName
+		}
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
 		_ = json.NewEncoder(w).Encode(map[string]any{
@@ -480,7 +555,7 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 					"tools": map[string]any{},
 				},
 				"serverInfo": map[string]any{
-					"name":    "enterprise-mcp",
+					"name":    serverName,
 					"version": "1.0.0",
 				},
 			},
@@ -507,8 +582,17 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 			item := map[string]any{
 				"name": tool.Name,
 			}
-			if tool.Description != "" {
-				item["description"] = tool.Description
+			desc := strings.TrimSpace(tool.Description)
+			if svcName != "" {
+				tag := "[" + svcName + "]"
+				if desc == "" {
+					desc = tag
+				} else if !strings.HasPrefix(desc, tag) {
+					desc = tag + " " + desc
+				}
+			}
+			if desc != "" {
+				item["description"] = desc
 			}
 			if len(tool.InputSchema) > 0 {
 				var schema any
@@ -546,27 +630,20 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 		}
 		*toolName = params.Name
 
-		var publicConfig struct {
-			Subject   string `json:"subject"`
-			TenantID  string `json:"tenant_id"`
-			DeviceID  string `json:"device_id"`
-			ServiceID string `json:"service_id"`
-			TaskID    string `json:"task_id"`
-		}
-		if len(proxy.connection.PublicConfig) > 0 {
-			_ = json.Unmarshal(proxy.connection.PublicConfig, &publicConfig)
-		}
-		taskID := publicConfig.TaskID
+		taskID := pubCfg.TaskID
 		if taskID == "" {
 			taskID = proxy.taskID
 		}
-		serviceID := publicConfig.ServiceID
+		serviceID := pubCfg.ServiceID
 		if serviceID == "" {
 			serviceID = strings.TrimPrefix(proxy.connection.ContributionID, remotemcp.EnterpriseContributionPrefix)
 		}
 
 		client := proxy.getPlatformClient()
 		userToken := strings.TrimSpace(proxy.userToken)
+		if userToken == "" {
+			userToken = extractBearerToken(request.Header.Get("Authorization"))
+		}
 		var (
 			invokeResp *platformclient.TaskInvocationResponse
 			err        error
@@ -576,17 +653,17 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 				ServiceID: serviceID,
 				ToolName:  params.Name,
 				Arguments: params.Arguments,
-				TenantID:  publicConfig.TenantID,
+				TenantID:  pubCfg.TenantID,
 			})
 		} else {
 			invokeResp, err = client.InvokeTask(request.Context(), platformclient.TaskInvocationRequest{
-				Subject:   publicConfig.Subject,
-				TenantID:  publicConfig.TenantID,
+				Subject:   pubCfg.Subject,
+				TenantID:  pubCfg.TenantID,
 				ServiceID: serviceID,
 				ToolName:  params.Name,
 				Arguments: params.Arguments,
 				TaskID:    taskID,
-				Device:    publicConfig.DeviceID,
+				Device:    pubCfg.DeviceID,
 			})
 		}
 		if err != nil {
@@ -605,9 +682,9 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 		var finalStatus *platformclient.InvocationStatusResponse
 		fetchStatus := func(ctx context.Context) (*platformclient.InvocationStatusResponse, error) {
 			if userToken != "" {
-				return client.GetUserInvocation(ctx, userToken, invocationID, publicConfig.TenantID)
+				return client.GetUserInvocation(ctx, userToken, invocationID, pubCfg.TenantID)
 			}
-			return client.GetInvocation(ctx, invocationID, publicConfig.Subject, publicConfig.TenantID, taskID, publicConfig.DeviceID)
+			return client.GetInvocation(ctx, invocationID, pubCfg.Subject, pubCfg.TenantID, taskID, pubCfg.DeviceID)
 		}
 
 		if status == "created" || status == "executing" {

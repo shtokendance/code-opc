@@ -122,4 +122,17 @@ describe("slash command tokenizer", () => {
     expect(start).toBe(-1);
     expect(elapsed).toBeLessThan(100);
   });
+
+  it("parses and round-trips a slash MCP link", () => {
+    const md = renderMarkdown({
+      attrs: { id: "enterprise-svc-wecom", label: "企业微信消息", kind: "mcp" },
+    });
+
+    expect(md).toBe("[/企业微信消息](slash://mcp/enterprise-svc-wecom)");
+    expect(tokenize(md)?.attributes).toEqual({
+      id: "enterprise-svc-wecom",
+      label: "企业微信消息",
+      kind: "mcp",
+    });
+  });
 });

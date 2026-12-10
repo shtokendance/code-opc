@@ -533,6 +533,46 @@ func writeProjectContext(b *strings.Builder, ctx TaskContextForEnv) {
 	}
 }
 
+const enterpriseMCPToolSummaryCap = 12
+
+// writeEnterpriseMCPCapabilities emits a compact routing map of attached
+// enterprise MCP services so the agent can map informal/ambiguous user intents
+// (e.g. "send me a WeCom message") to the right MCP server and tool.
+func writeEnterpriseMCPCapabilities(b *strings.Builder, ctx TaskContextForEnv) {
+	if len(ctx.EnterpriseMCPServices) == 0 {
+		return
+	}
+	b.WriteString("## Enterprise MCP Capabilities\n\n")
+	b.WriteString("The following enterprise MCP services are connected in this session. When the user's request is brief or uses informal domain phrasing (for example messaging, warehouse/ERP queries, project tracking, or BI analytics), match their intent against these services and inspect or call the corresponding MCP tool rather than claiming the capability is unavailable. If a required parameter (such as recipient, user ID, order ID, or project) is missing, check whether another tool can look it up first or ask the user concisely for the missing parameter.\n\n")
+	for _, svc := range ctx.EnterpriseMCPServices {
+		displayName := strings.TrimSpace(svc.ServiceName)
+		if displayName == "" {
+			displayName = svc.ServerName
+		}
+		fmt.Fprintf(b, "- **%s**", displayName)
+		if svc.ServerName != "" && svc.ServerName != displayName {
+			fmt.Fprintf(b, " (`%s`)", svc.ServerName)
+		}
+		if desc := strings.TrimSpace(svc.Description); desc != "" {
+			fmt.Fprintf(b, ": %s", desc)
+		}
+		if len(svc.ToolNames) > 0 {
+			shown := svc.ToolNames
+			extra := 0
+			if len(shown) > enterpriseMCPToolSummaryCap {
+				extra = len(shown) - enterpriseMCPToolSummaryCap
+				shown = shown[:enterpriseMCPToolSummaryCap]
+			}
+			fmt.Fprintf(b, " — tools: `%s`", strings.Join(shown, "`, `"))
+			if extra > 0 {
+				fmt.Fprintf(b, " (+%d more)", extra)
+			}
+		}
+		b.WriteString("\n")
+	}
+	b.WriteString("\n")
+}
+
 // writeInstructionPrecedence emits the "Agent Identity wins over the issue
 // workflow below" guardrail. Caller gates on kind == kindIssue.
 //
@@ -976,6 +1016,7 @@ func buildMetaSkillContentSlim(provider string, ctx TaskContextForEnv) string {
 	}
 
 	writeProjectContext(&b, ctx)
+	writeEnterpriseMCPCapabilities(&b, ctx)
 
 	if kind == kindIssue {
 		writeInstructionPrecedence(&b)

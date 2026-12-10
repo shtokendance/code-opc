@@ -23,7 +23,16 @@ export const SlashCommandSchema = Mention.extend({
   },
 
   addAttributes() {
-    return { ...this.parent?.() };
+    return {
+      ...this.parent?.(),
+      kind: {
+        default: undefined,
+        parseHTML: (el: HTMLElement) =>
+          el.getAttribute("data-slash-kind") || undefined,
+        renderHTML: (attrs: Record<string, unknown>) =>
+          attrs.kind ? { "data-slash-kind": attrs.kind } : {},
+      },
+    };
   },
 
   parseHTML() {
@@ -37,21 +46,28 @@ export const SlashCommandSchema = Mention.extend({
       // Backslash is excluded from the char class so "\x" runs can only be
       // consumed by \\. — overlapping alternatives backtrack in 2^n ways
       // (ReDoS, GitHub #4881).
-      return src.search(/\[\/(?:\\.|[^\]\\])+\]\(slash:\/\/skill\//);
+      return src.search(/\[\/(?:\\.|[^\]\\])+\]\(slash:\/\/(?:skill|mcp)\//);
     },
     tokenize(src: string) {
       const match = src.match(
-        /^\[\/((?:\\.|[^\]\\])+)\]\(slash:\/\/skill\/([^)]+)\)/,
+        /^\[\/((?:\\.|[^\]\\])+)\]\(slash:\/\/(skill|mcp)\/([^)]+)\)/,
       );
       if (!match) return undefined;
       // Reverse escapeMarkdownLabel: unescape \[ \] \\ \( \). Must mirror the
       // escaped set exactly, or a label containing "\" fails to round-trip
       // through the linear tokenizer.
-      const rawLabel = match[1]?.replace(/\\([[\]\\()])/g, "$1");
+      const rawLabel = (match[1] ?? "").replace(/\\([[\]\\()])/g, "$1");
+      const attributes: Record<string, string> = {
+        label: rawLabel,
+        id: match[3] ?? "",
+      };
+      if (match[2] === "mcp") {
+        attributes.kind = "mcp";
+      }
       return {
         type: "slashCommand",
         raw: match[0],
-        attributes: { label: rawLabel, id: match[2] },
+        attributes,
       };
     },
   },
@@ -61,10 +77,11 @@ export const SlashCommandSchema = Mention.extend({
   },
 
   renderMarkdown: (node: any) => {
-    const { id, label } = node.attrs || {};
+    const { id, label, kind } = node.attrs || {};
     // Escape [ ] \ ( ) so the label survives the linear tokenizer; must stay in
     // sync with the unescape in tokenize() above.
     const safeLabel = escapeMarkdownLabel(formatSlashCommandLabel(label));
-    return `[/${safeLabel}](slash://skill/${id})`;
+    const scheme = kind === "mcp" ? "mcp" : "skill";
+    return `[/${safeLabel}](slash://${scheme}/${id})`;
   },
 });

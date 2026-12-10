@@ -8631,6 +8631,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		HasProjectWorkflow:               taskHasProjectWorkflow(task),
 		ProjectWorkflowStatusMap:         taskHasProjectWorkflow(task) && task.ProjectWorkflow.StatusMap,
 		ConnectedApps:                    task.ConnectedApps,
+		EnterpriseMCPServices:            extractEnterpriseMCPServicesForEnv(task.RemoteMCPConnections),
 	}
 
 	// A local_directory task gets a fresh CODEX_HOME but mounts the same
