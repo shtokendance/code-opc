@@ -228,6 +228,60 @@ func (c *Client) GetUserInvocation(ctx context.Context, userToken, invocationID,
 	return &res, nil
 }
 
+// DecideUserInvocation submits an interactive user approval or denial decision
+// for a waiting_approval enterprise MCP invocation.
+func (c *Client) DecideUserInvocation(ctx context.Context, userToken, invocationID, tenantID string, req DecideInvocationRequest) (*DecideInvocationResponse, error) {
+	if c.baseURL == "" {
+		return nil, fmt.Errorf("platform client base URL is empty")
+	}
+	userToken = strings.TrimSpace(userToken)
+	if userToken == "" {
+		return nil, fmt.Errorf("user token is required")
+	}
+	endpoint := fmt.Sprintf("%s/integration/v1/mcp/invocations/%s/decision", c.baseURL, url.PathEscape(invocationID))
+	if tenantID != "" {
+		q := url.Values{}
+		q.Set("tenant", tenantID)
+		endpoint += "?" + q.Encode()
+	}
+	bodyBytes, err := json.Marshal(req)
+	if err != nil {
+		return nil, fmt.Errorf("marshal decide user invocation request: %w", err)
+	}
+
+	httpReq, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, bytes.NewReader(bodyBytes))
+	if err != nil {
+		return nil, fmt.Errorf("create decide user invocation request: %w", err)
+	}
+	httpReq.Header.Set("Content-Type", "application/json")
+	httpReq.Header.Set("Authorization", "Bearer "+userToken)
+
+	resp, err := c.httpClient.Do(httpReq)
+	if err != nil {
+		return nil, fmt.Errorf("execute decide user invocation: %w", err)
+	}
+	defer resp.Body.Close()
+
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 1<<20))
+	if err != nil {
+		return nil, fmt.Errorf("read decide user invocation response: %w", err)
+	}
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusAccepted {
+		var errResp DecideInvocationResponse
+		if jsonErr := json.Unmarshal(body, &errResp); jsonErr == nil && errResp.Error != nil {
+			return &errResp, fmt.Errorf("decide user invocation failed with status %d: [%s] %s", resp.StatusCode, errResp.Error.Code, errResp.Error.Message)
+		}
+		return nil, fmt.Errorf("decide user invocation failed with status %d: %s", resp.StatusCode, strings.TrimSpace(string(body)))
+	}
+
+	var res DecideInvocationResponse
+	if err := json.Unmarshal(body, &res); err != nil {
+		return nil, fmt.Errorf("decode decide user invocation response: %w", err)
+	}
+	return &res, nil
+}
+
 func (c *Client) InvokeTask(ctx context.Context, req TaskInvocationRequest) (*TaskInvocationResponse, error) {
 	if c.baseURL == "" {
 		return nil, fmt.Errorf("platform client base URL is empty")

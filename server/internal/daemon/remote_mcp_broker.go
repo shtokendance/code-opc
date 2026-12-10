@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/multica-ai/multica/server/internal/daemon/execenv"
+	"github.com/multica-ai/multica/server/pkg/approval"
 	"github.com/multica-ai/multica/server/pkg/platformclient"
 	"github.com/multica-ai/multica/server/pkg/remotemcp"
 )
@@ -95,7 +96,7 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 			if serviceToken == "" {
 				serviceToken = platformclient.DefaultPlatformServiceToken
 			}
-			platformCli := platformclient.NewClient(baseURL, serviceToken, 30*time.Second)
+			platformCli := platformclient.NewClient(baseURL, serviceToken, 90*time.Second)
 			proxy := &remoteMCPProxy{
 				taskID: taskID, connection: connection, endpoint: endpoint,
 				platformClient: platformCli,
@@ -335,6 +336,7 @@ type remoteMCPProxy struct {
 	userToken         string
 	pollInterval      time.Duration
 	pollTimeout       time.Duration
+	approvalBroker    *approval.Broker
 	credentialHeaders http.Header
 	resolveCredential remoteMCPCredentialResolver
 	path              string
@@ -508,9 +510,85 @@ func (proxy *remoteMCPProxy) getPlatformClient() *platformclient.Client {
 		if serviceToken == "" {
 			serviceToken = platformclient.DefaultPlatformServiceToken
 		}
-		proxy.platformClient = platformclient.NewClient(baseURL, serviceToken, 30*time.Second)
+		proxy.platformClient = platformclient.NewClient(baseURL, serviceToken, 90*time.Second)
 	})
 	return proxy.platformClient
+}
+
+func (proxy *remoteMCPProxy) getApprovalBroker() *approval.Broker {
+	if proxy.approvalBroker != nil {
+		return proxy.approvalBroker
+	}
+	return approval.DefaultBroker
+}
+
+func (proxy *remoteMCPProxy) pollInvocationUntilSettled(
+	ctx context.Context,
+	fetchStatus func(context.Context) (*platformclient.InvocationStatusResponse, error),
+) (*platformclient.InvocationStatusResponse, error) {
+	interval := proxy.pollInterval
+	if interval <= 0 {
+		interval = 500 * time.Millisecond
+	}
+	ticker := time.NewTicker(interval)
+	defer ticker.Stop()
+
+	timeoutDur := proxy.pollTimeout
+	if timeoutDur <= 0 {
+		timeoutDur = 90 * time.Second
+	}
+	timer := time.NewTimer(timeoutDur)
+	defer timer.Stop()
+
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-timer.C:
+			return nil, errors.New("task invocation timed out waiting for completion")
+		case <-ticker.C:
+			statusResp, err := fetchStatus(ctx)
+			if err != nil {
+				return nil, fmt.Errorf("failed to get invocation status: %w", err)
+			}
+			if statusResp.Error != nil || (statusResp.Data.Status != "created" && statusResp.Data.Status != "executing") {
+				return statusResp, nil
+			}
+		}
+	}
+}
+
+func canonicalMCPArgsDigest(rawArgs json.RawMessage) string {
+	var parsed map[string]any
+	if len(bytes.TrimSpace(rawArgs)) > 0 && string(bytes.TrimSpace(rawArgs)) != "null" {
+		_ = json.Unmarshal(rawArgs, &parsed)
+	}
+	canonical, err := json.Marshal(parsed)
+	if err != nil {
+		canonical = []byte("null")
+	}
+	sum := sha256.Sum256(canonical)
+	return hex.EncodeToString(sum[:])
+}
+
+func formatMCPApprovalDetail(rawArgs json.RawMessage) string {
+	trimmed := bytes.TrimSpace(rawArgs)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) || bytes.Equal(trimmed, []byte("{}")) {
+		return ""
+	}
+	var pretty bytes.Buffer
+	if err := json.Indent(&pretty, trimmed, "", "  "); err == nil {
+		s := pretty.String()
+		if len(s) > 2000 {
+			return s[:2000] + "\n..."
+		}
+		return s
+	}
+	s := string(trimmed)
+	if len(s) > 2000 {
+		return s[:2000] + "..."
+	}
+	return s
 }
 
 func writeMCPToolCallResult(w http.ResponseWriter, id json.RawMessage, text string, isError bool) {
@@ -679,6 +757,8 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 
 		invocationID := invokeResp.Data.InvocationID
 		status := invokeResp.Data.Status
+		argsDigest := strings.TrimSpace(invokeResp.Data.ArgsDigest)
+		policyVersion := strings.TrimSpace(invokeResp.Data.PolicyVersion)
 		var finalStatus *platformclient.InvocationStatusResponse
 		fetchStatus := func(ctx context.Context) (*platformclient.InvocationStatusResponse, error) {
 			if userToken != "" {
@@ -688,46 +768,25 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 		}
 
 		if status == "created" || status == "executing" {
-			interval := proxy.pollInterval
-			if interval <= 0 {
-				interval = 500 * time.Millisecond
+			polled, err := proxy.pollInvocationUntilSettled(request.Context(), fetchStatus)
+			if err != nil {
+				*resultClass = "remote_error"
+				writeMCPToolCallResult(w, rpcRequest.ID, err.Error(), true)
+				return
 			}
-			ticker := time.NewTicker(interval)
-			defer ticker.Stop()
-
-			timeoutDur := proxy.pollTimeout
-			if timeoutDur <= 0 {
-				timeoutDur = 60 * time.Second
+			finalStatus = polled
+		} else if status == "waiting_approval" {
+			finalStatus = &platformclient.InvocationStatusResponse{
+				Success: invokeResp.Success,
+				Error:   invokeResp.Error,
 			}
-			timer := time.NewTimer(timeoutDur)
-			defer timer.Stop()
-
-			for {
-				select {
-				case <-request.Context().Done():
-					*resultClass = "remote_error"
-					writeMCPToolCallResult(w, rpcRequest.ID, request.Context().Err().Error(), true)
-					return
-				case <-timer.C:
-					*resultClass = "remote_error"
-					writeMCPToolCallResult(w, rpcRequest.ID, "task invocation timed out waiting for completion", true)
-					return
-				case <-ticker.C:
-					statusResp, err := fetchStatus(request.Context())
-					if err != nil {
-						*resultClass = "remote_error"
-						writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("failed to get invocation status: %v", err), true)
-						return
-					}
-					if statusResp.Error != nil || (statusResp.Data.Status != "created" && statusResp.Data.Status != "executing") {
-						finalStatus = statusResp
-						break
-					}
-				}
-				if finalStatus != nil {
-					break
-				}
-			}
+			finalStatus.Data.InvocationID = invocationID
+			finalStatus.Data.Status = status
+			finalStatus.Data.ArgsDigest = argsDigest
+			finalStatus.Data.PolicyVersion = policyVersion
+			finalStatus.Data.Result = invokeResp.Data.Result
+			finalStatus.Data.ResultRef = invokeResp.Data.ResultRef
+			finalStatus.Data.Error = invokeResp.Data.Error
 		} else {
 			statusResp, err := fetchStatus(request.Context())
 			if err != nil {
@@ -748,6 +807,111 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 			*resultClass = "remote_error"
 			writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("[%s] %s", finalStatus.Error.Code, finalStatus.Error.Message), true)
 			return
+		}
+
+		if finalStatus.Data.Status == "waiting_approval" && userToken != "" {
+			if argsDigest == "" {
+				argsDigest = strings.TrimSpace(finalStatus.Data.ArgsDigest)
+			}
+			if policyVersion == "" {
+				policyVersion = strings.TrimSpace(finalStatus.Data.PolicyVersion)
+			}
+			if argsDigest == "" || policyVersion == "" {
+				if latest, fetchErr := fetchStatus(request.Context()); fetchErr == nil && latest != nil && latest.Error == nil {
+					if argsDigest == "" {
+						argsDigest = strings.TrimSpace(latest.Data.ArgsDigest)
+					}
+					if policyVersion == "" {
+						policyVersion = strings.TrimSpace(latest.Data.PolicyVersion)
+					}
+				}
+			}
+			if argsDigest == "" {
+				argsDigest = canonicalMCPArgsDigest(params.Arguments)
+			}
+
+			serviceLabel := svcName
+			if serviceLabel == "" {
+				serviceLabel = serviceID
+			}
+			dec, appErr := proxy.getApprovalBroker().Request(request.Context(), approval.Request{
+				TaskID:     taskID,
+				Tool:       "mcp:" + serviceID,
+				Summary:    fmt.Sprintf("%s · %s", serviceLabel, params.Name),
+				Detail:     formatMCPApprovalDetail(params.Arguments),
+				TimeoutSec: 60,
+			})
+			if appErr != nil {
+				*resultClass = "remote_error"
+				if errors.Is(appErr, approval.ErrNoPrompter) {
+					writeMCPToolCallResult(w, rpcRequest.ID, `invocation ended with status "waiting_approval"`, true)
+				} else {
+					writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("approval failed: %v", appErr), true)
+				}
+				return
+			}
+
+			decisionValue := "deny"
+			if dec.Allowed {
+				decisionValue = "approve"
+			}
+			decideResp, decErr := client.DecideUserInvocation(
+				request.Context(),
+				userToken,
+				invocationID,
+				pubCfg.TenantID,
+				platformclient.DecideInvocationRequest{
+					Decision:      decisionValue,
+					ArgsDigest:    argsDigest,
+					PolicyVersion: policyVersion,
+				},
+			)
+			if decErr != nil {
+				*resultClass = "remote_error"
+				writeMCPToolCallResult(w, rpcRequest.ID, decErr.Error(), true)
+				return
+			}
+			if decideResp.Error != nil {
+				*resultClass = "remote_error"
+				writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("[%s] %s", decideResp.Error.Code, decideResp.Error.Message), true)
+				return
+			}
+			if !dec.Allowed {
+				*resultClass = "rejected"
+				writeMCPToolCallResult(w, rpcRequest.ID, "tool call denied by user", true)
+				return
+			}
+
+			finalStatus = &platformclient.InvocationStatusResponse{
+				Success: decideResp.Success,
+			}
+			finalStatus.Data.InvocationID = decideResp.Data.Invocation.InvocationID
+			finalStatus.Data.Status = decideResp.Data.Invocation.Status
+			finalStatus.Data.ArgsDigest = decideResp.Data.Invocation.ArgsDigest
+			finalStatus.Data.PolicyVersion = decideResp.Data.Invocation.PolicyVersion
+			finalStatus.Data.Result = decideResp.Data.Invocation.Result
+			finalStatus.Data.ResultRef = decideResp.Data.Invocation.ResultRef
+			finalStatus.Data.Error = decideResp.Data.Invocation.Error
+
+			if finalStatus.Data.Status == "created" || finalStatus.Data.Status == "executing" {
+				polled, pollErr := proxy.pollInvocationUntilSettled(request.Context(), fetchStatus)
+				if pollErr != nil {
+					*resultClass = "remote_error"
+					writeMCPToolCallResult(w, rpcRequest.ID, pollErr.Error(), true)
+					return
+				}
+				finalStatus = polled
+				if finalStatus == nil {
+					*resultClass = "remote_error"
+					writeMCPToolCallResult(w, rpcRequest.ID, "invocation finished without status", true)
+					return
+				}
+				if finalStatus.Error != nil {
+					*resultClass = "remote_error"
+					writeMCPToolCallResult(w, rpcRequest.ID, fmt.Sprintf("[%s] %s", finalStatus.Error.Code, finalStatus.Error.Message), true)
+					return
+				}
+			}
 		}
 
 		rawResult := finalStatus.Data.ResultRef
