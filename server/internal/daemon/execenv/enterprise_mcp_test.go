@@ -40,13 +40,16 @@ func TestWriteEnterpriseMCPCapabilities_RendersAndCapsTools(t *testing.T) {
 
 	for _, want := range []string{
 		"## Enterprise MCP Capabilities",
-		"**企业微信消息** (`enterprise-svc-wecom-1234`): 发送企业微信消息 — tools: `send_text`, `send_markdown`",
-		"**飞书项目MCP** (`enterprise-svc-feishu-5678`) — tools: `tool_01`",
+		"**企业微信消息**: 发送企业微信消息 — tools: `send_text`, `send_markdown`",
+		"**飞书项目MCP** — tools: `tool_01`",
 		"(+3 more)",
 	} {
 		if !strings.Contains(brief, want) {
 			t.Fatalf("brief missing %q\n---\n%s", want, brief)
 		}
+	}
+	if strings.Contains(brief, "enterprise-svc-wecom-1234") {
+		t.Fatalf("brief should not expose opaque server ID enterprise-svc-wecom-1234")
 	}
 	if strings.Contains(brief, "tool_13") {
 		t.Fatalf("brief should cap tool list at 12 tools, found tool_13")

@@ -98,3 +98,24 @@ func TestBuiltinCircuitBreaker_StopsRepeatedFailingToolCalls(t *testing.T) {
 		t.Fatalf("expected 3rd tool result to hit per-tool circuit breaker, got %q", toolResults[2])
 	}
 }
+
+func TestShortMCPCollisionName(t *testing.T) {
+	t.Parallel()
+	server := "enterprise-da8f1272-f6f7-428d-bc60-58497d1726ff-540fcea8c4f8b91f"
+	got := shortMCPCollisionName(server, "add_comment")
+	if !strings.HasPrefix(got, "mcp_") || !strings.HasSuffix(got, "_add_comment") {
+		t.Fatalf("unexpected collision name: %q", got)
+	}
+	if strings.Contains(got, "enterprise-") {
+		t.Fatalf("collision name should not contain opaque enterprise- prefix: %q", got)
+	}
+	if len(got) > 64 {
+		t.Fatalf("collision name exceeds 64 chars: %d", len(got))
+	}
+
+	longTool := strings.Repeat("a", 80)
+	gotLong := shortMCPCollisionName(server, longTool)
+	if len(gotLong) > 64 {
+		t.Fatalf("long collision name exceeds 64 chars: %d", len(gotLong))
+	}
+}

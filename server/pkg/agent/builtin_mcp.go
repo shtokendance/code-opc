@@ -4,6 +4,8 @@ import (
 	"bufio"
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -99,7 +101,7 @@ func startBuiltinMCPRegistry(ctx context.Context, rawConfig json.RawMessage, cwd
 			}
 			exposedName := lt.Name
 			if _, exists := usedNames[exposedName]; exists {
-				exposedName = name + "__" + lt.Name
+				exposedName = shortMCPCollisionName(name, lt.Name)
 			}
 			if _, exists := usedNames[exposedName]; exists {
 				continue
@@ -129,6 +131,16 @@ func startBuiltinMCPRegistry(ctx context.Context, rawConfig json.RawMessage, cwd
 		}
 	}
 	return reg
+}
+
+func shortMCPCollisionName(serverName, toolName string) string {
+	sum := sha256.Sum256([]byte(serverName))
+	prefix := "mcp_" + hex.EncodeToString(sum[:2]) + "_"
+	const maxLen = 64
+	if len(prefix)+len(toolName) <= maxLen {
+		return prefix + toolName
+	}
+	return prefix + toolName[:maxLen-len(prefix)]
 }
 
 func (r *builtinMCPRegistry) Close() {
