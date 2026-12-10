@@ -6,9 +6,12 @@ import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const desktopDir = path.resolve(__dirname, "..");
+const defaultReleasesDir = path.join(desktopDir, "dist", "releases");
 const distDir = process.env.DIST_DIR
   ? path.resolve(process.env.DIST_DIR)
-  : path.join(desktopDir, "dist");
+  : fs.existsSync(defaultReleasesDir)
+    ? defaultReleasesDir
+    : path.join(desktopDir, "dist");
 const pkg = JSON.parse(fs.readFileSync(path.join(desktopDir, "package.json"), "utf8"));
 const version = pkg.version;
 const productName = pkg.productName || "CodeOPC";
