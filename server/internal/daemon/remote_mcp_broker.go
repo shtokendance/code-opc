@@ -750,10 +750,21 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 			return
 		}
 
-		if finalStatus.Data.Status != "completed" {
+		rawResult := finalStatus.Data.ResultRef
+		if len(bytes.TrimSpace(rawResult)) == 0 {
+			rawResult = finalStatus.Data.Result
+		}
+
+		if finalStatus.Data.Status != "completed" && finalStatus.Data.Status != "succeeded" {
 			*resultClass = "remote_error"
-			errMsg := finalStatus.Data.Error
-			if errMsg == "" {
+			detail := extractMCPResultText(rawResult)
+			errMsg := strings.TrimSpace(finalStatus.Data.Error)
+			switch {
+			case detail != "" && errMsg != "":
+				errMsg = fmt.Sprintf("%s: %s", errMsg, detail)
+			case detail != "":
+				errMsg = detail
+			case errMsg == "":
 				errMsg = fmt.Sprintf("invocation ended with status %q", finalStatus.Data.Status)
 			}
 			writeMCPToolCallResult(w, rpcRequest.ID, errMsg, true)
@@ -762,25 +773,50 @@ func (proxy *remoteMCPProxy) serveEnterpriseHTTP(w http.ResponseWriter, request 
 
 		if finalStatus.Data.Error != "" {
 			*resultClass = "remote_error"
-			writeMCPToolCallResult(w, rpcRequest.ID, finalStatus.Data.Error, true)
+			errMsg := finalStatus.Data.Error
+			if detail := extractMCPResultText(rawResult); detail != "" {
+				errMsg = fmt.Sprintf("%s: %s", errMsg, detail)
+			}
+			writeMCPToolCallResult(w, rpcRequest.ID, errMsg, true)
 			return
 		}
 
-		resultText := ""
-		if len(finalStatus.Data.ResultRef) > 0 {
-			var strVal string
-			if err := json.Unmarshal(finalStatus.Data.ResultRef, &strVal); err == nil {
-				resultText = strVal
-			} else {
-				resultText = string(finalStatus.Data.ResultRef)
-			}
-		}
+		resultText := extractMCPResultText(rawResult)
 		*resultClass = "success"
 		writeMCPToolCallResult(w, rpcRequest.ID, resultText, false)
 
 	default:
 		writeRemoteMCPError(w, rpcRequest.ID, -32601, "Only approved Remote MCP tools are available")
 	}
+}
+
+func extractMCPResultText(raw json.RawMessage) string {
+	trimmed := bytes.TrimSpace(raw)
+	if len(trimmed) == 0 || bytes.Equal(trimmed, []byte("null")) {
+		return ""
+	}
+	var envelope struct {
+		Content []struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		} `json:"content"`
+	}
+	if err := json.Unmarshal(trimmed, &envelope); err == nil && len(envelope.Content) > 0 {
+		parts := make([]string, 0, len(envelope.Content))
+		for _, item := range envelope.Content {
+			if t := strings.TrimSpace(item.Text); t != "" {
+				parts = append(parts, t)
+			}
+		}
+		if len(parts) > 0 {
+			return strings.Join(parts, "\n")
+		}
+	}
+	var strVal string
+	if err := json.Unmarshal(trimmed, &strVal); err == nil {
+		return strVal
+	}
+	return string(trimmed)
 }
 
 func decodeRemoteMCPSSEData(contentType string, raw []byte) ([]byte, error) {

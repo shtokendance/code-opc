@@ -348,6 +348,8 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		usageTotal := TokenUsage{}
 		var finalOutput string
 		deniedTools := make(map[string]bool)
+		consecutiveToolFailures := make(map[string]int)
+		consecutiveErrorTurns := 0
 
 		for turn := 0; maxTurns <= 0 || turn < maxTurns; turn++ {
 			// Drain any pending steering instructions before the next model turn.
@@ -409,6 +411,7 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 			}
 
 			var pendingImageParts []map[string]any
+			turnHadSuccess := false
 			for _, tc := range assistantMsg.ToolCalls {
 				var parsedArgs map[string]any
 				if strings.TrimSpace(tc.Function.Arguments) != "" {
@@ -442,15 +445,23 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 					} else {
 						output = out
 					}
-				} else if mcpRegistry.HasTool(tc.Function.Name) {
-					output = mcpRegistry.CallTool(runCtx, tc.Function.Name, parsedArgs)
 				} else if deniedTools[tc.Function.Name] {
 					output = "error: permission denied by host user — this tool was already rejected by the host user for this task. Do not retry; inform the user directly."
+				} else if consecutiveToolFailures[tc.Function.Name] >= 2 {
+					output = fmt.Sprintf("error: tool %q failed repeatedly in this turn; do not retry it and inform the user directly.", tc.Function.Name)
+				} else if mcpRegistry.HasTool(tc.Function.Name) {
+					output = mcpRegistry.CallTool(runCtx, tc.Function.Name, parsedArgs)
 				} else {
 					output = executeBuiltinTool(runCtx, opts, tc.Function.Name, parsedArgs)
 					if strings.HasPrefix(output, "error: permission denied by host user") {
 						deniedTools[tc.Function.Name] = true
 					}
+				}
+				if strings.HasPrefix(strings.TrimSpace(output), "error:") {
+					consecutiveToolFailures[tc.Function.Name]++
+				} else {
+					consecutiveToolFailures[tc.Function.Name] = 0
+					turnHadSuccess = true
 				}
 				messagesCh <- Message{
 					Type:   MessageToolResult,
@@ -475,6 +486,14 @@ func (b *builtinBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 					Role:    "user",
 					Content: contentParts,
 				})
+			}
+			if !turnHadSuccess {
+				consecutiveErrorTurns++
+				if consecutiveErrorTurns >= 3 {
+					break
+				}
+			} else {
+				consecutiveErrorTurns = 0
 			}
 		}
 

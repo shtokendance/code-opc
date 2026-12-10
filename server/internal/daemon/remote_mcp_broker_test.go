@@ -1049,3 +1049,48 @@ func TestExtractEnterpriseMCPServicesForEnv_AndInjectRuntimeConfig(t *testing.T)
 		}
 	}
 }
+
+func TestEnterpriseRemoteMCPProxy_SurfacesUpstreamResultError(t *testing.T) {
+	pubCfg, _ := json.Marshal(map[string]string{
+		"service_id":   "svc-feishu",
+		"service_name": "飞书项目MCP",
+	})
+	platformServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/integration/v1/mcp/invoke":
+			_, _ = io.WriteString(w, `{"success":true,"data":{"invocation_id":"inv-err-1","status":"created"}}`)
+		case r.Method == http.MethodGet && r.URL.Path == "/integration/v1/mcp/invocations/inv-err-1":
+			_, _ = io.WriteString(w, `{"success":true,"data":{"invocation_id":"inv-err-1","status":"failed","error":"upstream_error","result":{"content":[{"type":"text","text":"error=ProjectNotFound,message=project: x not found,retriable=false"}],"isError":true}}}`)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer platformServer.Close()
+
+	proxy := &remoteMCPProxy{
+		taskID:         "task-err-1",
+		path:           "/mcp",
+		pollInterval:   5 * time.Millisecond,
+		pollTimeout:    time.Second,
+		platformClient: platformclient.NewClient(platformServer.URL, "", 5*time.Second),
+		userToken:      "jwt-user-1",
+		semaphore:      make(chan struct{}, 2),
+		connection: remotemcp.Connection{
+			ContributionID: remotemcp.EnterpriseContributionPrefix + "svc-feishu",
+			PublicConfig:   pubCfg,
+			ApprovedTools:  []remotemcp.Tool{{Name: "add_comment"}},
+		},
+	}
+
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"add_comment","arguments":{"project_key":"x"}}}`))
+	rec := httptest.NewRecorder()
+	proxy.ServeHTTP(rec, req)
+	body := rec.Body.String()
+	if !strings.Contains(body, `"isError":true`) {
+		t.Fatalf("expected isError:true, got %s", body)
+	}
+	if !strings.Contains(body, "ProjectNotFound") || !strings.Contains(body, "project: x not found") {
+		t.Fatalf("expected upstream result error detail surfaced, got %s", body)
+	}
+}

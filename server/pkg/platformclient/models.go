@@ -66,6 +66,7 @@ type InvocationStatusResponse struct {
 	Data    struct {
 		InvocationID string          `json:"invocation_id"`
 		Status       string          `json:"status"`
+		Result       json.RawMessage `json:"result,omitempty"`
 		ResultRef    json.RawMessage `json:"result_ref,omitempty"`
 		Error        string          `json:"error,omitempty"`
 	} `json:"data"`
