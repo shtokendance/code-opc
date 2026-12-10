@@ -123,6 +123,7 @@ export function McpServerRow({
   status,
   meta,
   canManage,
+  readOnlyView = false,
   actionsDisabled = false,
   rename,
   labels,
@@ -136,6 +137,7 @@ export function McpServerRow({
   /** Extra context after the transport, e.g. how many agents use it. */
   meta?: ReactNode;
   canManage: boolean;
+  readOnlyView?: boolean;
   actionsDisabled?: boolean;
   rename?: McpServerRenameState;
   labels: McpServerRowLabels;
@@ -223,25 +225,27 @@ export function McpServerRow({
         </p>
       </div>
 
-      {canManage && !rename ? (
+      {(readOnlyView || canManage) && !rename ? (
         <div className="flex shrink-0 items-center gap-0.5 text-muted-foreground">
-          <Tooltip>
-            <TooltipTrigger
-              render={
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={onRenameStart}
-                  disabled={actionsDisabled}
-                  aria-label={`${labels.renameAria} ${name}`}
-                >
-                  <Pencil />
-                </Button>
-              }
-            />
-            <TooltipContent>{labels.rename}</TooltipContent>
-          </Tooltip>
+          {!readOnlyView && canManage ? (
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={onRenameStart}
+                    disabled={actionsDisabled}
+                    aria-label={`${labels.renameAria} ${name}`}
+                  >
+                    <Pencil />
+                  </Button>
+                }
+              />
+              <TooltipContent>{labels.rename}</TooltipContent>
+            </Tooltip>
+          ) : null}
           <Tooltip>
             <TooltipTrigger
               render={
@@ -259,13 +263,17 @@ export function McpServerRow({
             />
             <TooltipContent>{labels.configure}</TooltipContent>
           </Tooltip>
-          <div className="mx-1 h-4 w-px bg-surface-border" aria-hidden="true" />
-          <McpRemoveButton
-            ariaLabel={`${labels.removeAria} ${name}`}
-            tooltipLabel={labels.remove}
-            disabled={actionsDisabled}
-            onClick={onRemove}
-          />
+          {!readOnlyView && canManage ? (
+            <>
+              <div className="mx-1 h-4 w-px bg-surface-border" aria-hidden="true" />
+              <McpRemoveButton
+                ariaLabel={`${labels.removeAria} ${name}`}
+                tooltipLabel={labels.remove}
+                disabled={actionsDisabled}
+                onClick={onRemove}
+              />
+            </>
+          ) : null}
         </div>
       ) : null}
     </li>

@@ -580,7 +580,17 @@
     "removed_toast": "共有 MCP サーバーを削除しました",
     "save_failed_toast": "共有 MCP サーバーを保存できませんでした",
     "rename_failed_toast": "共有 MCP サーバーの名前を変更できませんでした",
-    "remove_failed_toast": "共有 MCP サーバーを削除できませんでした"
+    "remove_failed_toast": "共有 MCP サーバーを削除できませんでした",
+    "enterprise_badge": "エンタープライズ",
+    "view_config": "設定を表示",
+    "tools_count": "{{count}} 個のツール",
+    "enterprise_readonly_note": "エンタープライズプラットフォームで管理されています。ここは読み取り専用で、編集や削除はできません。",
+    "enterprise_service_id": "サービス ID",
+    "enterprise_transport": "トランスポート",
+    "enterprise_tools_title": "利用可能なツール",
+    "enterprise_tools_empty": "このサービスにはツールが登録されていません。",
+    "enterprise_schema_label": "入力スキーマ",
+    "close": "閉じる"
   },
   "page": {
     "title": "設定",

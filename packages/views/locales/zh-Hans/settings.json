@@ -580,7 +580,17 @@
     "removed_toast": "已移除共享 MCP 服务器",
     "save_failed_toast": "无法保存共享 MCP 服务器",
     "rename_failed_toast": "无法重命名共享 MCP 服务器",
-    "remove_failed_toast": "无法移除共享 MCP 服务器"
+    "remove_failed_toast": "无法移除共享 MCP 服务器",
+    "enterprise_badge": "企业",
+    "view_config": "查看配置",
+    "tools_count": "{{count}} 个工具",
+    "enterprise_readonly_note": "由企业平台统一托管，此处仅支持只读查看，不可修改、重命名或删除。",
+    "enterprise_service_id": "服务 ID",
+    "enterprise_transport": "传输方式",
+    "enterprise_tools_title": "可用工具",
+    "enterprise_tools_empty": "该服务暂未上报工具列表。",
+    "enterprise_schema_label": "参数 Schema",
+    "close": "关闭"
   },
   "page": {
     "title": "设置",

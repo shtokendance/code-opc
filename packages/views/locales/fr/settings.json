@@ -586,7 +586,17 @@
     "removed_toast": "Serveur MCP partagé retiré",
     "save_failed_toast": "Impossible d'enregistrer le serveur MCP partagé",
     "rename_failed_toast": "Impossible de renommer le serveur MCP partagé",
-    "remove_failed_toast": "Impossible de retirer le serveur MCP partagé"
+    "remove_failed_toast": "Impossible de retirer le serveur MCP partagé",
+    "enterprise_badge": "Entreprise",
+    "view_config": "Voir la configuration",
+    "tools_count": "{{count}} outils",
+    "enterprise_readonly_note": "Géré par la plateforme d'entreprise. La configuration est en lecture seule et ne peut pas être modifiée ou supprimée ici.",
+    "enterprise_service_id": "ID du service",
+    "enterprise_transport": "Transport",
+    "enterprise_tools_title": "Outils disponibles",
+    "enterprise_tools_empty": "Aucun outil signalé pour ce service.",
+    "enterprise_schema_label": "Schéma d'entrée",
+    "close": "Fermer"
   },
   "page": {
     "title": "Paramètres",

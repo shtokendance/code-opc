@@ -580,7 +580,17 @@
     "removed_toast": "공유 MCP 서버를 제거했습니다",
     "save_failed_toast": "공유 MCP 서버를 저장하지 못했습니다",
     "rename_failed_toast": "공유 MCP 서버 이름을 변경하지 못했습니다",
-    "remove_failed_toast": "공유 MCP 서버를 제거하지 못했습니다"
+    "remove_failed_toast": "공유 MCP 서버를 제거하지 못했습니다",
+    "enterprise_badge": "엔터프라이즈",
+    "view_config": "구성 보기",
+    "tools_count": "도구 {{count}}개",
+    "enterprise_readonly_note": "엔터프라이즈 플랫폼에서 관리됩니다. 여기서는 읽기 전용으로만 확인할 수 있으며 수정하거나 삭제할 수 없습니다.",
+    "enterprise_service_id": "서비스 ID",
+    "enterprise_transport": "전송 방식",
+    "enterprise_tools_title": "사용 가능한 도구",
+    "enterprise_tools_empty": "이 서비스에 등록된 도구가 없습니다.",
+    "enterprise_schema_label": "입력 스키마",
+    "close": "닫기"
   },
   "page": {
     "title": "설정",

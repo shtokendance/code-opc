@@ -14,6 +14,14 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@multica/ui/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@multica/ui/components/ui/dialog";
 import { Badge } from "@multica/ui/components/ui/badge";
 import { Button } from "@multica/ui/components/ui/button";
 import { paths, useCurrentWorkspace } from "@multica/core/paths";
@@ -31,6 +39,7 @@ import type { WorkspaceMcpServer } from "@multica/core/types";
 import { McpServerDialog } from "../../agents/components/tabs/mcp-server-dialog";
 import type { ManagedMcpServer } from "../../agents/components/tabs/mcp-config-model";
 import { McpServerRow } from "../../common/mcp-server-row";
+import { mcpTransportLabel } from "../../common/mcp-transport";
 import { useT } from "../../i18n";
 import {
   SettingsCard,
@@ -88,6 +97,8 @@ export function McpTab() {
   const [deletingServer, setDeletingServer] = useState<WorkspaceMcpServer | null>(
     null,
   );
+  const [viewingEnterpriseServer, setViewingEnterpriseServer] =
+    useState<WorkspaceMcpServer | null>(null);
 
   // The dialog is shared with the agent MCP tab, which hands it the saved
   // entry to prefill. Here there is nothing to prefill — an edit always
@@ -246,64 +257,95 @@ export function McpTab() {
             </div>
           ) : (
             <ul className="divide-y divide-surface-border">
-              {servers.map((server) => (
-                <McpServerRow
-                  key={server.name}
-                  name={server.name}
-                  transport={server.transport}
-                  meta={
-                    server.agent_count === undefined
-                      ? undefined
-                      : server.agent_count > 0
-                        ? t(($) => $.mcp_usage.agent_count, { count: server.agent_count })
-                        : t(($) => $.mcp_usage.none)
-                  }
-                  status={
-                    server.enabled === false ? (
-                      <Badge variant="secondary">
-                        {t(($) => $.mcp.disabled_badge)}
-                      </Badge>
-                    ) : undefined
-                  }
-                  canManage={canManage}
-                  actionsDisabled={renamePending}
-                  rename={
-                    renamingServer?.id === server.id
-                      ? {
-                          draft: renameDraft,
-                          error: renameError,
-                          pending: renamePending,
-                          onChange: (value) => {
-                            setRenameDraft(value);
-                            setRenameError("");
-                          },
-                          onCancel: cancelRename,
-                          onSubmit: () => void handleRename(),
-                        }
-                      : undefined
-                  }
-                  labels={{
-                    rename: t(($) => $.mcp.rename_action),
-                    renameAria: t(($) => $.mcp.rename_server),
-                    renameSave: t(($) => $.mcp.rename_save),
-                    renameCancel: t(($) => $.mcp.rename_cancel),
-                    configure: t(($) => $.mcp.replace_config),
-                    configureAria: t(($) => $.mcp.replace_config),
-                    remove: t(($) => $.mcp.remove_action),
-                    removeAria: t(($) => $.mcp.remove_server),
-                  }}
-                  onRenameStart={() => startRename(server)}
-                  onConfigure={() => {
-                    cancelRename();
-                    setEditingServer(server);
-                    setEditorOpen(true);
-                  }}
-                  onRemove={() => {
-                    cancelRename();
-                    setDeletingServer(server);
-                  }}
-                />
-              ))}
+              {servers.map((server) => {
+                const isEnterprise = server.source === "enterprise";
+                const enterpriseBadge = isEnterprise ? (
+                  <Badge variant="secondary">
+                    {t(($) => $.mcp.enterprise_badge)}
+                  </Badge>
+                ) : null;
+                const disabledBadge =
+                  server.enabled === false ? (
+                    <Badge variant="secondary">
+                      {t(($) => $.mcp.disabled_badge)}
+                    </Badge>
+                  ) : null;
+                const statusNode =
+                  enterpriseBadge || disabledBadge ? (
+                    <>
+                      {enterpriseBadge}
+                      {disabledBadge}
+                    </>
+                  ) : undefined;
+
+                return (
+                  <McpServerRow
+                    key={server.id || server.name}
+                    name={server.name}
+                    transport={server.transport}
+                    meta={
+                      isEnterprise
+                        ? t(($) => $.mcp.tools_count, {
+                            count: server.tools?.length ?? 0,
+                          })
+                        : server.agent_count === undefined
+                          ? undefined
+                          : server.agent_count > 0
+                            ? t(($) => $.mcp_usage.agent_count, {
+                                count: server.agent_count,
+                              })
+                            : t(($) => $.mcp_usage.none)
+                    }
+                    status={statusNode}
+                    canManage={canManage}
+                    readOnlyView={isEnterprise}
+                    actionsDisabled={renamePending}
+                    rename={
+                      !isEnterprise && renamingServer?.id === server.id
+                        ? {
+                            draft: renameDraft,
+                            error: renameError,
+                            pending: renamePending,
+                            onChange: (value) => {
+                              setRenameDraft(value);
+                              setRenameError("");
+                            },
+                            onCancel: cancelRename,
+                            onSubmit: () => void handleRename(),
+                          }
+                        : undefined
+                    }
+                    labels={{
+                      rename: t(($) => $.mcp.rename_action),
+                      renameAria: t(($) => $.mcp.rename_server),
+                      renameSave: t(($) => $.mcp.rename_save),
+                      renameCancel: t(($) => $.mcp.rename_cancel),
+                      configure: isEnterprise
+                        ? t(($) => $.mcp.view_config)
+                        : t(($) => $.mcp.replace_config),
+                      configureAria: isEnterprise
+                        ? t(($) => $.mcp.view_config)
+                        : t(($) => $.mcp.replace_config),
+                      remove: t(($) => $.mcp.remove_action),
+                      removeAria: t(($) => $.mcp.remove_server),
+                    }}
+                    onRenameStart={() => startRename(server)}
+                    onConfigure={() => {
+                      cancelRename();
+                      if (isEnterprise) {
+                        setViewingEnterpriseServer(server);
+                        return;
+                      }
+                      setEditingServer(server);
+                      setEditorOpen(true);
+                    }}
+                    onRemove={() => {
+                      cancelRename();
+                      setDeletingServer(server);
+                    }}
+                  />
+                );
+              })}
             </ul>
           )}
         </SettingsCard>
@@ -316,6 +358,13 @@ export function McpTab() {
         replacementMode={editingServer !== null}
         onOpenChange={setEditorOpen}
         onSave={handleSaveServer}
+      />
+
+      <EnterpriseMcpDetailDialog
+        server={viewingEnterpriseServer}
+        onOpenChange={(open) => {
+          if (!open) setViewingEnterpriseServer(null);
+        }}
       />
 
       <AlertDialog
@@ -351,6 +400,111 @@ export function McpTab() {
         </AlertDialogContent>
       </AlertDialog>
     </SettingsTab>
+  );
+}
+
+function EnterpriseMcpDetailDialog({
+  server,
+  onOpenChange,
+}: {
+  server: WorkspaceMcpServer | null;
+  onOpenChange: (open: boolean) => void;
+}) {
+  const { t } = useT("settings");
+  const tools = server?.tools ?? [];
+
+  return (
+    <Dialog open={server !== null} onOpenChange={onOpenChange}>
+      <DialogContent className="flex max-h-[85vh] flex-col gap-0 overflow-hidden p-0 sm:max-w-2xl">
+        <DialogHeader className="shrink-0 gap-1.5 border-b px-5 py-4 pr-12">
+          <div className="flex flex-wrap items-center gap-2">
+            <DialogTitle className="truncate">{server?.name ?? ""}</DialogTitle>
+            <Badge variant="secondary">
+              {t(($) => $.mcp.enterprise_badge)}
+            </Badge>
+          </div>
+          <DialogDescription>
+            {t(($) => $.mcp.enterprise_readonly_note)}
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="min-h-0 flex-1 space-y-5 overflow-y-auto px-5 py-4">
+          <dl className="grid gap-3 rounded-lg border border-surface-border bg-muted/30 p-3.5 sm:grid-cols-2">
+            <div className="min-w-0">
+              <dt className="text-micro font-medium text-muted-foreground">
+                {t(($) => $.mcp.enterprise_service_id)}
+              </dt>
+              <dd className="mt-0.5 truncate font-mono text-caption text-foreground">
+                {server?.id ?? ""}
+              </dd>
+            </div>
+            <div className="min-w-0">
+              <dt className="text-micro font-medium text-muted-foreground">
+                {t(($) => $.mcp.enterprise_transport)}
+              </dt>
+              <dd className="mt-0.5 text-caption text-foreground">
+                {mcpTransportLabel(server?.transport ?? "unknown")}
+              </dd>
+            </div>
+            {server?.description ? (
+              <div className="sm:col-span-2">
+                <dd className="text-caption leading-5 text-muted-foreground">
+                  {server.description}
+                </dd>
+              </div>
+            ) : null}
+          </dl>
+
+          <section className="space-y-2.5">
+            <div className="flex items-center justify-between">
+              <h3 className="text-body font-medium">
+                {t(($) => $.mcp.enterprise_tools_title)}
+              </h3>
+              <span className="text-caption text-muted-foreground">
+                {t(($) => $.mcp.tools_count, { count: tools.length })}
+              </span>
+            </div>
+
+            {tools.length === 0 ? (
+              <p className="rounded-lg border border-surface-border px-4 py-6 text-center text-caption text-muted-foreground">
+                {t(($) => $.mcp.enterprise_tools_empty)}
+              </p>
+            ) : (
+              <ul className="divide-y divide-surface-border rounded-lg border border-surface-border">
+                {tools.map((tool) => (
+                  <li key={tool.name} className="space-y-2 px-4 py-3">
+                    <div className="font-mono text-caption font-medium text-foreground">
+                      {tool.name}
+                    </div>
+                    {tool.description ? (
+                      <p className="text-caption leading-5 text-muted-foreground">
+                        {tool.description}
+                      </p>
+                    ) : null}
+                    {tool.input_schema !== undefined ? (
+                      <details className="group">
+                        <summary className="cursor-pointer select-none text-micro font-medium text-muted-foreground hover:text-foreground">
+                          {t(($) => $.mcp.enterprise_schema_label)}
+                        </summary>
+                        <pre className="mt-2 max-h-60 overflow-auto rounded-md border border-surface-border bg-muted/40 p-2.5 font-mono text-micro leading-5 text-foreground">
+                          {JSON.stringify(tool.input_schema, null, 2)}
+                        </pre>
+                      </details>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        </div>
+
+        <DialogFooter className="shrink-0 border-t px-5 py-3">
+          <Button variant="outline" onClick={() => onOpenChange(false)}>
+            {t(($) => $.mcp.close)}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 

@@ -586,7 +586,17 @@
     "removed_toast": "Servidor MCP compartido eliminado",
     "save_failed_toast": "No se ha podido guardar el servidor MCP compartido",
     "rename_failed_toast": "No se ha podido renombrar el servidor MCP compartido",
-    "remove_failed_toast": "No se ha podido eliminar el servidor MCP compartido"
+    "remove_failed_toast": "No se ha podido eliminar el servidor MCP compartido",
+    "enterprise_badge": "Empresarial",
+    "view_config": "Ver configuración",
+    "tools_count": "{{count}} herramientas",
+    "enterprise_readonly_note": "Administrado por la plataforma empresarial. La configuración es de solo lectura y no se puede editar ni eliminar aquí.",
+    "enterprise_service_id": "ID del servicio",
+    "enterprise_transport": "Transporte",
+    "enterprise_tools_title": "Herramientas disponibles",
+    "enterprise_tools_empty": "No hay herramientas registradas para este servicio.",
+    "enterprise_schema_label": "Esquema de entrada",
+    "close": "Cerrar"
   },
   "page": {
     "title": "Configuración",

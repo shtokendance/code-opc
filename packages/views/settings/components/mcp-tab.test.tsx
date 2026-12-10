@@ -558,4 +558,73 @@ describe("McpTab", () => {
 
     expect(screen.getByText("No shared MCP servers")).toBeInTheDocument();
   });
+
+  it("renders enterprise servers as read-only even for members without rename or remove", () => {
+    data.role = "member";
+    data.servers = [
+      server({
+        id: "enterprise-svc-wecom",
+        name: "企业微信消息",
+        transport: "remote_bridge",
+        source: "enterprise",
+        tools: [
+          { name: "send_text", description: "Send text" },
+          { name: "send_markdown", description: "Send markdown" },
+        ],
+      }),
+    ];
+    render(<McpTab />, { wrapper: Wrapper });
+
+    expect(screen.getByText("企业微信消息")).toBeInTheDocument();
+    expect(screen.getByText("Enterprise")).toBeInTheDocument();
+    expect(screen.getByText(/2 tools/)).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: "View configuration 企业微信消息" }),
+    ).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /Rename server/ }),
+    ).toBeNull();
+    expect(
+      screen.queryByRole("button", { name: /Remove server/ }),
+    ).toBeNull();
+  });
+
+  it("opens a read-only detail dialog with tools and schema for enterprise servers", async () => {
+    const user = userEvent.setup();
+    data.servers = [
+      server({
+        id: "enterprise-svc-feishu",
+        name: "飞书项目MCP",
+        transport: "remote_bridge",
+        source: "enterprise",
+        description: "Feishu Project integration",
+        tools: [
+          {
+            name: "create_workitem",
+            description: "Create work item",
+            input_schema: {
+              type: "object",
+              required: ["title"],
+              properties: { title: { type: "string" } },
+            },
+          },
+        ],
+      }),
+    ];
+    render(<McpTab />, { wrapper: Wrapper });
+
+    await user.click(
+      screen.getByRole("button", { name: "View configuration 飞书项目MCP" }),
+    );
+
+    expect(screen.getByText("enterprise-svc-feishu")).toBeInTheDocument();
+    expect(screen.getByText("Feishu Project integration")).toBeInTheDocument();
+    expect(screen.getByText("create_workitem")).toBeInTheDocument();
+    expect(screen.getByText("Create work item")).toBeInTheDocument();
+    expect(screen.getByText(/"required": \[/)).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Close" }).length).toBeGreaterThanOrEqual(1);
+    expect(
+      screen.queryByRole("button", { name: "Replace configuration" }),
+    ).toBeNull();
+  });
 });

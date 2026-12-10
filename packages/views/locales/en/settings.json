@@ -586,7 +586,17 @@
     "removed_toast": "Shared MCP server removed",
     "save_failed_toast": "Could not save the shared MCP server",
     "rename_failed_toast": "Could not rename the shared MCP server",
-    "remove_failed_toast": "Could not remove the shared MCP server"
+    "remove_failed_toast": "Could not remove the shared MCP server",
+    "enterprise_badge": "Enterprise",
+    "view_config": "View configuration",
+    "tools_count": "{{count}} tools",
+    "enterprise_readonly_note": "Managed by the enterprise platform. Configuration is read-only and cannot be edited or removed here.",
+    "enterprise_service_id": "Service ID",
+    "enterprise_transport": "Transport",
+    "enterprise_tools_title": "Available tools",
+    "enterprise_tools_empty": "No tools reported for this service.",
+    "enterprise_schema_label": "Input schema",
+    "close": "Close"
   },
   "page": {
     "title": "Settings",
