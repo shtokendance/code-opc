@@ -65,25 +65,15 @@ export function GuestApprovalDialog() {
     setQueue((prev) => prev.filter((item) => item.id !== current.id));
   };
 
-  const isMcpApproval = Boolean(current?.tool?.startsWith("mcp:"));
-
   return (
     <Dialog open={Boolean(current)}>
       <DialogContent className="grid-cols-1 overflow-hidden sm:max-w-lg" showCloseButton={false}>
         <DialogHeader className="min-w-0">
-          <DialogTitle>
-            {isMcpApproval ? "企业 MCP 调用确认" : "非本机用户调用 · 危险操作确认"}
-          </DialogTitle>
+          <DialogTitle>非本机用户调用 · 危险操作确认</DialogTitle>
           <DialogDescription className="break-words">
-            {isMcpApproval ? (
-              <>智能体请求调用企业 MCP 服务，请确认是否放行（{remainingSec}s 后自动拒绝）。</>
-            ) : (
-              <>
-                {current?.initiator_name || current?.initiator_id || "其他用户"} 正在通过{" "}
-                <span className="font-medium text-foreground">{current?.agent_name || "智能体"}</span>{" "}
-                请求在本机执行高风险操作（{remainingSec}s 后自动拒绝）。
-              </>
-            )}
+            {current?.initiator_name || current?.initiator_id || "其他用户"} 正在通过{" "}
+            <span className="font-medium text-foreground">{current?.agent_name || "智能体"}</span>{" "}
+            请求在本机执行高风险操作（{remainingSec}s 后自动拒绝）。
           </DialogDescription>
         </DialogHeader>
 
@@ -91,7 +81,7 @@ export function GuestApprovalDialog() {
           <div className="min-w-0 space-y-3 text-sm">
             <div className="max-h-32 min-w-0 overflow-y-auto rounded-md border bg-muted/40 p-3">
               <div className="mb-1 text-xs font-medium text-muted-foreground">
-                {isMcpApproval ? "服务 / 工具" : `工具：${current.tool}`}
+                工具：{current.tool}
               </div>
               <div className="break-all font-mono text-xs text-foreground">
                 {current.summary}
@@ -111,7 +101,7 @@ export function GuestApprovalDialog() {
             拒绝
           </Button>
           <Button variant="secondary" onClick={() => handleRespond(true, true)}>
-            {isMcpApproval ? "本次任务允许该服务" : "本会话内允许同类操作"}
+            本会话内允许同类操作
           </Button>
           <Button onClick={() => handleRespond(true, false)}>允许本次</Button>
         </DialogFooter>
