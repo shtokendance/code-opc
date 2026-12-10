@@ -52,8 +52,12 @@ type TaskInvocationRequest struct {
 type TaskInvocationResponse struct {
 	Success bool `json:"success"`
 	Data    struct {
-		InvocationID string `json:"invocation_id"`
-		Status       string `json:"status"`
+		InvocationID  string          `json:"invocation_id"`
+		Status        string          `json:"status"`
+		ArgsDigest    string          `json:"args_digest,omitempty"`
+		PolicyVersion string          `json:"policy_version,omitempty"`
+		ResultRef     json.RawMessage `json:"result_ref,omitempty"`
+		Error         string          `json:"error,omitempty"`
 	} `json:"data"`
 	Error *struct {
 		Code    string `json:"code"`
@@ -64,10 +68,36 @@ type TaskInvocationResponse struct {
 type InvocationStatusResponse struct {
 	Success bool `json:"success"`
 	Data    struct {
-		InvocationID string          `json:"invocation_id"`
-		Status       string          `json:"status"`
-		ResultRef    json.RawMessage `json:"result_ref,omitempty"`
-		Error        string          `json:"error,omitempty"`
+		InvocationID  string          `json:"invocation_id"`
+		Status        string          `json:"status"`
+		ArgsDigest    string          `json:"args_digest,omitempty"`
+		PolicyVersion string          `json:"policy_version,omitempty"`
+		ResultRef     json.RawMessage `json:"result_ref,omitempty"`
+		Error         string          `json:"error,omitempty"`
+	} `json:"data"`
+	Error *struct {
+		Code    string `json:"code"`
+		Message string `json:"message"`
+	} `json:"error,omitempty"`
+}
+
+type DecideInvocationRequest struct {
+	Decision      string `json:"decision"`
+	ArgsDigest    string `json:"args_digest"`
+	PolicyVersion string `json:"policy_version"`
+}
+
+type DecideInvocationResponse struct {
+	Success bool `json:"success"`
+	Data    struct {
+		Invocation struct {
+			InvocationID  string          `json:"invocation_id"`
+			Status        string          `json:"status"`
+			ArgsDigest    string          `json:"args_digest,omitempty"`
+			PolicyVersion string          `json:"policy_version,omitempty"`
+			ResultRef     json.RawMessage `json:"result_ref,omitempty"`
+			Error         string          `json:"error,omitempty"`
+		} `json:"invocation"`
 	} `json:"data"`
 	Error *struct {
 		Code    string `json:"code"`

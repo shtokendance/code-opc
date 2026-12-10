@@ -437,3 +437,41 @@ func TestInvokeUser_And_GetUserInvocation(t *testing.T) {
 		t.Fatalf("unexpected status: %q", status.Data.Status)
 	}
 }
+
+func TestClient_DecideUserInvocation(t *testing.T) {
+	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/integration/v1/mcp/invocations/inv-u-9/decision" {
+			t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+		}
+		if r.URL.Query().Get("tenant") != "10001" {
+			t.Fatalf("expected tenant=10001, got %q", r.URL.RawQuery)
+		}
+		if r.Header.Get("Authorization") != "Bearer user-jwt-123" {
+			t.Fatalf("expected user bearer token, got %q", r.Header.Get("Authorization"))
+		}
+		var body DecideInvocationRequest
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode body: %v", err)
+		}
+		if body.Decision != "approve" || body.ArgsDigest != "digest-1" || body.PolicyVersion != "pol-v2" {
+			t.Fatalf("unexpected decision body: %+v", body)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(http.StatusOK)
+		_, _ = w.Write([]byte(`{"success":true,"data":{"invocation":{"invocation_id":"inv-u-9","status":"succeeded","result_ref":{"items":[1,2]}}}}`))
+	}))
+	defer ts.Close()
+
+	client := NewClient(ts.URL, "service-token", 5*time.Second)
+	resp, err := client.DecideUserInvocation(context.Background(), "user-jwt-123", "inv-u-9", "10001", DecideInvocationRequest{
+		Decision:      "approve",
+		ArgsDigest:    "digest-1",
+		PolicyVersion: "pol-v2",
+	})
+	if err != nil {
+		t.Fatalf("DecideUserInvocation failed: %v", err)
+	}
+	if resp.Data.Invocation.Status != "succeeded" || string(resp.Data.Invocation.ResultRef) != `{"items":[1,2]}` {
+		t.Fatalf("unexpected response: %+v", resp)
+	}
+}
