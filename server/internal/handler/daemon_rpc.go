@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/multica-ai/multica/server/internal/daemonws"
 	"github.com/multica-ai/multica/server/internal/middleware"
@@ -76,6 +77,9 @@ func (h *Handler) rpcClaimTasks(ctx context.Context, identity daemonws.ClientIde
 	req.Header.Set("Content-Type", "application/json")
 	if identity.UserID != "" {
 		req.Header.Set("X-User-ID", identity.UserID)
+	}
+	if tok := strings.TrimSpace(identity.UserToken); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
 	}
 	if identity.Capabilities != "" {
 		req.Header.Set("X-Client-Capabilities", identity.Capabilities)

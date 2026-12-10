@@ -176,7 +176,7 @@ func TestRemoteMCPProxyRechecksCredentialBeforeUpstreamCall(t *testing.T) {
 }
 
 func TestRemoteMCPProviderMatrixAndConfigMerge(t *testing.T) {
-	for _, provider := range []string{"codex", "claude", "hermes", "qoder", "mcode"} {
+	for _, provider := range []string{"codex", "claude", "hermes", "qoder", "mcode", "antigravity", "builtin"} {
 		if !providerSupportsRemoteMCPBroker(provider) {
 			t.Fatalf("provider %s must support Remote MCP", provider)
 		}
@@ -748,5 +748,94 @@ func TestEnterpriseRemoteMCPProxy_ToolsCall_WithUserToken(t *testing.T) {
 	}
 	if len(callResp.Result.Content) == 0 || !strings.Contains(callResp.Result.Content[0].Text, `"answer":"ok"`) {
 		t.Errorf("unexpected tool output: %+v", callResp.Result.Content)
+	}
+}
+
+func TestStartTaskRemoteMCPBrokers_PrefersPlatformURLAndSupportsAntigravityAndBuiltin(t *testing.T) {
+	platformServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer user-jwt-platform" {
+			t.Errorf("expected user bearer token, got %q", r.Header.Get("Authorization"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/integration/v1/mcp/invoke":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"invocation_id":"inv-plat-1","status":"completed"}}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/integration/v1/mcp/invocations/inv-plat-1":
+			_, _ = w.Write([]byte(`{"success":true,"data":{"invocation_id":"inv-plat-1","status":"completed","result_ref":{"sent":true}}}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer platformServer.Close()
+
+	connections := []remotemcp.Connection{
+		{
+			InstallationID:  "enterprise",
+			ContributionID:  remotemcp.EnterpriseContributionPrefix + "wecom-msg",
+			ContributionKey: "enterprise-wecom-msg",
+			Endpoint:        "http://platform-opc-gateway:3002",
+			Transport:       "remote_bridge",
+			FailurePolicy:   "optional",
+			PublicConfig:    json.RawMessage(`{"tenant_id":"296492","service_id":"wecom-msg"}`),
+			ApprovedTools:   []remotemcp.Tool{{Name: "send_text"}},
+		},
+	}
+
+	for _, provider := range []string{"antigravity", "builtin"} {
+		cfg, diags, set, err := startTaskRemoteMCPBrokersWithUserToken(
+			context.Background(),
+			context.Background(),
+			"task-"+provider,
+			provider,
+			connections,
+			nil,
+			"user-jwt-platform",
+			platformServer.URL,
+			nil,
+		)
+		if err != nil {
+			t.Fatalf("provider %s: startTaskRemoteMCPBrokersWithUserToken failed: %v", provider, err)
+		}
+		defer set.Close()
+		if len(diags) != 0 {
+			t.Fatalf("provider %s: unexpected diagnostics: %v", provider, diags)
+		}
+
+		var parsed struct {
+			MCPServers map[string]struct {
+				URL string `json:"url"`
+			} `json:"mcpServers"`
+		}
+		if err := json.Unmarshal(cfg, &parsed); err != nil {
+			t.Fatalf("provider %s: unmarshal cfg: %v", provider, err)
+		}
+		var brokerURL string
+		for _, srv := range parsed.MCPServers {
+			brokerURL = srv.URL
+			break
+		}
+		if brokerURL == "" {
+			t.Fatalf("provider %s: missing broker URL in %s", provider, string(cfg))
+		}
+
+		resp, err := http.Post(brokerURL, "application/json", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"send_text","arguments":{"user_id":"39327","content":"hi"}}}`))
+		if err != nil {
+			t.Fatalf("provider %s: POST broker failed: %v", provider, err)
+		}
+		defer resp.Body.Close()
+		var callResp struct {
+			Result struct {
+				Content []struct {
+					Text string `json:"text"`
+				} `json:"content"`
+				IsError bool `json:"isError"`
+			} `json:"result"`
+		}
+		if err := json.NewDecoder(resp.Body).Decode(&callResp); err != nil {
+			t.Fatalf("provider %s: decode broker response: %v", provider, err)
+		}
+		if callResp.Result.IsError || len(callResp.Result.Content) == 0 || !strings.Contains(callResp.Result.Content[0].Text, `"sent":true`) {
+			t.Fatalf("provider %s: unexpected tool call result: %+v", provider, callResp)
+		}
 	}
 }

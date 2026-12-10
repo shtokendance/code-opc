@@ -8749,6 +8749,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			return d.client.ResolveRemoteMCPCredential(resolveCtx, task.RemoteMCPDaemonToken, task.ID, contributionID)
 		},
 		daemonUserToken,
+		d.cfg.PlatformURL,
 		taskLog,
 	)
 	if remoteMCPErr != nil {

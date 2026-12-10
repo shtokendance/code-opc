@@ -56,10 +56,10 @@ func (set *remoteMCPBrokerSet) Close() {
 }
 
 func startTaskRemoteMCPBrokers(setupCtx, lifetimeCtx context.Context, taskID, provider string, connections []remotemcp.Connection, resolveCredential remoteMCPCredentialResolver, logger *slog.Logger) (json.RawMessage, []string, *remoteMCPBrokerSet, error) {
-	return startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx, taskID, provider, connections, resolveCredential, "", logger)
+	return startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx, taskID, provider, connections, resolveCredential, "", "", logger)
 }
 
-func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Context, taskID, provider string, connections []remotemcp.Connection, resolveCredential remoteMCPCredentialResolver, userToken string, logger *slog.Logger) (json.RawMessage, []string, *remoteMCPBrokerSet, error) {
+func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Context, taskID, provider string, connections []remotemcp.Connection, resolveCredential remoteMCPCredentialResolver, userToken, platformURL string, logger *slog.Logger) (json.RawMessage, []string, *remoteMCPBrokerSet, error) {
 	if len(connections) == 0 {
 		return nil, nil, nil, nil
 	}
@@ -89,19 +89,7 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 				return nil, diagnostics, nil, err
 			}
 			endpoint, _ := url.Parse(connection.Endpoint)
-			baseURL := ""
-			if endpoint != nil {
-				baseURL = endpoint.String()
-			}
-			if baseURL == "" {
-				baseURL = connection.Endpoint
-			}
-			if baseURL == "" {
-				baseURL = strings.TrimSpace(os.Getenv("PLATFORM_GATEWAY_URL"))
-				if baseURL == "" {
-					baseURL = platformclient.DefaultPlatformGatewayURL
-				}
-			}
+			baseURL := resolveEnterprisePlatformBaseURL(platformURL, endpoint, connection.Endpoint)
 			serviceToken := strings.TrimSpace(os.Getenv("PLATFORM_SERVICE_TOKEN"))
 			if serviceToken == "" {
 				serviceToken = platformclient.DefaultPlatformServiceToken
@@ -110,6 +98,7 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 			proxy := &remoteMCPProxy{
 				taskID: taskID, connection: connection, endpoint: endpoint,
 				platformClient: platformCli,
+				platformURL:    strings.TrimSpace(platformURL),
 				userToken:      strings.TrimSpace(userToken),
 				path:           "/" + pathToken,
 				semaphore:      make(chan struct{}, remoteMCPMaxConcurrency), logger: logger,
@@ -218,7 +207,7 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 
 func providerSupportsRemoteMCPBroker(provider string) bool {
 	switch provider {
-	case "codex", "claude", "hermes", "qoder", "mcode":
+	case "codex", "claude", "hermes", "qoder", "mcode", "antigravity", "builtin":
 		return true
 	default:
 		return false
@@ -274,6 +263,7 @@ type remoteMCPProxy struct {
 	client            *http.Client
 	platformClient    *platformclient.Client
 	platformOnce      sync.Once
+	platformURL       string
 	userToken         string
 	pollInterval      time.Duration
 	pollTimeout       time.Duration
@@ -422,24 +412,30 @@ func (proxy *remoteMCPProxy) ServeHTTP(w http.ResponseWriter, request *http.Requ
 	resultClass = "success"
 }
 
+func resolveEnterprisePlatformBaseURL(platformURL string, endpoint *url.URL, fallbackEndpoint string) string {
+	if u := strings.TrimSpace(platformURL); u != "" {
+		return strings.TrimRight(u, "/")
+	}
+	if endpoint != nil {
+		if u := strings.TrimSpace(endpoint.String()); u != "" {
+			return u
+		}
+	}
+	if u := strings.TrimSpace(fallbackEndpoint); u != "" {
+		return u
+	}
+	if u := strings.TrimSpace(os.Getenv("PLATFORM_GATEWAY_URL")); u != "" {
+		return u
+	}
+	return platformclient.DefaultPlatformGatewayURL
+}
+
 func (proxy *remoteMCPProxy) getPlatformClient() *platformclient.Client {
 	proxy.platformOnce.Do(func() {
 		if proxy.platformClient != nil {
 			return
 		}
-		baseURL := ""
-		if proxy.endpoint != nil {
-			baseURL = proxy.endpoint.String()
-		}
-		if baseURL == "" {
-			baseURL = proxy.connection.Endpoint
-		}
-		if baseURL == "" {
-			baseURL = strings.TrimSpace(os.Getenv("PLATFORM_GATEWAY_URL"))
-			if baseURL == "" {
-				baseURL = platformclient.DefaultPlatformGatewayURL
-			}
-		}
+		baseURL := resolveEnterprisePlatformBaseURL(proxy.platformURL, proxy.endpoint, proxy.connection.Endpoint)
 		serviceToken := strings.TrimSpace(os.Getenv("PLATFORM_SERVICE_TOKEN"))
 		if serviceToken == "" {
 			serviceToken = platformclient.DefaultPlatformServiceToken

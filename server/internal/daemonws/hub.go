@@ -32,6 +32,10 @@ type ClientIdentity struct {
 	// so the per-runtime owner binding holds over WS as well (MUL-8154).
 	DaemonTokenOwnerID string
 	UserID             string
+	// UserToken holds the raw user Bearer token for user-credential WS
+	// connections so WS RPCs (such as tasks.claim) can forward user-scoped
+	// platform requests. Empty for daemon-token (mdt_) connections.
+	UserToken string
 	// WorkspaceID is the legacy single-workspace scope used by older callers
 	// and daemon-token auth. New code should populate WorkspaceIDs from the
 	// runtime rows authorized for this connection.

@@ -35,11 +35,17 @@ func (h *Handler) DaemonWebSocket(w http.ResponseWriter, r *http.Request) {
 // Runtime ownership is immutable, so the heartbeat hot path can safely use
 // this fixed scope without re-reading agent_runtime every 15 seconds.
 func (h *Handler) buildDaemonWebSocketIdentity(w http.ResponseWriter, r *http.Request, runtimeIDs []string, userID string) (daemonws.ClientIdentity, bool) {
+	daemonTokenHash := daemonTokenHashForRequest(r)
+	userToken := ""
+	if daemonTokenHash == "" {
+		userToken = extractUserBearerToken(r)
+	}
 	identity := daemonws.ClientIdentity{
 		DaemonID:           middleware.DaemonIDFromContext(r.Context()),
-		DaemonTokenHash:    daemonTokenHashForRequest(r),
+		DaemonTokenHash:    daemonTokenHash,
 		DaemonTokenOwnerID: middleware.DaemonTokenOwnerIDFromContext(r.Context()),
 		UserID:             userID,
+		UserToken:          userToken,
 		RuntimeIDs:         runtimeIDs,
 		RuntimeLeases:      make(map[string]*daemonws.RuntimeLease, len(runtimeIDs)),
 		ClientVersion:      r.Header.Get("X-Client-Version"),
