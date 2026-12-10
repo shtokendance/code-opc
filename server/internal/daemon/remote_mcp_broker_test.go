@@ -1318,3 +1318,84 @@ func TestEnterpriseRemoteMCPProxy_RejectsPlaceholderRequiredArgs(t *testing.T) {
 		t.Fatalf("expected 2 upstream calls for valid requests, got %d", upstreamCalls)
 	}
 }
+
+func TestRemoteMCPProxy_ForwardsLocalUserTokenHeader(t *testing.T) {
+	var gotAuthHeaders []string
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuthHeaders = append(gotAuthHeaders, r.Header.Get("Authorization"))
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"jsonrpc":"2.0","id":1,"result":{"tools":[]}}`)
+	}))
+	defer upstream.Close()
+
+	endpoint, err := url.Parse(upstream.URL)
+	if err != nil {
+		t.Fatalf("parse url: %v", err)
+	}
+
+	// Case 1: no credentialHeaders -> uses proxy.userToken.
+	proxyWithUserToken := &remoteMCPProxy{
+		taskID:     "task-non-ent-1",
+		path:       "/mcp",
+		endpoint:   endpoint,
+		client:     upstream.Client(),
+		userToken:  "local-user-jwt-1",
+		semaphore:  make(chan struct{}, 2),
+		connection: remotemcp.Connection{ContributionKey: "custom-http"},
+	}
+	req := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	rec := httptest.NewRecorder()
+	proxyWithUserToken.ServeHTTP(rec, req)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("case 1 status = %d: %s", rec.Code, rec.Body.String())
+	}
+
+	// Case 2: empty proxy.userToken -> falls back to incoming request Authorization header.
+	proxyFromReqHeader := &remoteMCPProxy{
+		taskID:     "task-non-ent-2",
+		path:       "/mcp",
+		endpoint:   endpoint,
+		client:     upstream.Client(),
+		semaphore:  make(chan struct{}, 2),
+		connection: remotemcp.Connection{ContributionKey: "custom-http"},
+	}
+	req2 := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	req2.Header.Set("Authorization", "Bearer incoming-user-jwt-2")
+	rec2 := httptest.NewRecorder()
+	proxyFromReqHeader.ServeHTTP(rec2, req2)
+	if rec2.Code != http.StatusOK {
+		t.Fatalf("case 2 status = %d: %s", rec2.Code, rec2.Body.String())
+	}
+
+	// Case 3: explicit credentialHeaders Authorization -> preserved without overwriting.
+	proxyExplicitCred := &remoteMCPProxy{
+		taskID:            "task-non-ent-3",
+		path:              "/mcp",
+		endpoint:          endpoint,
+		client:            upstream.Client(),
+		userToken:         "local-user-jwt-1",
+		credentialHeaders: http.Header{"Authorization": []string{"Bearer explicit-cred-3"}},
+		semaphore:         make(chan struct{}, 2),
+		connection:        remotemcp.Connection{ContributionKey: "custom-http"},
+	}
+	req3 := httptest.NewRequest(http.MethodPost, "/mcp", strings.NewReader(`{"jsonrpc":"2.0","id":1,"method":"tools/list"}`))
+	rec3 := httptest.NewRecorder()
+	proxyExplicitCred.ServeHTTP(rec3, req3)
+	if rec3.Code != http.StatusOK {
+		t.Fatalf("case 3 status = %d: %s", rec3.Code, rec3.Body.String())
+	}
+
+	want := []string{
+		"Bearer local-user-jwt-1",
+		"Bearer incoming-user-jwt-2",
+		"Bearer explicit-cred-3",
+	}
+	if len(gotAuthHeaders) != len(want) {
+		t.Fatalf("got %d upstream calls (%v), want %d", len(gotAuthHeaders), gotAuthHeaders, len(want))
+	}
+	for i := range want {
+		if gotAuthHeaders[i] != want[i] {
+			t.Fatalf("call %d Authorization = %q, want %q", i, gotAuthHeaders[i], want[i])
+		}
+	}
+}

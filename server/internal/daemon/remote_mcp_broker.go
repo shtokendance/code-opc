@@ -148,7 +148,16 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 			set.Close()
 			return nil, diagnostics, nil, errors.New(message)
 		}
-		discovered, _, err := remotemcp.Discover(setupCtx, connection.Endpoint, connection.EndpointAllowedHosts, connection.ProtocolVersions, headers)
+		discoverHeaders := headers.Clone()
+		if discoverHeaders == nil {
+			discoverHeaders = make(http.Header)
+		}
+		if connection.CredentialHeader == "" && discoverHeaders.Get("Authorization") == "" {
+			if tok := strings.TrimSpace(userToken); tok != "" {
+				discoverHeaders.Set("Authorization", "Bearer "+tok)
+			}
+		}
+		discovered, _, err := remotemcp.Discover(setupCtx, connection.Endpoint, connection.EndpointAllowedHosts, connection.ProtocolVersions, discoverHeaders)
 		if err == nil {
 			err = validatePinnedRemoteMCPTools(connection.ApprovedTools, discovered)
 		}
@@ -180,8 +189,8 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 		proxy := &remoteMCPProxy{
 			taskID: taskID, connection: connection, endpoint: endpoint,
 			client: remotemcp.NewSecureHTTPClient(endpoint), credentialHeaders: headers,
-			resolveCredential: resolveCredential, path: "/" + pathToken,
-			semaphore: make(chan struct{}, remoteMCPMaxConcurrency), logger: logger,
+			resolveCredential: resolveCredential, userToken: strings.TrimSpace(userToken),
+			path: "/" + pathToken, semaphore: make(chan struct{}, remoteMCPMaxConcurrency), logger: logger,
 		}
 		server := &http.Server{Handler: proxy, ReadHeaderTimeout: 5 * time.Second}
 		set.servers = append(set.servers, server)
@@ -192,10 +201,16 @@ func startTaskRemoteMCPBrokersWithUserToken(setupCtx, lifetimeCtx context.Contex
 			}
 		}()
 		name := remoteMCPServerName(connection)
-		servers[name] = map[string]any{
+		entry := map[string]any{
 			"type": "http",
 			"url":  "http://" + listener.Addr().String() + proxy.path,
 		}
+		if tok := strings.TrimSpace(userToken); tok != "" {
+			entry["headers"] = map[string]string{
+				"Authorization": "Bearer " + tok,
+			}
+		}
+		servers[name] = entry
 	}
 	if len(servers) == 0 {
 		set.Close()
@@ -435,6 +450,15 @@ func (proxy *remoteMCPProxy) ServeHTTP(w http.ResponseWriter, request *http.Requ
 	for key, values := range credentialHeaders {
 		for _, value := range values {
 			upstream.Header.Add(key, value)
+		}
+	}
+	if upstream.Header.Get("Authorization") == "" {
+		tok := strings.TrimSpace(proxy.userToken)
+		if tok == "" {
+			tok = extractBearerToken(request.Header.Get("Authorization"))
+		}
+		if tok != "" {
+			upstream.Header.Set("Authorization", "Bearer "+tok)
 		}
 	}
 	response, err := proxy.client.Do(upstream)

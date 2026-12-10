@@ -8742,7 +8742,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	var cursorUserDataDir string
 	var daemonUserToken string
 	if cliCfg, cfgErr := cli.LoadCLIConfigForProfile(d.cfg.Profile); cfgErr == nil {
-		daemonUserToken = cliCfg.Token
+		daemonUserToken = strings.TrimSpace(cliCfg.Token)
 	}
 	remoteMCPConfig, remoteMCPDiagnostics, remoteMCPBrokers, remoteMCPErr := startTaskRemoteMCPBrokersWithUserToken(
 		prepareCtx, ctx, task.ID, provider, task.RemoteMCPConnections,
@@ -8823,9 +8823,6 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		} else {
 			effectiveMcpConfig = merged
 		}
-		if cliCfg, cfgErr := cli.LoadCLIConfigForProfile(d.cfg.Profile); cfgErr == nil {
-			effectiveMcpConfig = injectUserTokenIntoMcpConfig(effectiveMcpConfig, cliCfg.Token)
-		}
 		if len(remoteMCPConfig) > 0 {
 			merged, mergeErr := mergeTaskRemoteMCPConfig(effectiveMcpConfig, remoteMCPConfig)
 			if mergeErr != nil {
@@ -8838,6 +8835,11 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 			cursorMcpAuthStore = execenv.CursorMcpAuthStorePath(d.cfg.Profile, task.AgentID)
 			cursorUserDataDir = execenv.CursorUserDataDir()
 		}
+	} else if len(remoteMCPConfig) > 0 {
+		effectiveMcpConfig = remoteMCPConfig
+	}
+	if daemonUserToken != "" {
+		effectiveMcpConfig = injectUserTokenIntoMcpConfig(effectiveMcpConfig, daemonUserToken)
 	}
 	browserEnabled := task.Agent != nil && parseAgentBrowserEnabled(task.Agent.RuntimeConfig)
 	browserSessionKey := task.IssueID

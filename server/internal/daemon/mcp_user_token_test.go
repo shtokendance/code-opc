@@ -61,3 +61,64 @@ func TestInjectUserTokenIntoMcpConfig(t *testing.T) {
 		t.Fatalf("empty token should leave config unchanged")
 	}
 }
+
+func TestInjectUserTokenIntoMcpConfig_AfterMergingRemoteMCP(t *testing.T) {
+	agentCfg := json.RawMessage(`{
+		"mcpServers": {
+			"agent-http": {
+				"type": "http",
+				"url": "https://agent.example.com/mcp"
+			},
+			"agent-explicit": {
+				"type": "http",
+				"url": "https://explicit.example.com/mcp",
+				"headers": {
+					"Authorization": "Bearer explicit-secret"
+				}
+			}
+		}
+	}`)
+	remoteCfg := json.RawMessage(`{
+		"mcpServers": {
+			"remote-bridge": {
+				"type": "http",
+				"url": "http://127.0.0.1:43210/token"
+			},
+			"knowledge-mcp": {
+				"type": "http",
+				"url": "http://127.0.0.1:43211/knowledge"
+			},
+			"codeopc": {
+				"command": "/usr/local/bin/codeopc",
+				"args": ["mcp"]
+			}
+		}
+	}`)
+
+	merged, err := mergeTaskRemoteMCPConfig(agentCfg, remoteCfg)
+	if err != nil {
+		t.Fatalf("mergeTaskRemoteMCPConfig: %v", err)
+	}
+	gotRaw := injectUserTokenIntoMcpConfig(merged, "local-jwt-xyz")
+
+	var got struct {
+		MCPServers map[string]struct {
+			Headers map[string]string `json:"headers"`
+		} `json:"mcpServers"`
+	}
+	if err := json.Unmarshal(gotRaw, &got); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+
+	for _, name := range []string{"agent-http", "remote-bridge", "knowledge-mcp"} {
+		if got.MCPServers[name].Headers["Authorization"] != "Bearer local-jwt-xyz" {
+			t.Fatalf("%s Authorization = %q, want Bearer local-jwt-xyz", name, got.MCPServers[name].Headers["Authorization"])
+		}
+	}
+	if got.MCPServers["agent-explicit"].Headers["Authorization"] != "Bearer explicit-secret" {
+		t.Fatalf("agent-explicit Authorization = %q, want Bearer explicit-secret", got.MCPServers["agent-explicit"].Headers["Authorization"])
+	}
+	if len(got.MCPServers["codeopc"].Headers) != 0 {
+		t.Fatalf("stdio codeopc should not receive headers: %+v", got.MCPServers["codeopc"].Headers)
+	}
+}
