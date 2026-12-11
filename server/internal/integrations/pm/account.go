@@ -7,9 +7,11 @@ import (
 
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/multica-ai/multica/server/internal/events"
 	"github.com/multica-ai/multica/server/internal/issuestatus"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/dbid"
+	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 // TargetWorkspaceView is a CodeOPC workspace the current user can bind a PM space to.
@@ -92,11 +94,12 @@ func (s *Service) resolveTargetWorkspace(ctx context.Context, userID string, in 
 	if err != nil {
 		return "", fmt.Errorf("自动创建工作区失败: %w", err)
 	}
-	if _, err := qtx.CreateMember(ctx, db.CreateMemberParams{
+	mem, err := qtx.CreateMember(ctx, db.CreateMemberParams{
 		WorkspaceID: ws.ID,
 		UserID:      parseUUIDMust(userID),
 		Role:        "owner",
-	}); err != nil {
+	})
+	if err != nil {
 		return "", fmt.Errorf("初始化工作区成员失败: %w", err)
 	}
 	if err := issuestatus.Ensure(ctx, qtx, ws.ID); err != nil {
@@ -105,7 +108,25 @@ func (s *Service) resolveTargetWorkspace(ctx context.Context, userID string, in 
 	if err := tx.Commit(ctx); err != nil {
 		return "", err
 	}
-	return uuidString(ws.ID), nil
+	wsID := uuidString(ws.ID)
+	if s.bus != nil {
+		s.bus.Publish(events.Event{
+			Type:        protocol.EventMemberAdded,
+			WorkspaceID: wsID,
+			ActorType:   "member",
+			ActorID:     userID,
+			Payload: map[string]any{
+				"member": map[string]any{
+					"id":           uuidString(mem.ID),
+					"workspace_id": wsID,
+					"user_id":      userID,
+					"role":         "owner",
+				},
+				"workspace_name": name,
+			},
+		})
+	}
+	return wsID, nil
 }
 
 func parseUUIDMust(s string) pgtype.UUID {

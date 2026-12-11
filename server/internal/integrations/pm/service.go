@@ -30,6 +30,7 @@ type Service struct {
 	queries   *db.Queries
 	box       *secretbox.Box
 	publicURL string
+	bus       *events.Bus
 
 	mu        sync.RWMutex
 	providers map[string]PMProvider
@@ -117,6 +118,7 @@ func (s *Service) openConfig(ciphertext []byte) (ConnectionConfig, error) {
 
 // SubscribeEvents hooks outbound sync (comments and bidirectional status) onto the existing Bus.
 func (s *Service) SubscribeEvents(bus *events.Bus) {
+	s.bus = bus
 	if bus == nil || s.pool == nil {
 		return
 	}

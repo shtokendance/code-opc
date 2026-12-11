@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api } from "../api";
 import { parseWithFallback } from "../api/schema";
+import { workspaceKeys } from "../workspace/queries";
 import {
   pmConnectionSchema,
   pmImportJobSchema,
@@ -330,7 +331,7 @@ export function useCreatePMProjectSync(wsId: string) {
       }) as Promise<PMProjectSync>,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
-      void qc.invalidateQueries({ queryKey: ["projects", wsId] });
+      void qc.invalidateQueries({ queryKey: workspaceKeys.list() });
     },
   });
 }
@@ -392,7 +393,7 @@ export function useCreatePMImport(wsId: string) {
       }) as Promise<PMImportJob | PMProjectSync>,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
-      void qc.invalidateQueries({ queryKey: ["projects", wsId] });
+      void qc.invalidateQueries({ queryKey: workspaceKeys.list() });
     },
   });
 }
