@@ -14,6 +14,7 @@ import {
   type PMFieldSchema,
   type PMTransitionValidationErrorPayload,
 } from "@multica/core/pm-sync";
+import { useT } from "../i18n";
 import { LarkMark } from "../settings/components/lark-mark";
 import { PMTransitionFieldsDialog } from "./pm-transition-fields-dialog";
 
@@ -22,6 +23,7 @@ interface PMWorkflowPanelProps {
 }
 
 export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
+  const { t } = useT("settings");
   const ws = useCurrentWorkspace();
   const wsId = ws?.id ?? "";
   const qc = useQueryClient();
@@ -46,7 +48,7 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
         onSuccess: () => {
           setPendingNodeKey(null);
           setMissingFields([]);
-          toast.success("已同步推进飞书项目工作流节点");
+          toast.success(t(($) => $.pm_sync.wf_toast_ok));
           void qc.invalidateQueries({ queryKey: issueKeys.detail(wsId, issueId) });
         },
         onError: (err) => {
@@ -57,10 +59,10 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
               setMissingFields(payload.missing_fields);
               return;
             }
-            toast.error(payload.message || "流转校验失败");
+            toast.error(payload.message || t(($) => $.pm_sync.wf_toast_invalid));
             return;
           }
-          toast.error(err instanceof Error ? err.message : "节点推进失败");
+          toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.wf_toast_failed));
         },
       },
     );
@@ -69,15 +71,13 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
   return (
     <>
       <div className="my-3 rounded-lg border bg-card/50 p-3">
-        <div className="flex items-center justify-between gap-2 pb-2.5 border-b">
-          <div className="flex items-center gap-2 text-xs font-medium">
-            <LarkMark className="h-3.5 w-3.5" />
-            <span>
-              飞书项目工作流 · #{detail.external_issue_id}
-            </span>
+        <div className="flex items-center justify-between gap-2 border-b pb-2.5">
+          <div className="flex items-center gap-2 text-caption font-medium">
+            <LarkMark className="size-3.5" />
+            <span>{t(($) => $.pm_sync.wf_panel_title, { id: detail.external_issue_id ?? "" })}</span>
             {detail.sync_status === "failed" ? (
-              <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-[11px] text-destructive">
-                同步异常{detail.sync_error ? `：${detail.sync_error}` : ""}
+              <span className="rounded bg-destructive/15 px-1.5 py-0.5 text-caption text-destructive">
+                {t(($) => $.pm_sync.wf_sync_failed, { error: detail.sync_error ? `：${detail.sync_error}` : "" })}
               </span>
             ) : null}
           </div>
@@ -86,10 +86,10 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
               href={detail.external_url}
               target="_blank"
               rel="noreferrer"
-              className="inline-flex items-center gap-1 text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1 text-caption text-muted-foreground hover:text-foreground"
             >
-              <span>在飞书中打开</span>
-              <ExternalLink className="h-3 w-3" />
+              <span>{t(($) => $.pm_sync.wf_open_external)}</span>
+              <ExternalLink className="size-3" />
             </a>
           ) : null}
         </div>
@@ -102,7 +102,7 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
               return (
                 <div
                   key={node.node_key}
-                  className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-xs ${
+                  className={`flex items-center gap-2 rounded-md border px-2.5 py-1.5 text-caption ${
                     isActive
                       ? "border-primary/50 bg-primary/5"
                       : isCompleted
@@ -111,12 +111,10 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
                   }`}
                 >
                   {isCompleted ? (
-                    <Check className="h-3.5 w-3.5 text-emerald-500" />
+                    <Check className="size-3.5 text-emerald-500" />
                   ) : (
                     <Circle
-                      className={`h-3.5 w-3.5 ${
-                        isActive ? "text-primary" : "text-muted-foreground/50"
-                      }`}
+                      className={`size-3.5 ${isActive ? "text-primary" : "text-muted-foreground/50"}`}
                     />
                   )}
                   <span className="font-medium">{node.name}</span>
@@ -127,7 +125,7 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
                       disabled={transitionMutation.isPending}
                       onClick={() => runCompleteNode(node.node_key)}
                     >
-                      完成节点
+                      {t(($) => $.pm_sync.wf_complete_node)}
                     </Button>
                   ) : null}
                 </div>
@@ -135,15 +133,15 @@ export function PMWorkflowPanel({ issueId }: PMWorkflowPanelProps) {
             })}
           </div>
         ) : (
-          <div className="mt-2 text-xs text-muted-foreground">
-            当前工作项已关联飞书项目，暂无细粒度工作流节点。
+          <div className="mt-2 text-caption text-muted-foreground">
+            {t(($) => $.pm_sync.wf_empty_nodes)}
           </div>
         )}
       </div>
 
       <PMTransitionFieldsDialog
         open={Boolean(pendingNodeKey && missingFields.length > 0)}
-        title="补充必填信息以完成节点"
+        title={t(($) => $.pm_sync.wf_dialog_title)}
         fields={missingFields}
         pending={transitionMutation.isPending}
         onClose={() => {

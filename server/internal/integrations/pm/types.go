@@ -10,11 +10,40 @@ import (
 
 // ProviderCapabilities declares what workflow and sync features a PMProvider supports.
 type ProviderCapabilities struct {
-	SupportsDAG          bool   `json:"supports_dag"`
-	SupportsStateMachine bool   `json:"supports_state_machine"`
-	SupportsWebhook      bool   `json:"supports_webhook"`
-	RequiresDynamicForm  bool   `json:"requires_dynamic_form"`
-	AuthMode             string `json:"auth_mode"` // e.g. "plugin_user_key", "oauth_3lo"
+	SupportsDAG                 bool   `json:"supports_dag"`
+	SupportsStateMachine        bool   `json:"supports_state_machine"`
+	SupportsWebhook             bool   `json:"supports_webhook"`
+	RequiresDynamicForm         bool   `json:"requires_dynamic_form"`
+	SupportsComments            bool   `json:"supports_comments"`
+	SupportsBidirectionalStatus bool   `json:"supports_bidirectional_status"`
+	SupportsCreateWorkItem      bool   `json:"supports_create_work_item"`
+	SupportsFileImport          bool   `json:"supports_file_import"`
+	AuthMode                    string `json:"auth_mode"` // e.g. "plugin_user_key", "oauth_3lo"
+}
+
+// CredentialFieldSchema describes one input in the provider's instance-binding dialog.
+type CredentialFieldSchema struct {
+	Key         string `json:"key"`
+	Label       string `json:"label"`
+	Type        string `json:"type"` // text | password | url
+	Required    bool   `json:"required"`
+	Placeholder string `json:"placeholder,omitempty"`
+	Default     string `json:"default,omitempty"`
+	Help        string `json:"help,omitempty"`
+}
+
+// ProviderDescriptor exposes provider metadata so the catalog, detail page, and wizard stay provider-agnostic.
+type ProviderDescriptor struct {
+	ID                string                  `json:"id"`
+	Name              string                  `json:"name"`
+	Description       string                  `json:"description"`
+	Category          string                  `json:"category"`
+	Status            string                  `json:"status"` // available | coming_soon
+	SpaceLabel        string                  `json:"space_label"`
+	AuthMode          string                  `json:"auth_mode"`
+	SupportsUserOAuth bool                    `json:"supports_user_oauth"`
+	CredentialFields  []CredentialFieldSchema `json:"credential_fields"`
+	Capabilities      ProviderCapabilities    `json:"capabilities"`
 }
 
 // FieldOption describes a selectable option on a dynamic transition field.
@@ -67,6 +96,55 @@ type RemoteSchema struct {
 	Projects      []RemoteProject      `json:"projects"`
 	WorkItemTypes []RemoteWorkItemType `json:"work_item_types"`
 	Statuses      []RemoteStatus       `json:"statuses"`
+}
+
+// RemoteSprint is an iteration/sprint option inside a remote space.
+type RemoteSprint struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
+}
+
+// RoleDefinition describes a workflow role on a work item type (e.g. Feishu flow_roles).
+type RoleDefinition struct {
+	ID            string `json:"id"`
+	Name          string `json:"name"`
+	IsOwner       bool   `json:"is_owner"`
+	IsRequired    bool   `json:"is_required"`
+	IsMemberMulti bool   `json:"is_member_multi"`
+}
+
+// SpaceSchema holds the metadata needed by the sync wizard for one remote space.
+type SpaceSchema struct {
+	WorkItemTypes     []RemoteWorkItemType         `json:"work_item_types"`
+	StatusesByType    map[string][]RemoteStatus    `json:"statuses_by_type"`
+	StagesByType      map[string][]RemoteStatus    `json:"stages_by_type"`
+	TransitionsByType map[string]map[string]string `json:"transitions_by_type"` // state_key -> transition_id (sampled)
+	Sprints           []RemoteSprint               `json:"sprints"`
+	RolesByType       map[string][]RoleDefinition  `json:"roles_by_type"`
+}
+
+// ExternalUser is a normalized remote user identity.
+type ExternalUser struct {
+	ExternalUserID string `json:"external_user_id"`
+	Name           string `json:"name"`
+	Email          string `json:"email"`
+	AvatarURL      string `json:"avatar_url,omitempty"`
+	Status         string `json:"status,omitempty"`
+}
+
+// WorkItemFilter narrows which remote work items are counted or pulled.
+type WorkItemFilter struct {
+	WorkItemTypes []string   `json:"work_item_types"`
+	UpdatedAfter  *time.Time `json:"updated_after,omitempty"`
+	OnlyOpen      bool       `json:"only_open"`
+	SprintIDs     []string   `json:"sprint_ids,omitempty"`
+}
+
+// WorkItemPage is one page of pulled remote work items.
+type WorkItemPage struct {
+	Items      []CanonicalWorkItemDelta `json:"items"`
+	NextCursor string                   `json:"next_cursor"`
+	Total      int64                    `json:"total"`
 }
 
 // CanonicalWorkflowNode is the normalized workflow node representation across platforms.
@@ -132,16 +210,61 @@ type ConnectionConfig struct {
 	Extra         map[string]string `json:"extra,omitempty"`
 }
 
+// RoleOwner is a normalized workflow-role assignment on a work item.
+type RoleOwner struct {
+	Role   string   `json:"role"`
+	Owners []string `json:"owners"`
+}
+
+// OwnerRoleRule selects which remote role/field supplies the CodeOPC assignee for a work item type.
+type OwnerRoleRule struct {
+	Mode   string `json:"mode"` // is_owner | role | created_by | current_node
+	RoleID string `json:"role_id,omitempty"`
+}
+
+// TypeStatusMapping holds inbound and outbound status maps for one work item type.
+type TypeStatusMapping struct {
+	Inbound  map[string]string `json:"inbound"`
+	Outbound map[string]string `json:"outbound"`
+}
+
+// MemberMappingConfig holds per-link manual overrides and fallback policy.
+type MemberMappingConfig struct {
+	Overrides       map[string]string `json:"overrides"`        // external_user_id -> local user UUID
+	UnmatchedPolicy string            `json:"unmatched_policy"` // unassigned | default_actor
+}
+
+// ScopeFilterConfig persists the history-import / sync filter selected in the wizard.
+type ScopeFilterConfig struct {
+	UpdatedAfter string   `json:"updated_after,omitempty"`
+	OnlyOpen     bool     `json:"only_open"`
+	SprintIDs    []string `json:"sprint_ids,omitempty"`
+}
+
+// SyncOptionsConfig persists per-link sync toggles.
+type SyncOptionsConfig struct {
+	SyncComments       bool   `json:"sync_comments"`
+	WorkflowFetchMode  string `json:"workflow_fetch_mode"` // lazy | batch
+	ConflictPolicy     string `json:"conflict_policy"`     // feishu_wins | latest_wins
+	AllowDAGTransition bool   `json:"allow_dag_transition"`
+}
+
 // PMProvider is the pluggable adapter interface implemented by each third-party PM system.
 type PMProvider interface {
 	ProviderID() string
+	Descriptor() ProviderDescriptor
 	Capabilities() ProviderCapabilities
 	TestConnection(ctx context.Context, conn ConnectionConfig) error
-	PullSchema(ctx context.Context, conn ConnectionConfig, projectKey string) (*RemoteSchema, error)
-	PullIncremental(ctx context.Context, conn ConnectionConfig, projectKey string, since *time.Time, cursor string) ([]CanonicalWorkItemDelta, string, error)
-	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)
 	ResolveUserIdentity(ctx context.Context, conn ConnectionConfig, projectKey, unionID, email, manualUserKey string) (string, map[string]any, error)
+	ListSpaces(ctx context.Context, conn ConnectionConfig, actorExternalID string) ([]RemoteProject, error)
+	GetSpaceSchema(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, workItemTypes []string) (*SpaceSchema, error)
+	ListSpaceMembers(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]ExternalUser, error)
+	BatchGetUsers(ctx context.Context, conn ConnectionConfig, userKeys, emails []string) ([]ExternalUser, error)
+	CountWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error)
+	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
+	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)
 	PushTransition(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
+	PushStatus(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
 	PushComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) error
 }
 
@@ -162,19 +285,62 @@ type ConnectionView struct {
 
 // ProjectSyncView represents a workspace project <-> external project mapping.
 type ProjectSyncView struct {
-	ID                  string            `json:"id"`
-	ConnectionID        string            `json:"connection_id"`
-	WorkspaceID         string            `json:"workspace_id"`
-	ProjectID           string            `json:"project_id"`
-	ExternalProjectKey  string            `json:"external_project_key"`
-	WorkflowModeByType  map[string]string `json:"workflow_mode_by_type"`
-	StatusMapping       map[string]string `json:"status_mapping"`
-	FieldMapping        map[string]string `json:"field_mapping"`
-	SyncCursor          string            `json:"sync_cursor"`
-	LastSyncedAt        *time.Time        `json:"last_synced_at,omitempty"`
-	SyncEnabled         bool              `json:"sync_enabled"`
-	SyncedIssuesCount   int               `json:"synced_issues_count"`
-	FailedIssuesCount   int               `json:"failed_issues_count"`
+	ID                  string                       `json:"id"`
+	ConnectionID        string                       `json:"connection_id"`
+	ConnectionName      string                       `json:"connection_name,omitempty"`
+	Provider            string                       `json:"provider"`
+	WorkspaceID         string                       `json:"workspace_id"`
+	ProjectID           string                       `json:"project_id"`
+	ExternalProjectKey  string                       `json:"external_project_key"`
+	ExternalProjectName string                       `json:"external_project_name"`
+	SyncDirection       string                       `json:"sync_direction"`
+	WorkItemTypes       []string                     `json:"work_item_types"`
+	WorkflowModeByType  map[string]string            `json:"workflow_mode_by_type"`
+	StatusMapping       map[string]TypeStatusMapping `json:"status_mapping"`
+	OwnerRoleMapping    map[string]OwnerRoleRule     `json:"owner_role_mapping"`
+	MemberMapping       MemberMappingConfig          `json:"member_mapping"`
+	ScopeFilter         ScopeFilterConfig            `json:"scope_filter"`
+	SyncOptions         SyncOptionsConfig            `json:"sync_options"`
+	FieldMapping        map[string]string            `json:"field_mapping"`
+	SyncActorUserID     string                       `json:"sync_actor_user_id,omitempty"`
+	SyncActorName       string                       `json:"sync_actor_name,omitempty"`
+	SyncCursor          string                       `json:"sync_cursor"`
+	LastSyncedAt        *time.Time                   `json:"last_synced_at,omitempty"`
+	LastSyncError       string                       `json:"last_sync_error"`
+	SyncEnabled         bool                         `json:"sync_enabled"`
+	SyncedIssuesCount   int                          `json:"synced_issues_count"`
+	FailedIssuesCount   int                          `json:"failed_issues_count"`
+}
+
+// ImportJobView represents an asynchronous pm_import_job row.
+type ImportJobView struct {
+	ID             string         `json:"id"`
+	WorkspaceID    string         `json:"workspace_id"`
+	ConnectionID   string         `json:"connection_id,omitempty"`
+	ProjectSyncID  string         `json:"project_sync_id,omitempty"`
+	ProjectID      string         `json:"project_id"`
+	SourceType     string         `json:"source_type"`
+	Status         string         `json:"status"`
+	TotalCount     int            `json:"total_count"`
+	ProcessedCount int            `json:"processed_count"`
+	CreatedCount   int            `json:"created_count"`
+	UpdatedCount   int            `json:"updated_count"`
+	FailedCount    int            `json:"failed_count"`
+	ErrorSummary   string         `json:"error_summary"`
+	ErrorSamples   []string       `json:"error_samples"`
+	FilterConfig   map[string]any `json:"filter_config"`
+	StartedAt      *time.Time     `json:"started_at,omitempty"`
+	FinishedAt     *time.Time     `json:"finished_at,omitempty"`
+	CreatedAt      time.Time      `json:"created_at"`
+	UpdatedAt      time.Time      `json:"updated_at"`
+}
+
+// SpaceMemberMatch pairs an external space member with its pre-matched CodeOPC member.
+type SpaceMemberMatch struct {
+	ExternalUser
+	LocalUserID   string `json:"local_user_id,omitempty"`
+	LocalUserName string `json:"local_user_name,omitempty"`
+	MatchSource   string `json:"match_source"` // bound | email | unmatched
 }
 
 // UserBindingView represents a workspace user's bound external PM identity.
@@ -206,11 +372,12 @@ type IssueDetailView struct {
 	RemoteFields       map[string]any          `json:"remote_fields,omitempty"`
 }
 
-// OverviewView summarizes server-level Feishu Project status and available spaces for the UI.
+// OverviewView summarizes a provider's workspace connection and current-user identity status.
 type OverviewView struct {
-	ServerConfigured    bool            `json:"server_configured"`
+	Provider            string          `json:"provider"`
+	OAuthConfigured     bool            `json:"oauth_configured"`
+	HasConnection       bool            `json:"has_connection"`
 	DefaultConnectionID string          `json:"default_connection_id,omitempty"`
-	HasDefaultUserKey   bool            `json:"has_default_user_key"`
 	UserBound           bool            `json:"user_bound"`
 	UserKey             string          `json:"user_key,omitempty"`
 	RemoteProjects      []RemoteProject `json:"remote_projects"`

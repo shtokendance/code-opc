@@ -32,31 +32,94 @@ func (p *Provider) ProviderID() string {
 	return ProviderName
 }
 
+func (p *Provider) Descriptor() pm.ProviderDescriptor {
+	return pm.ProviderDescriptor{
+		ID:                ProviderName,
+		Name:              "飞书项目",
+		Description:       "将飞书项目的需求、缺陷与工作流导入到 CodeOPC 并保持同步。",
+		Category:          "task_management",
+		Status:            "available",
+		SpaceLabel:        "飞书项目空间",
+		AuthMode:          "plugin_user_key",
+		SupportsUserOAuth: true,
+		CredentialFields: []pm.CredentialFieldSchema{
+			{Key: "name", Label: "实例名称", Type: "text", Required: true, Placeholder: "如：本来技术飞书项目"},
+			{Key: "base_url", Label: "服务地址", Type: "url", Required: false, Default: "https://project.feishu.cn", Placeholder: "https://project.feishu.cn"},
+			{Key: "plugin_id", Label: "Plugin ID", Type: "text", Required: true, Placeholder: "MII_..."},
+			{Key: "plugin_secret", Label: "Plugin Secret", Type: "password", Required: true, Placeholder: "飞书项目插件 Secret"},
+			{Key: "webhook_secret", Label: "Webhook Secret", Type: "password", Required: false, Placeholder: "选填，用于事件回调验签"},
+		},
+		Capabilities: p.Capabilities(),
+	}
+}
+
 func (p *Provider) Capabilities() pm.ProviderCapabilities {
 	return pm.ProviderCapabilities{
-		SupportsDAG:          true,
-		SupportsStateMachine: true,
-		SupportsWebhook:      true,
-		RequiresDynamicForm:  true,
-		AuthMode:             "plugin_user_key",
+		SupportsDAG:                 true,
+		SupportsStateMachine:        true,
+		SupportsWebhook:             true,
+		RequiresDynamicForm:         true,
+		SupportsComments:            true,
+		SupportsBidirectionalStatus: true,
+		SupportsCreateWorkItem:      false,
+		SupportsFileImport:          false,
+		AuthMode:                    "plugin_user_key",
 	}
 }
 
 func (p *Provider) TestConnection(ctx context.Context, conn pm.ConnectionConfig) error {
-	_, err := p.client.getPluginToken(ctx, conn)
-	if err != nil {
+	if _, err := p.client.getPluginToken(ctx, conn); err != nil {
 		return err
 	}
 	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
+	if userKey == "" {
+		return nil
+	}
 	var spaces []string
-	// /open_api/projects validates token + basic space visibility.
 	return p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &spaces)
 }
 
-func (p *Provider) PullSchema(ctx context.Context, conn pm.ConnectionConfig, projectKey string) (*pm.RemoteSchema, error) {
-	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
-	schema := &pm.RemoteSchema{}
+func (p *Provider) ResolveUserIdentity(ctx context.Context, conn pm.ConnectionConfig, projectKey, unionID, email, manualUserKey string) (string, map[string]any, error) {
+	if uk := strings.TrimSpace(manualUserKey); uk != "" {
+		return uk, map[string]any{"source": "manual", "user_key": uk}, nil
+	}
+	var candidates []map[string]any
+	if u := strings.TrimSpace(unionID); u != "" {
+		candidates = append(candidates, map[string]any{"out_ids": []string{u}})
+	}
+	if em := strings.TrimSpace(email); em != "" {
+		candidates = append(candidates, map[string]any{"emails": []string{em}})
+	}
+	if len(candidates) == 0 {
+		return "", nil, fmt.Errorf("union_id, email, or manual user_key is required")
+	}
 
+	var lastErr error
+	for _, reqBody := range candidates {
+		users, err := p.queryUsers(ctx, conn, reqBody)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if len(users) == 0 || users[0].ExternalUserID == "" {
+			continue
+		}
+		u := users[0]
+		return u.ExternalUserID, map[string]any{
+			"name":       u.Name,
+			"email":      u.Email,
+			"avatar_url": u.AvatarURL,
+			"user_key":   u.ExternalUserID,
+		}, nil
+	}
+	if lastErr != nil {
+		return "", nil, lastErr
+	}
+	return "", nil, fmt.Errorf("no matching feishu project user found")
+}
+
+func (p *Provider) ListSpaces(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string) ([]pm.RemoteProject, error) {
+	userKey := strings.TrimSpace(actorExternalID)
 	var projectKeys []string
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &projectKeys); err != nil {
 		return nil, fmt.Errorf("list feishu projects: %w", err)
@@ -77,126 +140,383 @@ func (p *Provider) PullSchema(ctx context.Context, conn pm.ConnectionConfig, pro
 			}
 		}
 	}
+	out := make([]pm.RemoteProject, 0, len(projectKeys))
 	for _, k := range projectKeys {
 		name := projectNames[k]
 		if name == "" {
 			name = k
 		}
-		schema.Projects = append(schema.Projects, pm.RemoteProject{Key: k, Name: name})
+		out = append(out, pm.RemoteProject{Key: k, Name: name})
+	}
+	return out, nil
+}
+
+func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, workItemTypes []string) (*pm.SpaceSchema, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	schema := &pm.SpaceSchema{
+		WorkItemTypes:     []pm.RemoteWorkItemType{},
+		StatusesByType:    map[string][]pm.RemoteStatus{},
+		StagesByType:      map[string][]pm.RemoteStatus{},
+		TransitionsByType: map[string]map[string]string{},
+		Sprints:           []pm.RemoteSprint{},
+		RolesByType:       map[string][]pm.RoleDefinition{},
 	}
 
-	if strings.TrimSpace(projectKey) != "" {
-		var types []struct {
-			TypeKey string `json:"type_key"`
-			Name    string `json:"name"`
-			FlowMode string `json:"flow_mode"`
+	var allTypes []struct {
+		TypeKey   string `json:"type_key"`
+		Name      string `json:"name"`
+		IsDisable int    `json:"is_disable"`
+	}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey), userKey, "", nil, &allTypes); err != nil {
+		return nil, fmt.Errorf("list work item types: %w", err)
+	}
+	enabled := map[string]bool{}
+	for _, t := range allTypes {
+		if t.IsDisable == 2 || t.IsDisable == 0 {
+			enabled[t.TypeKey] = true
 		}
-		path := fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey)
-		if err := p.client.doJSON(ctx, conn, http.MethodGet, path, userKey, "", nil, &types); err == nil {
-			for _, t := range types {
-				mode := "dag_nodes"
-				if strings.EqualFold(t.FlowMode, "stateflow") || strings.EqualFold(t.FlowMode, "state_machine") {
-					mode = "state_machine"
-				}
-				schema.WorkItemTypes = append(schema.WorkItemTypes, pm.RemoteWorkItemType{
-					Key:          t.TypeKey,
-					Name:         t.Name,
-					WorkflowMode: mode,
-				})
+	}
+
+	targetTypes := workItemTypes
+	if len(targetTypes) == 0 {
+		for _, t := range allTypes {
+			if enabled[t.TypeKey] && (t.TypeKey == "story" || t.TypeKey == "issue" || t.TypeKey == "sub_task") {
+				targetTypes = append(targetTypes, t.TypeKey)
 			}
 		}
 	}
 
-	if len(schema.Statuses) == 0 {
-		schema.Statuses = []pm.RemoteStatus{
-			{Key: "open", Name: "待处理"},
-			{Key: "in_progress", Name: "进行中"},
-			{Key: "in_review", Name: "验收/评审中"},
-			{Key: "done", Name: "已完成"},
+	for _, t := range allTypes {
+		if !enabled[t.TypeKey] {
+			continue
+		}
+		mode := "dag_nodes"
+		var detail struct {
+			FlowMode   string `json:"flow_mode"`
+			IsDisabled bool   `json:"is_disabled"`
+		}
+		if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/type/%s", projectKey, t.TypeKey), userKey, "", nil, &detail); err == nil {
+			if strings.EqualFold(detail.FlowMode, "stateflow") || strings.EqualFold(detail.FlowMode, "state_machine") {
+				mode = "state_machine"
+			}
+		}
+		schema.WorkItemTypes = append(schema.WorkItemTypes, pm.RemoteWorkItemType{
+			Key:          t.TypeKey,
+			Name:         t.Name,
+			WorkflowMode: mode,
+		})
+	}
+
+	for _, typeKey := range targetTypes {
+		if !enabled[typeKey] {
+			continue
+		}
+		schema.RolesByType[typeKey] = p.fetchFlowRoles(ctx, conn, userKey, projectKey, typeKey)
+		schema.StatusesByType[typeKey] = p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey)
+		stages, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey)
+		if len(stages) > 0 {
+			schema.StagesByType[typeKey] = stages
+		}
+		if len(transitions) > 0 {
+			schema.TransitionsByType[typeKey] = transitions
+		}
+	}
+
+	var sprints []rawWorkItem
+	if pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+		"work_item_type_keys": []string{"sprint"},
+		"page_num":            1,
+		"page_size":           50,
+	}, &sprints); err == nil {
+		_ = pg
+		for _, sp := range sprints {
+			schema.Sprints = append(schema.Sprints, pm.RemoteSprint{
+				ID:   strconv.FormatInt(sp.ID, 10),
+				Name: sp.Name,
+			})
 		}
 	}
 	return schema, nil
 }
 
-type rawWorkItem struct {
-	ID              int64          `json:"id"`
-	Name            string         `json:"name"`
-	WorkItemTypeKey string         `json:"work_item_type_key"`
-	ProjectKey      string         `json:"project_key"`
-	UpdatedAt       int64          `json:"updated_at"`
-	CreatedAt       int64          `json:"created_at"`
-	WorkItemStatus  struct {
-		StateKey string `json:"state_key"`
-	} `json:"work_item_status"`
-	Fields []struct {
-		FieldKey   string `json:"field_key"`
-		FieldValue any    `json:"field_value"`
-	} `json:"fields"`
-	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
-}
-
-type rawWorkflowNode struct {
-	ID               string   `json:"id"`
-	StateKey         string   `json:"state_key"`
-	Name             string   `json:"name"`
-	Status           int      `json:"status"` // 1: pending, 2: in_progress, 3: completed
-	Owners           []string `json:"owners"`
-	DependsOn        []string `json:"depends_on"`
-	EstimateStartAt  int64    `json:"node_schedule_start"`
-	EstimateEndAt    int64    `json:"node_schedule_end"`
-	ActualFinishedAt int64    `json:"actual_finish_time"`
-}
-
-func (p *Provider) PullIncremental(ctx context.Context, conn pm.ConnectionConfig, projectKey string, since *time.Time, cursor string) ([]pm.CanonicalWorkItemDelta, string, error) {
-	if strings.TrimSpace(projectKey) == "" {
-		return nil, cursor, fmt.Errorf("project_key is required")
+func (p *Provider) fetchFlowRoles(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RoleDefinition {
+	var raw []struct {
+		ID            string `json:"id"`
+		Name          string `json:"name"`
+		IsOwner       bool   `json:"is_owner"`
+		IsRequired    int    `json:"is_required"`
+		IsMemberMulti bool   `json:"is_member_multi"`
 	}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/flow_roles/%s", projectKey, typeKey), userKey, "", nil, &raw); err != nil {
+		return nil
+	}
+	out := make([]pm.RoleDefinition, 0, len(raw))
+	for _, r := range raw {
+		out = append(out, pm.RoleDefinition{
+			ID:            r.ID,
+			Name:          r.Name,
+			IsOwner:       r.IsOwner,
+			IsRequired:    r.IsRequired == 1,
+			IsMemberMulti: r.IsMemberMulti,
+		})
+	}
+	return out
+}
+
+func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
+	var meta struct {
+		Fields []struct {
+			FieldKey string `json:"field_key"`
+			Options  []struct {
+				Label string `json:"label"`
+				Value string `json:"value"`
+			} `json:"options"`
+		} `json:"fields"`
+	}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/%s/meta", projectKey, typeKey), userKey, "", nil, &meta); err != nil {
+		return nil
+	}
+	for _, f := range meta.Fields {
+		if f.FieldKey == "work_item_status" {
+			out := make([]pm.RemoteStatus, 0, len(f.Options))
+			for _, o := range f.Options {
+				out = append(out, pm.RemoteStatus{Key: o.Value, Name: o.Label})
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) ([]pm.RemoteStatus, map[string]string) {
+	var items []rawWorkItem
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+		"work_item_type_keys": []string{typeKey},
+		"page_num":            1,
+		"page_size":           1,
+	}, &items); err != nil || len(items) == 0 {
+		return nil, nil
+	}
+	var wf struct {
+		StateFlowNodes []struct {
+			StateKey    string `json:"state_key"`
+			Name        string `json:"name"`
+			TargetState struct {
+				StateKey     string `json:"state_key"`
+				TransitionID int64  `json:"transition_id"`
+			} `json:"target_state"`
+		} `json:"state_flow_nodes"`
+		WorkflowNodes []struct {
+			StateKey string `json:"state_key"`
+			Name     string `json:"name"`
+		} `json:"workflow_nodes"`
+	}
+	body := map[string]any{"flow_type": 0}
+	path := fmt.Sprintf("/open_api/%s/work_item/%s/%d/workflow/query", projectKey, typeKey, items[0].ID)
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", body, &wf); err != nil {
+		return nil, nil
+	}
+	if len(wf.StateFlowNodes) > 0 {
+		transitions := map[string]string{}
+		for _, n := range wf.StateFlowNodes {
+			if n.TargetState.TransitionID > 0 {
+				transitions[n.StateKey] = strconv.FormatInt(n.TargetState.TransitionID, 10)
+			}
+		}
+		return nil, transitions
+	}
+	stages := make([]pm.RemoteStatus, 0, len(wf.WorkflowNodes))
+	for _, n := range wf.WorkflowNodes {
+		stages = append(stages, pm.RemoteStatus{Key: n.StateKey, Name: n.Name})
+	}
+	return stages, nil
+}
+
+func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.ExternalUser, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	keySet := map[string]bool{}
+	var permErr error
+	for _, groupType := range []string{"PROJECT_ADMIN", "PROJECT_MEMBER"} {
+		pageNum := 1
+		for {
+			var resp struct {
+				List []struct {
+					UserMembers []string `json:"user_members"`
+				} `json:"list"`
+				Pagination struct {
+					HasMore bool `json:"has_more"`
+				} `json:"pagination"`
+			}
+			err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/user_groups/members/page", projectKey), userKey, "", map[string]any{
+				"user_group_type": groupType,
+				"page_num":        pageNum,
+				"page_size":       100,
+			}, &resp)
+			if err != nil {
+				permErr = err
+				break
+			}
+			for _, g := range resp.List {
+				for _, uk := range g.UserMembers {
+					if uk != "" {
+						keySet[uk] = true
+					}
+				}
+			}
+			if !resp.Pagination.HasMore {
+				break
+			}
+			pageNum++
+		}
+	}
+
+	// Fallback when the plugin lacks user-group scope or virtual-token visibility is restricted:
+	// collect user_keys actually appearing on work items (role_owners / created_by).
+	if len(keySet) == 0 {
+		var items []rawWorkItem
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+			"page_num":  1,
+			"page_size": 50,
+		}, &items); err != nil {
+			if permErr != nil {
+				return nil, permErr
+			}
+			return nil, err
+		}
+		for _, it := range items {
+			for _, uk := range extractWorkItemUserKeys(it) {
+				keySet[uk] = true
+			}
+		}
+	}
+
+	keys := make([]string, 0, len(keySet))
+	for k := range keySet {
+		keys = append(keys, k)
+	}
+	return p.BatchGetUsers(ctx, conn, keys, nil)
+}
+
+func (p *Provider) BatchGetUsers(ctx context.Context, conn pm.ConnectionConfig, userKeys, emails []string) ([]pm.ExternalUser, error) {
+	out := []pm.ExternalUser{}
+	for i := 0; i < len(userKeys); i += 100 {
+		end := i + 100
+		if end > len(userKeys) {
+			end = len(userKeys)
+		}
+		users, err := p.queryUsers(ctx, conn, map[string]any{"user_keys": userKeys[i:end]})
+		if err != nil {
+			return out, err
+		}
+		out = append(out, users...)
+	}
+	for i := 0; i < len(emails); i += 100 {
+		end := i + 100
+		if end > len(emails) {
+			end = len(emails)
+		}
+		users, err := p.queryUsers(ctx, conn, map[string]any{"emails": emails[i:end]})
+		if err != nil {
+			return out, err
+		}
+		out = append(out, users...)
+	}
+	return out, nil
+}
+
+func (p *Provider) queryUsers(ctx context.Context, conn pm.ConnectionConfig, reqBody map[string]any) ([]pm.ExternalUser, error) {
+	var users []struct {
+		UserKey   string `json:"user_key"`
+		NameCn    string `json:"name_cn"`
+		NameEn    string `json:"name_en"`
+		Email     string `json:"email"`
+		AvatarURL string `json:"avatar_url"`
+		Status    string `json:"status"`
+	}
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", "", "", reqBody, &users); err != nil {
+		return nil, err
+	}
+	out := make([]pm.ExternalUser, 0, len(users))
+	for _, u := range users {
+		name := u.NameCn
+		if name == "" {
+			name = u.NameEn
+		}
+		out = append(out, pm.ExternalUser{
+			ExternalUserID: u.UserKey,
+			Name:           name,
+			Email:          u.Email,
+			AvatarURL:      u.AvatarURL,
+			Status:         u.Status,
+		})
+	}
+	return out, nil
+}
+
+func (p *Provider) CountWorkItems(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, filter pm.WorkItemFilter) (int64, map[string]int64, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	byType := map[string]int64{}
+	var total int64
+	types := filter.WorkItemTypes
+	if len(types) == 0 {
+		types = []string{"story", "issue"}
+	}
+	for _, typeKey := range types {
+		f := filter
+		f.WorkItemTypes = []string{typeKey}
+		pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", buildFilterBody(f, 1, 1), nil)
+		if err != nil {
+			return 0, nil, err
+		}
+		if pg != nil {
+			byType[typeKey] = pg.Total
+			total += pg.Total
+		}
+	}
+	return total, byType, nil
+}
+
+func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, filter pm.WorkItemFilter, cursor string) (*pm.WorkItemPage, error) {
+	userKey := strings.TrimSpace(actorExternalID)
 	pageNum := 1
 	if n, err := strconv.Atoi(cursor); err == nil && n > 0 {
 		pageNum = n
 	}
-
-	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
-	reqBody := map[string]any{
-		"page_num":  pageNum,
-		"page_size": 50,
-	}
-	var allTypes []struct {
-		TypeKey string `json:"type_key"`
-	}
-	typesPath := fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey)
-	if err := p.client.doJSON(ctx, conn, http.MethodGet, typesPath, userKey, "", nil, &allTypes); err == nil && len(allTypes) > 0 {
-		typeKeys := make([]string, 0, len(allTypes))
-		for _, wt := range allTypes {
-			if k := strings.TrimSpace(wt.TypeKey); k != "" {
-				typeKeys = append(typeKeys, k)
-			}
-		}
-		if len(typeKeys) > 0 {
-			reqBody["work_item_type_keys"] = typeKeys
-		}
-	}
-	if since != nil && !since.IsZero() {
-		reqBody["updated_at"] = map[string]any{
-			"start": since.UnixMilli(),
-		}
-	}
-
+	pageSize := 50
 	var items []rawWorkItem
-	path := fmt.Sprintf("/open_api/%s/work_item/filter", projectKey)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", reqBody, &items); err != nil {
-		return nil, cursor, err
+	pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", buildFilterBody(filter, pageNum, pageSize), &items)
+	if err != nil {
+		return nil, err
 	}
-
 	deltas := make([]pm.CanonicalWorkItemDelta, 0, len(items))
 	for _, it := range items {
 		deltas = append(deltas, normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it))
 	}
 	nextCursor := ""
-	if len(items) == 50 {
+	total := int64(len(items))
+	if pg != nil {
+		total = pg.Total
+		if pg.HasMore || (pg.Total > 0 && int64(pageNum*pageSize) < pg.Total) {
+			nextCursor = strconv.Itoa(pageNum + 1)
+		}
+	} else if len(items) == pageSize {
 		nextCursor = strconv.Itoa(pageNum + 1)
 	}
-	return deltas, nextCursor, nil
+	return &pm.WorkItemPage{Items: deltas, NextCursor: nextCursor, Total: total}, nil
+}
+
+func buildFilterBody(filter pm.WorkItemFilter, pageNum, pageSize int) map[string]any {
+	body := map[string]any{
+		"page_num":  pageNum,
+		"page_size": pageSize,
+	}
+	if len(filter.WorkItemTypes) > 0 {
+		body["work_item_type_keys"] = filter.WorkItemTypes
+	}
+	if filter.UpdatedAfter != nil && !filter.UpdatedAfter.IsZero() {
+		body["updated_at"] = map[string]any{"start": filter.UpdatedAfter.UnixMilli()}
+	}
+	return body
 }
 
 func (p *Provider) ParseWebhook(_ context.Context, conn pm.ConnectionConfig, r *http.Request) ([]pm.CanonicalWorkItemDelta, error) {
@@ -240,84 +560,37 @@ func (p *Provider) ParseWebhook(_ context.Context, conn pm.ConnectionConfig, r *
 	return []pm.CanonicalWorkItemDelta{delta}, nil
 }
 
-func (p *Provider) ResolveUserIdentity(ctx context.Context, conn pm.ConnectionConfig, projectKey, unionID, email, manualUserKey string) (string, map[string]any, error) {
-	if uk := strings.TrimSpace(manualUserKey); uk != "" {
-		return uk, map[string]any{"source": "manual", "user_key": uk}, nil
-	}
-	var candidates []map[string]any
-	if u := strings.TrimSpace(unionID); u != "" {
-		candidates = append(candidates, map[string]any{"out_ids": []string{u}})
-	}
-	if em := strings.TrimSpace(email); em != "" {
-		candidates = append(candidates, map[string]any{"emails": []string{em}})
-	}
-	if len(candidates) == 0 {
-		return "", nil, fmt.Errorf("union_id, email, or manual user_key is required")
-	}
-
-	type feishuUser struct {
-		UserKey   string `json:"user_key"`
-		NameCn    string `json:"name_cn"`
-		NameEn    string `json:"name_en"`
-		Email     string `json:"email"`
-		AvatarURL string `json:"avatar_url"`
-	}
-	var lastErr error
-	for _, reqBody := range candidates {
-		var users []feishuUser
-		if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", "", "", reqBody, &users); err != nil {
-			lastErr = err
-			continue
-		}
-		if len(users) == 0 || strings.TrimSpace(users[0].UserKey) == "" {
-			continue
-		}
-		u := users[0]
-		name := u.NameCn
-		if name == "" {
-			name = u.NameEn
-		}
-		return u.UserKey, map[string]any{
-			"name":       name,
-			"email":      u.Email,
-			"avatar_url": u.AvatarURL,
-			"user_key":   u.UserKey,
-		}, nil
-	}
-	if lastErr != nil {
-		return "", nil, lastErr
-	}
-	return "", nil, fmt.Errorf("no matching feishu project user found")
-}
-
 func (p *Provider) PushTransition(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, req pm.TransitionRequest) (*pm.TransitionResult, error) {
 	if strings.TrimSpace(actorExternalID) == "" {
 		return nil, fmt.Errorf("feishu project user_key is not bound for current user")
 	}
-
-	var path string
-	var body map[string]any
-	if req.Action == "complete_node" && req.NodeKey != "" {
-		path = fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/%s/operate",
-			req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID, req.NodeKey)
-		body = map[string]any{
-			"action": "confirm",
-			"fields": fieldsMapToSlice(req.Fields),
-		}
-	} else {
-		path = fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/state_change",
-			req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID)
-		body = map[string]any{
-			"transition_id": req.TargetState,
-			"fields":        fieldsMapToSlice(req.Fields),
-		}
+	path := fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/%s/operate",
+		req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID, req.NodeKey)
+	body := map[string]any{
+		"action": "confirm",
+		"fields": fieldsMapToSlice(req.Fields),
 	}
+	return p.doTransition(ctx, conn, actorExternalID, req.IdempotencyKey, path, body)
+}
 
+func (p *Provider) PushStatus(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, req pm.TransitionRequest) (*pm.TransitionResult, error) {
+	if strings.TrimSpace(actorExternalID) == "" {
+		return nil, fmt.Errorf("feishu project user_key is not bound for current user")
+	}
+	path := fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/state_change",
+		req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID)
+	body := map[string]any{
+		"transition_id": req.TargetState,
+		"fields":        fieldsMapToSlice(req.Fields),
+	}
+	return p.doTransition(ctx, conn, actorExternalID, req.IdempotencyKey, path, body)
+}
+
+func (p *Provider) doTransition(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, idemKey, path string, body map[string]any) (*pm.TransitionResult, error) {
 	var resp rawWorkItem
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, req.IdempotencyKey, body, &resp); err != nil {
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, idemKey, body, &resp); err != nil {
 		return nil, err
 	}
-
 	res := &pm.TransitionResult{
 		RemoteStatus:    resp.WorkItemStatus.StateKey,
 		RemoteUpdatedAt: time.Now().UTC(),
@@ -333,10 +606,81 @@ func (p *Provider) PushTransition(ctx context.Context, conn pm.ConnectionConfig,
 
 func (p *Provider) PushComment(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) error {
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/%s/comment/create", projectKey, issueType, issueID)
-	payload := map[string]any{
-		"content": body,
+	return p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, "", map[string]any{"content": body}, nil)
+}
+
+type rawWorkItem struct {
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	WorkItemTypeKey string `json:"work_item_type_key"`
+	ProjectKey      string `json:"project_key"`
+	UpdatedAt       int64  `json:"updated_at"`
+	CreatedAt       int64  `json:"created_at"`
+	CreatedBy       string `json:"created_by"`
+	WorkItemStatus  struct {
+		StateKey string `json:"state_key"`
+		Name     string `json:"name"`
+	} `json:"work_item_status"`
+	Fields []struct {
+		FieldKey   string `json:"field_key"`
+		FieldValue any    `json:"field_value"`
+	} `json:"fields"`
+	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
+}
+
+type rawWorkflowNode struct {
+	ID               string   `json:"id"`
+	StateKey         string   `json:"state_key"`
+	Name             string   `json:"name"`
+	Status           int      `json:"status"`
+	Owners           []string `json:"owners"`
+	DependsOn        []string `json:"depends_on"`
+	EstimateStartAt  int64    `json:"node_schedule_start"`
+	EstimateEndAt    int64    `json:"node_schedule_end"`
+	ActualFinishedAt int64    `json:"actual_finish_time"`
+}
+
+func extractRoleOwners(it rawWorkItem) []pm.RoleOwner {
+	for _, f := range it.Fields {
+		if f.FieldKey != "role_owners" {
+			continue
+		}
+		raw, err := json.Marshal(f.FieldValue)
+		if err != nil {
+			continue
+		}
+		var entries []pm.RoleOwner
+		if err := json.Unmarshal(raw, &entries); err == nil {
+			return entries
+		}
 	}
-	return p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, "", payload, nil)
+	return nil
+}
+
+func extractWorkItemUserKeys(it rawWorkItem) []string {
+	set := map[string]bool{}
+	if it.CreatedBy != "" {
+		set[it.CreatedBy] = true
+	}
+	for _, ro := range extractRoleOwners(it) {
+		for _, uk := range ro.Owners {
+			if uk != "" {
+				set[uk] = true
+			}
+		}
+	}
+	for _, n := range it.WorkflowNodes {
+		for _, uk := range n.Owners {
+			if uk != "" {
+				set[uk] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for k := range set {
+		out = append(out, k)
+	}
+	return out
 }
 
 func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalWorkItemDelta {
@@ -353,6 +697,13 @@ func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalW
 	desc := ""
 	priority := "medium"
 	extraFields := map[string]any{}
+	roleOwners := extractRoleOwners(it)
+	if len(roleOwners) > 0 {
+		extraFields["role_owners"] = roleOwners
+	}
+	if it.CreatedBy != "" {
+		extraFields["created_by"] = it.CreatedBy
+	}
 	for _, f := range it.Fields {
 		switch f.FieldKey {
 		case "description":

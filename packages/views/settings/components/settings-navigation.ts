@@ -75,6 +75,8 @@ export function resolveSettingsLocation(
       return { tab, section, integration };
     case "labs":
       return { tab: "workspace", section: null, integration: null };
+    case "feishu-project":
+      return { tab: "external-integrations", section: null, integration };
     case "github":
       return { tab: "code", section, integration: null };
     case "repositories":

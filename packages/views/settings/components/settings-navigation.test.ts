@@ -25,6 +25,10 @@ describe("settings location", () => {
     ],
     ["tab=lark", { tab: "channels", section: null, integration: null }],
     [
+      "tab=feishu-project&provider=feishu_project",
+      { tab: "external-integrations", section: null, integration: null },
+    ],
+    [
       "tab=integrations&integration=slack",
       { tab: "channels", section: null, integration: null },
     ],

@@ -49,15 +49,23 @@ func resolveBaseURL(raw string) string {
 	return base
 }
 
+type apiPagination struct {
+	Total    int64 `json:"total"`
+	PageNum  int64 `json:"page_num"`
+	PageSize int64 `json:"page_size"`
+	HasMore  bool  `json:"has_more"`
+}
+
 type apiEnvelope struct {
-	ErrCode int             `json:"err_code"`
-	ErrMsg  string          `json:"err_msg"`
+	ErrCode int    `json:"err_code"`
+	ErrMsg  string `json:"err_msg"`
 	Error   struct {
 		Code int    `json:"code"`
 		Msg  string `json:"msg"`
 	} `json:"error"`
-	Data json.RawMessage `json:"data"`
-	Err  json.RawMessage `json:"err,omitempty"`
+	Data       json.RawMessage `json:"data"`
+	Pagination *apiPagination  `json:"pagination,omitempty"`
+	Err        json.RawMessage `json:"err,omitempty"`
 }
 
 func (c *Client) getPluginToken(ctx context.Context, conn pm.ConnectionConfig) (string, error) {
@@ -150,16 +158,30 @@ func (c *Client) doJSON(
 	reqBody any,
 	out any,
 ) error {
+	_, err := c.doJSONPage(ctx, conn, method, path, userKey, idemKey, reqBody, out)
+	return err
+}
+
+func (c *Client) doJSONPage(
+	ctx context.Context,
+	conn pm.ConnectionConfig,
+	method string,
+	path string,
+	userKey string,
+	idemKey string,
+	reqBody any,
+	out any,
+) (*apiPagination, error) {
 	token, err := c.getPluginToken(ctx, conn)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	base := resolveBaseURL(conn.BaseURL)
 	var bodyBytes []byte
 	if reqBody != nil {
 		bodyBytes, err = json.Marshal(reqBody)
 		if err != nil {
-			return err
+			return nil, err
 		}
 	}
 
@@ -171,7 +193,7 @@ func (c *Client) doJSON(
 		}
 		req, err := http.NewRequestWithContext(ctx, method, base+path, reader)
 		if err != nil {
-			return err
+			return nil, err
 		}
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-PLUGIN-TOKEN", token)
@@ -198,7 +220,7 @@ func (c *Client) doJSON(
 			lastErr = fmt.Errorf("feishu project HTTP %d: %s", resp.StatusCode, string(raw))
 			select {
 			case <-ctx.Done():
-				return ctx.Err()
+				return nil, ctx.Err()
 			case <-time.After(time.Duration(1<<attempt) * 300 * time.Millisecond):
 			}
 			continue
@@ -216,36 +238,36 @@ func (c *Client) doJSON(
 			}
 			if code != 0 || resp.StatusCode >= 400 {
 				if valErr := parseTransitionValidationError(code, msg, env.Data, env.Err); valErr != nil {
-					return valErr
+					return nil, valErr
 				}
 				if msg == "" {
 					msg = string(raw)
 				}
-				return fmt.Errorf("feishu project API error (%d / HTTP %d): %s", code, resp.StatusCode, msg)
+				return nil, fmt.Errorf("feishu project API error (%d / HTTP %d): %s", code, resp.StatusCode, msg)
 			}
 		}
 		if resp.StatusCode < 200 || resp.StatusCode >= 300 {
-			return fmt.Errorf("feishu project HTTP %d: %s", resp.StatusCode, string(raw))
+			return nil, fmt.Errorf("feishu project HTTP %d: %s", resp.StatusCode, string(raw))
 		}
 
 		if out != nil && len(env.Data) > 0 {
 			if err := json.Unmarshal(env.Data, out); err != nil {
-				return fmt.Errorf("decode feishu project data: %w", err)
+				return nil, fmt.Errorf("decode feishu project data: %w", err)
 			}
 		}
-		return nil
+		return env.Pagination, nil
 	}
-	return lastErr
+	return nil, lastErr
 }
 
 func parseTransitionValidationError(errCode int, errMsg string, dataRaw, errRaw json.RawMessage) *pm.TransitionValidationError {
 	// Feishu Project returns required field definitions under err_code 30005 / 20069 or data.missing_fields.
 	var payload struct {
 		MissingFields []struct {
-			FieldKey   string `json:"field_key"`
-			FieldName  string `json:"field_name"`
-			FieldType  string `json:"field_type_key"`
-			Options    []struct {
+			FieldKey  string `json:"field_key"`
+			FieldName string `json:"field_name"`
+			FieldType string `json:"field_type_key"`
+			Options   []struct {
 				Value string `json:"value"`
 				Label string `json:"label"`
 			} `json:"options"`

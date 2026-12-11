@@ -11,6 +11,7 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,23 @@ var (
 	oauthStatesMu sync.Mutex
 	oauthStates   = map[string]oauthPendingState{}
 )
+
+func envFirstNonEmpty(keys ...string) string {
+	for _, k := range keys {
+		if v := strings.TrimSpace(os.Getenv(k)); v != "" {
+			return v
+		}
+	}
+	return ""
+}
+
+func (s *Service) isUserOAuthConfigured(ctx context.Context, wsID, providerID string) bool {
+	if providerID != "feishu_project" {
+		return false
+	}
+	appID, appSecret := s.resolveFeishuOAuthApp(ctx, wsID)
+	return appID != "" && appSecret != ""
+}
 
 func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID string) (appID, appSecret string) {
 	appID = envFirstNonEmpty("FEISHU_OAUTH_APP_ID", "FEISHU_APP_ID")
@@ -234,26 +252,22 @@ func (s *Service) bindUserFromOAuth(ctx context.Context, wsID, userID string, in
 		"union_id":   info.UnionID,
 	}
 
-	if connID != "" {
-		if cfg, _, loadErr := s.loadConnectionAndProvider(ctx, wsID, connID); loadErr == nil {
-			if uk, resolvedMeta, resErr := prov.ResolveUserIdentity(ctx, cfg, "", info.UnionID, info.Email, ""); resErr == nil && uk != "" {
-				extID = uk
-				for k, v := range resolvedMeta {
-					meta[k] = v
-				}
-			}
-		}
-	} else if envCfg, ok := serverDefaultFeishuConfig(); ok {
-		if uk, resolvedMeta, resErr := prov.ResolveUserIdentity(ctx, envCfg, "", info.UnionID, info.Email, ""); resErr == nil && uk != "" {
-			extID = uk
-			for k, v := range resolvedMeta {
-				meta[k] = v
-			}
+	if connID == "" {
+		return fmt.Errorf("请先在「外部应用集成」中绑定飞书项目实例")
+	}
+	cfg, _, loadErr := s.loadConnectionAndProvider(ctx, wsID, connID)
+	if loadErr != nil {
+		return loadErr
+	}
+	if uk, resolvedMeta, resErr := prov.ResolveUserIdentity(ctx, cfg, "", info.UnionID, info.Email, ""); resErr == nil && uk != "" {
+		extID = uk
+		for k, v := range resolvedMeta {
+			meta[k] = v
 		}
 	}
 
 	if extID == "" {
-		return fmt.Errorf("未能从飞书项目查询到当前账号的 user_key，请确认服务端已配置飞书项目插件凭证，或使用手动填写 user_key")
+		return fmt.Errorf("未能从飞书项目查询到当前账号的 user_key，请确认飞书项目实例凭证有效，或手动填写 user_key")
 	}
 
 	now := time.Now().UTC()

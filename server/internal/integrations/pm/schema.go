@@ -116,6 +116,55 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_user_binding_ws_user_provider
 	ON pm_user_binding (workspace_id, user_id, provider);
 `,
 	},
+	{
+		version: 2,
+		name:    "pm_sync_v2_scopes_members_and_import_jobs",
+		sql: `
+ALTER TABLE pm_project_sync
+	ADD COLUMN IF NOT EXISTS external_project_name TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS sync_direction TEXT NOT NULL DEFAULT 'inbound_only',
+	ADD COLUMN IF NOT EXISTS work_item_types JSONB NOT NULL DEFAULT '["story","issue"]'::jsonb,
+	ADD COLUMN IF NOT EXISTS owner_role_mapping JSONB NOT NULL DEFAULT '{}'::jsonb,
+	ADD COLUMN IF NOT EXISTS member_mapping JSONB NOT NULL DEFAULT '{}'::jsonb,
+	ADD COLUMN IF NOT EXISTS scope_filter JSONB NOT NULL DEFAULT '{}'::jsonb,
+	ADD COLUMN IF NOT EXISTS sync_options JSONB NOT NULL DEFAULT '{}'::jsonb,
+	ADD COLUMN IF NOT EXISTS sync_actor_user_id UUID,
+	ADD COLUMN IF NOT EXISTS last_sync_error TEXT NOT NULL DEFAULT '';
+
+DROP INDEX IF EXISTS uq_pm_project_sync_conn_ext_key;
+CREATE INDEX IF NOT EXISTS idx_pm_project_sync_conn_ext_key
+	ON pm_project_sync (connection_id, external_project_key);
+
+CREATE TABLE IF NOT EXISTS pm_import_job (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	connection_id UUID,
+	project_sync_id UUID,
+	project_id UUID NOT NULL,
+	source_type TEXT NOT NULL,
+	actor_user_id UUID NOT NULL,
+	filter_config JSONB NOT NULL DEFAULT '{}'::jsonb,
+	status TEXT NOT NULL DEFAULT 'pending',
+	total_count INTEGER NOT NULL DEFAULT 0,
+	processed_count INTEGER NOT NULL DEFAULT 0,
+	created_count INTEGER NOT NULL DEFAULT 0,
+	updated_count INTEGER NOT NULL DEFAULT 0,
+	failed_count INTEGER NOT NULL DEFAULT 0,
+	cursor TEXT NOT NULL DEFAULT '1',
+	error_summary TEXT NOT NULL DEFAULT '',
+	error_samples JSONB NOT NULL DEFAULT '[]'::jsonb,
+	started_at TIMESTAMPTZ,
+	finished_at TIMESTAMPTZ,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pm_import_job_ws_created
+	ON pm_import_job (workspace_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pm_import_job_sync_status
+	ON pm_import_job (project_sync_id, status);
+`,
+	},
 }
 
 // EnsureSchema initializes the independent PM tables idempotently using pm_schema_migrations.

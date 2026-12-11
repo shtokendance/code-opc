@@ -13,21 +13,23 @@
    │  1. 携带当前登录 JWT，调用 /api/pm/*
    ▼
 code-opc-backend
-   │  2. 用服务端 FEISHU_PROJECT_PLUGIN_ID / SECRET 换取 X-PLUGIN-TOKEN (type=1)
+   │  2. 从当前工作区 pm_connection 解密读取插件凭证，换取 X-PLUGIN-TOKEN (type=1)
    │  3. 从 pm_user_binding 读取当前用户绑定的 X-USER-KEY
    │  4. 携带 X-PLUGIN-TOKEN + X-USER-KEY 请求飞书项目 OpenAPI
    ▼
 https://project.feishu.cn/open_api/...
 ```
 
+> **凭证归属原则**：飞书项目插件凭证（`MII_...`）由每个工作区在「设置 → 外部应用集成 → 飞书项目」中自行绑定，加密存储于 `pm_connection.config_encrypted`；服务端环境变量**不再配置** `FEISHU_PROJECT_*`，仅保留飞书开放平台 OAuth 应用凭证用于「飞书登录绑定」。
+
 ### 1.2 双凭证鉴权与强约束
 
 - **双凭证缺一不可**：
-  - `X-PLUGIN-TOKEN`：服务端用插件凭证（`FEISHU_PROJECT_PLUGIN_ID` / `FEISHU_PROJECT_PLUGIN_SECRET`）换取。
+  - `X-PLUGIN-TOKEN`：服务端用当前工作区绑定的插件凭证换取（`type: 1`）。
   - `X-USER-KEY`：当前操作人绑定在 `pm_user_binding` 的飞书项目 19 位数字 `user_key`。除换票（`authen/plugin_token`）和查人（`user/query`）外，几乎所有空间、工作项、工作流接口不带 `X-USER-KEY` 都会返回 `HTTP 400 / err_code: 20039`（`Plugin Token Must Have User Key`）。
 - **未绑定禁止操作**：
-  - 用户未绑定 `user_key` 时，不允许拉取可添加空间列表、添加同步项目、触发同步、或推进工作流。
-  - 服务端**不得**使用全局 `FEISHU_PROJECT_DEFAULT_USER_KEY` 覆盖或代替个人 `user_key`。
+  - 工作区未绑定实例时，不能拉取空间或配置同步；用户未绑定 `user_key` 时，不允许拉取可同步空间列表、添加同步项目、触发同步、或推进工作流。
+  - 后台定时同步使用链路指定的 `sync_actor_user_id` 的已绑定 `user_key`；执行人解绑时自动暂停该链路并记录 `last_sync_error`。
 - **`plugin_token` 的 `type` 枚举差异**：
   - `type: 0`（`AccessTokenTypePlugin`，标准安装型插件）：仅返回该标准插件已正式发布并安装在空间内的列表；对虚拟/纯 OpenAPI 插件，`/open_api/projects` 会返回空数组 `[]`。
   - `type: 1`（`AccessTokenTypeVirtualPlugin`，虚拟插件 / OpenAPI 插件）：当前 `MII_*` 插件凭证必须使用 `type: 1`，实测可正常返回有权限的空间列表、详情与工作流。
@@ -40,22 +42,17 @@ https://project.feishu.cn/open_api/...
 
 | 变量名 | 必填 | 用途 |
 | --- | --- | --- |
-| `FEISHU_PROJECT_PLUGIN_ID` | 是 | 飞书项目插件 ID（如 `MII_...`） |
-| `FEISHU_PROJECT_PLUGIN_SECRET` | 是 | 飞书项目插件 Secret |
 | `FEISHU_OAUTH_APP_ID` | OAuth 绑定必填 | 飞书开放平台应用 App ID（`cli_...`，用于「飞书登录绑定」） |
 | `FEISHU_OAUTH_APP_SECRET` | OAuth 绑定必填 | 飞书开放平台应用 App Secret |
-| `FEISHU_PROJECT_BASE_URL` | 否 | 默认 `https://project.feishu.cn` |
-| `FEISHU_PROJECT_WEBHOOK_SECRET` | 否 | 飞书项目 Webhook 验签密钥 |
+| `CODEOPC_PM_SECRET_KEY` | 生产建议配置 | 加密工作区 PM 实例凭证（Plugin Secret / Webhook Secret）的密钥 |
 
-> 注意：不要配置 `FEISHU_PROJECT_DEFAULT_USER_KEY`。
+> 飞书项目插件 ID / Secret（`MII_...`）、服务地址与 Webhook Secret 均在产品界面按工作区绑定，不再通过服务端环境变量配置。
 
 ### 2.2 Docker Compose 透传示例（以测试服 `/data/aiwork-bl-new` 为例）
 
 在 `03-business.env` 中填写：
 
 ```env
-FEISHU_PROJECT_PLUGIN_ID=<FEISHU_PROJECT_PLUGIN_ID>
-FEISHU_PROJECT_PLUGIN_SECRET=<FEISHU_PROJECT_PLUGIN_SECRET>
 FEISHU_OAUTH_APP_ID=<FEISHU_OAUTH_APP_ID>
 FEISHU_OAUTH_APP_SECRET=<FEISHU_OAUTH_APP_SECRET>
 ```
@@ -63,8 +60,6 @@ FEISHU_OAUTH_APP_SECRET=<FEISHU_OAUTH_APP_SECRET>
 在 `03-docker-compose.business.yml` 的 `code-opc-backend.environment` 中透传：
 
 ```yaml
-      - FEISHU_PROJECT_PLUGIN_ID=${FEISHU_PROJECT_PLUGIN_ID:-}
-      - FEISHU_PROJECT_PLUGIN_SECRET=${FEISHU_PROJECT_PLUGIN_SECRET:-}
       - FEISHU_OAUTH_APP_ID=${FEISHU_OAUTH_APP_ID:-}
       - FEISHU_OAUTH_APP_SECRET=${FEISHU_OAUTH_APP_SECRET:-}
 ```
@@ -227,8 +222,15 @@ FEISHU_OAUTH_APP_SECRET=<FEISHU_OAUTH_APP_SECRET>
 - 飞书项目适配器：[client.go](../server/internal/integrations/pm/feishuproject/client.go)、[provider.go](../server/internal/integrations/pm/feishuproject/provider.go)
 - 前端 Hooks 与视图：[queries.ts](../packages/core/pm-sync/queries.ts)、[pm-project-sync-tab.tsx](../packages/views/pm-sync/pm-project-sync-tab.tsx)、[pm-user-binding-section.tsx](../packages/views/pm-sync/pm-user-binding-section.tsx)、[pm-workflow-panel.tsx](../packages/views/pm-sync/pm-workflow-panel.tsx)
 
-### 5.2 待补齐能力（后续迭代）
+### 5.2 本次迭代已补齐与后续规划
 
-1. **空间下按项目/范围筛选同步**：目前按整个 `project_key` 全量分页拉取（「本来技术」全空间有 3.8 万+ 条工作项），后续需支持选择工作项类型（`story`/`issue`/`sub_task`）、按迭代/项目表单/我负责的条件过滤同步。
-2. **补拉工作流节点**：在同步需求或打开需求详情时调用 `/workflow/query`，将 `workflow_nodes` 与 `connections` 持久化到 `pm_issue_workflow_node`，驱动前端 DAG 工作流面板。
-3. **支持创建需求**：在 `PMProvider` 中封装 `GetWorkItemMeta`（`/work_item/story/meta`）与 `CreateWorkItem`（`/work_item/create`），支持从 CodeOPC 界面或 Agent 创建飞书需求。
+**已完成（v2）**：
+1. **Provider 化统一架构**：`PMProvider` 增加 `Descriptor()`（含凭证表单 Schema 与能力声明），目录页、详情页、5 步同步向导均由 Provider 描述符驱动。
+2. **按范围筛选同步与条数预估**：支持选择工作项类型（`story`/`issue` 等）、更新时间范围、仅未完成，并通过 `work_item/filter`（`page_size=1`）读取 `pagination.total` 实时预估条数。
+3. **异步历史导入与补导**：新增 `pm_import_job` 与后台 Worker（5 req/s 限流、游标断点、取消、单条错误隔离）。
+4. **人员按绑定自动匹配 + 链路级手动兜底**：从 `flow_roles` 读取角色定义，优先按 `pm_user_binding` 匹配负责人，未绑定可留空或指定默认执行人。
+
+**后续规划（Phase 2 / 3）**：
+1. **详情页 DAG 懒加载**：打开 Issue 详情时按需调用 `/workflow/query` 或 `work_item/{type}/query`（`need_workflow=true`）刷新 `pm_workflow_node`。
+2. **支持创建需求**：封装 `work_item/{type}/meta` 与 `work_item/create`，支持从 CodeOPC 界面或 Agent 创建飞书需求。
+3. **Excel / CSV 离线导入**：支持上传飞书项目导出的表格并保留外部工作项 ID 去重。
