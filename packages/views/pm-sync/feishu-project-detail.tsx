@@ -99,6 +99,7 @@ export function FeishuProjectDetail({
 }) {
   const { t } = useT("settings");
   const [connDialogOpen, setConnDialogOpen] = useState(false);
+  const [appDialogOpen, setAppDialogOpen] = useState(false);
   const [editingConnId, setEditingConnId] = useState<string | null>(null);
   const [deletingConnId, setDeletingConnId] = useState<string | null>(null);
   const [deletingSyncId, setDeletingSyncId] = useState<string | null>(null);
@@ -154,85 +155,139 @@ export function FeishuProjectDetail({
       </div>
 
       <SettingsSection title={t(($) => $.pm_sync.connection_section)}>
-        <SettingsCard>
-          {connections.length === 0 ? (
-            <>
-              <SettingsRow
-                label={t(($) => $.pm_sync.bind_instance_title, { name: descriptor.name })}
-                description={t(($) => $.pm_sync.bind_instance_desc)}
-              >
-                {null}
-              </SettingsRow>
+        <div className="space-y-4">
+          {/* Step 1: Feishu Project plugin credentials */}
+          <SettingsCard>
+            {connections.length === 0 ? (
+              <>
+                <SettingsRow
+                  label={t(($) => $.pm_sync.step_project_title)}
+                  description={t(($) => $.pm_sync.step_project_desc)}
+                >
+                  {null}
+                </SettingsRow>
+                <div className="flex items-center justify-between gap-3 px-4 py-4">
+                  <span className="text-caption text-muted-foreground">
+                    {t(($) => $.pm_sync.no_instance, { name: descriptor.name })}
+                  </span>
+                  <Button onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}>
+                    {t(($) => $.pm_sync.bind_button)}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <SettingsRow
+                  label={t(($) => $.pm_sync.step_project_title)}
+                  description={t(($) => $.pm_sync.step_project_desc)}
+                >
+                  <Button
+                    variant="outline"
+                    size="xs"
+                    onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}
+                  >
+                    <Plus className="size-3.5" />
+                    {t(($) => $.pm_sync.bind_new_instance)}
+                  </Button>
+                </SettingsRow>
+                {connections.map((conn) => (
+                  <SettingsRow
+                    key={conn.id}
+                    label={
+                      <span className="flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        {conn.name} · {(conn.base_url ?? "project.feishu.cn").replace(/^https?:\/\//, "")}
+                      </span>
+                    }
+                    description={t(($) => $.pm_sync.plugin_id_label, { id: maskPluginID(conn.plugin_id) })}
+                  >
+                    <div className="flex items-center gap-1">
+                      <Button
+                        variant="outline"
+                        size="xs"
+                        disabled={testConn.isPending}
+                        onClick={() =>
+                          testConn.mutate(conn.id, {
+                            onSuccess: () => toast.success(t(($) => $.pm_sync.test_ok)),
+                            onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.test_failed)),
+                          })
+                        }
+                      >
+                        {t(($) => $.pm_sync.test)}
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => { setEditingConnId(conn.id); setConnDialogOpen(true); }}
+                      >
+                        {t(($) => $.pm_sync.edit)}
+                      </Button>
+                      <Button variant="ghost" size="xs" onClick={() => setDeletingConnId(conn.id)}>
+                        {t(($) => $.pm_sync.unbind)}
+                      </Button>
+                    </div>
+                  </SettingsRow>
+                ))}
+              </>
+            )}
+          </SettingsCard>
+
+          {/* Step 2: Feishu Open Platform OAuth app */}
+          <SettingsCard>
+            <SettingsRow
+              label={t(($) => $.pm_sync.step_app_title)}
+              description={t(($) => $.pm_sync.step_app_desc)}
+            >
+              {null}
+            </SettingsRow>
+            {!activeConn ? (
               <div className="flex items-center justify-between gap-3 px-4 py-4">
                 <span className="text-caption text-muted-foreground">
-                  {t(($) => $.pm_sync.no_instance, { name: descriptor.name })}
+                  {t(($) => $.pm_sync.step_app_need_project)}
                 </span>
-                <Button onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}>
-                  {t(($) => $.pm_sync.bind_button)}
+                <Button variant="outline" size="sm" disabled>
+                  {t(($) => $.pm_sync.configure_app)}
                 </Button>
               </div>
-            </>
-          ) : (
-            <>
+            ) : (
               <SettingsRow
-                label={t(($) => $.pm_sync.bind_instance_title, { name: descriptor.name })}
-                description={t(($) => $.pm_sync.bind_instance_edit_desc)}
+                label={
+                  <span className="flex items-center gap-2">
+                    <span className={cn("size-2 rounded-full", activeConn.app_id ? "bg-emerald-500" : "bg-muted-foreground/40")} />
+                    {activeConn.app_id
+                      ? t(($) => $.pm_sync.app_configured_label, { id: maskPluginID(activeConn.app_id) })
+                      : t(($) => $.pm_sync.app_not_configured)}
+                  </span>
+                }
+                description={
+                  activeConn.app_id
+                    ? activeConn.has_app_secret
+                      ? t(($) => $.pm_sync.app_secret_ready)
+                      : t(($) => $.pm_sync.app_secret_missing)
+                    : undefined
+                }
               >
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}
-                >
-                  <Plus className="size-3.5" />
-                  {t(($) => $.pm_sync.bind_new_instance)}
+                <Button variant="outline" size="sm" onClick={() => setAppDialogOpen(true)}>
+                  {activeConn.app_id ? t(($) => $.pm_sync.edit_app) : t(($) => $.pm_sync.configure_app)}
                 </Button>
               </SettingsRow>
-              {connections.map((conn) => (
-                <SettingsRow
-                  key={conn.id}
-                  label={
-                    <span className="flex items-center gap-2">
-                      <span className="size-2 rounded-full bg-emerald-500" />
-                      {conn.name} · {(conn.base_url ?? "project.feishu.cn").replace(/^https?:\/\//, "")}
-                    </span>
-                  }
-                  description={t(($) => $.pm_sync.plugin_id_label, { id: maskPluginID(conn.plugin_id) })}
-                >
-                  <div className="flex items-center gap-1">
-                    <Button
-                      variant="outline"
-                      size="xs"
-                      disabled={testConn.isPending}
-                      onClick={() =>
-                        testConn.mutate(conn.id, {
-                          onSuccess: () => toast.success(t(($) => $.pm_sync.test_ok)),
-                          onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.test_failed)),
-                        })
-                      }
-                    >
-                      {t(($) => $.pm_sync.test)}
-                    </Button>
-                    <Button
-                      variant="ghost"
-                      size="xs"
-                      onClick={() => { setEditingConnId(conn.id); setConnDialogOpen(true); }}
-                    >
-                      {t(($) => $.pm_sync.edit)}
-                    </Button>
-                    <Button variant="ghost" size="xs" onClick={() => setDeletingConnId(conn.id)}>
-                      {t(($) => $.pm_sync.unbind)}
-                    </Button>
-                  </div>
-                </SettingsRow>
-              ))}
+            )}
+          </SettingsCard>
+
+          {/* Step 3: Personal Feishu identity */}
+          {activeConn ? (
+            <SettingsCard>
+              <div className="px-4 pt-3 text-caption font-medium text-muted-foreground">
+                {t(($) => $.pm_sync.step_identity_title)}
+              </div>
               <PMUserBindingRow
                 wsId={wsId}
                 provider={descriptor.id}
                 oauthConfigured={Boolean(overview?.oauth_configured)}
               />
-            </>
-          )}
-        </SettingsCard>
+            </SettingsCard>
+          ) : null}
+        </div>
         {overview?.schema_error ? (
           <p className="rounded-md bg-destructive/5 px-3 py-2 text-caption text-destructive">
             {t(($) => $.pm_sync.schema_error, { error: overview.schema_error })}
@@ -412,9 +467,24 @@ export function FeishuProjectDetail({
         wsId={wsId}
         descriptor={descriptor}
         connection={editingConn}
+        fieldKeys={["name", "base_url", "plugin_id", "plugin_secret", "webhook_secret"]}
         open={connDialogOpen}
         onOpenChange={setConnDialogOpen}
       />
+
+      {activeConn ? (
+        <PMConnectionDialog
+          wsId={wsId}
+          descriptor={descriptor}
+          connection={activeConn}
+          fieldKeys={["app_id", "app_secret"]}
+          title={t(($) => $.pm_sync.app_dialog_title)}
+          description={t(($) => $.pm_sync.app_dialog_desc)}
+          showTest={false}
+          open={appDialogOpen}
+          onOpenChange={setAppDialogOpen}
+        />
+      ) : null}
 
       <PMBackfillDialog
         open={Boolean(backfillSync)}

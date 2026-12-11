@@ -2553,6 +2553,20 @@
     "wf_toast_invalid": "流轉驗證失敗",
     "wf_toast_failed": "節點推進失敗",
     "sync_link_title": "{{space}}（{{types}}） {{arrow}} {{target}}",
-    "oauth_app_section": "飛書開放平台 OAuth 應用（選填，用於「飛書登入綁定」）"
+    "oauth_app_section": "飛書開放平台 OAuth 應用（選填，用於「飛書登入綁定」）",
+    "step_project_title": "1. 飛書專案連線",
+    "step_project_desc": "設定飛書專案外掛憑證（Plugin ID / Secret），用於存取飛書專案 OpenAPI。",
+    "step_app_title": "2. 飛書應用程式設定（選填）",
+    "step_app_desc": "設定飛書開放平台應用程式（App ID / Secret），用於「飛書登入綁定」自動解析個人身分。",
+    "step_app_need_project": "請先完成第一步：綁定飛書專案實例。",
+    "app_not_configured": "尚未設定飛書應用程式，設定後可使用飛書登入一鍵綁定。",
+    "app_configured_label": "已設定飛書應用程式：{{id}}",
+    "app_secret_ready": "App Secret 已儲存",
+    "app_secret_missing": "App Secret 未儲存，請補充填寫",
+    "configure_app": "設定應用程式",
+    "edit_app": "編輯應用程式",
+    "app_dialog_title": "設定飛書開放平台應用程式",
+    "app_dialog_desc": "填寫飛書開放平台的 App ID 與 App Secret（cli_...），儲存後可在下一步使用飛書登入綁定。",
+    "step_identity_title": "3. 我的飛書專案身分"
   }
 }

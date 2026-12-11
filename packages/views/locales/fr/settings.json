@@ -2576,6 +2576,20 @@
     "wf_toast_ok": "Nœud de processus 飞书项目 terminé",
     "wf_toast_invalid": "Échec de validation de la transition",
     "wf_toast_failed": "Échec de la transition du nœud",
-    "oauth_app_section": "Application OAuth Feishu Open Platform (facultatif, pour la connexion Feishu)"
+    "oauth_app_section": "Application OAuth Feishu Open Platform (facultatif, pour la connexion Feishu)",
+    "step_project_title": "1. Connexion 飞书项目",
+    "step_project_desc": "Configure Feishu Project plugin credentials (Plugin ID / Secret) for OpenAPI access.",
+    "step_app_title": "2. Configuration de l'app Feishu (facultatif)",
+    "step_app_desc": "Configure the Feishu Open Platform app (App ID / Secret) for one-click Sign in with Feishu.",
+    "step_app_need_project": "Complete step 1 first: bind a Feishu Project instance.",
+    "app_not_configured": "No Feishu app configured yet. Configure one to bind with Feishu login.",
+    "app_configured_label": "Feishu app configured: {{id}}",
+    "app_secret_ready": "App Secret saved",
+    "app_secret_missing": "App Secret missing — please fill it in",
+    "configure_app": "Configurer l'app",
+    "edit_app": "Modifier l'app",
+    "app_dialog_title": "Configure Feishu Open Platform App",
+    "app_dialog_desc": "Enter the App ID and App Secret (cli_...) from Feishu Open Platform to enable Feishu login binding.",
+    "step_identity_title": "3. Mon identité 飞书项目"
   }
 }

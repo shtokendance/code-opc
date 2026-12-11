@@ -343,6 +343,15 @@ func (s *Service) UpdateConnection(ctx context.Context, wsID, connID string, in 
 	if err != nil {
 		return nil, err
 	}
+	if strings.TrimSpace(in.Name) == "" {
+		in.Name = existing.Name
+	}
+	if strings.TrimSpace(in.BaseURL) == "" {
+		in.BaseURL = existing.BaseURL
+	}
+	if strings.TrimSpace(in.PluginID) == "" {
+		in.PluginID = existing.PluginID
+	}
 	if strings.TrimSpace(in.PluginSecret) == "" {
 		in.PluginSecret = existing.PluginSecret
 	}

@@ -28,12 +28,21 @@ export function PMConnectionDialog({
   wsId,
   descriptor,
   connection,
+  fieldKeys,
+  title,
+  description,
+  showTest = true,
   open,
   onOpenChange,
 }: {
   wsId: string;
   descriptor: PMProviderDescriptor;
   connection?: PMConnection | null;
+  /** Optional subset of descriptor credential fields to render (e.g. plugin step vs OAuth app step). */
+  fieldKeys?: string[];
+  title?: string;
+  description?: string;
+  showTest?: boolean;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -43,6 +52,10 @@ export function PMConnectionDialog({
   const createMutation = useCreatePMConnection(wsId);
   const updateMutation = useUpdatePMConnection(wsId);
   const testMutation = useTestPMConnection(wsId);
+
+  const fields = fieldKeys
+    ? descriptor.credential_fields.filter((f) => fieldKeys.includes(f.key))
+    : descriptor.credential_fields;
 
   useEffect(() => {
     if (!open) return;
@@ -62,7 +75,7 @@ export function PMConnectionDialog({
   }, [open, connection, descriptor]);
 
   const pending = createMutation.isPending || updateMutation.isPending;
-  const missingRequired = descriptor.credential_fields.some(
+  const missingRequired = fields.some(
     (f) => f.required && !(values[f.key] ?? "").trim() && !(isEdit && f.key === "plugin_secret"),
   );
 
@@ -104,21 +117,17 @@ export function PMConnectionDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {isEdit
-              ? t(($) => $.pm_sync.dialog_edit_title, { name: descriptor.name })
-              : t(($) => $.pm_sync.dialog_bind_title, { name: descriptor.name })}
+            {title ??
+              (isEdit
+                ? t(($) => $.pm_sync.dialog_edit_title, { name: descriptor.name })
+                : t(($) => $.pm_sync.dialog_bind_title, { name: descriptor.name }))}
           </DialogTitle>
-          <DialogDescription>{t(($) => $.pm_sync.dialog_desc)}</DialogDescription>
+          <DialogDescription>{description ?? t(($) => $.pm_sync.dialog_desc)}</DialogDescription>
         </DialogHeader>
 
         <div className="space-y-4 py-2">
-          {descriptor.credential_fields.map((f) => (
+          {fields.map((f) => (
             <div key={f.key} className="space-y-1.5">
-              {f.key === "app_id" ? (
-                <div className="border-t pt-3 text-caption font-medium text-muted-foreground">
-                  {t(($) => $.pm_sync.oauth_app_section)}
-                </div>
-              ) : null}
               <Label htmlFor={`pm-conn-${f.key}`}>{f.label}</Label>
               <Input
                 id={`pm-conn-${f.key}`}
@@ -139,7 +148,7 @@ export function PMConnectionDialog({
 
         <DialogFooter className="gap-2 sm:justify-between">
           <div>
-            {isEdit ? (
+            {isEdit && showTest ? (
               <Button type="button" variant="ghost" disabled={testMutation.isPending || pending} onClick={handleTest}>
                 {testMutation.isPending ? <Loader2 className="animate-spin" /> : null}
                 {t(($) => $.pm_sync.test)}

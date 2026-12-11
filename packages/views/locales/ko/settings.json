@@ -2553,6 +2553,20 @@
     "wf_toast_ok": "飞서 프로젝트 워크플로 노드를 진행했습니다",
     "wf_toast_invalid": "전환 검증 실패",
     "wf_toast_failed": "노드 진행 실패",
-    "oauth_app_section": "飞서 오픈 플랫폼 OAuth 앱(선택, 飞서 로그인 연결용)"
+    "oauth_app_section": "飞서 오픈 플랫폼 OAuth 앱(선택, 飞서 로그인 연결용)",
+    "step_project_title": "1. 飞서 프로젝트 연결",
+    "step_project_desc": "Configure Feishu Project plugin credentials (Plugin ID / Secret) for OpenAPI access.",
+    "step_app_title": "2. 飞서 앱 설정(선택)",
+    "step_app_desc": "Configure the Feishu Open Platform app (App ID / Secret) for one-click Sign in with Feishu.",
+    "step_app_need_project": "Complete step 1 first: bind a Feishu Project instance.",
+    "app_not_configured": "No Feishu app configured yet. Configure one to bind with Feishu login.",
+    "app_configured_label": "Feishu app configured: {{id}}",
+    "app_secret_ready": "App Secret saved",
+    "app_secret_missing": "App Secret missing — please fill it in",
+    "configure_app": "앱 설정",
+    "edit_app": "앱 편집",
+    "app_dialog_title": "Configure Feishu Open Platform App",
+    "app_dialog_desc": "Enter the App ID and App Secret (cli_...) from Feishu Open Platform to enable Feishu login binding.",
+    "step_identity_title": "3. 내 飞서 프로젝트身份"
   }
 }

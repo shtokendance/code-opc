@@ -2553,6 +2553,20 @@
     "wf_toast_invalid": "流转校验失败",
     "wf_toast_failed": "节点推进失败",
     "sync_link_title": "{{space}}（{{types}}） {{arrow}} {{target}}",
-    "oauth_app_section": "飞书开放平台 OAuth 应用（选填，用于「飞书登录绑定」）"
+    "oauth_app_section": "飞书开放平台 OAuth 应用（选填，用于\"飞书登录绑定\"）",
+    "step_project_title": "1. 飞书项目连接",
+    "step_project_desc": "配置飞书项目插件凭证（Plugin ID / Secret），用于访问飞书项目 OpenAPI。",
+    "step_app_title": "2. 飞书应用配置（选填）",
+    "step_app_desc": "配置飞书开放平台应用（App ID / Secret），用于\"飞书登录绑定\"自动解析个人身份。",
+    "step_app_need_project": "请先完成第一步：绑定飞书项目实例。",
+    "app_not_configured": "尚未配置飞书应用，配置后可使用飞书登录一键绑定。",
+    "app_configured_label": "已配置飞书应用：{{id}}",
+    "app_secret_ready": "App Secret 已保存",
+    "app_secret_missing": "App Secret 未保存，请补充填写",
+    "configure_app": "配置应用",
+    "edit_app": "编辑应用",
+    "app_dialog_title": "配置飞书开放平台应用",
+    "app_dialog_desc": "填写飞书开放平台的 App ID 与 App Secret（cli_...），保存后可在下一步使用飞书登录绑定。",
+    "step_identity_title": "3. 我的飞书项目身份"
   }
 }
