@@ -9,6 +9,7 @@ import {
   pmPreviewCountSchema,
   pmProjectSyncSchema,
   pmProviderDescriptorSchema,
+  pmTargetWorkspaceSchema,
   pmRemoteProjectSchema,
   pmSpaceMembersResponseSchema,
   pmSpaceSchemaSchema,
@@ -25,6 +26,7 @@ import type {
   PMProjectSyncPayload,
   PMProviderDescriptor,
   PMRemoteProject,
+  PMTargetWorkspace,
   PMSpaceMembersResponse,
   PMSpaceSchema,
   PMUserBindingResponse,
@@ -34,6 +36,7 @@ import type {
 export const pmKeys = {
   all: (wsId: string) => ["pm-sync", wsId] as const,
   providers: (wsId: string) => ["pm-sync", wsId, "providers"] as const,
+  targetWorkspaces: (userId: string) => ["pm-sync", "account", userId, "target-workspaces"] as const,
   overview: (wsId: string, provider: string) => ["pm-sync", wsId, "overview", provider] as const,
   connections: (wsId: string) => ["pm-sync", wsId, "connections"] as const,
   projectSyncs: (wsId: string) => ["pm-sync", wsId, "project-syncs"] as const,
@@ -65,6 +68,20 @@ export function pmProvidersOptions(wsId: string) {
         "/api/pm/providers",
       ) as PMProviderDescriptor[],
     enabled: Boolean(wsId),
+  });
+}
+
+export function pmTargetWorkspacesOptions(userId: string) {
+  return queryOptions({
+    queryKey: pmKeys.targetWorkspaces(userId),
+    queryFn: async () =>
+      parseList(
+        await api.request("/api/pm/target-workspaces"),
+        pmTargetWorkspaceSchema.array(),
+        [],
+        "/api/pm/target-workspaces",
+      ) as PMTargetWorkspace[],
+    enabled: Boolean(userId),
   });
 }
 

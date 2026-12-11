@@ -7,13 +7,13 @@ import { Button } from "@multica/ui/components/ui/button";
 import { Loader2 } from "@multica/ui/icons";
 import { cn } from "@multica/ui/lib/utils";
 import { useAuthStore } from "@multica/core/auth";
-import { projectListOptions } from "@multica/core/projects/queries";
 import {
   pmConnectionsOptions,
   pmOverviewOptions,
   pmProjectSyncsOptions,
   pmSpaceMembersOptions,
   pmSpaceSchemaOptions,
+  pmTargetWorkspacesOptions,
   useCreatePMProjectSync,
   useUpdatePMProjectSync,
   type PMOwnerRoleRule,
@@ -42,8 +42,8 @@ export interface WizardDraft {
   workItemTypes: string[];
   availableTypes: Array<{ key: string; name: string; workflow_mode: string }>;
   targetMode: "new" | "existing";
-  newProjectName: string;
-  projectId: string;
+  newWorkspaceName: string;
+  targetWorkspaceId: string;
   syncDirection: "bidirectional" | "inbound_only";
   statusMapping: Record<string, PMTypeStatusMapping>;
   ownerRoleMapping: Record<string, PMOwnerRoleRule>;
@@ -85,7 +85,7 @@ export function PMSyncWizard({
   const connectionsQuery = useQuery(pmConnectionsOptions(wsId));
   const overviewQuery = useQuery(pmOverviewOptions(wsId, descriptor.id));
   const syncsQuery = useQuery(pmProjectSyncsOptions(wsId));
-  const projectsQuery = useQuery(projectListOptions(wsId));
+  const targetWorkspacesQuery = useQuery(pmTargetWorkspacesOptions(currentUserID));
 
   const connections = (connectionsQuery.data ?? []).filter((c) => c.provider === descriptor.id);
   const editingSync = (syncsQuery.data ?? []).find((s) => s.id === syncId);
@@ -107,8 +107,8 @@ export function PMSyncWizard({
     workItemTypes: editingSync?.work_item_types?.length ? editingSync.work_item_types : ["story", "issue"],
     availableTypes: [],
     targetMode: mode === "edit" ? "existing" : "new",
-    newProjectName: "",
-    projectId: editingSync?.project_id ?? "",
+    newWorkspaceName: "",
+    targetWorkspaceId: editingSync?.target_workspace_id ?? "",
     syncDirection: editingSync?.sync_direction === "inbound_only" ? "inbound_only" : "bidirectional",
     statusMapping: editingSync?.status_mapping ?? {},
     ownerRoleMapping: editingSync?.owner_role_mapping ?? {},
@@ -158,7 +158,7 @@ export function PMSyncWizard({
         statusesByType: s.statuses_by_type,
         stagesByType: s.stages_by_type,
         sprints: s.sprints,
-        newProjectName: prev.newProjectName || resolvedName,
+        newWorkspaceName: prev.newWorkspaceName || resolvedName,
       };
     });
   }, [schemaQuery.data, spaces]);
@@ -176,7 +176,7 @@ export function PMSyncWizard({
   const schemaLoading = Boolean(draft.spaceKey) && (schemaQuery.isLoading || schemaQuery.isFetching);
   const membersLoading = Boolean(draft.spaceKey) && (membersQuery.isLoading || membersQuery.isFetching);
   const stepLoading =
-    (step === 1 && (overviewQuery.isLoading || overviewQuery.isFetching || schemaLoading)) ||
+    (step === 1 && (overviewQuery.isLoading || overviewQuery.isFetching || targetWorkspacesQuery.isLoading || schemaLoading)) ||
     (step === 2 && schemaLoading) ||
     (step === 3 && membersLoading) ||
     (step === 4 && draft.importHistory && (previewPending || membersQuery.isLoading));
@@ -185,8 +185,8 @@ export function PMSyncWizard({
     if (stepLoading) return false;
     if (step === 1) {
       if (!draft.connectionId || !draft.spaceKey || draft.workItemTypes.length === 0) return false;
-      if (draft.targetMode === "new") return Boolean(draft.newProjectName.trim());
-      return Boolean(draft.projectId);
+      if (draft.targetMode === "new") return Boolean(draft.newWorkspaceName.trim());
+      return Boolean(draft.targetWorkspaceId);
     }
     return true;
   }, [step, draft, stepLoading]);
@@ -199,7 +199,8 @@ export function PMSyncWizard({
     draft.availableTypes.map((t) => [t.key, t.workflow_mode]),
   );
   const webhookURL = connections.find((c) => c.id === draft.connectionId)?.webhook_url;
-  const targetProjectTitle = projectsQuery.data?.find((p) => p.id === draft.projectId)?.title ?? "";
+  const targetWorkspaceName =
+    targetWorkspacesQuery.data?.find((w) => w.id === draft.targetWorkspaceId)?.name ?? "";
 
   const handleSubmit = () => {
     const scopeFilter = {
@@ -211,8 +212,8 @@ export function PMSyncWizard({
     const payload: PMProjectSyncPayload = {
       connection_id: draft.connectionId,
       provider: descriptor.id,
-      project_id: draft.targetMode === "existing" ? draft.projectId : "__auto__",
-      new_project_name: draft.targetMode === "new" ? draft.newProjectName.trim() : undefined,
+      target_workspace_id: draft.targetMode === "existing" ? draft.targetWorkspaceId : "__auto__",
+      new_workspace_name: draft.targetMode === "new" ? draft.newWorkspaceName.trim() : undefined,
       external_project_key: draft.spaceKey,
       external_project_name: draft.spaceName || draft.spaceKey,
       sync_direction: draft.syncDirection,
@@ -292,7 +293,7 @@ export function PMSyncWizard({
               draft={draft}
               spaces={spaces}
               spacesLoading={overviewQuery.isLoading}
-              editProjectID={editingSync?.project_id}
+              editWorkspaceID={editingSync?.target_workspace_id}
               onChange={patchDraft}
             />
           ) : null}
@@ -309,7 +310,7 @@ export function PMSyncWizard({
             />
           ) : null}
           {step === 5 ? (
-            <StepConfirm draft={draft} webhookURL={webhookURL} projectTitle={targetProjectTitle} onJump={setStep} />
+            <StepConfirm draft={draft} webhookURL={webhookURL} targetWorkspaceName={targetWorkspaceName} onJump={setStep} />
           ) : null}
 
           <div className="mt-6 flex items-center justify-between border-t pt-4">

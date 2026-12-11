@@ -100,12 +100,19 @@ describe("PMSyncWizard", () => {
             id: "sync-existing",
             connection_id: "conn-1",
             provider: "feishu_project",
-            workspace_id: "ws-1",
-            project_id: "proj-bound",
+            target_workspace_id: "proj-bound",
+            target_workspace_name: "Already Bound Workspace",
+            target_workspace_slug: "bound-ws",
             external_project_key: "proj_b",
             work_item_types: ["story"],
             sync_direction: "inbound_only",
           },
+        ];
+      }
+      if (url === "/api/pm/target-workspaces") {
+        return [
+          { id: "proj-bound", name: "Already Bound Workspace", slug: "bound-ws", role: "owner", has_pm_sync: true },
+          { id: "proj-free", name: "Free Workspace", slug: "free-ws", role: "admin", has_pm_sync: false },
         ];
       }
       if (url === "/api/projects?workspace_id=ws-1" || url.startsWith("/api/projects")) {
@@ -183,13 +190,13 @@ describe("PMSyncWizard", () => {
     // Default target mode is "new" and auto-fills name from the space; once schema resolves -> Next enabled
     await waitFor(() => expect(nextBtn).toBeEnabled());
 
-    // Switch to existing space: bound project is excluded
-    await user.click(screen.getByRole("radio", { name: /Select existing space/i }));
+    // Switch to existing workspace: PM-bound workspace is excluded
+    await user.click(screen.getByRole("radio", { name: /Select existing workspace/i }));
     expect(nextBtn).toBeDisabled();
     const existingSelect = screen.getAllByRole("combobox").at(-1)!;
     await user.click(existingSelect);
-    expect(screen.queryByRole("option", { name: "Already Bound Space" })).not.toBeInTheDocument();
-    await user.click(await screen.findByRole("option", { name: "Free Space" }));
+    expect(screen.queryByRole("option", { name: "Already Bound Workspace" })).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("option", { name: "Free Workspace" }));
     expect(nextBtn).toBeEnabled();
 
     // Walk through steps 2 -> 5 and submit
@@ -208,7 +215,7 @@ describe("PMSyncWizard", () => {
       const post = mockRequest.mock.calls.find(([, init]) => init?.method === "POST");
       expect(post).toBeTruthy();
       const body = JSON.parse(post![1].body as string);
-      expect(body.project_id).toBe("proj-free");
+      expect(body.target_workspace_id).toBe("proj-free");
       expect(body.external_project_key).toBe("proj_a");
       expect(body.sync_actor_user_id).toBe("user-1");
       expect(body.import_history).toBe(false);

@@ -165,6 +165,55 @@ CREATE INDEX IF NOT EXISTS idx_pm_import_job_sync_status
 	ON pm_import_job (project_sync_id, status);
 `,
 	},
+	{
+		version: 3,
+		name:    "pm_account_scope_space_to_workspace_story_to_project",
+		sql: `
+ALTER TABLE pm_connection ALTER COLUMN workspace_id DROP NOT NULL;
+ALTER TABLE pm_connection ADD COLUMN IF NOT EXISTS created_by UUID;
+UPDATE pm_connection c SET created_by = (
+	SELECT m.user_id FROM member m WHERE m.workspace_id = c.workspace_id AND m.role = 'owner' ORDER BY m.created_at ASC LIMIT 1
+) WHERE c.created_by IS NULL AND c.workspace_id IS NOT NULL;
+
+ALTER TABLE pm_user_binding ALTER COLUMN workspace_id DROP NOT NULL;
+UPDATE pm_user_binding SET workspace_id = NULL WHERE workspace_id IS NOT NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_user_binding_account
+	ON pm_user_binding (user_id, provider) WHERE workspace_id IS NULL;
+
+ALTER TABLE pm_project_sync ALTER COLUMN project_id DROP NOT NULL;
+ALTER TABLE pm_project_sync ADD COLUMN IF NOT EXISTS target_workspace_id UUID;
+ALTER TABLE pm_project_sync ADD COLUMN IF NOT EXISTS created_by UUID;
+UPDATE pm_project_sync SET target_workspace_id = workspace_id WHERE target_workspace_id IS NULL;
+UPDATE pm_project_sync ps SET created_by = COALESCE(ps.sync_actor_user_id, (
+	SELECT m.user_id FROM member m WHERE m.workspace_id = ps.workspace_id AND m.role = 'owner' ORDER BY m.created_at ASC LIMIT 1
+)) WHERE ps.created_by IS NULL;
+DROP INDEX IF EXISTS uq_pm_project_sync_project_id;
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_project_sync_target_ws
+	ON pm_project_sync (target_workspace_id) WHERE target_workspace_id IS NOT NULL;
+
+ALTER TABLE pm_issue_link ADD COLUMN IF NOT EXISTS external_parent_story_id TEXT NOT NULL DEFAULT '';
+
+CREATE TABLE IF NOT EXISTS pm_story_link (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	connection_id UUID NOT NULL,
+	external_project_key TEXT NOT NULL,
+	external_story_id TEXT NOT NULL,
+	project_id UUID NOT NULL,
+	remote_updated_at TIMESTAMPTZ,
+	last_sync_hash TEXT NOT NULL DEFAULT '',
+	sync_status TEXT NOT NULL DEFAULT 'synced',
+	sync_error TEXT NOT NULL DEFAULT '',
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_story_link_ext
+	ON pm_story_link (connection_id, external_project_key, external_story_id);
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_story_link_project
+	ON pm_story_link (project_id);
+`,
+	},
 }
 
 // EnsureSchema initializes the independent PM tables idempotently using pm_schema_migrations.

@@ -11,9 +11,9 @@ import {
   SelectValue,
 } from "@multica/ui/components/ui/select";
 import { cn } from "@multica/ui/lib/utils";
-import { projectListOptions } from "@multica/core/projects/queries";
+import { useAuthStore } from "@multica/core/auth";
 import {
-  pmProjectSyncsOptions,
+  pmTargetWorkspacesOptions,
   type PMProviderDescriptor,
   type PMRemoteProject,
 } from "@multica/core/pm-sync";
@@ -21,12 +21,11 @@ import { useT } from "../../i18n";
 import type { WizardDraft } from "../pm-sync-wizard";
 
 export function StepConfigure({
-  wsId,
   descriptor,
   draft,
   spaces,
   spacesLoading,
-  editProjectID,
+  editWorkspaceID,
   onChange,
 }: {
   wsId: string;
@@ -34,18 +33,15 @@ export function StepConfigure({
   draft: WizardDraft;
   spaces: PMRemoteProject[];
   spacesLoading: boolean;
-  editProjectID?: string;
+  editWorkspaceID?: string;
   onChange: (patch: Partial<WizardDraft>) => void;
 }) {
   const { t } = useT("settings");
-  const projectsQuery = useQuery(projectListOptions(wsId));
-  const syncsQuery = useQuery(pmProjectSyncsOptions(wsId));
-  const boundProjectIDs = new Set(
-    (syncsQuery.data ?? [])
-      .filter((s) => s.project_id !== editProjectID)
-      .map((s) => s.project_id),
+  const currentUserID = useAuthStore((s) => s.user?.id ?? "");
+  const workspacesQuery = useQuery(pmTargetWorkspacesOptions(currentUserID));
+  const availableWorkspaces = (workspacesQuery.data ?? []).filter(
+    (w) => !w.has_pm_sync || w.id === editWorkspaceID,
   );
-  const availableProjects = (projectsQuery.data ?? []).filter((p) => !boundProjectIDs.has(p.id));
 
   const toggleType = (key: string) => {
     const next = draft.workItemTypes.includes(key)
@@ -72,7 +68,7 @@ export function StepConfigure({
             onChange({
               spaceKey: v ?? "",
               spaceName: sp?.name ?? v ?? "",
-              newProjectName: draft.targetMode === "new" ? sp?.name ?? "" : draft.newProjectName,
+              newWorkspaceName: draft.targetMode === "new" ? sp?.name ?? "" : draft.newWorkspaceName,
               statusMapping: {},
             });
           }}
@@ -133,8 +129,8 @@ export function StepConfigure({
               <span className="block text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_new_space_hint)}</span>
               {draft.targetMode === "new" ? (
                 <Input
-                  value={draft.newProjectName}
-                  onChange={(e) => onChange({ newProjectName: e.target.value })}
+                  value={draft.newWorkspaceName}
+                  onChange={(e) => onChange({ newWorkspaceName: e.target.value })}
                   placeholder={t(($) => $.pm_sync.cfg_space_name_ph)}
                 />
               ) : null}
@@ -153,17 +149,17 @@ export function StepConfigure({
               <span className="block text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_existing_space_hint)}</span>
               {draft.targetMode === "existing" ? (
                 <Select
-                  items={availableProjects.map((p) => ({ value: p.id, label: p.title }))}
-                  value={draft.projectId}
-                  onValueChange={(v) => onChange({ projectId: v ?? "" })}
+                  items={availableWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
+                  value={draft.targetWorkspaceId}
+                  onValueChange={(v) => onChange({ targetWorkspaceId: v ?? "" })}
                 >
                   <SelectTrigger className="w-full">
                     <SelectValue placeholder={t(($) => $.pm_sync.cfg_existing_space)} />
                   </SelectTrigger>
                   <SelectContent>
-                    {availableProjects.map((p) => (
-                      <SelectItem key={p.id} value={p.id}>
-                        {p.title}
+                    {availableWorkspaces.map((w) => (
+                      <SelectItem key={w.id} value={w.id}>
+                        {w.name}
                       </SelectItem>
                     ))}
                   </SelectContent>

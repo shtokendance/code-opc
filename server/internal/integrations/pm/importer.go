@@ -35,7 +35,7 @@ func (s *Service) createImportJob(
 			id, workspace_id, connection_id, project_sync_id, project_id,
 			source_type, actor_user_id, filter_config, status, cursor, created_at, updated_at
 		) VALUES ($1, $2::uuid, $3::uuid, $4::uuid, $5::uuid, $6, $7::uuid, $8::jsonb, 'pending', '1', NOW(), NOW())
-	`, id, wsID, nullIfEmpty(connID), nullIfEmpty(syncID), projectID, sourceType, actorUserID, marshalJSONString(filterCfg, "{}"))
+	`, id, wsID, nullIfEmpty(connID), nullIfEmpty(syncID), nullIfEmpty(projectID), sourceType, actorUserID, marshalJSONString(filterCfg, "{}"))
 	if err != nil {
 		return "", err
 	}
@@ -50,62 +50,52 @@ func nullIfEmpty(s string) any {
 	return s
 }
 
-func (s *Service) CreateBackfillJob(ctx context.Context, wsID, syncID, actorUserID string, scope ScopeFilterConfig) (*ImportJobView, error) {
-	var connID, projectID, extProjectKey, providerID string
+func (s *Service) CreateBackfillJob(ctx context.Context, userID, syncID string, scope ScopeFilterConfig) (*ImportJobView, error) {
+	var connID, wsID, extProjectKey, providerID string
 	var typesRaw []byte
 	err := s.pool.QueryRow(ctx, `
-		SELECT ps.connection_id::text, ps.project_id::text, ps.external_project_key, c.provider, ps.work_item_types
+		SELECT ps.connection_id::text, ps.target_workspace_id::text, ps.external_project_key, c.provider, ps.work_item_types
 		FROM pm_project_sync ps JOIN pm_connection c ON c.id = ps.connection_id
-		WHERE ps.id = $1::uuid AND ps.workspace_id = $2::uuid
-	`, syncID, wsID).Scan(&connID, &projectID, &extProjectKey, &providerID, &typesRaw)
+		WHERE ps.id = $1::uuid AND ps.created_by = $2::uuid
+	`, syncID, userID).Scan(&connID, &wsID, &extProjectKey, &providerID, &typesRaw)
 	if err != nil {
 		return nil, err
 	}
 	var types []string
 	_ = json.Unmarshal(typesRaw, &types)
-	if _, err := s.requireActorUserKey(ctx, wsID, actorUserID, providerID); err != nil {
+	if _, err := s.requireActorUserKey(ctx, userID, providerID); err != nil {
 		return nil, err
 	}
-	id, err := s.createImportJob(ctx, wsID, connID, syncID, projectID, "sync_backfill", actorUserID, extProjectKey, scope, types)
+	id, err := s.createImportJob(ctx, wsID, connID, syncID, "", "sync_backfill", userID, extProjectKey, scope, types)
 	if err != nil {
 		return nil, err
 	}
-	return s.GetImportJob(ctx, wsID, id)
+	return s.GetImportJob(ctx, userID, id)
 }
 
-func (s *Service) CreateOneTimeImport(ctx context.Context, wsID, actorUserID string, in CreateProjectSyncInput) (*ImportJobView, error) {
-	if in.ConnectionID == "" {
-		in.ConnectionID = s.firstConnectionID(ctx, wsID, "feishu_project")
+func (s *Service) CreateOneTimeImport(ctx context.Context, userID string, in CreateProjectSyncInput) (*ImportJobView, error) {
+	if err := s.normalizeSyncInput(ctx, userID, &in); err != nil {
+		return nil, err
 	}
-	if in.ConnectionID == "" {
-		return nil, fmt.Errorf("请先绑定飞书项目实例")
-	}
-	projectID, err := s.resolveTargetProject(ctx, wsID, actorUserID, &in)
+	wsID, err := s.resolveTargetWorkspace(ctx, userID, &in)
 	if err != nil {
 		return nil, err
 	}
-	providerID := in.Provider
-	if providerID == "" {
-		providerID = "feishu_project"
-	}
-	if _, err := s.requireActorUserKey(ctx, wsID, actorUserID, providerID); err != nil {
-		return nil, err
-	}
-	id, err := s.createImportJob(ctx, wsID, in.ConnectionID, "", projectID, "api_onetime", actorUserID, in.ExternalProjectKey, in.ScopeFilter, in.WorkItemTypes)
+	id, err := s.createImportJob(ctx, wsID, in.ConnectionID, "", "", "api_onetime", userID, in.ExternalProjectKey, in.ScopeFilter, in.WorkItemTypes)
 	if err != nil {
 		return nil, err
 	}
-	return s.GetImportJob(ctx, wsID, id)
+	return s.GetImportJob(ctx, userID, id)
 }
 
 func (s *Service) runImportJob(ctx context.Context, jobID string) {
-	var wsID, connID, syncID, projectID, actorID, cursor string
+	var wsID, connID, syncID, actorID, cursor string
 	var filterRaw []byte
 	err := s.pool.QueryRow(ctx, `
 		SELECT workspace_id::text, COALESCE(connection_id::text, ''), COALESCE(project_sync_id::text, ''),
-		       project_id::text, actor_user_id::text, filter_config, cursor
+		       actor_user_id::text, filter_config, cursor
 		FROM pm_import_job WHERE id = $1::uuid AND status IN ('pending', 'running')
-	`, jobID).Scan(&wsID, &connID, &syncID, &projectID, &actorID, &filterRaw, &cursor)
+	`, jobID).Scan(&wsID, &connID, &syncID, &actorID, &filterRaw, &cursor)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return
 	}
@@ -119,10 +109,11 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	`, jobID)
 
 	var filterCfg struct {
-		UpdatedAfter  string   `json:"updated_after"`
-		OnlyOpen      bool     `json:"only_open"`
-		SprintIDs     []string `json:"sprint_ids"`
-		WorkItemTypes []string `json:"work_item_types"`
+		ExternalProjectKey string   `json:"external_project_key"`
+		UpdatedAfter       string   `json:"updated_after"`
+		OnlyOpen           bool     `json:"only_open"`
+		SprintIDs          []string `json:"sprint_ids"`
+		WorkItemTypes      []string `json:"work_item_types"`
 	}
 	_ = json.Unmarshal(filterRaw, &filterCfg)
 
@@ -141,7 +132,7 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 		providerID = "feishu_project"
 	}
 	if extProjectKey == "" {
-		_ = s.pool.QueryRow(ctx, `SELECT filter_config->>'external_project_key' FROM pm_import_job WHERE id = $1::uuid`, jobID).Scan(&extProjectKey)
+		extProjectKey = filterCfg.ExternalProjectKey
 	}
 
 	statusMap := map[string]TypeStatusMapping{}
@@ -162,11 +153,10 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 		}
 	}
 
-	// Throttle to ~5 requests/sec per worker; PullWorkItems issues 1 request per page.
 	ticker := time.NewTicker(200 * time.Millisecond)
 	defer ticker.Stop()
 
-	_, _, _, runErr := s.runPullLoop(ctx, wsID, connID, projectID, extProjectKey, actorID, providerID, filter, &cursor,
+	_, _, _, runErr := s.runPullLoop(ctx, wsID, connID, extProjectKey, actorID, providerID, filter, &cursor,
 		statusMap, ownerMap, memberMap,
 		func(created, updated, failed int, nextCursor string, total int64, samples []string) error {
 			<-ticker.C
@@ -200,13 +190,13 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	`, jobID)
 }
 
-func (s *Service) ListImportJobs(ctx context.Context, wsID string, syncID string) ([]ImportJobView, error) {
+func (s *Service) ListImportJobs(ctx context.Context, userID string, syncID string) ([]ImportJobView, error) {
 	query := `
 		SELECT id::text, workspace_id::text, COALESCE(connection_id::text, ''), COALESCE(project_sync_id::text, ''),
-		       project_id::text, source_type, status, total_count, processed_count, created_count, updated_count,
+		       COALESCE(project_id::text, ''), source_type, status, total_count, processed_count, created_count, updated_count,
 		       failed_count, error_summary, error_samples, filter_config, started_at, finished_at, created_at, updated_at
-		FROM pm_import_job WHERE workspace_id = $1::uuid`
-	args := []any{wsID}
+		FROM pm_import_job WHERE actor_user_id = $1::uuid`
+	args := []any{userID}
 	if syncID != "" {
 		query += ` AND project_sync_id = $2::uuid`
 		args = append(args, syncID)
@@ -228,21 +218,21 @@ func (s *Service) ListImportJobs(ctx context.Context, wsID string, syncID string
 	return out, rows.Err()
 }
 
-func (s *Service) GetImportJob(ctx context.Context, wsID, jobID string) (*ImportJobView, error) {
+func (s *Service) GetImportJob(ctx context.Context, userID, jobID string) (*ImportJobView, error) {
 	row := s.pool.QueryRow(ctx, `
 		SELECT id::text, workspace_id::text, COALESCE(connection_id::text, ''), COALESCE(project_sync_id::text, ''),
-		       project_id::text, source_type, status, total_count, processed_count, created_count, updated_count,
+		       COALESCE(project_id::text, ''), source_type, status, total_count, processed_count, created_count, updated_count,
 		       failed_count, error_summary, error_samples, filter_config, started_at, finished_at, created_at, updated_at
-		FROM pm_import_job WHERE id = $1::uuid AND workspace_id = $2::uuid
-	`, jobID, wsID)
+		FROM pm_import_job WHERE id = $1::uuid AND actor_user_id = $2::uuid
+	`, jobID, userID)
 	return scanImportJob(row)
 }
 
-func (s *Service) CancelImportJob(ctx context.Context, wsID, jobID string) error {
+func (s *Service) CancelImportJob(ctx context.Context, userID, jobID string) error {
 	_, err := s.pool.Exec(ctx, `
 		UPDATE pm_import_job SET status = 'cancelled', updated_at = NOW()
-		WHERE id = $1::uuid AND workspace_id = $2::uuid AND status IN ('pending', 'running')
-	`, jobID, wsID)
+		WHERE id = $1::uuid AND actor_user_id = $2::uuid AND status IN ('pending', 'running')
+	`, jobID, userID)
 	return err
 }
 

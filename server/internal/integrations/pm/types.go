@@ -273,7 +273,6 @@ type PMProvider interface {
 // ConnectionView is the API-safe projection of pm_connection (secrets masked).
 type ConnectionView struct {
 	ID           string    `json:"id"`
-	WorkspaceID  string    `json:"workspace_id"`
 	Provider     string    `json:"provider"`
 	Name         string    `json:"name"`
 	BaseURL      string    `json:"base_url,omitempty"`
@@ -293,8 +292,9 @@ type ProjectSyncView struct {
 	ConnectionID        string                       `json:"connection_id"`
 	ConnectionName      string                       `json:"connection_name,omitempty"`
 	Provider            string                       `json:"provider"`
-	WorkspaceID         string                       `json:"workspace_id"`
-	ProjectID           string                       `json:"project_id"`
+	TargetWorkspaceID   string                       `json:"target_workspace_id"`
+	TargetWorkspaceName string                       `json:"target_workspace_name"`
+	TargetWorkspaceSlug string                       `json:"target_workspace_slug"`
 	ExternalProjectKey  string                       `json:"external_project_key"`
 	ExternalProjectName string                       `json:"external_project_name"`
 	SyncDirection       string                       `json:"sync_direction"`
@@ -350,7 +350,6 @@ type SpaceMemberMatch struct {
 // UserBindingView represents a workspace user's bound external PM identity.
 type UserBindingView struct {
 	ID             string         `json:"id"`
-	WorkspaceID    string         `json:"workspace_id"`
 	UserID         string         `json:"user_id"`
 	Provider       string         `json:"provider"`
 	ExternalUserID string         `json:"external_user_id"`

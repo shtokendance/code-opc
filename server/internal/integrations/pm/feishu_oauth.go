@@ -16,7 +16,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/multica-ai/multica/server/internal/middleware"
 	"github.com/multica-ai/multica/server/pkg/dbid"
 )
 
@@ -40,18 +39,18 @@ func envFirstNonEmpty(keys ...string) string {
 	return ""
 }
 
-func (s *Service) isUserOAuthConfigured(ctx context.Context, wsID, providerID string) bool {
+func (s *Service) isUserOAuthConfigured(ctx context.Context, userID, providerID string) bool {
 	if providerID != "feishu_project" {
 		return false
 	}
-	appID, appSecret := s.resolveFeishuOAuthApp(ctx, wsID)
+	appID, appSecret := s.resolveFeishuOAuthApp(ctx, userID)
 	return appID != "" && appSecret != ""
 }
 
-func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID string) (appID, appSecret string) {
-	// 1. Workspace-bound provider instance credentials take precedence.
-	if s.pool != nil && wsID != "" {
-		connID := s.firstConnectionID(ctx, wsID, "feishu_project")
+func (s *Service) resolveFeishuOAuthApp(ctx context.Context, userID string) (appID, appSecret string) {
+	// 1. Account-bound provider instance credentials take precedence.
+	if s.pool != nil && userID != "" {
+		connID := s.firstConnectionID(ctx, userID, "feishu_project")
 		if connID != "" {
 			var enc []byte
 			if err := s.pool.QueryRow(ctx, `SELECT config_encrypted FROM pm_connection WHERE id = $1::uuid`, connID).Scan(&enc); err == nil {
@@ -67,13 +66,14 @@ func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID string) (appID
 	if appID != "" && appSecret != "" {
 		return appID, appSecret
 	}
-	// Fallback: reuse workspace lark channel_installation if configured.
-	if s.pool != nil && wsID != "" {
+	// Fallback: reuse lark channel_installation if configured.
+	if s.pool != nil && userID != "" {
 		var enc string
 		_ = s.pool.QueryRow(ctx, `
-			SELECT COALESCE(config->>'app_id', '') FROM channel_installation
-			WHERE workspace_id = $1::uuid AND channel_type = 'feishu' AND status = 'active' LIMIT 1
-		`, wsID).Scan(&enc)
+			SELECT COALESCE(ci.config->>'app_id', '') FROM channel_installation ci
+			JOIN channel_user_binding cub ON cub.workspace_id = ci.workspace_id
+			WHERE cub.user_id = $1::uuid AND ci.channel_type = 'feishu' AND ci.status = 'active' LIMIT 1
+		`, userID).Scan(&enc)
 		if enc != "" {
 			appID = enc
 		}
@@ -82,13 +82,12 @@ func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID string) (appID
 }
 
 func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, ok := middleware.MemberFromContext(r.Context())
-	if !ok {
+	userID := r.Header.Get("X-User-ID")
+	if userID == "" {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
-	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), wsID)
+	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), userID)
 	if appID == "" || appSecret == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
 			"error": "服务端未配置飞书登录应用凭证（FEISHU_OAUTH_APP_ID / FEISHU_OAUTH_APP_SECRET）",
@@ -108,8 +107,8 @@ func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	oauthStates[state] = oauthPendingState{
-		wsID:      wsID,
-		userID:    uuidString(member.UserID),
+		wsID:      userID,
+		userID:    userID,
 		expiresAt: now.Add(10 * time.Minute),
 	}
 	oauthStatesMu.Unlock()
@@ -249,13 +248,12 @@ func fetchFeishuOAuthUser(ctx context.Context, appID, appSecret, code string) (f
 	return infoResp.Data, nil
 }
 
-func (s *Service) bindUserFromOAuth(ctx context.Context, wsID, userID string, info feishuOAuthUserInfo) error {
+func (s *Service) bindUserFromOAuth(ctx context.Context, _, userID string, info feishuOAuthUserInfo) error {
 	prov, err := s.provider("feishu_project")
 	if err != nil {
 		return err
 	}
-	var connID string
-	_ = s.pool.QueryRow(ctx, `SELECT id::text FROM pm_connection WHERE workspace_id = $1::uuid AND provider = 'feishu_project' ORDER BY created_at ASC LIMIT 1`, wsID).Scan(&connID)
+	connID := s.firstConnectionID(ctx, userID, "feishu_project")
 
 	var extID string
 	meta := map[string]any{
@@ -268,7 +266,7 @@ func (s *Service) bindUserFromOAuth(ctx context.Context, wsID, userID string, in
 	if connID == "" {
 		return fmt.Errorf("请先在「外部应用集成」中绑定飞书项目实例")
 	}
-	cfg, _, loadErr := s.loadConnectionAndProvider(ctx, wsID, connID)
+	cfg, _, loadErr := s.loadConnectionAndProvider(ctx, userID, connID)
 	if loadErr != nil {
 		return loadErr
 	}
@@ -286,10 +284,10 @@ func (s *Service) bindUserFromOAuth(ctx context.Context, wsID, userID string, in
 	now := time.Now().UTC()
 	_, err = s.pool.Exec(ctx, `
 		INSERT INTO pm_user_binding (id, workspace_id, user_id, provider, external_user_id, external_meta, bind_source, updated_at)
-		VALUES ($1, $2::uuid, $3::uuid, 'feishu_project', $4, $5::jsonb, 'oauth', $6)
-		ON CONFLICT (workspace_id, user_id, provider)
+		VALUES ($1, NULL, $2::uuid, 'feishu_project', $3, $4::jsonb, 'oauth', $5)
+		ON CONFLICT (user_id, provider) WHERE workspace_id IS NULL
 		DO UPDATE SET external_user_id = EXCLUDED.external_user_id, external_meta = EXCLUDED.external_meta, bind_source = 'oauth', updated_at = EXCLUDED.updated_at
-	`, dbid.NewV7(), wsID, userID, extID, marshalJSONString(meta, "{}"), now)
+	`, dbid.NewV7(), userID, extID, marshalJSONString(meta, "{}"), now)
 	return err
 }
 

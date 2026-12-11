@@ -16,8 +16,6 @@ import {
 import { Button } from "@multica/ui/components/ui/button";
 import { Progress } from "@multica/ui/components/ui/progress";
 import { ArrowLeft, ArrowUpRight, Plus, RefreshCw } from "@multica/ui/icons";
-import { useWorkspacePaths } from "@multica/core/paths";
-import { projectListOptions } from "@multica/core/projects/queries";
 import {
   pmConnectionsOptions,
   pmImportsOptions,
@@ -100,7 +98,6 @@ export function FeishuProjectDetail({
   onEditSync: (syncId: string) => void;
 }) {
   const { t } = useT("settings");
-  const paths = useWorkspacePaths();
   const [connDialogOpen, setConnDialogOpen] = useState(false);
   const [appDialogOpen, setAppDialogOpen] = useState(false);
   const [editingConnId, setEditingConnId] = useState<string | null>(null);
@@ -112,7 +109,6 @@ export function FeishuProjectDetail({
   const overviewQuery = useQuery(pmOverviewOptions(wsId, descriptor.id));
   const connectionsQuery = useQuery(pmConnectionsOptions(wsId));
   const syncsQuery = useQuery(pmProjectSyncsOptions(wsId));
-  const projectsQuery = useQuery(projectListOptions(wsId));
   const importsQuery = useQuery(pmImportsOptions(wsId, true));
 
   const overview = overviewQuery.data;
@@ -120,7 +116,6 @@ export function FeishuProjectDetail({
   const activeConn = connections[0];
   const spaces = overview?.remote_projects ?? [];
   const allSyncs = (syncsQuery.data ?? []).filter((s) => s.provider === descriptor.id);
-  const projects = projectsQuery.data ?? [];
   const jobs = importsQuery.data ?? [];
   const ready = Boolean(overview?.has_connection && overview?.user_bound);
 
@@ -362,7 +357,7 @@ export function FeishuProjectDetail({
               </Button>
             </SettingsRow>
             {allSyncs.map((s) => {
-              const proj = projects.find((p) => p.id === s.project_id);
+              const targetWsHref = `/${s.target_workspace_slug}/projects`;
               const activeJob = jobs.find(
                 (j) => j.project_sync_id === s.id && (j.status === "pending" || j.status === "running"),
               );
@@ -378,10 +373,10 @@ export function FeishuProjectDetail({
                           {t(($) => $.pm_sync.sync_link_types_wrap, { types: s.work_item_types.join("、") })} {directionLabel}{" "}
                         </span>
                         <AppLink
-                          href={paths.projectDetail(s.project_id)}
+                          href={targetWsHref}
                           className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
                         >
-                          {proj?.title ?? t(($) => $.pm_sync.target_default)}
+                          {s.target_workspace_name || s.target_workspace_slug}
                           <ArrowUpRight className="size-3.5" />
                         </AppLink>
                       </span>
@@ -400,7 +395,7 @@ export function FeishuProjectDetail({
                     }
                   >
                     <div className="flex flex-wrap items-center gap-1">
-                      <Button variant="ghost" size="xs" nativeButton={false} render={<AppLink href={paths.projectDetail(s.project_id)} />}>
+                      <Button variant="ghost" size="xs" nativeButton={false} render={<AppLink href={targetWsHref} />}>
                         {t(($) => $.pm_sync.open_space)}
                       </Button>
                       <Button

@@ -9,12 +9,12 @@ import type { WizardDraft } from "../pm-sync-wizard";
 export function StepConfirm({
   draft,
   webhookURL,
-  projectTitle,
+  targetWorkspaceName,
   onJump,
 }: {
   draft: WizardDraft;
   webhookURL?: string;
-  projectTitle: string;
+  targetWorkspaceName: string;
   onJump: (step: number) => void;
 }) {
   const { t } = useT("settings");
@@ -27,8 +27,8 @@ export function StepConfirm({
     {
       label: t(($) => $.pm_sync.cf_target),
       value: draft.targetMode === "new"
-        ? t(($) => $.pm_sync.cf_new_space, { name: draft.newProjectName })
-        : t(($) => $.pm_sync.cf_existing_space, { name: projectTitle }),
+        ? t(($) => $.pm_sync.cf_new_space, { name: draft.newWorkspaceName })
+        : t(($) => $.pm_sync.cf_existing_space, { name: targetWorkspaceName }),
       step: 1,
     },
     {

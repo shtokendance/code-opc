@@ -59,7 +59,6 @@ export interface PMRemoteProject {
 
 export interface PMConnection {
   id: string;
-  workspace_id: string;
   provider: string;
   name: string;
   base_url?: string;
@@ -179,13 +178,22 @@ export interface PMSyncOptions {
   allow_dag_transition: boolean;
 }
 
+export interface PMTargetWorkspace {
+  id: string;
+  name: string;
+  slug: string;
+  role: string;
+  has_pm_sync: boolean;
+}
+
 export interface PMProjectSync {
   id: string;
   connection_id: string;
   connection_name?: string;
   provider: string;
-  workspace_id: string;
-  project_id: string;
+  target_workspace_id: string;
+  target_workspace_name: string;
+  target_workspace_slug: string;
   external_project_key: string;
   external_project_name: string;
   sync_direction: string;
@@ -210,8 +218,8 @@ export interface PMProjectSync {
 export interface PMProjectSyncPayload {
   connection_id?: string;
   provider: string;
-  project_id?: string;
-  new_project_name?: string;
+  target_workspace_id?: string;
+  new_workspace_name?: string;
   external_project_key: string;
   external_project_name?: string;
   sync_direction: string;
@@ -251,7 +259,6 @@ export interface PMImportJob {
 
 export interface PMUserBinding {
   id: string;
-  workspace_id: string;
   user_id: string;
   provider: string;
   external_user_id: string;

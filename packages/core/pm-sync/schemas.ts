@@ -44,7 +44,6 @@ export const pmRemoteProjectSchema = z.object({
 
 export const pmConnectionSchema = z.object({
   id: z.string(),
-  workspace_id: z.string(),
   provider: z.string(),
   name: z.string(),
   base_url: z.string().optional(),
@@ -136,13 +135,22 @@ const ownerRoleRuleSchema = z.object({
   role_id: z.string().optional(),
 });
 
+export const pmTargetWorkspaceSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  role: z.string().catch("member"),
+  has_pm_sync: z.boolean().catch(false),
+});
+
 export const pmProjectSyncSchema = z.object({
   id: z.string(),
   connection_id: z.string(),
   connection_name: z.string().optional(),
   provider: z.string().catch("feishu_project"),
-  workspace_id: z.string(),
-  project_id: z.string(),
+  target_workspace_id: z.string(),
+  target_workspace_name: z.string().catch(""),
+  target_workspace_slug: z.string().catch(""),
   external_project_key: z.string(),
   external_project_name: z.string().catch(""),
   sync_direction: z.string().catch("inbound_only"),
@@ -214,7 +222,6 @@ export const pmUserBindingResponseSchema = z.object({
   binding: z
     .object({
       id: z.string(),
-      workspace_id: z.string(),
       user_id: z.string(),
       provider: z.string(),
       external_user_id: z.string(),

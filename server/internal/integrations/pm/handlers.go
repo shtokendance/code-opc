@@ -17,12 +17,13 @@ func (s *Service) RegisterWebhookRoutes(r chi.Router) {
 	r.Get("/api/pm/feishu-oauth/callback", s.handleFeishuOAuthCallback)
 }
 
-// RegisterWorkspaceRoutes mounts authenticated workspace-scoped PM sync endpoints.
-func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
+// RegisterAccountRoutes mounts user-scoped integration endpoints (no workspace header required).
+func (s *Service) RegisterAccountRoutes(r chi.Router) {
 	r.Route("/api/pm", func(r chi.Router) {
 		r.Get("/providers", s.listProviders)
 		r.Get("/overview", s.getOverview)
 		r.Get("/feishu-oauth/start", s.startFeishuOAuth)
+		r.Get("/target-workspaces", s.listTargetWorkspaces)
 
 		r.Get("/connections", s.listConnections)
 		r.Post("/connections", s.createConnection)
@@ -49,7 +50,12 @@ func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
 		r.Get("/user-binding", s.getUserBinding)
 		r.Put("/user-binding", s.upsertUserBinding)
 		r.Delete("/user-binding", s.deleteUserBinding)
+	})
+}
 
+// RegisterWorkspaceRoutes mounts workspace-scoped issue workflow endpoints.
+func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
+	r.Route("/api/pm", func(r chi.Router) {
 		r.Get("/issues/{issueId}", s.getIssueDetail)
 		r.Post("/issues/{issueId}/transition", s.transitionIssue)
 	})
@@ -57,6 +63,10 @@ func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
 
 func writeErr(w http.ResponseWriter, status int, err error) {
 	writeJSON(w, status, map[string]string{"error": err.Error()})
+}
+
+func requestUserID(r *http.Request) string {
+	return r.Header.Get("X-User-ID")
 }
 
 func (s *Service) handleWebhook(w http.ResponseWriter, r *http.Request) {
@@ -71,18 +81,15 @@ func (s *Service) handleWebhook(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) listProviders(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	writeJSON(w, http.StatusOK, s.ListProviders(r.Context(), wsID))
+	writeJSON(w, http.StatusOK, s.ListProviders())
 }
 
 func (s *Service) getOverview(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
 	provider := r.URL.Query().Get("provider")
 	if provider == "" {
 		provider = "feishu_project"
 	}
-	view, err := s.GetOverview(r.Context(), wsID, uuidString(member.UserID), provider)
+	view, err := s.GetOverview(r.Context(), requestUserID(r), provider)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -90,9 +97,17 @@ func (s *Service) getOverview(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, view)
 }
 
+func (s *Service) listTargetWorkspaces(w http.ResponseWriter, r *http.Request) {
+	items, err := s.ListTargetWorkspaces(r.Context(), requestUserID(r))
+	if err != nil {
+		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
 func (s *Service) listConnections(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	items, err := s.ListConnections(r.Context(), wsID)
+	items, err := s.ListConnections(r.Context(), requestUserID(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -101,13 +116,12 @@ func (s *Service) listConnections(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) createConnection(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
 	var req ConnectionConfig
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	item, err := s.CreateConnection(r.Context(), wsID, req)
+	item, err := s.CreateConnection(r.Context(), requestUserID(r), req)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -116,14 +130,12 @@ func (s *Service) createConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) updateConnection(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
 	var req ConnectionConfig
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	item, err := s.UpdateConnection(r.Context(), wsID, connID, req)
+	item, err := s.UpdateConnection(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId"), req)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -132,9 +144,7 @@ func (s *Service) updateConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) deleteConnection(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
-	if err := s.DeleteConnection(r.Context(), wsID, connID); err != nil {
+	if err := s.DeleteConnection(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId")); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -142,10 +152,7 @@ func (s *Service) deleteConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) testConnection(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
-	if err := s.TestConnection(r.Context(), wsID, connID, uuidString(member.UserID)); err != nil {
+	if err := s.TestConnection(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId")); err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
@@ -153,10 +160,7 @@ func (s *Service) testConnection(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) listConnectionSpaces(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
-	spaces, err := s.ListSpaces(r.Context(), wsID, connID, uuidString(member.UserID))
+	spaces, err := s.ListSpaces(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId"))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -165,15 +169,11 @@ func (s *Service) listConnectionSpaces(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getConnectionSchema(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
-	projectKey := r.URL.Query().Get("project_key")
 	var types []string
 	if raw := r.URL.Query().Get("work_item_types"); raw != "" {
 		types = strings.Split(raw, ",")
 	}
-	schema, err := s.GetSpaceSchema(r.Context(), wsID, connID, uuidString(member.UserID), projectKey, types)
+	schema, err := s.GetSpaceSchema(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId"), r.URL.Query().Get("project_key"), types)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -182,11 +182,7 @@ func (s *Service) getConnectionSchema(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getConnectionMembers(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
-	projectKey := r.URL.Query().Get("project_key")
-	members, roles, err := s.GetSpaceMembers(r.Context(), wsID, connID, uuidString(member.UserID), projectKey, r.URL.Query().Get("provider"))
+	members, roles, err := s.GetSpaceMembers(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId"), r.URL.Query().Get("project_key"))
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -195,9 +191,6 @@ func (s *Service) getConnectionMembers(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) previewConnectionCount(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	connID := chi.URLParam(r, "connectionId")
 	var req struct {
 		ProjectKey string         `json:"project_key"`
 		Filter     WorkItemFilter `json:"filter"`
@@ -206,7 +199,7 @@ func (s *Service) previewConnectionCount(w http.ResponseWriter, r *http.Request)
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	total, byType, err := s.PreviewCount(r.Context(), wsID, connID, uuidString(member.UserID), req.ProjectKey, req.Filter)
+	total, byType, err := s.PreviewCount(r.Context(), requestUserID(r), chi.URLParam(r, "connectionId"), req.ProjectKey, req.Filter)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -215,8 +208,7 @@ func (s *Service) previewConnectionCount(w http.ResponseWriter, r *http.Request)
 }
 
 func (s *Service) listProjectSyncs(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	items, err := s.ListProjectSyncs(r.Context(), wsID)
+	items, err := s.ListProjectSyncs(r.Context(), requestUserID(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -225,14 +217,12 @@ func (s *Service) listProjectSyncs(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) createProjectSync(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
 	var req CreateProjectSyncInput
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	item, err := s.CreateProjectSync(r.Context(), wsID, uuidString(member.UserID), req)
+	item, err := s.CreateProjectSync(r.Context(), requestUserID(r), req)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -241,15 +231,12 @@ func (s *Service) createProjectSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) updateProjectSync(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	syncID := chi.URLParam(r, "syncId")
 	var req CreateProjectSyncInput
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	item, err := s.UpdateProjectSync(r.Context(), wsID, syncID, uuidString(member.UserID), req)
+	item, err := s.UpdateProjectSync(r.Context(), requestUserID(r), chi.URLParam(r, "syncId"), req)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -258,9 +245,7 @@ func (s *Service) updateProjectSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) deleteProjectSync(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	syncID := chi.URLParam(r, "syncId")
-	if err := s.DeleteProjectSync(r.Context(), wsID, syncID); err != nil {
+	if err := s.DeleteProjectSync(r.Context(), requestUserID(r), chi.URLParam(r, "syncId")); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -268,11 +253,8 @@ func (s *Service) deleteProjectSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) triggerSync(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	syncID := chi.URLParam(r, "syncId")
 	full := r.URL.Query().Get("full") == "true"
-	count, err := s.SyncProject(r.Context(), wsID, syncID, uuidString(member.UserID), full)
+	count, err := s.SyncProject(r.Context(), chi.URLParam(r, "syncId"), requestUserID(r), full)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -281,15 +263,12 @@ func (s *Service) triggerSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) backfillProjectSync(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
-	syncID := chi.URLParam(r, "syncId")
 	var scope ScopeFilterConfig
 	if err := json.NewDecoder(r.Body).Decode(&scope); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	job, err := s.CreateBackfillJob(r.Context(), wsID, syncID, uuidString(member.UserID), scope)
+	job, err := s.CreateBackfillJob(r.Context(), requestUserID(r), chi.URLParam(r, "syncId"), scope)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -298,8 +277,7 @@ func (s *Service) backfillProjectSync(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) listImports(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	jobs, err := s.ListImportJobs(r.Context(), wsID, r.URL.Query().Get("sync_id"))
+	jobs, err := s.ListImportJobs(r.Context(), requestUserID(r), r.URL.Query().Get("sync_id"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -308,8 +286,6 @@ func (s *Service) listImports(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) createImport(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, _ := middleware.MemberFromContext(r.Context())
 	var req CreateProjectSyncInput
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
@@ -317,7 +293,7 @@ func (s *Service) createImport(w http.ResponseWriter, r *http.Request) {
 	}
 	if req.AlsoCreateSync {
 		req.ImportHistory = true
-		item, err := s.CreateProjectSync(r.Context(), wsID, uuidString(member.UserID), req)
+		item, err := s.CreateProjectSync(r.Context(), requestUserID(r), req)
 		if err != nil {
 			writeErr(w, http.StatusBadRequest, err)
 			return
@@ -325,7 +301,7 @@ func (s *Service) createImport(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusCreated, item)
 		return
 	}
-	job, err := s.CreateOneTimeImport(r.Context(), wsID, uuidString(member.UserID), req)
+	job, err := s.CreateOneTimeImport(r.Context(), requestUserID(r), req)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -334,8 +310,7 @@ func (s *Service) createImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getImport(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	job, err := s.GetImportJob(r.Context(), wsID, chi.URLParam(r, "jobId"))
+	job, err := s.GetImportJob(r.Context(), requestUserID(r), chi.URLParam(r, "jobId"))
 	if err != nil {
 		writeErr(w, http.StatusNotFound, err)
 		return
@@ -344,8 +319,7 @@ func (s *Service) getImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) cancelImport(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	if err := s.CancelImportJob(r.Context(), wsID, chi.URLParam(r, "jobId")); err != nil {
+	if err := s.CancelImportJob(r.Context(), requestUserID(r), chi.URLParam(r, "jobId")); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -353,9 +327,8 @@ func (s *Service) cancelImport(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getUserBinding(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, ok := middleware.MemberFromContext(r.Context())
-	if !ok {
+	userID := requestUserID(r)
+	if userID == "" {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
@@ -363,7 +336,7 @@ func (s *Service) getUserBinding(w http.ResponseWriter, r *http.Request) {
 	if provider == "" {
 		provider = "feishu_project"
 	}
-	binding, err := s.GetUserBinding(r.Context(), wsID, uuidString(member.UserID), provider)
+	binding, err := s.GetUserBinding(r.Context(), userID, provider)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -376,12 +349,6 @@ func (s *Service) getUserBinding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) upsertUserBinding(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, ok := middleware.MemberFromContext(r.Context())
-	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-		return
-	}
 	var req struct {
 		Provider string `json:"provider"`
 		UserKey  string `json:"user_key"`
@@ -393,7 +360,7 @@ func (s *Service) upsertUserBinding(w http.ResponseWriter, r *http.Request) {
 	if req.Provider == "" {
 		req.Provider = "feishu_project"
 	}
-	binding, err := s.UpsertUserBinding(r.Context(), wsID, uuidString(member.UserID), req.Provider, req.UserKey)
+	binding, err := s.UpsertUserBinding(r.Context(), requestUserID(r), req.Provider, req.UserKey)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
@@ -402,17 +369,11 @@ func (s *Service) upsertUserBinding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) deleteUserBinding(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, ok := middleware.MemberFromContext(r.Context())
-	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-		return
-	}
 	provider := r.URL.Query().Get("provider")
 	if provider == "" {
 		provider = "feishu_project"
 	}
-	if err := s.DeleteUserBinding(r.Context(), wsID, uuidString(member.UserID), provider); err != nil {
+	if err := s.DeleteUserBinding(r.Context(), requestUserID(r), provider); err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
 	}
@@ -420,9 +381,7 @@ func (s *Service) deleteUserBinding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getIssueDetail(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	issueID := chi.URLParam(r, "issueId")
-	detail, err := s.GetIssueDetail(r.Context(), wsID, issueID)
+	detail, err := s.GetIssueDetail(r.Context(), middleware.WorkspaceIDFromContext(r.Context()), chi.URLParam(r, "issueId"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
 		return
@@ -431,19 +390,12 @@ func (s *Service) getIssueDetail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) transitionIssue(w http.ResponseWriter, r *http.Request) {
-	wsID := middleware.WorkspaceIDFromContext(r.Context())
-	member, ok := middleware.MemberFromContext(r.Context())
-	if !ok {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-		return
-	}
-	issueID := chi.URLParam(r, "issueId")
 	var req TransitionRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
 		return
 	}
-	detail, err := s.TransitionIssue(r.Context(), wsID, uuidString(member.UserID), issueID, req)
+	detail, err := s.TransitionIssue(r.Context(), middleware.WorkspaceIDFromContext(r.Context()), requestUserID(r), chi.URLParam(r, "issueId"), req)
 	if err != nil {
 		var valErr *TransitionValidationError
 		if errors.As(err, &valErr) {

@@ -184,6 +184,9 @@ export function SettingsPage({ extraDeviceTabs = [] }: SettingsPageProps = {}) {
             ...(voiceInputAvailable
               ? [entry("voice-input", t(($) => $.page.tabs.voice_input), Mic, <VoiceInputTab />)]
               : []),
+            entry("external-integrations", t(($) => $.page.tabs.external_integrations), Blocks, <ExternalIntegrationsTab />, {
+              wide: true,
+            }),
           ],
         },
       ],
@@ -253,9 +256,6 @@ export function SettingsPage({ extraDeviceTabs = [] }: SettingsPageProps = {}) {
               MessagesSquare,
               <ChannelsTab />,
             ),
-            entry("external-integrations", t(($) => $.page.tabs.external_integrations), Blocks, <ExternalIntegrationsTab />, {
-              wide: true,
-            }),
             entry("mcp", t(($) => $.page.tabs.mcp), Server, <McpTab />, {
               adminOnly: true,
             }),

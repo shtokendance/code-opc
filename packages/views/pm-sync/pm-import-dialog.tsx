@@ -24,9 +24,9 @@ import {
 } from "@multica/ui/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@multica/ui/components/ui/tabs";
 import { Loader2 } from "@multica/ui/icons";
-import { projectListOptions } from "@multica/core/projects/queries";
+import { useAuthStore } from "@multica/core/auth";
 import {
-  pmProjectSyncsOptions,
+  pmTargetWorkspacesOptions,
   useCreatePMImport,
   usePreviewPMCount,
   type PMProviderDescriptor,
@@ -54,24 +54,23 @@ export function PMImportDialog({
   const [spaceKey, setSpaceKey] = useState("");
   const [days, setDays] = useState("30");
   const [onlyOpen, setOnlyOpen] = useState(true);
-  const [projectId, setProjectId] = useState("__auto__");
+  const [targetWorkspaceId, setTargetWorkspaceId] = useState("__auto__");
   const [alsoSync, setAlsoSync] = useState(false);
   const [direction, setDirection] = useState("bidirectional");
 
-  const projectsQuery = useQuery(projectListOptions(wsId));
-  const syncsQuery = useQuery(pmProjectSyncsOptions(wsId));
+  const currentUserID = useAuthStore((s) => s.user?.id ?? "");
+  const workspacesQuery = useQuery(pmTargetWorkspacesOptions(currentUserID));
   const previewMutation = usePreviewPMCount();
   const importMutation = useCreatePMImport(wsId);
 
-  const boundProjectIDs = new Set((syncsQuery.data ?? []).map((s) => s.project_id));
-  const availableProjects = (projectsQuery.data ?? []).filter((p) => !boundProjectIDs.has(p.id));
+  const availableWorkspaces = (workspacesQuery.data ?? []).filter((w) => !w.has_pm_sync);
 
   useEffect(() => {
     if (open) {
       setSpaceKey("");
       setDays("30");
       setOnlyOpen(true);
-      setProjectId("__auto__");
+      setTargetWorkspaceId("__auto__");
       setAlsoSync(false);
       previewMutation.reset();
     }
@@ -88,9 +87,9 @@ export function PMImportDialog({
     { value: "90", label: t(($) => $.pm_sync.range_90d) },
     { value: "all", label: t(($) => $.pm_sync.range_all) },
   ];
-  const projectOptions = [
+  const workspaceOptions = [
     { value: "__auto__", label: t(($) => $.pm_sync.target_auto) },
-    ...availableProjects.map((p) => ({ value: p.id, label: p.title })),
+    ...availableWorkspaces.map((w) => ({ value: w.id, label: w.name })),
   ];
   const directionOptions = [
     { value: "bidirectional", label: t(($) => $.pm_sync.dir_bi) },
@@ -147,10 +146,10 @@ export function PMImportDialog({
               </div>
               <div className="space-y-1.5">
                 <Label>{t(($) => $.pm_sync.target_space)}</Label>
-                <Select items={projectOptions} value={projectId} onValueChange={(v) => setProjectId(v ?? "__auto__")}>
+                <Select items={workspaceOptions} value={targetWorkspaceId} onValueChange={(v) => setTargetWorkspaceId(v ?? "__auto__")}>
                   <SelectTrigger className="w-full"><SelectValue /></SelectTrigger>
                   <SelectContent>
-                    {projectOptions.map((o) => (
+                    {workspaceOptions.map((o) => (
                       <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
                     ))}
                   </SelectContent>
@@ -216,7 +215,7 @@ export function PMImportDialog({
                 {
                   provider: descriptor.id,
                   connection_id: connectionId,
-                  project_id: projectId,
+                  target_workspace_id: targetWorkspaceId,
                   external_project_key: spaceKey,
                   external_project_name: spaces.find((s) => s.key === spaceKey)?.name,
                   sync_direction: alsoSync ? direction : "inbound_only",
