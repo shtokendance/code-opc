@@ -170,16 +170,26 @@ export function PMSyncWizard({
     }
   }, [spaceMembersData]);
 
+  const [previewPending, setPreviewPending] = useState(false);
   const patchDraft = (patch: Partial<WizardDraft>) => setDraft((prev) => ({ ...prev, ...patch }));
 
+  const schemaLoading = Boolean(draft.spaceKey) && (schemaQuery.isLoading || schemaQuery.isFetching);
+  const membersLoading = Boolean(draft.spaceKey) && (membersQuery.isLoading || membersQuery.isFetching);
+  const stepLoading =
+    (step === 1 && (overviewQuery.isLoading || overviewQuery.isFetching || schemaLoading)) ||
+    (step === 2 && schemaLoading) ||
+    (step === 3 && membersLoading) ||
+    (step === 4 && draft.importHistory && (previewPending || membersQuery.isLoading));
+
   const canNext = useMemo(() => {
+    if (stepLoading) return false;
     if (step === 1) {
       if (!draft.connectionId || !draft.spaceKey || draft.workItemTypes.length === 0) return false;
       if (draft.targetMode === "new") return Boolean(draft.newProjectName.trim());
       return Boolean(draft.projectId);
     }
     return true;
-  }, [step, draft]);
+  }, [step, draft, stepLoading]);
 
   const createMutation = useCreatePMProjectSync(wsId);
   const updateMutation = useUpdatePMProjectSync(wsId);
@@ -290,7 +300,14 @@ export function PMSyncWizard({
           {step === 3 ? (
             <StepMemberMapping wsId={wsId} draft={draft} membersLoading={membersQuery.isLoading} onChange={patchDraft} />
           ) : null}
-          {step === 4 ? <StepImportOptions wsId={wsId} draft={draft} onChange={patchDraft} /> : null}
+          {step === 4 ? (
+            <StepImportOptions
+              wsId={wsId}
+              draft={draft}
+              onChange={patchDraft}
+              onPreviewPendingChange={setPreviewPending}
+            />
+          ) : null}
           {step === 5 ? (
             <StepConfirm draft={draft} webhookURL={webhookURL} projectTitle={targetProjectTitle} onJump={setStep} />
           ) : null}
@@ -300,7 +317,8 @@ export function PMSyncWizard({
               {step === 1 ? t(($) => $.pm_sync.back) : t(($) => $.pm_sync.prev)}
             </Button>
             {step < 5 ? (
-              <Button disabled={!canNext} onClick={() => setStep(step + 1)}>
+              <Button disabled={!canNext} aria-busy={stepLoading} onClick={() => setStep(step + 1)}>
+                {stepLoading ? <Loader2 className="animate-spin" /> : null}
                 {t(($) => $.pm_sync.next)}
               </Button>
             ) : (

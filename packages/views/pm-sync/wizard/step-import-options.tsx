@@ -22,10 +22,12 @@ export function StepImportOptions({
   wsId,
   draft,
   onChange,
+  onPreviewPendingChange,
 }: {
   wsId: string;
   draft: WizardDraft;
   onChange: (patch: Partial<WizardDraft>) => void;
+  onPreviewPendingChange?: (pending: boolean) => void;
 }) {
   const { t } = useT("settings");
   const membersQuery = useQuery(memberListOptions(wsId));
@@ -33,6 +35,12 @@ export function StepImportOptions({
   const previewMutation = usePreviewPMCount();
   const scope = scopeFromDays(draft.days, draft.onlyOpen);
   const estimate = previewMutation.data;
+  const previewPending = previewMutation.isPending;
+
+  useEffect(() => {
+    onPreviewPendingChange?.(previewPending);
+    return () => onPreviewPendingChange?.(false);
+  }, [previewPending, onPreviewPendingChange]);
 
   useEffect(() => {
     if (!draft.importHistory || !draft.connectionId || !draft.spaceKey) return;

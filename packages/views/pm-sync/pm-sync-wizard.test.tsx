@@ -10,6 +10,7 @@ import enSettings from "../locales/en/settings.json";
 
 const mockRequest = vi.hoisted(() => vi.fn());
 const mockListProjects = vi.hoisted(() => vi.fn());
+const schemaDeferred = vi.hoisted(() => ({ promise: null as Promise<unknown> | null, resolve: null as ((v: unknown) => void) | null }));
 
 vi.mock("@multica/core/api", () => ({
   api: { request: mockRequest, listProjects: mockListProjects },
@@ -59,6 +60,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 describe("PMSyncWizard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    schemaDeferred.promise = new Promise((resolve) => { schemaDeferred.resolve = resolve; });
     mockListProjects.mockResolvedValue({
       projects: [
         { id: "proj-bound", title: "Already Bound Space" },
@@ -113,6 +115,7 @@ describe("PMSyncWizard", () => {
         ];
       }
       if (url.includes("/schema")) {
+        if (schemaDeferred.promise) return schemaDeferred.promise;
         return {
           work_item_types: [
             { key: "story", name: "Story", workflow_mode: "dag_nodes" },
@@ -163,7 +166,21 @@ describe("PMSyncWizard", () => {
     await user.click(spaceTrigger);
     await user.click(await screen.findByRole("option", { name: "Benlai Tech" }));
 
-    // Default target mode is "new" and auto-fills name from the space -> Next enabled
+    // While space schema is still loading, Next stays disabled even though space + target name are filled.
+    await waitFor(() => expect(schemaDeferred.resolve).not.toBeNull());
+    expect(nextBtn).toBeDisabled();
+    schemaDeferred.resolve?.({
+      work_item_types: [
+        { key: "story", name: "Story", workflow_mode: "dag_nodes" },
+        { key: "issue", name: "Issue", workflow_mode: "state_machine" },
+      ],
+      statuses_by_type: {},
+      stages_by_type: {},
+      transitions_by_type: {},
+      sprints: [],
+      roles_by_type: {},
+    });
+    // Default target mode is "new" and auto-fills name from the space; once schema resolves -> Next enabled
     await waitFor(() => expect(nextBtn).toBeEnabled());
 
     // Switch to existing space: bound project is excluded
