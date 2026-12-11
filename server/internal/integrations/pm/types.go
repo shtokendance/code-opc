@@ -261,7 +261,7 @@ type PMProvider interface {
 	ListSpaces(ctx context.Context, conn ConnectionConfig, actorExternalID string) ([]RemoteProject, error)
 	GetSpaceSchema(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, workItemTypes []string) (*SpaceSchema, error)
 	ListSpaceMembers(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]ExternalUser, error)
-	BatchGetUsers(ctx context.Context, conn ConnectionConfig, userKeys, emails []string) ([]ExternalUser, error)
+	BatchGetUsers(ctx context.Context, conn ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]ExternalUser, error)
 	CountWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error)
 	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
 	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)

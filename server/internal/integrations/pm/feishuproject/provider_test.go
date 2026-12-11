@@ -449,8 +449,8 @@ func TestProvider_ListSpaceMembersQueriesUserGroupPages(t *testing.T) {
 				"pagination": map[string]any{"has_more": false},
 			}})
 		case "/open_api/user/query":
-			if r.Header.Get("X-USER-KEY") != "" {
-				t.Fatalf("user/query must not send X-USER-KEY")
+			if r.Header.Get("X-USER-KEY") != "uk_admin" {
+				t.Fatalf("user/query X-USER-KEY = %q, want uk_admin", r.Header.Get("X-USER-KEY"))
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
 				{"user_key": "7403191982325088259", "name_cn": "管理员", "email": "admin@benlai.com"},
@@ -471,5 +471,81 @@ func TestProvider_ListSpaceMembersQueriesUserGroupPages(t *testing.T) {
 	}
 	if len(users) != 2 {
 		t.Fatalf("users len = %d, want 2", len(users))
+	}
+}
+
+func TestProvider_ListSpaceMembersVirtualTokenFallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/user_groups/members/page":
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 10301, "err_msg": "Check Token Perm Failed"})
+		case "/open_api/proj_a/teams/all":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0, "has_more": false,
+				"data": []map[string]any{{"team_id": 1, "team_name": "研发", "members": []string{"uk_collab", "uk_member"}}},
+			})
+		case "/open_api/proj_a/work_item/filter":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			types, _ := body["work_item_type_keys"].([]any)
+			if len(types) == 0 || types[0] != "story" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{{
+					"id": 1001, "name": "需求1", "work_item_type_key": "story",
+					"fields": []map[string]any{
+						{"field_key": "role_owners", "field_value": []map[string]any{{"role": "owner", "owners": []string{"uk_member"}}}},
+					},
+				}},
+			})
+		case "/open_api/user/query":
+			if r.Header.Get("X-USER-KEY") != "uk_collab" {
+				t.Fatalf("X-USER-KEY = %q, want uk_collab", r.Header.Get("X-USER-KEY"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"user_key": "uk_collab", "name_cn": "协作者"},
+			}})
+		case "/open_api/proj_a/work_item/story/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{{
+					"id": 1001,
+					"user_details": []map[string]any{
+						{"user_key": "uk_member", "name_cn": "张三", "email": "zhangsan@benlai.com"},
+					},
+				}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	users, err := prov.ListSpaceMembers(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_collab", "proj_a")
+	if err != nil {
+		t.Fatalf("ListSpaceMembers error: %v", err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("users len = %d, want 2 (%+v)", len(users), users)
+	}
+	byID := map[string]pm.ExternalUser{}
+	for _, u := range users {
+		byID[u.ExternalUserID] = u
+	}
+	if byID["uk_member"].Name != "张三" || byID["uk_member"].Email != "zhangsan@benlai.com" {
+		t.Fatalf("uk_member not resolved from user_details: %+v", byID["uk_member"])
+	}
+	if byID["uk_collab"].Name != "协作者" {
+		t.Fatalf("uk_collab not resolved from user/query: %+v", byID["uk_collab"])
 	}
 }

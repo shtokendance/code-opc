@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -98,7 +99,7 @@ func (p *Provider) ResolveUserIdentity(ctx context.Context, conn pm.ConnectionCo
 
 	var lastErr error
 	for _, reqBody := range candidates {
-		users, err := p.queryUsers(ctx, conn, reqBody)
+		users, err := p.queryUsers(ctx, conn, "", reqBody)
 		if err != nil {
 			lastErr = err
 			continue
@@ -337,7 +338,8 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.ExternalUser, error) {
 	userKey := strings.TrimSpace(actorExternalID)
 	keySet := map[string]bool{}
-	var permErr error
+
+	// 1. Space user groups (requires user-group scope; ignore permission errors and continue).
 	for _, groupType := range []string{"PROJECT_ADMIN", "PROJECT_MEMBER"} {
 		pageNum := 1
 		for {
@@ -355,7 +357,6 @@ func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfi
 				"page_size":       100,
 			}, &resp)
 			if err != nil {
-				permErr = err
 				break
 			}
 			for _, g := range resp.List {
@@ -372,43 +373,139 @@ func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfi
 		}
 	}
 
-	// Fallback when the plugin lacks user-group scope or virtual-token visibility is restricted:
-	// collect user_keys actually appearing on work items (role_owners / created_by).
-	if len(keySet) == 0 {
+	// 2. Space teams (GET /teams/all works without user-group scope).
+	p.collectTeamMembers(ctx, conn, userKey, projectKey, keySet)
+
+	// 3. Sample recent work items for owners and work_item_ids used for need_user_detail lookups.
+	idsByType := map[string][]int64{}
+	for _, typeKey := range []string{"story", "issue"} {
 		var items []rawWorkItem
 		if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
-			"page_num":  1,
-			"page_size": 50,
+			"work_item_type_keys": []string{typeKey},
+			"page_num":            1,
+			"page_size":           50,
 		}, &items); err != nil {
-			if permErr != nil {
-				return nil, permErr
-			}
-			return nil, err
+			continue
 		}
 		for _, it := range items {
+			idsByType[typeKey] = append(idsByType[typeKey], it.ID)
 			for _, uk := range extractWorkItemUserKeys(it) {
 				keySet[uk] = true
 			}
 		}
 	}
 
+	// 4. Resolve via user/query (requires X-USER-KEY; virtual tokens only see plugin collaborators).
 	keys := make([]string, 0, len(keySet))
 	for k := range keySet {
 		keys = append(keys, k)
 	}
-	return p.BatchGetUsers(ctx, conn, keys, nil)
+	users, _ := p.BatchGetUsers(ctx, conn, userKey, keys, nil)
+	byKey := map[string]pm.ExternalUser{}
+	for _, u := range users {
+		byKey[u.ExternalUserID] = u
+	}
+
+	// 5. Fill in names for non-collaborator members via work_item/{type}/query need_user_detail=true.
+	missingByType := map[string][]int64{}
+	for typeKey, ids := range idsByType {
+		missingByType[typeKey] = ids
+	}
+	for typeKey, ids := range missingByType {
+		for i := 0; i < len(ids); i += 50 {
+			end := i + 50
+			if end > len(ids) {
+				end = len(ids)
+			}
+			var details []struct {
+				UserDetails []struct {
+					UserKey string `json:"user_key"`
+					NameCn  string `json:"name_cn"`
+					NameEn  string `json:"name_en"`
+					Email   string `json:"email"`
+				} `json:"user_details"`
+			}
+			path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, typeKey)
+			if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+				"work_item_ids": ids[i:end],
+				"expand":        map[string]any{"need_user_detail": true},
+			}, &details); err != nil {
+				continue
+			}
+			for _, d := range details {
+				for _, u := range d.UserDetails {
+					if u.UserKey == "" {
+						continue
+					}
+					name := u.NameCn
+					if name == "" {
+						name = u.NameEn
+					}
+					existing := byKey[u.UserKey]
+					if existing.Name == "" || existing.Name == existing.ExternalUserID {
+						existing.Name = name
+					}
+					if existing.Email == "" {
+						existing.Email = u.Email
+					}
+					existing.ExternalUserID = u.UserKey
+					byKey[u.UserKey] = existing
+				}
+			}
+		}
+	}
+
+	out := make([]pm.ExternalUser, 0, len(keySet))
+	for _, k := range keys {
+		if u, ok := byKey[k]; ok {
+			out = append(out, u)
+		} else {
+			out = append(out, pm.ExternalUser{ExternalUserID: k, Name: k})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
 }
 
-func (p *Provider) BatchGetUsers(ctx context.Context, conn pm.ConnectionConfig, userKeys, emails []string) ([]pm.ExternalUser, error) {
+func (p *Provider) collectTeamMembers(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, keySet map[string]bool) {
+	for offset := 0; offset < 20; offset++ {
+		var teams []struct {
+			Members  []string `json:"members"`
+			UserKeys []string `json:"user_keys"`
+		}
+		path := fmt.Sprintf("/open_api/%s/teams/all?offset=%d&limit=300", projectKey, offset)
+		if err := p.client.doJSON(ctx, conn, http.MethodGet, path, userKey, "", nil, &teams); err != nil {
+			return
+		}
+		for _, t := range teams {
+			for _, uk := range t.Members {
+				if uk != "" {
+					keySet[uk] = true
+				}
+			}
+			for _, uk := range t.UserKeys {
+				if uk != "" {
+					keySet[uk] = true
+				}
+			}
+		}
+		if len(teams) < 300 {
+			return
+		}
+	}
+}
+
+func (p *Provider) BatchGetUsers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]pm.ExternalUser, error) {
 	out := []pm.ExternalUser{}
 	for i := 0; i < len(userKeys); i += 100 {
 		end := i + 100
 		if end > len(userKeys) {
 			end = len(userKeys)
 		}
-		users, err := p.queryUsers(ctx, conn, map[string]any{"user_keys": userKeys[i:end]})
+		users, err := p.queryUsers(ctx, conn, actorExternalID, map[string]any{"user_keys": userKeys[i:end]})
 		if err != nil {
-			return out, err
+			// Virtual tokens return 30006 User Not Found for non-collaborators; skip batch and let detail lookup fill them.
+			continue
 		}
 		out = append(out, users...)
 	}
@@ -417,16 +514,16 @@ func (p *Provider) BatchGetUsers(ctx context.Context, conn pm.ConnectionConfig, 
 		if end > len(emails) {
 			end = len(emails)
 		}
-		users, err := p.queryUsers(ctx, conn, map[string]any{"emails": emails[i:end]})
+		users, err := p.queryUsers(ctx, conn, actorExternalID, map[string]any{"emails": emails[i:end]})
 		if err != nil {
-			return out, err
+			continue
 		}
 		out = append(out, users...)
 	}
 	return out, nil
 }
 
-func (p *Provider) queryUsers(ctx context.Context, conn pm.ConnectionConfig, reqBody map[string]any) ([]pm.ExternalUser, error) {
+func (p *Provider) queryUsers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, reqBody map[string]any) ([]pm.ExternalUser, error) {
 	var users []struct {
 		UserKey   string `json:"user_key"`
 		NameCn    string `json:"name_cn"`
@@ -435,7 +532,7 @@ func (p *Provider) queryUsers(ctx context.Context, conn pm.ConnectionConfig, req
 		AvatarURL string `json:"avatar_url"`
 		Status    string `json:"status"`
 	}
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", "", "", reqBody, &users); err != nil {
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", actorExternalID, "", reqBody, &users); err != nil {
 		return nil, err
 	}
 	out := make([]pm.ExternalUser, 0, len(users))
