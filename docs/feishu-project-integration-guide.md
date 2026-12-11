@@ -42,8 +42,8 @@ https://project.feishu.cn/open_api/...
 
 | 变量名 | 必填 | 用途 |
 | --- | --- | --- |
-| `FEISHU_OAUTH_APP_ID` | OAuth 绑定必填 | 飞书开放平台应用 App ID（`cli_...`，用于「飞书登录绑定」） |
-| `FEISHU_OAUTH_APP_SECRET` | OAuth 绑定必填 | 飞书开放平台应用 App Secret |
+| `FEISHU_OAUTH_APP_ID` | 否（兜底） | 飞书开放平台应用 App ID（`cli_...`）。也可在工作区「绑定飞书项目实例」弹窗中按工作区配置，工作区配置优先于环境变量 |
+| `FEISHU_OAUTH_APP_SECRET` | 否（兜底） | 飞书开放平台应用 App Secret。与工作区 App ID 配套使用，加密存储 |
 | `CODEOPC_PM_SECRET_KEY` | 生产建议配置 | 加密工作区 PM 实例凭证（Plugin Secret / Webhook Secret）的密钥 |
 
 > 飞书项目插件 ID / Secret（`MII_...`）、服务地址与 Webhook Secret 均在产品界面按工作区绑定，不再通过服务端环境变量配置。

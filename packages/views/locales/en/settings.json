@@ -2575,6 +2575,7 @@
     "wf_toast_ok": "Feishu Project workflow node completed",
     "wf_toast_invalid": "Transition validation failed",
     "wf_toast_failed": "Node transition failed",
-    "sync_link_title": "{{space}} ({{types}}) {{arrow}} {{target}}"
+    "sync_link_title": "{{space}} ({{types}}) {{arrow}} {{target}}",
+    "oauth_app_section": "Feishu Open Platform OAuth App (optional, for Sign in with Feishu)"
   }
 }

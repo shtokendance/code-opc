@@ -2575,6 +2575,7 @@
     "wf_input_ph": "Saisir {{label}}",
     "wf_toast_ok": "Nœud de processus 飞书项目 terminé",
     "wf_toast_invalid": "Échec de validation de la transition",
-    "wf_toast_failed": "Échec de la transition du nœud"
+    "wf_toast_failed": "Échec de la transition du nœud",
+    "oauth_app_section": "Application OAuth Feishu Open Platform (facultatif, pour la connexion Feishu)"
   }
 }

@@ -2552,6 +2552,7 @@
     "wf_toast_ok": "已同步推进飞书项目工作流节点",
     "wf_toast_invalid": "流转校验失败",
     "wf_toast_failed": "节点推进失败",
-    "sync_link_title": "{{space}}（{{types}}） {{arrow}} {{target}}"
+    "sync_link_title": "{{space}}（{{types}}） {{arrow}} {{target}}",
+    "oauth_app_section": "飞书开放平台 OAuth 应用（选填，用于「飞书登录绑定」）"
   }
 }

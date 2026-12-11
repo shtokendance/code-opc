@@ -2621,6 +2621,7 @@
     "wf_input_ph": "Введите {{label}}",
     "wf_toast_ok": "Узел процесса 飞书项目 завершён",
     "wf_toast_invalid": "Ошибка проверки перехода",
-    "wf_toast_failed": "Ошибка перехода узла"
+    "wf_toast_failed": "Ошибка перехода узла",
+    "oauth_app_section": "OAuth-приложение Feishu Open Platform (необязательно, для входа через 飞书)"
   }
 }

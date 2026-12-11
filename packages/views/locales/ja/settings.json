@@ -2552,6 +2552,7 @@
     "wf_input_ph": "{{label}}を入力",
     "wf_toast_ok": "飞書プロジェクトのワークフローノードを完了しました",
     "wf_toast_invalid": "遷移の検証に失敗しました",
-    "wf_toast_failed": "ノードの遷移に失敗しました"
+    "wf_toast_failed": "ノードの遷移に失敗しました",
+    "oauth_app_section": "飞書开放平台 OAuth アプリ（任意、飞書ログイン連携用）"
   }
 }

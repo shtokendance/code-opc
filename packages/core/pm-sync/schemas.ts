@@ -50,6 +50,8 @@ export const pmConnectionSchema = z.object({
   base_url: z.string().optional(),
   plugin_id: z.string().optional(),
   has_secret: z.boolean().catch(false),
+  app_id: z.string().optional(),
+  has_app_secret: z.boolean().catch(false),
   status: z.string().catch("active"),
   webhook_url: z.string().optional(),
   created_at: z.string(),

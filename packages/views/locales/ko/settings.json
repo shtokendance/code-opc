@@ -2552,6 +2552,7 @@
     "wf_input_ph": "{{label}} 입력",
     "wf_toast_ok": "飞서 프로젝트 워크플로 노드를 진행했습니다",
     "wf_toast_invalid": "전환 검증 실패",
-    "wf_toast_failed": "노드 진행 실패"
+    "wf_toast_failed": "노드 진행 실패",
+    "oauth_app_section": "飞서 오픈 플랫폼 OAuth 앱(선택, 飞서 로그인 연결용)"
   }
 }

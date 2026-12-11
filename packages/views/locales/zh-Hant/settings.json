@@ -2552,6 +2552,7 @@
     "wf_toast_ok": "已同步推進飛書專案工作流程節點",
     "wf_toast_invalid": "流轉驗證失敗",
     "wf_toast_failed": "節點推進失敗",
-    "sync_link_title": "{{space}}（{{types}}） {{arrow}} {{target}}"
+    "sync_link_title": "{{space}}（{{types}}） {{arrow}} {{target}}",
+    "oauth_app_section": "飛書開放平台 OAuth 應用（選填，用於「飛書登入綁定」）"
   }
 }

@@ -47,6 +47,8 @@ func (p *Provider) Descriptor() pm.ProviderDescriptor {
 			{Key: "base_url", Label: "服务地址", Type: "url", Required: false, Default: "https://project.feishu.cn", Placeholder: "https://project.feishu.cn"},
 			{Key: "plugin_id", Label: "Plugin ID", Type: "text", Required: true, Placeholder: "MII_..."},
 			{Key: "plugin_secret", Label: "Plugin Secret", Type: "password", Required: true, Placeholder: "飞书项目插件 Secret"},
+			{Key: "app_id", Label: "飞书开放平台 App ID", Type: "text", Required: false, Placeholder: "cli_...（选填，用于飞书登录绑定）"},
+			{Key: "app_secret", Label: "飞书开放平台 App Secret", Type: "password", Required: false, Placeholder: "选填，与 App ID 配套使用"},
 			{Key: "webhook_secret", Label: "Webhook Secret", Type: "password", Required: false, Placeholder: "选填，用于事件回调验签"},
 		},
 		Capabilities: p.Capabilities(),

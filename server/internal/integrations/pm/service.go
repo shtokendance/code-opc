@@ -251,6 +251,10 @@ func (s *Service) validateConnectionConfig(prov PMProvider, cfg *ConnectionConfi
 			val = strings.TrimSpace(cfg.PluginID)
 		case "plugin_secret":
 			val = strings.TrimSpace(cfg.PluginSecret)
+		case "app_id":
+			val = strings.TrimSpace(cfg.AppID)
+		case "app_secret":
+			val = strings.TrimSpace(cfg.AppSecret)
 		case "webhook_secret":
 			val = strings.TrimSpace(cfg.WebhookSecret)
 		default:
@@ -259,11 +263,14 @@ func (s *Service) validateConnectionConfig(prov PMProvider, cfg *ConnectionConfi
 			}
 		}
 		if f.Required && val == "" {
-			if isUpdate && f.Key == "plugin_secret" {
+			if isUpdate && (f.Key == "plugin_secret" || f.Key == "app_secret") {
 				continue
 			}
 			return fmt.Errorf("请填写%s", f.Label)
 		}
+	}
+	if (strings.TrimSpace(cfg.AppID) == "") != (strings.TrimSpace(cfg.AppSecret) == "") {
+		return fmt.Errorf("飞书开放平台 App ID 与 App Secret 需同时填写，或同时留空")
 	}
 	return nil
 }
@@ -302,17 +309,19 @@ func (s *Service) CreateConnection(ctx context.Context, wsID string, in Connecti
 
 func (s *Service) connectionView(id, wsID string, cfg ConnectionConfig, status string, createdAt, updatedAt time.Time) *ConnectionView {
 	return &ConnectionView{
-		ID:          id,
-		WorkspaceID: wsID,
-		Provider:    cfg.Provider,
-		Name:        cfg.Name,
-		BaseURL:     cfg.BaseURL,
-		PluginID:    cfg.PluginID,
-		HasSecret:   cfg.PluginSecret != "",
-		Status:      status,
-		WebhookURL:  s.webhookURL(cfg.Provider, id),
-		CreatedAt:   createdAt,
-		UpdatedAt:   updatedAt,
+		ID:           id,
+		WorkspaceID:  wsID,
+		Provider:     cfg.Provider,
+		Name:         cfg.Name,
+		BaseURL:      cfg.BaseURL,
+		PluginID:     cfg.PluginID,
+		HasSecret:    cfg.PluginSecret != "",
+		AppID:        cfg.AppID,
+		HasAppSecret: cfg.AppSecret != "",
+		Status:       status,
+		WebhookURL:   s.webhookURL(cfg.Provider, id),
+		CreatedAt:    createdAt,
+		UpdatedAt:    updatedAt,
 	}
 }
 
@@ -336,6 +345,9 @@ func (s *Service) UpdateConnection(ctx context.Context, wsID, connID string, in 
 	}
 	if strings.TrimSpace(in.PluginSecret) == "" {
 		in.PluginSecret = existing.PluginSecret
+	}
+	if strings.TrimSpace(in.AppSecret) == "" && strings.TrimSpace(in.AppID) != "" {
+		in.AppSecret = existing.AppSecret
 	}
 	in.Provider = provider
 	in.ID = connID
@@ -385,6 +397,8 @@ func (s *Service) ListConnections(ctx context.Context, wsID string) ([]Connectio
 			BaseURL:      cfg.BaseURL,
 			PluginID:     cfg.PluginID,
 			PluginSecret: cfg.PluginSecret,
+			AppID:        cfg.AppID,
+			AppSecret:    cfg.AppSecret,
 		}, status, createdAt, updatedAt))
 	}
 	return out, rows.Err()

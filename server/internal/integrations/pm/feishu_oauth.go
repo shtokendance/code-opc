@@ -49,6 +49,19 @@ func (s *Service) isUserOAuthConfigured(ctx context.Context, wsID, providerID st
 }
 
 func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID string) (appID, appSecret string) {
+	// 1. Workspace-bound provider instance credentials take precedence.
+	if s.pool != nil && wsID != "" {
+		connID := s.firstConnectionID(ctx, wsID, "feishu_project")
+		if connID != "" {
+			var enc []byte
+			if err := s.pool.QueryRow(ctx, `SELECT config_encrypted FROM pm_connection WHERE id = $1::uuid`, connID).Scan(&enc); err == nil {
+				if cfg, openErr := s.openConfig(enc); openErr == nil && cfg.AppID != "" && cfg.AppSecret != "" {
+					return cfg.AppID, cfg.AppSecret
+				}
+			}
+		}
+	}
+	// 2. Server-level environment fallback.
 	appID = envFirstNonEmpty("FEISHU_OAUTH_APP_ID", "FEISHU_APP_ID")
 	appSecret = envFirstNonEmpty("FEISHU_OAUTH_APP_SECRET", "FEISHU_APP_SECRET")
 	if appID != "" && appSecret != "" {

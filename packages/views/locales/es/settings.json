@@ -2575,6 +2575,7 @@
     "wf_input_ph": "Ingresar {{label}}",
     "wf_toast_ok": "Nodo de flujo de 飞书项目 completado",
     "wf_toast_invalid": "Error de validación de transición",
-    "wf_toast_failed": "Error al avanzar el nodo"
+    "wf_toast_failed": "Error al avanzar el nodo",
+    "oauth_app_section": "App OAuth de Feishu Open Platform (opcional, para iniciar sesión con Feishu)"
   }
 }

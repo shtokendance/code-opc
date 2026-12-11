@@ -206,6 +206,8 @@ type ConnectionConfig struct {
 	BaseURL       string            `json:"base_url,omitempty"`
 	PluginID      string            `json:"plugin_id,omitempty"`
 	PluginSecret  string            `json:"plugin_secret,omitempty"`
+	AppID         string            `json:"app_id,omitempty"`
+	AppSecret     string            `json:"app_secret,omitempty"`
 	WebhookSecret string            `json:"webhook_secret,omitempty"`
 	Extra         map[string]string `json:"extra,omitempty"`
 }
@@ -270,17 +272,19 @@ type PMProvider interface {
 
 // ConnectionView is the API-safe projection of pm_connection (secrets masked).
 type ConnectionView struct {
-	ID          string    `json:"id"`
-	WorkspaceID string    `json:"workspace_id"`
-	Provider    string    `json:"provider"`
-	Name        string    `json:"name"`
-	BaseURL     string    `json:"base_url,omitempty"`
-	PluginID    string    `json:"plugin_id,omitempty"`
-	HasSecret   bool      `json:"has_secret"`
-	Status      string    `json:"status"`
-	WebhookURL  string    `json:"webhook_url,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	ID           string    `json:"id"`
+	WorkspaceID  string    `json:"workspace_id"`
+	Provider     string    `json:"provider"`
+	Name         string    `json:"name"`
+	BaseURL      string    `json:"base_url,omitempty"`
+	PluginID     string    `json:"plugin_id,omitempty"`
+	HasSecret    bool      `json:"has_secret"`
+	AppID        string    `json:"app_id,omitempty"`
+	HasAppSecret bool      `json:"has_app_secret"`
+	Status       string    `json:"status"`
+	WebhookURL   string    `json:"webhook_url,omitempty"`
+	CreatedAt    time.Time `json:"created_at"`
+	UpdatedAt    time.Time `json:"updated_at"`
 }
 
 // ProjectSyncView represents a workspace project <-> external project mapping.

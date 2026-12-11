@@ -52,6 +52,7 @@ export function PMConnectionDialog({
         if (f.key === "name") next[f.key] = connection.name ?? "";
         else if (f.key === "base_url") next[f.key] = connection.base_url || f.default || "";
         else if (f.key === "plugin_id") next[f.key] = connection.plugin_id ?? "";
+        else if (f.key === "app_id") next[f.key] = connection.app_id ?? "";
         else next[f.key] = "";
       } else {
         next[f.key] = f.default ?? "";
@@ -71,6 +72,8 @@ export function PMConnectionDialog({
     base_url: (values.base_url ?? "").trim() || undefined,
     plugin_id: (values.plugin_id ?? "").trim(),
     plugin_secret: (values.plugin_secret ?? "").trim() || undefined,
+    app_id: (values.app_id ?? "").trim() || undefined,
+    app_secret: (values.app_secret ?? "").trim() || undefined,
     webhook_secret: (values.webhook_secret ?? "").trim() || undefined,
   });
 
@@ -111,11 +114,20 @@ export function PMConnectionDialog({
         <div className="space-y-4 py-2">
           {descriptor.credential_fields.map((f) => (
             <div key={f.key} className="space-y-1.5">
+              {f.key === "app_id" ? (
+                <div className="border-t pt-3 text-caption font-medium text-muted-foreground">
+                  {t(($) => $.pm_sync.oauth_app_section)}
+                </div>
+              ) : null}
               <Label htmlFor={`pm-conn-${f.key}`}>{f.label}</Label>
               <Input
                 id={`pm-conn-${f.key}`}
                 type={f.type === "password" ? "password" : "text"}
-                placeholder={isEdit && f.key === "plugin_secret" ? t(($) => $.pm_sync.secret_keep_hint) : f.placeholder}
+                placeholder={
+                  isEdit && (f.key === "plugin_secret" || f.key === "app_secret")
+                    ? t(($) => $.pm_sync.secret_keep_hint)
+                    : f.placeholder
+                }
                 value={values[f.key] ?? ""}
                 onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
                 autoComplete="off"

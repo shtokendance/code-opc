@@ -65,6 +65,8 @@ export interface PMConnection {
   base_url?: string;
   plugin_id?: string;
   has_secret: boolean;
+  app_id?: string;
+  has_app_secret: boolean;
   status: string;
   webhook_url?: string;
   created_at: string;
@@ -77,6 +79,8 @@ export interface PMConnectionPayload {
   base_url?: string;
   plugin_id: string;
   plugin_secret?: string;
+  app_id?: string;
+  app_secret?: string;
   webhook_secret?: string;
 }
 
