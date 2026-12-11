@@ -202,10 +202,20 @@ func (h *Handler) ListWorkspaces(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// CodeOPC: 仅采用用户的部门工作区（dept-*）。如果有部门工作区，则过滤掉非部门工作区。
+	// CodeOPC: 仅采用用户的部门工作区（dept-*）以及已绑定外部项目同步的工作区。
+	pmSyncedWS := map[string]bool{}
+	if rows, qErr := h.DB.Query(r.Context(), `SELECT DISTINCT target_workspace_id::text FROM pm_project_sync WHERE target_workspace_id IS NOT NULL`); qErr == nil {
+		for rows.Next() {
+			var id string
+			if rows.Scan(&id) == nil {
+				pmSyncedWS[id] = true
+			}
+		}
+		rows.Close()
+	}
 	var deptOnly []db.ListWorkspacesRow
 	for _, ws := range workspaces {
-		if strings.HasPrefix(ws.Slug, "dept-") {
+		if strings.HasPrefix(ws.Slug, "dept-") || pmSyncedWS[uuidToString(ws.ID)] {
 			deptOnly = append(deptOnly, ws)
 		}
 	}
