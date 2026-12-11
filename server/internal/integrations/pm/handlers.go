@@ -19,46 +19,42 @@ func (s *Service) RegisterWebhookRoutes(r chi.Router) {
 
 // RegisterAccountRoutes mounts user-scoped integration endpoints (no workspace header required).
 func (s *Service) RegisterAccountRoutes(r chi.Router) {
-	r.Route("/api/pm", func(r chi.Router) {
-		r.Get("/providers", s.listProviders)
-		r.Get("/overview", s.getOverview)
-		r.Get("/feishu-oauth/start", s.startFeishuOAuth)
-		r.Get("/target-workspaces", s.listTargetWorkspaces)
+	r.Get("/api/pm/providers", s.listProviders)
+	r.Get("/api/pm/overview", s.getOverview)
+	r.Get("/api/pm/feishu-oauth/start", s.startFeishuOAuth)
+	r.Get("/api/pm/target-workspaces", s.listTargetWorkspaces)
 
-		r.Get("/connections", s.listConnections)
-		r.Post("/connections", s.createConnection)
-		r.Patch("/connections/{connectionId}", s.updateConnection)
-		r.Delete("/connections/{connectionId}", s.deleteConnection)
-		r.Post("/connections/{connectionId}/test", s.testConnection)
-		r.Get("/connections/{connectionId}/spaces", s.listConnectionSpaces)
-		r.Get("/connections/{connectionId}/schema", s.getConnectionSchema)
-		r.Get("/connections/{connectionId}/members", s.getConnectionMembers)
-		r.Post("/connections/{connectionId}/preview-count", s.previewConnectionCount)
+	r.Get("/api/pm/connections", s.listConnections)
+	r.Post("/api/pm/connections", s.createConnection)
+	r.Patch("/api/pm/connections/{connectionId}", s.updateConnection)
+	r.Delete("/api/pm/connections/{connectionId}", s.deleteConnection)
+	r.Post("/api/pm/connections/{connectionId}/test", s.testConnection)
+	r.Get("/api/pm/connections/{connectionId}/spaces", s.listConnectionSpaces)
+	r.Get("/api/pm/connections/{connectionId}/schema", s.getConnectionSchema)
+	r.Get("/api/pm/connections/{connectionId}/members", s.getConnectionMembers)
+	r.Post("/api/pm/connections/{connectionId}/preview-count", s.previewConnectionCount)
 
-		r.Get("/project-syncs", s.listProjectSyncs)
-		r.Post("/project-syncs", s.createProjectSync)
-		r.Patch("/project-syncs/{syncId}", s.updateProjectSync)
-		r.Delete("/project-syncs/{syncId}", s.deleteProjectSync)
-		r.Post("/project-syncs/{syncId}/sync", s.triggerSync)
-		r.Post("/project-syncs/{syncId}/backfill", s.backfillProjectSync)
+	r.Get("/api/pm/project-syncs", s.listProjectSyncs)
+	r.Post("/api/pm/project-syncs", s.createProjectSync)
+	r.Patch("/api/pm/project-syncs/{syncId}", s.updateProjectSync)
+	r.Delete("/api/pm/project-syncs/{syncId}", s.deleteProjectSync)
+	r.Post("/api/pm/project-syncs/{syncId}/sync", s.triggerSync)
+	r.Post("/api/pm/project-syncs/{syncId}/backfill", s.backfillProjectSync)
 
-		r.Get("/imports", s.listImports)
-		r.Post("/imports", s.createImport)
-		r.Get("/imports/{jobId}", s.getImport)
-		r.Post("/imports/{jobId}/cancel", s.cancelImport)
+	r.Get("/api/pm/imports", s.listImports)
+	r.Post("/api/pm/imports", s.createImport)
+	r.Get("/api/pm/imports/{jobId}", s.getImport)
+	r.Post("/api/pm/imports/{jobId}/cancel", s.cancelImport)
 
-		r.Get("/user-binding", s.getUserBinding)
-		r.Put("/user-binding", s.upsertUserBinding)
-		r.Delete("/user-binding", s.deleteUserBinding)
-	})
+	r.Get("/api/pm/user-binding", s.getUserBinding)
+	r.Put("/api/pm/user-binding", s.upsertUserBinding)
+	r.Delete("/api/pm/user-binding", s.deleteUserBinding)
 }
 
 // RegisterWorkspaceRoutes mounts workspace-scoped issue workflow endpoints.
 func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
-	r.Route("/api/pm", func(r chi.Router) {
-		r.Get("/issues/{issueId}", s.getIssueDetail)
-		r.Post("/issues/{issueId}/transition", s.transitionIssue)
-	})
+	r.Get("/api/pm/issues/{issueId}", s.getIssueDetail)
+	r.Post("/api/pm/issues/{issueId}/transition", s.transitionIssue)
 }
 
 func writeErr(w http.ResponseWriter, status int, err error) {

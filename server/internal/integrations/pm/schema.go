@@ -188,7 +188,7 @@ UPDATE pm_project_sync ps SET created_by = COALESCE(ps.sync_actor_user_id, (
 	SELECT m.user_id FROM member m WHERE m.workspace_id = ps.workspace_id AND m.role = 'owner' ORDER BY m.created_at ASC LIMIT 1
 )) WHERE ps.created_by IS NULL;
 DROP INDEX IF EXISTS uq_pm_project_sync_project_id;
-CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_project_sync_target_ws
+CREATE INDEX IF NOT EXISTS idx_pm_project_sync_target_ws
 	ON pm_project_sync (target_workspace_id) WHERE target_workspace_id IS NOT NULL;
 
 ALTER TABLE pm_issue_link ADD COLUMN IF NOT EXISTS external_parent_story_id TEXT NOT NULL DEFAULT '';
