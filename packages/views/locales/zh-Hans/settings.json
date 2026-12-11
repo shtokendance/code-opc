@@ -2567,6 +2567,8 @@
     "edit_app": "编辑应用",
     "app_dialog_title": "配置飞书开放平台应用",
     "app_dialog_desc": "填写飞书开放平台的 App ID 与 App Secret（cli_...），保存后可在下一步使用飞书登录绑定。",
-    "step_identity_title": "3. 我的飞书项目身份"
+    "step_identity_title": "3. 我的飞书项目身份",
+    "open_space": "打开空间",
+    "sync_link_types_wrap": "（{{types}}）"
   }
 }

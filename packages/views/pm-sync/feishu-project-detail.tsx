@@ -15,7 +15,8 @@ import {
 } from "@multica/ui/components/ui/alert-dialog";
 import { Button } from "@multica/ui/components/ui/button";
 import { Progress } from "@multica/ui/components/ui/progress";
-import { ArrowLeft, Plus, RefreshCw } from "@multica/ui/icons";
+import { ArrowLeft, ArrowUpRight, Plus, RefreshCw } from "@multica/ui/icons";
+import { useWorkspacePaths } from "@multica/core/paths";
 import { projectListOptions } from "@multica/core/projects/queries";
 import {
   pmConnectionsOptions,
@@ -34,6 +35,7 @@ import {
 } from "@multica/core/pm-sync";
 import { cn } from "@multica/ui/lib/utils";
 import { useT } from "../i18n";
+import { AppLink } from "../navigation";
 import {
   SettingsCard,
   SettingsRow,
@@ -98,6 +100,7 @@ export function FeishuProjectDetail({
   onEditSync: (syncId: string) => void;
 }) {
   const { t } = useT("settings");
+  const paths = useWorkspacePaths();
   const [connDialogOpen, setConnDialogOpen] = useState(false);
   const [appDialogOpen, setAppDialogOpen] = useState(false);
   const [editingConnId, setEditingConnId] = useState<string | null>(null);
@@ -368,14 +371,19 @@ export function FeishuProjectDetail({
                 <div key={s.id}>
                   <SettingsRow
                     label={
-                      <span className="flex items-center gap-2">
+                      <span className="flex flex-wrap items-center gap-2">
                         <span className={cn("size-2 rounded-full", s.last_sync_error ? "bg-destructive" : "bg-emerald-500")} />
-                        {t(($) => $.pm_sync.sync_link_title, {
-                          space: s.external_project_name || s.external_project_key,
-                          types: s.work_item_types.join("、"),
-                          arrow: directionLabel,
-                          target: proj?.title ?? t(($) => $.pm_sync.target_default),
-                        })}
+                        <span>
+                          {s.external_project_name || s.external_project_key}
+                          {t(($) => $.pm_sync.sync_link_types_wrap, { types: s.work_item_types.join("、") })} {directionLabel}{" "}
+                        </span>
+                        <AppLink
+                          href={paths.projectDetail(s.project_id)}
+                          className="inline-flex items-center gap-1 font-semibold text-primary hover:underline"
+                        >
+                          {proj?.title ?? t(($) => $.pm_sync.target_default)}
+                          <ArrowUpRight className="size-3.5" />
+                        </AppLink>
                       </span>
                     }
                     description={
@@ -392,6 +400,9 @@ export function FeishuProjectDetail({
                     }
                   >
                     <div className="flex flex-wrap items-center gap-1">
+                      <Button variant="ghost" size="xs" nativeButton={false} render={<AppLink href={paths.projectDetail(s.project_id)} />}>
+                        {t(($) => $.pm_sync.open_space)}
+                      </Button>
                       <Button
                         variant="outline"
                         size="xs"

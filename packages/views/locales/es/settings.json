@@ -2590,6 +2590,8 @@
     "edit_app": "Editar app",
     "app_dialog_title": "Configure Feishu Open Platform App",
     "app_dialog_desc": "Enter the App ID and App Secret (cli_...) from Feishu Open Platform to enable Feishu login binding.",
-    "step_identity_title": "3. Mi identidad de 飞书项目"
+    "step_identity_title": "3. Mi identidad de 飞书项目",
+    "open_space": "Abrir espacio",
+    "sync_link_types_wrap": "({{types}})"
   }
 }

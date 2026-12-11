@@ -89,7 +89,7 @@ export function PMSyncWizard({
 
   const connections = (connectionsQuery.data ?? []).filter((c) => c.provider === descriptor.id);
   const editingSync = (syncsQuery.data ?? []).find((s) => s.id === syncId);
-  const spaces = overviewQuery.data?.remote_projects ?? [];
+  const spaces = useMemo(() => overviewQuery.data?.remote_projects ?? [], [overviewQuery.data]);
 
   const STEPS = [
     { n: 1, label: t(($) => $.pm_sync.step_1) },
@@ -148,17 +148,20 @@ export function PMSyncWizard({
   useEffect(() => {
     const s = schemaQuery.data;
     if (!s) return;
-    setDraft((prev) => ({
-      ...prev,
-      availableTypes: s.work_item_types,
-      rolesByType: s.roles_by_type,
-      statusesByType: s.statuses_by_type,
-      stagesByType: s.stages_by_type,
-      sprints: s.sprints,
-      newProjectName: prev.newProjectName || prev.spaceName || spaces.find((sp) => sp.key === prev.spaceKey)?.name || "",
-    }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [schemaQuery.data]);
+    setDraft((prev) => {
+      const resolvedName = prev.spaceName || spaces.find((sp) => sp.key === prev.spaceKey)?.name || "";
+      return {
+        ...prev,
+        spaceName: resolvedName,
+        availableTypes: s.work_item_types,
+        rolesByType: s.roles_by_type,
+        statusesByType: s.statuses_by_type,
+        stagesByType: s.stages_by_type,
+        sprints: s.sprints,
+        newProjectName: prev.newProjectName || resolvedName,
+      };
+    });
+  }, [schemaQuery.data, spaces]);
 
   const spaceMembersData = membersQuery.data;
   useEffect(() => {

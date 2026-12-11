@@ -2567,6 +2567,8 @@
     "edit_app": "編輯應用程式",
     "app_dialog_title": "設定飛書開放平台應用程式",
     "app_dialog_desc": "填寫飛書開放平台的 App ID 與 App Secret（cli_...），儲存後可在下一步使用飛書登入綁定。",
-    "step_identity_title": "3. 我的飛書專案身分"
+    "step_identity_title": "3. 我的飛書專案身分",
+    "open_space": "開啟空間",
+    "sync_link_types_wrap": "（{{types}}）"
   }
 }
