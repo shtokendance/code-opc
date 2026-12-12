@@ -20,6 +20,7 @@
   "tab": {
     "issue": "任务",
     "project": "项目",
+    "sprint": "迭代",
     "autopilot": "自动化任务",
     "agent": "智能体",
     "member": "成员",

@@ -17,6 +17,7 @@ import {
 import { useCanonicalIssue } from "@multica/core/issues/canonical-id";
 import { projectDetailOptions } from "@multica/core/projects/queries";
 import { autopilotDetailOptions } from "@multica/core/autopilots/queries";
+import { pmSprintsOptions } from "@multica/core/pm-sync";
 import {
   skillDetailOptions,
   agentListOptions,
@@ -138,6 +139,10 @@ function useTabEntityData(subject: TabSubject, wsId: string, fetch: boolean): Re
     ...projectDetailOptions(wsId, subject.kind === "project" ? subject.id : NONE),
     enabled: false,
   }).data;
+  const sprints = useQuery({
+    ...pmSprintsOptions(subject.kind === "sprint" ? wsId : NONE),
+    enabled: false,
+  }).data;
   const autopilot = useQuery({
     ...autopilotDetailOptions(
       wsId,
@@ -177,6 +182,12 @@ function useTabEntityData(subject: TabSubject, wsId: string, fetch: boolean): Re
       break;
     case "project":
       if (project) data.project = { icon: project.icon, title: project.title };
+      break;
+    case "sprint":
+      if (sprints) {
+        const sp = sprints.find((s) => s.id === subject.id);
+        if (sp) data.sprint = { name: sp.name };
+      }
       break;
     case "autopilot":
       if (autopilot) data.autopilot = { title: autopilot.autopilot.title };

@@ -20,6 +20,7 @@
   "tab": {
     "issue": "タスク",
     "project": "プロジェクト",
+    "sprint": "Sprint",
     "autopilot": "オートパイロット",
     "agent": "エージェント",
     "member": "メンバー",

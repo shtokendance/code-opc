@@ -25,6 +25,7 @@ export type RouteIconName =
   | "CircleUser"
   | "ListTodo"
   | "FolderKanban"
+  | "CalendarDays"
   | "Layers"
   | "Zap"
   | "Bot"

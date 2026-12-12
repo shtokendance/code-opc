@@ -20,6 +20,7 @@
   "tab": {
     "issue": "Задача",
     "project": "Проект",
+    "sprint": "Sprint",
     "autopilot": "Автопилот",
     "agent": "Агент",
     "member": "Участник",
