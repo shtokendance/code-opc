@@ -303,6 +303,8 @@ type PMProvider interface {
 	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
 	PullSprints(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]SprintDelta, error)
 	CreateSprint(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, in CreateSprintInput) (*SprintDelta, error)
+	UpdateWorkItem(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID string, fields map[string]any) error
+	CreateSubTask(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, parentStoryID, name, note string, assigneeKeys []string, startMs, endMs int64) (string, error)
 	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)
 	PushTransition(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
 	PushStatus(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)

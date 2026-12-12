@@ -128,6 +128,15 @@ func (s *Service) SubscribeEvents(bus *events.Bus) {
 	bus.Subscribe("comment:created", func(e events.Event) {
 		go s.handleCommentCreatedEvent(context.Background(), e)
 	})
+	bus.Subscribe("issue:created", func(e events.Event) {
+		go s.handleIssueCreatedOutbound(context.Background(), e)
+	})
+	bus.Subscribe("issue:updated", func(e events.Event) {
+		go s.handleIssueUpdatedOutbound(context.Background(), e)
+	})
+	bus.Subscribe("project:updated", func(e events.Event) {
+		go s.handleProjectUpdatedOutbound(context.Background(), e)
+	})
 }
 
 // StartReconciler periodically syncs all enabled pm_project_sync mappings using each link's sync actor.

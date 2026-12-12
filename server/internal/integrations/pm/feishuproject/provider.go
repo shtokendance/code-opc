@@ -763,6 +763,65 @@ func (p *Provider) CreateSprint(ctx context.Context, conn pm.ConnectionConfig, a
 	}, nil
 }
 
+func (p *Provider) UpdateWorkItem(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, issueType, issueID string, fields map[string]any) error {
+	if len(fields) == 0 {
+		return nil
+	}
+	body := map[string]any{"field_value_pairs": fieldsMapToSlice(fields)}
+	if name, ok := fields["name"].(string); ok {
+		body["name"] = name
+	}
+	return p.client.doJSON(ctx, conn, http.MethodPut, fmt.Sprintf("/open_api/%s/work_item/%s/%s", projectKey, issueType, issueID), actorExternalID, "", body, nil)
+}
+
+func (p *Provider) CreateSubTask(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, parentStoryID, name, note string, assigneeKeys []string, startMs, endMs int64) (string, error) {
+	var wf struct {
+		WorkflowNodes []struct {
+			ID       string `json:"id"`
+			StateKey string `json:"state_key"`
+			Status   int    `json:"status"`
+		} `json:"workflow_nodes"`
+	}
+	nodeID := ""
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/story/%s/workflow/query", projectKey, parentStoryID), actorExternalID, "", map[string]any{"flow_type": 0}, &wf); err == nil {
+		for _, pass := range []int{2, 1} {
+			for _, n := range wf.WorkflowNodes {
+				if n.Status == pass {
+					nodeID = n.StateKey
+					if nodeID == "" {
+						nodeID = n.ID
+					}
+					break
+				}
+			}
+			if nodeID != "" {
+				break
+			}
+		}
+	}
+	if nodeID == "" {
+		return "", fmt.Errorf("未能获取父需求的可创建子任务节点")
+	}
+	body := map[string]any{"node_id": nodeID, "name": name}
+	if note != "" {
+		body["note"] = note
+	}
+	if len(assigneeKeys) > 0 {
+		body["assignee"] = assigneeKeys
+	}
+	if startMs > 0 || endMs > 0 {
+		body["schedule"] = map[string]any{"estimate_start_date": startMs, "estimate_end_date": endMs}
+	}
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	path := fmt.Sprintf("/open_api/%s/work_item/story/%s/workflow/task", projectKey, parentStoryID)
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, "", body, &created); err != nil {
+		return "", err
+	}
+	return strconv.FormatInt(created.ID, 10), nil
+}
+
 func dateStringToMillis(s string) (int64, error) {
 	s = strings.TrimSpace(s)
 	if s == "" {
