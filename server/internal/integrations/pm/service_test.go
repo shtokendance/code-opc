@@ -5,18 +5,18 @@ import "testing"
 func TestExtractScheduleDatesMapsScheduleAndFallbacks(t *testing.T) {
 	delta := CanonicalWorkItemDelta{
 		RemoteFields: map[string]any{
-			// 2026-12-04 00:00:00 +08 -> 2026-12-07 23:59:59.999 +08
+			// 2026-12-07 00:00:00 +08 -> 2026-12-10 23:59:59.999 +08
 			"schedule":    map[string]any{"start_time": float64(1796572800000), "end_time": float64(1796918399999)},
 			"start_time":  float64(1796128430714),
 			"finish_time": nil,
 		},
 	}
 	start, due, created := extractScheduleDates(delta)
-	if !start.Valid || start.Time.Format("2006-01-02") != "2026-12-04" {
-		t.Fatalf("start = %+v, want 2026-12-04", start)
+	if !start.Valid || start.Time.Format("2006-01-02") != "2026-12-07" {
+		t.Fatalf("start = %+v, want 2026-12-07", start)
 	}
-	if !due.Valid || due.Time.Format("2006-01-02") != "2026-12-07" {
-		t.Fatalf("due = %+v, want 2026-12-07", due)
+	if !due.Valid || due.Time.Format("2006-01-02") != "2026-12-10" {
+		t.Fatalf("due = %+v, want 2026-12-10", due)
 	}
 	if created == nil || created.UnixMilli() != 1796128430714 {
 		t.Fatalf("created = %v, want 1796128430714", created)
