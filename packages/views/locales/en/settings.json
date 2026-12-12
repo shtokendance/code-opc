@@ -2596,6 +2596,21 @@
     "st_create_new": "Create ({{name}})",
     "st_create_hint": "This status will be created in the target workspace during sync",
     "cfg_no_existing_ws": "No available workspaces (requires workspace admin/owner role and no PM plugin). Please create a new workspace.",
-    "sync_queued_toast": "Full sync started in the background — track progress below the link"
+    "sync_queued_toast": "Full sync started in the background — track progress below the link",
+    "st_out_heading": "Outbound status write-back (CodeOPC -> Feishu)",
+    "st_out_col_local": "CodeOPC status",
+    "st_out_col_remote": "-> Feishu target status",
+    "st_out_skip": "Do not write back",
+    "io_sync_agent_runs": "Sync agent completion and failure summaries back to Feishu",
+    "io_sync_create_remote": "Auto-create Feishu projects, issues, defects, and subtasks",
+    "io_sync_delete_remote": "Sync deletions or cancellations back to Feishu",
+    "wf_refresh": "Refresh",
+    "wf_retry_sync": "Retry sync",
+    "wf_retry_ok": "Synced back to Feishu Project",
+    "wf_state_ok": "Feishu status updated",
+    "wf_current_state": "Current: {{state}}",
+    "wf_subtask_badge": "Workflow Subtask",
+    "sync_logs_btn": "Sync logs",
+    "sync_logs_empty": "No outbound sync logs yet."
   }
 }

@@ -2573,6 +2573,21 @@
     "st_create_new": "새로 만들기 ({{name}})",
     "st_create_hint": "동기화 시 대상 워크스페이스에 상태를 생성합니다",
     "cfg_no_existing_ws": "선택 가능한 워크스페이스가 없습니다(관리자/소유자 권한 및 PM 플러그인 미설정 필요). 새 워크스페이스를 만드세요.",
-    "sync_queued_toast": "백그라운드에서 전체 동기화를 시작했습니다. 링크 아래에서 진행률을 확인하세요"
+    "sync_queued_toast": "백그라운드에서 전체 동기화를 시작했습니다. 링크 아래에서 진행률을 확인하세요",
+    "st_out_heading": "아웃바운드 상태 쓰기 (CodeOPC -> 飞书)",
+    "st_out_col_local": "CodeOPC 상태",
+    "st_out_col_remote": "-> 飞书 대상 상태",
+    "st_out_skip": "동기화 안 함",
+    "io_sync_agent_runs": "에이전트 완료 및 실패 요약을 飞서 프로젝트에 동기화",
+    "io_sync_create_remote": "CodeOPC에서 생성한 프로젝트·작업·결함·하위 작업을 飞서 프로젝트에 자동 생성",
+    "io_sync_delete_remote": "삭제 또는 취소 시 飞서 프로젝트에도 반영",
+    "wf_refresh": "새로고침",
+    "wf_retry_sync": "동기화 재시도",
+    "wf_retry_ok": "飞서 프로젝트에 다시 동기화했습니다",
+    "wf_state_ok": "飞서 상태가 업데이트되었습니다",
+    "wf_current_state": "현재: {{state}}",
+    "wf_subtask_badge": "노드 하위 작업",
+    "sync_logs_btn": "동기화 로그",
+    "sync_logs_empty": "아웃바운드 동기화 기록이 없습니다."
   }
 }

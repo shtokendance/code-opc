@@ -2596,6 +2596,21 @@
     "st_create_new": "Créer ({{name}})",
     "st_create_hint": "Ce statut sera créé dans l'espace de travail cible lors de la synchro",
     "cfg_no_existing_ws": "Aucun espace de travail disponible (rôle admin/propriétaire requis, sans plugin PM). Créez un nouvel espace.",
-    "sync_queued_toast": "Synchronisation complète lancée en arrière-plan — suivez la progression sous le lien"
+    "sync_queued_toast": "Synchronisation complète lancée en arrière-plan — suivez la progression sous le lien",
+    "st_out_heading": "Écriture de statut sortante (CodeOPC -> Feishu)",
+    "st_out_col_local": "Statut CodeOPC",
+    "st_out_col_remote": "-> Statut cible Feishu",
+    "st_out_skip": "Ne pas répercuter",
+    "io_sync_agent_runs": "Synchroniser les résumés d'exécution des agents vers Feishu",
+    "io_sync_create_remote": "Créer automatiquement les projets, tâches, défauts et sous-tâches dans Feishu",
+    "io_sync_delete_remote": "Synchroniser les suppressions ou annulations vers Feishu",
+    "wf_refresh": "Actualiser",
+    "wf_retry_sync": "Réessayer",
+    "wf_retry_ok": "Resynchronisé vers Feishu Project",
+    "wf_state_ok": "Statut Feishu mis à jour",
+    "wf_current_state": "Actuel : {{state}}",
+    "wf_subtask_badge": "Sous-tâche de nœud",
+    "sync_logs_btn": "Journaux",
+    "sync_logs_empty": "Aucun journal de synchronisation sortante."
   }
 }

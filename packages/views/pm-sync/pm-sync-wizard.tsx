@@ -61,6 +61,9 @@ export interface WizardDraft {
   onlyOpen: boolean;
   sprintIDs: string[];
   syncComments: boolean;
+  syncAgentRuns: boolean;
+  syncCreateRemote: boolean;
+  syncDeleteRemote: boolean;
   workflowFetchMode: string;
   conflictPolicy: string;
   syncActorUserID: string;
@@ -127,6 +130,9 @@ export function PMSyncWizard({
     onlyOpen: true,
     sprintIDs: editingSync?.scope_filter?.sprint_ids ?? [],
     syncComments: editingSync?.sync_options?.sync_comments ?? true,
+    syncAgentRuns: editingSync?.sync_options?.sync_agent_runs ?? true,
+    syncCreateRemote: editingSync?.sync_options?.sync_create_remote ?? true,
+    syncDeleteRemote: editingSync?.sync_options?.sync_delete_remote ?? true,
     workflowFetchMode: editingSync?.sync_options?.workflow_fetch_mode ?? "lazy",
     conflictPolicy: editingSync?.sync_options?.conflict_policy ?? "feishu_wins",
     syncActorUserID: editingSync?.sync_actor_user_id ?? currentUserID,
@@ -226,7 +232,16 @@ export function PMSyncWizard({
       const sameNameKey = wsStatusCatalog.find((s) => s.name === st.name)?.key;
       inbound[st.key] = sameNameKey ?? `__create__:${st.name}`;
     }
-    effectiveStatusMapping[wt.key] = { ...existing, inbound };
+    const outbound = { ...existing.outbound };
+    if (draft.syncDirection === "bidirectional" && wt.workflow_mode !== "dag_nodes") {
+      for (const [remoteKey, localVal] of Object.entries(inbound)) {
+        if (!localVal || localVal.startsWith("__create__:")) continue;
+        if (!outbound[localVal]) {
+          outbound[localVal] = remoteKey;
+        }
+      }
+    }
+    effectiveStatusMapping[wt.key] = { ...existing, inbound, outbound };
   }
   const webhookURL = connections.find((c) => c.id === draft.connectionId)?.webhook_url;
   const targetWorkspaceName =
@@ -261,6 +276,9 @@ export function PMSyncWizard({
         workflow_fetch_mode: draft.workflowFetchMode,
         conflict_policy: draft.conflictPolicy,
         allow_dag_transition: true,
+        sync_agent_runs: draft.syncAgentRuns,
+        sync_create_remote: draft.syncCreateRemote,
+        sync_delete_remote: draft.syncDeleteRemote,
       },
       sync_actor_user_id: draft.syncActorUserID || undefined,
       import_history: mode === "create" && draft.importHistory,

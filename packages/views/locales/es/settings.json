@@ -2596,6 +2596,21 @@
     "st_create_new": "Crear ({{name}})",
     "st_create_hint": "Este estado se creará en el espacio de trabajo de destino al sincronizar",
     "cfg_no_existing_ws": "No hay espacios disponibles (requiere rol admin/propietario y sin plugin PM). Crea uno nuevo.",
-    "sync_queued_toast": "Sincronización completa iniciada en segundo plano — sigue el progreso bajo el enlace"
+    "sync_queued_toast": "Sincronización completa iniciada en segundo plano — sigue el progreso bajo el enlace",
+    "st_out_heading": "Escritura de estado saliente (CodeOPC -> Feishu)",
+    "st_out_col_local": "Estado en CodeOPC",
+    "st_out_col_remote": "-> Estado en Feishu",
+    "st_out_skip": "No sincronizar",
+    "io_sync_agent_runs": "Sincronizar resúmenes de ejecución de agentes con Feishu",
+    "io_sync_create_remote": "Crear automáticamente proyectos, tareas, defectos y subtareas en Feishu",
+    "io_sync_delete_remote": "Sincronizar eliminaciones o cancelaciones con Feishu",
+    "wf_refresh": "Actualizar",
+    "wf_retry_sync": "Reintentar",
+    "wf_retry_ok": "Sincronizado con Feishu Project",
+    "wf_state_ok": "Estado de Feishu actualizado",
+    "wf_current_state": "Actual: {{state}}",
+    "wf_subtask_badge": "Subtarea de nodo",
+    "sync_logs_btn": "Registros",
+    "sync_logs_empty": "Aún no hay registros de sincronización saliente."
   }
 }

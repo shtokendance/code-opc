@@ -2572,7 +2572,22 @@
     "sync_link_types_wrap": "（{{types}}）",
     "st_create_new": "新建 ({{name}})",
     "st_create_hint": "同步时将在目标工作区自动创建该状态",
-    "cfg_no_existing_ws": "暂无可选工作区（需工作区管理员或所有者权限，且未绑定项目管理插件），请选择「新建 CodeOPC 工作区」。",
-    "sync_queued_toast": "已开始后台全量同步，可在链路下方查看进度"
+    "cfg_no_existing_ws": "暂无可选工作区（需工作区管理员或所有者权限，且未绑定项目管理插件），请选择\"新建 CodeOPC 工作区\"。",
+    "sync_queued_toast": "已开始后台全量同步，可在链路下方查看进度",
+    "st_out_heading": "出站回写映射（CodeOPC 状态 → 飞书状态）",
+    "st_out_col_local": "CodeOPC 状态",
+    "st_out_col_remote": "→ 回写飞书状态",
+    "st_out_skip": "不同步回写",
+    "io_sync_agent_runs": "同步智能体执行完成与失败摘要到飞书项目",
+    "io_sync_create_remote": "在 CodeOPC 新建项目、任务、缺陷及子任务时同步创建到飞书项目",
+    "io_sync_delete_remote": "删除或取消项目/任务时同步删除或终止飞书对应工作项",
+    "wf_refresh": "刷新",
+    "wf_retry_sync": "重试同步",
+    "wf_retry_ok": "已重新同步到飞书项目",
+    "wf_state_ok": "已同步变更飞书项目状态",
+    "wf_current_state": "当前状态：{{state}}",
+    "wf_subtask_badge": "节点子任务",
+    "sync_logs_btn": "同步日志",
+    "sync_logs_empty": "暂无出站同步记录"
   }
 }

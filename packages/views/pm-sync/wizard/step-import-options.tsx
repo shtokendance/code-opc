@@ -163,6 +163,31 @@ export function StepImportOptions({
             />
             {t(($) => $.pm_sync.io_sync_comments)}
           </label>
+          {draft.syncDirection === "bidirectional" ? (
+            <>
+              <label className="flex items-center gap-2 text-body">
+                <Checkbox
+                  checked={draft.syncAgentRuns}
+                  onCheckedChange={(c) => onChange({ syncAgentRuns: Boolean(c) })}
+                />
+                {t(($) => $.pm_sync.io_sync_agent_runs)}
+              </label>
+              <label className="flex items-center gap-2 text-body">
+                <Checkbox
+                  checked={draft.syncCreateRemote}
+                  onCheckedChange={(c) => onChange({ syncCreateRemote: Boolean(c) })}
+                />
+                {t(($) => $.pm_sync.io_sync_create_remote)}
+              </label>
+              <label className="flex items-center gap-2 text-body">
+                <Checkbox
+                  checked={draft.syncDeleteRemote}
+                  onCheckedChange={(c) => onChange({ syncDeleteRemote: Boolean(c) })}
+                />
+                {t(($) => $.pm_sync.io_sync_delete_remote)}
+              </label>
+            </>
+          ) : null}
           <div className="flex items-center justify-between gap-3 pt-1">
             <span className="text-body">{t(($) => $.pm_sync.io_dag_mode)}</span>
             <Select

@@ -11,6 +11,7 @@ import {
   pmProjectSyncSchema,
   pmProviderDescriptorSchema,
   pmSprintSchema,
+  pmSyncLogSchema,
   pmTargetWorkspaceSchema,
   pmWorkspaceStatusSchema,
   pmRemoteProjectSchema,
@@ -31,7 +32,9 @@ import type {
   PMProviderDescriptor,
   PMRemoteProject,
   PMSprint,
+  PMSyncLog,
   PMTargetWorkspace,
+  PMWorkspaceBinding,
   PMWorkspaceStatus,
   PMSpaceMembersResponse,
   PMSpaceSchema,
@@ -58,6 +61,7 @@ export const pmKeys = {
   workspaceStatuses: (wsId: string, targetWorkspaceId: string) =>
     ["pm-sync", wsId, "target-ws-statuses", targetWorkspaceId] as const,
   sprints: (wsId: string) => ["pm-sync", wsId, "sprints"] as const,
+  syncLogs: (wsId: string, syncId: string) => ["pm-sync", wsId, "sync-logs", syncId] as const,
   issueDetail: (wsId: string, issueId: string) =>
     ["pm-sync", wsId, "issue", issueId] as const,
 };
@@ -261,9 +265,9 @@ export function pmWorkspaceBindingOptions(wsId: string) {
       parseWithFallback(
         await api.request(`/api/pm/workspaces/${encodeURIComponent(wsId)}/binding`),
         pmWorkspaceBindingSchema,
-        { bound: false, provider: "" },
+        { bound: false, provider: "", sync_direction: "", bidirectional: false },
         { endpoint: "/api/pm/workspaces/{id}/binding" },
-      ),
+      ) as PMWorkspaceBinding,
     enabled: Boolean(wsId),
     staleTime: 30_000,
   });
@@ -296,17 +300,63 @@ export function useCreatePMSprint(wsId: string) {
   });
 }
 
-export function pmIssueDetailOptions(wsId: string, issueId: string) {
+export function pmIssueDetailOptions(wsId: string, issueId: string, refreshWorkflow = false) {
   return queryOptions({
     queryKey: pmKeys.issueDetail(wsId, issueId),
     queryFn: async () =>
       parseWithFallback(
-        await api.request(`/api/pm/issues/${encodeURIComponent(issueId)}`),
+        await api.request(
+          `/api/pm/issues/${encodeURIComponent(issueId)}${refreshWorkflow ? "?refresh_workflow=true" : ""}`,
+        ),
         pmIssueDetailSchema,
-        { issue_id: issueId, linked: false, nodes: [] },
+        { issue_id: issueId, linked: false, nodes: [], available_transitions: [] },
         { endpoint: "/api/pm/issues/{id}" },
       ) as PMIssueDetail,
     enabled: Boolean(wsId && issueId),
+  });
+}
+
+export function pmSyncLogsOptions(wsId: string, syncId: string, enabled = true) {
+  return queryOptions({
+    queryKey: pmKeys.syncLogs(wsId, syncId),
+    queryFn: async () =>
+      parseList(
+        await api.request(`/api/pm/project-syncs/${encodeURIComponent(syncId)}/logs`),
+        pmSyncLogSchema.array(),
+        [],
+        "/api/pm/project-syncs/{id}/logs",
+      ) as PMSyncLog[],
+    enabled: Boolean(wsId && syncId && enabled),
+  });
+}
+
+export function useRefreshPMIssueWorkflow(wsId: string, issueId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () =>
+      parseWithFallback(
+        await api.request(`/api/pm/issues/${encodeURIComponent(issueId)}?refresh_workflow=true`),
+        pmIssueDetailSchema,
+        { issue_id: issueId, linked: false, nodes: [], available_transitions: [] },
+        { endpoint: "/api/pm/issues/{id}?refresh_workflow=true" },
+      ) as PMIssueDetail,
+    onSuccess: (data) => {
+      qc.setQueryData(pmKeys.issueDetail(wsId, issueId), data);
+    },
+  });
+}
+
+export function useRetryPMIssueSync(wsId: string, issueId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (fields?: Record<string, unknown>) =>
+      api.request(`/api/pm/issues/${encodeURIComponent(issueId)}/retry-sync`, {
+        method: "POST",
+        body: JSON.stringify(fields ? { fields } : {}),
+      }) as Promise<PMIssueDetail>,
+    onSuccess: (data) => {
+      qc.setQueryData(pmKeys.issueDetail(wsId, issueId), data);
+    },
   });
 }
 

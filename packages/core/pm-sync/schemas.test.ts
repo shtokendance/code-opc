@@ -2,9 +2,12 @@
 import { describe, expect, it } from "vitest";
 import { parseWithFallback } from "../api/schema";
 import {
+  pmIssueDetailSchema,
   pmOverviewSchema,
   pmProjectSyncSchema,
   pmProviderDescriptorSchema,
+  pmSyncLogSchema,
+  pmWorkspaceBindingSchema,
 } from "./schemas";
 import type { PMProjectSync } from "./types";
 
@@ -82,5 +85,29 @@ describe("pm-sync schemas", () => {
       endpoint: "/api/pm/project-syncs",
     });
     expect(result).toBe(fallback);
+  });
+
+  it("keeps backward-compatible defaults for workspace binding, issue detail, sync options, and logs", () => {
+    const legacyBinding = pmWorkspaceBindingSchema.parse({ bound: true, provider: "feishu_project" });
+    expect(legacyBinding).toEqual({
+      bound: true,
+      provider: "feishu_project",
+      sync_direction: "inbound_only",
+      bidirectional: false,
+    });
+
+    const detail = pmIssueDetailSchema.parse({ issue_id: "i1", linked: true });
+    expect(detail.nodes).toEqual([]);
+    expect(detail.available_transitions).toEqual([]);
+
+    const log = pmSyncLogSchema.parse({
+      id: "l1",
+      event_type: "comment:created",
+      entity_type: "comment",
+      status: "success",
+      created_at: "2026-12-13T00:00:00Z",
+    });
+    expect(log.direction).toBe("outbound");
+    expect(log.duration_ms).toBe(0);
   });
 });

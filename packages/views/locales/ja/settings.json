@@ -2573,6 +2573,21 @@
     "st_create_new": "新規作成 ({{name}})",
     "st_create_hint": "同期時に対象ワークスペースへステータスを作成します",
     "cfg_no_existing_ws": "選択可能なワークスペースがありません（管理者/オーナー権限かつ PM プラグイン未設定が必要です）。新規作成してください。",
-    "sync_queued_toast": "バックグラウンドで全量同期を開始しました。リンク下部で進捗を確認できます"
+    "sync_queued_toast": "バックグラウンドで全量同期を開始しました。リンク下部で進捗を確認できます",
+    "st_out_heading": "送信ステータス書き戻し (CodeOPC -> 飞書)",
+    "st_out_col_local": "CodeOPC ステータス",
+    "st_out_col_remote": "-> 飞書 対象ステータス",
+    "st_out_skip": "書き戻さない",
+    "io_sync_agent_runs": "エージェント完了・失敗サマリーを飞書プロジェクトへ同期",
+    "io_sync_create_remote": "CodeOPC で作成したプロジェクト・タスク・不具合・サブタスクを飞書へ自動作成",
+    "io_sync_delete_remote": "削除やキャンセルを飞書プロジェクトへ同期",
+    "wf_refresh": "更新",
+    "wf_retry_sync": "再同期",
+    "wf_retry_ok": "飞書プロジェクトへ再同期しました",
+    "wf_state_ok": "飞書ステータスを更新しました",
+    "wf_current_state": "現在: {{state}}",
+    "wf_subtask_badge": "ノードサブタスク",
+    "sync_logs_btn": "同期ログ",
+    "sync_logs_empty": "送信同期ログはまだありません。"
   }
 }

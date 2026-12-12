@@ -193,6 +193,37 @@ export interface PMSyncOptions {
   workflow_fetch_mode: string;
   conflict_policy: string;
   allow_dag_transition: boolean;
+  sync_agent_runs?: boolean;
+  sync_create_remote?: boolean;
+  sync_delete_remote?: boolean;
+}
+
+export interface PMWorkspaceBinding {
+  bound: boolean;
+  provider: string;
+  sync_direction: string;
+  bidirectional: boolean;
+}
+
+export interface PMRemoteTransition {
+  transition_id: number;
+  source_state_key: string;
+  target_state_key: string;
+  target_state_name?: string;
+}
+
+export interface PMSyncLog {
+  id: string;
+  direction: string;
+  event_type: string;
+  entity_type: string;
+  entity_id: string;
+  external_id: string;
+  actor_name?: string;
+  status: string;
+  message: string;
+  duration_ms: number;
+  created_at: string;
 }
 
 export interface PMTargetWorkspace {
@@ -307,14 +338,19 @@ export interface PMIssueDetail {
   issue_id: string;
   linked: boolean;
   provider?: string;
+  sync_direction?: string;
   external_project_key?: string;
   external_issue_type?: string;
   external_issue_id?: string;
+  external_node_id?: string;
   external_url?: string;
   workflow_mode?: "dag_nodes" | "state_machine" | string;
   sync_status?: string;
   sync_error?: string;
   remote_updated_at?: string;
+  current_state_key?: string;
+  current_state_name?: string;
   nodes: PMWorkflowNode[];
+  available_transitions?: PMRemoteTransition[];
   remote_fields?: Record<string, unknown>;
 }

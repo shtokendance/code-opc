@@ -15,12 +15,13 @@ import {
 } from "@multica/ui/components/ui/alert-dialog";
 import { Button } from "@multica/ui/components/ui/button";
 import { Progress } from "@multica/ui/components/ui/progress";
-import { ArrowLeft, ArrowUpRight, Plus, RefreshCw } from "@multica/ui/icons";
+import { ArrowLeft, ArrowUpRight, History, Plus, RefreshCw } from "@multica/ui/icons";
 import {
   pmConnectionsOptions,
   pmImportsOptions,
   pmOverviewOptions,
   pmProjectSyncsOptions,
+  pmSyncLogsOptions,
   useBackfillPMProjectSync,
   useCancelPMImport,
   useDeletePMConnection,
@@ -82,6 +83,48 @@ function ImportProgress({
   );
 }
 
+function SyncLogList({ wsId, syncId }: { wsId: string; syncId: string }) {
+  const { t } = useT("settings");
+  const logsQuery = useQuery(pmSyncLogsOptions(wsId, syncId, true));
+  const logs = logsQuery.data ?? [];
+  return (
+    <div className="border-t bg-muted/20 px-4 py-3">
+      {logsQuery.isLoading ? (
+        <div className="text-caption text-muted-foreground">{t(($) => $.pm_sync.loading)}</div>
+      ) : logs.length === 0 ? (
+        <div className="text-caption text-muted-foreground">{t(($) => $.pm_sync.sync_logs_empty)}</div>
+      ) : (
+        <div className="space-y-1.5">
+          {logs.map((entry) => (
+            <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 text-caption">
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  className={cn(
+                    "size-1.5 shrink-0 rounded-full",
+                    entry.status === "success" ? "bg-emerald-500" : "bg-destructive",
+                  )}
+                />
+                <span className="font-mono text-muted-foreground">{entry.event_type}</span>
+                <span className="truncate text-foreground">
+                  {entry.entity_type}
+                  {entry.external_id ? ` #${entry.external_id}` : ""}
+                </span>
+                {entry.message ? (
+                  <span className="truncate text-destructive">{entry.message}</span>
+                ) : null}
+              </div>
+              <span className="shrink-0 text-muted-foreground">
+                {entry.actor_name ? `${entry.actor_name} · ` : ""}
+                {new Date(entry.created_at).toLocaleTimeString()}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function FeishuProjectDetail({
   wsId,
   descriptor,
@@ -105,6 +148,7 @@ export function FeishuProjectDetail({
   const [deletingSyncId, setDeletingSyncId] = useState<string | null>(null);
   const [backfillSync, setBackfillSync] = useState<PMProjectSync | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [expandedLogSyncId, setExpandedLogSyncId] = useState<string | null>(null);
 
   const overviewQuery = useQuery(pmOverviewOptions(wsId, descriptor.id));
   const connectionsQuery = useQuery(pmConnectionsOptions(wsId));
@@ -422,6 +466,14 @@ export function FeishuProjectDetail({
                       <Button variant="outline" size="xs" disabled={!overview?.user_bound} onClick={() => setBackfillSync(s)}>
                         {t(($) => $.pm_sync.backfill)}
                       </Button>
+                      <Button
+                        variant="ghost"
+                        size="xs"
+                        onClick={() => setExpandedLogSyncId((prev) => (prev === s.id ? null : s.id))}
+                      >
+                        <History className="size-3.5" />
+                        {t(($) => $.pm_sync.sync_logs_btn)}
+                      </Button>
                       <Button variant="ghost" size="xs" onClick={() => onEditSync(s.id)}>
                         {t(($) => $.pm_sync.edit)}
                       </Button>
@@ -442,6 +494,7 @@ export function FeishuProjectDetail({
                       }
                     />
                   ) : null}
+                  {expandedLogSyncId === s.id ? <SyncLogList wsId={wsId} syncId={s.id} /> : null}
                 </div>
               );
             })}

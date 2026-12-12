@@ -115,8 +115,10 @@ export const pmWorkspaceStatusSchema = z.object({
 });
 
 export const pmWorkspaceBindingSchema = z.object({
-  bound: z.boolean().default(false),
-  provider: z.string().default(""),
+  bound: z.boolean().catch(false),
+  provider: z.string().catch(""),
+  sync_direction: z.string().catch("inbound_only"),
+  bidirectional: z.boolean().catch(false),
 });
 
 export const pmSprintSchema = z.object({
@@ -199,12 +201,18 @@ export const pmProjectSyncSchema = z.object({
       workflow_fetch_mode: z.string().catch("lazy"),
       conflict_policy: z.string().catch("feishu_wins"),
       allow_dag_transition: z.boolean().catch(true),
+      sync_agent_runs: z.boolean().catch(true),
+      sync_create_remote: z.boolean().catch(true),
+      sync_delete_remote: z.boolean().catch(true),
     })
     .catch({
       sync_comments: true,
       workflow_fetch_mode: "lazy",
       conflict_policy: "feishu_wins",
       allow_dag_transition: true,
+      sync_agent_runs: true,
+      sync_create_remote: true,
+      sync_delete_remote: true,
     }),
   field_mapping: stringMap,
   sync_actor_user_id: z.string().optional(),
@@ -268,18 +276,44 @@ const pmWorkflowNodeSchema = z.object({
   sort_order: z.number().catch(0),
 });
 
+export const pmRemoteTransitionSchema = z.object({
+  transition_id: z.number(),
+  source_state_key: z.string().catch(""),
+  target_state_key: z.string().catch(""),
+  target_state_name: z.string().optional(),
+});
+
+export const pmSyncLogSchema = z.object({
+  id: z.string(),
+  direction: z.string().catch("outbound"),
+  event_type: z.string().catch(""),
+  entity_type: z.string().catch(""),
+  entity_id: z.string().catch(""),
+  external_id: z.string().catch(""),
+  actor_name: z.string().optional(),
+  status: z.string().catch("success"),
+  message: z.string().catch(""),
+  duration_ms: z.number().catch(0),
+  created_at: z.string(),
+});
+
 export const pmIssueDetailSchema = z.object({
   issue_id: z.string(),
   linked: z.boolean().catch(false),
   provider: z.string().optional(),
+  sync_direction: z.string().optional(),
   external_project_key: z.string().optional(),
   external_issue_type: z.string().optional(),
   external_issue_id: z.string().optional(),
+  external_node_id: z.string().optional(),
   external_url: z.string().optional(),
   workflow_mode: z.string().optional(),
   sync_status: z.string().optional(),
   sync_error: z.string().optional(),
   remote_updated_at: z.string().optional(),
+  current_state_key: z.string().optional(),
+  current_state_name: z.string().optional(),
   nodes: z.array(pmWorkflowNodeSchema).catch([]),
+  available_transitions: z.array(pmRemoteTransitionSchema).catch([]),
   remote_fields: z.record(z.string(), z.unknown()).optional(),
 });

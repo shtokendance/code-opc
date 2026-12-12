@@ -2573,6 +2573,21 @@
     "st_create_new": "新建 ({{name}})",
     "st_create_hint": "同步時將在目標工作區自動建立該狀態",
     "cfg_no_existing_ws": "暫無可選工作區（需工作區管理員或所有者權限，且未綁定專案管理外掛），請選擇「新建 CodeOPC 工作區」。",
-    "sync_queued_toast": "已開始後台全量同步，可在鏈路下方查看進度"
+    "sync_queued_toast": "已開始後台全量同步，可在鏈路下方查看進度",
+    "st_out_heading": "出站回寫對應（CodeOPC 狀態 → 飛書狀態）",
+    "st_out_col_local": "CodeOPC 狀態",
+    "st_out_col_remote": "→ 回寫飛書狀態",
+    "st_out_skip": "不同步回寫",
+    "io_sync_agent_runs": "同步智能體執行完成與失敗摘要到飛書專案",
+    "io_sync_create_remote": "在 CodeOPC 新建專案、任務、缺陷及子任務時同步建立到飛書專案",
+    "io_sync_delete_remote": "刪除或取消專案/任務時同步刪除或終止飛書對應工作項",
+    "wf_refresh": "重新整理",
+    "wf_retry_sync": "重試同步",
+    "wf_retry_ok": "已重新同步到飛書專案",
+    "wf_state_ok": "已同步變更飛書專案狀態",
+    "wf_current_state": "目前狀態：{{state}}",
+    "wf_subtask_badge": "節點子任務",
+    "sync_logs_btn": "同步日誌",
+    "sync_logs_empty": "暫無出站同步記錄"
   }
 }

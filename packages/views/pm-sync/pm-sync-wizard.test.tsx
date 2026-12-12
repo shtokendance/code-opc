@@ -181,8 +181,8 @@ describe("PMSyncWizard", () => {
         { key: "story", name: "Story", workflow_mode: "dag_nodes" },
         { key: "issue", name: "Issue", workflow_mode: "state_machine" },
       ],
-      statuses_by_type: {},
-      stages_by_type: {},
+      statuses_by_type: { issue: [{ key: "open", name: "Open" }, { key: "resolved", name: "Resolved" }] },
+      stages_by_type: { story: [{ key: "dev", name: "Dev" }] },
       transitions_by_type: {},
       sprints: [],
       roles_by_type: {},
@@ -202,11 +202,16 @@ describe("PMSyncWizard", () => {
     // Walk through steps 2 -> 5 and submit
     await user.click(nextBtn);
     expect(await screen.findByText("Map Statuses")).toBeInTheDocument();
+    // Switch to state_machine tab ("Issue") and verify outbound status write-back section appears in bidirectional mode
+    await user.click(await screen.findByRole("tab", { name: "Issue" }));
+    expect(await screen.findByText("Outbound status write-back (CodeOPC -> Feishu)")).toBeInTheDocument();
+
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Map Members")).toBeInTheDocument();
     expect(await screen.findByText("1 / 2 matched")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Import Options")).toBeInTheDocument();
+    expect(screen.getByText("Sync agent completion and failure summaries back to Feishu")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Confirm Sync Configuration")).toBeInTheDocument();
 
@@ -219,6 +224,9 @@ describe("PMSyncWizard", () => {
       expect(body.external_project_key).toBe("proj_a");
       expect(body.sync_actor_user_id).toBe("user-1");
       expect(body.import_history).toBe(false);
+      expect(body.sync_options.sync_agent_runs).toBe(true);
+      expect(body.sync_options.sync_create_remote).toBe(true);
+      expect(body.sync_options.sync_delete_remote).toBe(true);
     });
   });
 });

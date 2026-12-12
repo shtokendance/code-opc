@@ -70,6 +70,28 @@ export function StepStatusMapping({
     });
   };
 
+  const setOutbound = (localStatus: string, remoteKey: string) => {
+    onChange({
+      statusMapping: {
+        ...draft.statusMapping,
+        [current.key]: {
+          ...mapping,
+          outbound: { ...mapping.outbound, [localStatus]: remoteKey },
+        },
+      },
+    });
+  };
+
+  const reverseInbound: Record<string, string> = {};
+  for (const st of statuses) {
+    const explicit = mapping.inbound[st.key];
+    const sameName = wsStatuses.find((s) => s.name === st.name)?.key;
+    const localKey = explicit ?? sameName;
+    if (localKey && !localKey.startsWith("__create__:") && !reverseInbound[localKey]) {
+      reverseInbound[localKey] = st.key;
+    }
+  }
+
   return (
     <div className="space-y-4">
       <h3 className="text-title-md font-semibold">{t(($) => $.pm_sync.st_heading)}</h3>
@@ -160,6 +182,54 @@ export function StepStatusMapping({
         <Label>{t(($) => $.pm_sync.st_scope_label)}</Label>
         <p className="text-caption text-muted-foreground">{t(($) => $.pm_sync.st_scope_hint)}</p>
       </div>
+
+      {draft.syncDirection === "bidirectional" && !isDAG && statuses.length > 0 ? (
+        <div className="space-y-2 pt-2">
+          <h4 className="text-body font-medium">{t(($) => $.pm_sync.st_out_heading)}</h4>
+          <div className="overflow-hidden rounded-md border">
+            <table className="w-full text-body">
+              <thead className="bg-muted/40 text-caption text-muted-foreground">
+                <tr>
+                  <th className="px-3 py-2 text-left font-medium">{t(($) => $.pm_sync.st_out_col_local)}</th>
+                  <th className="px-3 py-2 text-left font-medium">{t(($) => $.pm_sync.st_out_col_remote)}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y">
+                {wsStatuses.map((wsSt) => {
+                  const selected = mapping.outbound?.[wsSt.key] ?? reverseInbound[wsSt.key] ?? "__none__";
+                  const outOptions = [
+                    { value: "__none__", label: t(($) => $.pm_sync.st_out_skip) },
+                    ...statuses.map((s) => ({ value: s.key, label: `${s.name} (${s.key})` })),
+                  ];
+                  return (
+                    <tr key={wsSt.key}>
+                      <td className="px-3 py-2.5">{wsSt.name}</td>
+                      <td className="px-3 py-2">
+                        <Select
+                          items={outOptions}
+                          value={selected}
+                          onValueChange={(v) => setOutbound(wsSt.key, v ?? selected)}
+                        >
+                          <SelectTrigger size="sm" className="w-full max-w-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {outOptions.map((opt) => (
+                              <SelectItem key={opt.value} value={opt.value}>
+                                {opt.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
