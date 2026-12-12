@@ -1756,6 +1756,8 @@ export const IssueSchema = z.object({
   stage: z.number().nullable().default(null),
   start_date: z.string().nullable(),
   due_date: z.string().nullable(),
+  sprint_id: z.string().nullable().optional(),
+  sprint_name: z.string().nullable().optional(),
   metadata: IssueMetadataSchema,
   // Older backends predate custom properties; default {} so consumers never
   // nil-guard issue.properties.
@@ -1848,6 +1850,8 @@ export const ProjectSchema = z.object({
   // object — which would degrade a search/list batch to the empty fallback.
   start_date: z.string().nullable().default(null),
   due_date: z.string().nullable().default(null),
+  sprint_id: z.string().nullable().optional(),
+  sprint_name: z.string().nullable().optional(),
   created_at: z.string(),
   updated_at: z.string(),
   last_activity_at: z.string().optional().catch(undefined),

@@ -137,6 +137,8 @@ export interface Project {
   // Calendar days ("YYYY-MM-DD"), no time-of-day or timezone — same contract as
   // issue.start_date / issue.due_date.
   start_date: string | null;
+  sprint_id?: string | null;
+  sprint_name?: string | null;
   due_date: string | null;
   created_at: string;
   updated_at: string;

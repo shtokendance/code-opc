@@ -621,7 +621,8 @@
       "created_for": "{{creator}} が {{requester}} の代理で {{date}} に作成",
       "created_at": "作成: {{time}}",
       "updated_at": "更新: {{time}}"
-    }
+    },
+    "prop_sprint": "スプリント"
   },
   "timeline": {
     "loading": "読み込み中...",

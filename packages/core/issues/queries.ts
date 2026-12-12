@@ -131,6 +131,11 @@ export const issueKeys = {
       projectId,
       assigneeTypes ?? null,
     ] as const,
+  /** Prefix for sprint summary issue lists used by sprint right-sidebar progress/breakdown. */
+  sprintSummaryAll: (wsId: string) =>
+    [...issueKeys.all(wsId), "sprint-summary"] as const,
+  sprintSummary: (wsId: string, sprintId: string) =>
+    [...issueKeys.sprintSummaryAll(wsId), sprintId] as const,
   /** Every sidebar issue list — prefix for cross-list refresh. */
   sidebarAll: (wsId: string) => [...issueKeys.all(wsId), "sidebar"] as const,
   /**
@@ -233,6 +238,7 @@ export type MyIssuesFilter = Pick<
   | "creator_id"
   | "created_by_user_id"
   | "project_id"
+  | "sprint_id"
   | "involves_user_id"
 >;
 
@@ -462,6 +468,40 @@ export function projectGanttIssuesOptions(
   return queryOptions({
     queryKey: issueKeys.projectGantt(wsId, projectId, assigneeTypes),
     queryFn: () => fetchProjectGanttIssues(projectId, assigneeTypes),
+  });
+}
+
+const SPRINT_SUMMARY_PAGE_LIMIT = 100;
+const SPRINT_SUMMARY_MAX_ISSUES = 1000;
+
+async function fetchSprintSummaryIssues(wsId: string, sprintId: string): Promise<Issue[]> {
+  const issues: Issue[] = [];
+  let offset = 0;
+  while (offset < SPRINT_SUMMARY_MAX_ISSUES) {
+    const res = await api.listIssues({
+      workspace_id: wsId,
+      sprint_id: sprintId,
+      limit: SPRINT_SUMMARY_PAGE_LIMIT,
+      offset,
+    });
+    issues.push(...res.issues);
+    if (res.issues.length === 0) break;
+    if (issues.length >= res.total) break;
+    if (res.issues.length < SPRINT_SUMMARY_PAGE_LIMIT) break;
+    offset += res.issues.length;
+  }
+  return issues;
+}
+
+/**
+ * Full issue list for a sprint, used to compute sprint progress and
+ * assignee/label breakdowns in the sprint detail right sidebar.
+ */
+export function sprintSummaryIssuesOptions(wsId: string, sprintId: string) {
+  return queryOptions({
+    queryKey: issueKeys.sprintSummary(wsId, sprintId),
+    queryFn: () => fetchSprintSummaryIssues(wsId, sprintId),
+    enabled: Boolean(wsId && sprintId),
   });
 }
 

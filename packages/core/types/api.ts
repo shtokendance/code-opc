@@ -195,6 +195,8 @@ export interface ListIssuesParams {
   offset?: number;
   workspace_id?: string;
   include_closed?: boolean;
+  /** Filter tasks by synced PM sprint ID. */
+  sprint_id?: string;
   /** Flat-table quick search. Matches issue title words or an exact issue number. */
   q?: string;
   status?: IssueStatus;
@@ -348,6 +350,7 @@ export interface IssueAssigneeGroup {
 export type IssueTableScope =
   | { kind: "workspace"; assignee_types?: IssueAssigneeType[] }
   | { kind: "project"; project_id: string; assignee_types?: IssueAssigneeType[] }
+  | { kind: "sprint"; sprint_id: string; assignee_types?: IssueAssigneeType[] }
   | { kind: "assignee"; actor: IssueActorRef }
   | { kind: "creator"; actor: IssueActorRef }
   | { kind: "my"; relation: "assigned" | "created" | "involved" | "any" };

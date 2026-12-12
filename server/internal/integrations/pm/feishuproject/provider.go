@@ -9,8 +9,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/multica-ai/multica/server/internal/integrations/pm"
@@ -21,42 +23,117 @@ const ProviderName = "feishu_project"
 // Provider implements pm.PMProvider for Feishu Project (project.feishu.cn).
 type Provider struct {
 	client *Client
+
+	cacheMu       sync.RWMutex
+	metaCache     map[string]cachedFieldConfs
+	templateCache map[string]cachedTemplateID
+	rolesCache    map[string]cachedRoles
 }
 
 // NewProvider returns a new Feishu Project provider adapter.
 func NewProvider() *Provider {
-	return &Provider{client: NewClient()}
+	return &Provider{
+		client:        NewClient(),
+		metaCache:     make(map[string]cachedFieldConfs),
+		templateCache: make(map[string]cachedTemplateID),
+		rolesCache:    make(map[string]cachedRoles),
+	}
 }
 
 func (p *Provider) ProviderID() string {
 	return ProviderName
 }
 
+func (p *Provider) Descriptor() pm.ProviderDescriptor {
+	return pm.ProviderDescriptor{
+		ID:                ProviderName,
+		Name:              "飞书项目",
+		Description:       "将飞书项目的需求、缺陷与工作流导入到 CodeOPC 并保持同步。",
+		Category:          "task_management",
+		Status:            "available",
+		SpaceLabel:        "飞书项目空间",
+		AuthMode:          "plugin_user_key",
+		SupportsUserOAuth: true,
+		CredentialFields: []pm.CredentialFieldSchema{
+			{Key: "name", Label: "实例名称", Type: "text", Required: true, Placeholder: "如：本来技术飞书项目"},
+			{Key: "base_url", Label: "服务地址", Type: "url", Required: false, Default: "https://project.feishu.cn", Placeholder: "https://project.feishu.cn"},
+			{Key: "plugin_id", Label: "Plugin ID", Type: "text", Required: true, Placeholder: "MII_..."},
+			{Key: "plugin_secret", Label: "Plugin Secret", Type: "password", Required: true, Placeholder: "飞书项目插件 Secret"},
+			{Key: "app_id", Label: "飞书开放平台 App ID", Type: "text", Required: false, Placeholder: "cli_...（选填，用于飞书登录绑定）"},
+			{Key: "app_secret", Label: "飞书开放平台 App Secret", Type: "password", Required: false, Placeholder: "选填，与 App ID 配套使用"},
+			{Key: "webhook_secret", Label: "Webhook Secret", Type: "password", Required: false, Placeholder: "选填，用于事件回调验签"},
+		},
+		Capabilities: p.Capabilities(),
+	}
+}
+
 func (p *Provider) Capabilities() pm.ProviderCapabilities {
 	return pm.ProviderCapabilities{
-		SupportsDAG:          true,
-		SupportsStateMachine: true,
-		SupportsWebhook:      true,
-		RequiresDynamicForm:  true,
-		AuthMode:             "plugin_user_key",
+		SupportsDAG:                 true,
+		SupportsStateMachine:        true,
+		SupportsWebhook:             true,
+		RequiresDynamicForm:         true,
+		SupportsComments:            true,
+		SupportsBidirectionalStatus: true,
+		SupportsCreateWorkItem:      true,
+		SupportsFileImport:          false,
+		AuthMode:                    "plugin_user_key",
 	}
 }
 
 func (p *Provider) TestConnection(ctx context.Context, conn pm.ConnectionConfig) error {
-	_, err := p.client.getPluginToken(ctx, conn)
-	if err != nil {
+	if _, err := p.client.getPluginToken(ctx, conn); err != nil {
 		return err
 	}
 	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
+	if userKey == "" {
+		return nil
+	}
 	var spaces []string
-	// /open_api/projects validates token + basic space visibility.
 	return p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &spaces)
 }
 
-func (p *Provider) PullSchema(ctx context.Context, conn pm.ConnectionConfig, projectKey string) (*pm.RemoteSchema, error) {
-	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
-	schema := &pm.RemoteSchema{}
+func (p *Provider) ResolveUserIdentity(ctx context.Context, conn pm.ConnectionConfig, projectKey, unionID, email, manualUserKey string) (string, map[string]any, error) {
+	if uk := strings.TrimSpace(manualUserKey); uk != "" {
+		return uk, map[string]any{"source": "manual", "user_key": uk}, nil
+	}
+	var candidates []map[string]any
+	if u := strings.TrimSpace(unionID); u != "" {
+		candidates = append(candidates, map[string]any{"out_ids": []string{u}})
+	}
+	if em := strings.TrimSpace(email); em != "" {
+		candidates = append(candidates, map[string]any{"emails": []string{em}})
+	}
+	if len(candidates) == 0 {
+		return "", nil, fmt.Errorf("union_id, email, or manual user_key is required")
+	}
 
+	var lastErr error
+	for _, reqBody := range candidates {
+		users, err := p.queryUsers(ctx, conn, "", reqBody)
+		if err != nil {
+			lastErr = err
+			continue
+		}
+		if len(users) == 0 || users[0].ExternalUserID == "" {
+			continue
+		}
+		u := users[0]
+		return u.ExternalUserID, map[string]any{
+			"name":       u.Name,
+			"email":      u.Email,
+			"avatar_url": u.AvatarURL,
+			"user_key":   u.ExternalUserID,
+		}, nil
+	}
+	if lastErr != nil {
+		return "", nil, lastErr
+	}
+	return "", nil, fmt.Errorf("no matching feishu project user found")
+}
+
+func (p *Provider) ListSpaces(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string) ([]pm.RemoteProject, error) {
+	userKey := strings.TrimSpace(actorExternalID)
 	var projectKeys []string
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/projects", userKey, "", map[string]any{"user_key": userKey}, &projectKeys); err != nil {
 		return nil, fmt.Errorf("list feishu projects: %w", err)
@@ -77,126 +154,721 @@ func (p *Provider) PullSchema(ctx context.Context, conn pm.ConnectionConfig, pro
 			}
 		}
 	}
+	out := make([]pm.RemoteProject, 0, len(projectKeys))
 	for _, k := range projectKeys {
 		name := projectNames[k]
 		if name == "" {
 			name = k
 		}
-		schema.Projects = append(schema.Projects, pm.RemoteProject{Key: k, Name: name})
+		out = append(out, pm.RemoteProject{Key: k, Name: name})
+	}
+	return out, nil
+}
+
+func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, workItemTypes []string) (*pm.SpaceSchema, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	schema := &pm.SpaceSchema{
+		WorkItemTypes:     []pm.RemoteWorkItemType{},
+		StatusesByType:    map[string][]pm.RemoteStatus{},
+		StagesByType:      map[string][]pm.RemoteStatus{},
+		TransitionsByType: map[string]map[string]string{},
+		Sprints:           []pm.RemoteSprint{},
+		RolesByType:       map[string][]pm.RoleDefinition{},
 	}
 
-	if strings.TrimSpace(projectKey) != "" {
-		var types []struct {
-			TypeKey string `json:"type_key"`
-			Name    string `json:"name"`
-			FlowMode string `json:"flow_mode"`
+	var allTypes []struct {
+		TypeKey   string `json:"type_key"`
+		Name      string `json:"name"`
+		IsDisable int    `json:"is_disable"`
+	}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey), userKey, "", nil, &allTypes); err != nil {
+		return nil, fmt.Errorf("list work item types: %w", err)
+	}
+	enabled := map[string]bool{}
+	for _, t := range allTypes {
+		if t.IsDisable == 2 || t.IsDisable == 0 {
+			enabled[t.TypeKey] = true
 		}
-		path := fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey)
-		if err := p.client.doJSON(ctx, conn, http.MethodGet, path, userKey, "", nil, &types); err == nil {
-			for _, t := range types {
-				mode := "dag_nodes"
-				if strings.EqualFold(t.FlowMode, "stateflow") || strings.EqualFold(t.FlowMode, "state_machine") {
-					mode = "state_machine"
-				}
-				schema.WorkItemTypes = append(schema.WorkItemTypes, pm.RemoteWorkItemType{
-					Key:          t.TypeKey,
-					Name:         t.Name,
-					WorkflowMode: mode,
-				})
+	}
+
+	targetTypes := workItemTypes
+	if len(targetTypes) == 0 {
+		for _, t := range allTypes {
+			if enabled[t.TypeKey] && (t.TypeKey == "story" || t.TypeKey == "issue" || t.TypeKey == "sub_task") {
+				targetTypes = append(targetTypes, t.TypeKey)
 			}
 		}
 	}
 
-	if len(schema.Statuses) == 0 {
-		schema.Statuses = []pm.RemoteStatus{
-			{Key: "open", Name: "待处理"},
-			{Key: "in_progress", Name: "进行中"},
-			{Key: "in_review", Name: "验收/评审中"},
-			{Key: "done", Name: "已完成"},
+	workflowModeByType := map[string]string{}
+	for _, t := range allTypes {
+		if !enabled[t.TypeKey] {
+			continue
+		}
+		mode := "dag_nodes"
+		var detail struct {
+			FlowMode   string `json:"flow_mode"`
+			IsDisabled bool   `json:"is_disabled"`
+		}
+		if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/type/%s", projectKey, t.TypeKey), userKey, "", nil, &detail); err == nil {
+			if strings.EqualFold(detail.FlowMode, "stateflow") || strings.EqualFold(detail.FlowMode, "state_machine") {
+				mode = "state_machine"
+			}
+		}
+		workflowModeByType[t.TypeKey] = mode
+		schema.WorkItemTypes = append(schema.WorkItemTypes, pm.RemoteWorkItemType{
+			Key:          t.TypeKey,
+			Name:         t.Name,
+			WorkflowMode: mode,
+		})
+	}
+
+	for _, typeKey := range targetTypes {
+		if !enabled[typeKey] {
+			continue
+		}
+		schema.RolesByType[typeKey] = p.fetchFlowRoles(ctx, conn, userKey, projectKey, typeKey)
+		if opts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey); len(opts) > 0 {
+			schema.StatusesByType[typeKey] = opts
+		}
+		stages, stateNodes, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey, workflowModeByType[typeKey])
+		if len(stages) > 0 {
+			schema.StagesByType[typeKey] = stages
+		}
+		if len(stateNodes) > 0 {
+			schema.StatusesByType[typeKey] = stateNodes
+		}
+		if len(transitions) > 0 {
+			schema.TransitionsByType[typeKey] = transitions
+		}
+	}
+
+	var sprints []rawWorkItem
+	if pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+		"work_item_type_keys": []string{"sprint"},
+		"page_num":            1,
+		"page_size":           50,
+	}, &sprints); err == nil {
+		_ = pg
+		for _, sp := range sprints {
+			schema.Sprints = append(schema.Sprints, pm.RemoteSprint{
+				ID:   strconv.FormatInt(sp.ID, 10),
+				Name: sp.Name,
+			})
 		}
 	}
 	return schema, nil
 }
 
-type rawWorkItem struct {
-	ID              int64          `json:"id"`
-	Name            string         `json:"name"`
-	WorkItemTypeKey string         `json:"work_item_type_key"`
-	ProjectKey      string         `json:"project_key"`
-	UpdatedAt       int64          `json:"updated_at"`
-	CreatedAt       int64          `json:"created_at"`
-	WorkItemStatus  struct {
-		StateKey string `json:"state_key"`
-	} `json:"work_item_status"`
-	Fields []struct {
-		FieldKey   string `json:"field_key"`
-		FieldValue any    `json:"field_value"`
-	} `json:"fields"`
-	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
-}
-
-type rawWorkflowNode struct {
-	ID               string   `json:"id"`
-	StateKey         string   `json:"state_key"`
-	Name             string   `json:"name"`
-	Status           int      `json:"status"` // 1: pending, 2: in_progress, 3: completed
-	Owners           []string `json:"owners"`
-	DependsOn        []string `json:"depends_on"`
-	EstimateStartAt  int64    `json:"node_schedule_start"`
-	EstimateEndAt    int64    `json:"node_schedule_end"`
-	ActualFinishedAt int64    `json:"actual_finish_time"`
-}
-
-func (p *Provider) PullIncremental(ctx context.Context, conn pm.ConnectionConfig, projectKey string, since *time.Time, cursor string) ([]pm.CanonicalWorkItemDelta, string, error) {
-	if strings.TrimSpace(projectKey) == "" {
-		return nil, cursor, fmt.Errorf("project_key is required")
+func (p *Provider) fetchFlowRoles(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RoleDefinition {
+	var raw []struct {
+		ID            string `json:"id"`
+		Name          string `json:"name"`
+		IsOwner       bool   `json:"is_owner"`
+		IsRequired    int    `json:"is_required"`
+		IsMemberMulti bool   `json:"is_member_multi"`
 	}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/flow_roles/%s", projectKey, typeKey), userKey, "", nil, &raw); err != nil {
+		return nil
+	}
+	out := make([]pm.RoleDefinition, 0, len(raw))
+	for _, r := range raw {
+		out = append(out, pm.RoleDefinition{
+			ID:            r.ID,
+			Name:          r.Name,
+			IsOwner:       r.IsOwner,
+			IsRequired:    r.IsRequired == 1,
+			IsMemberMulti: r.IsMemberMulti,
+		})
+	}
+	return out
+}
+
+func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
+	fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
+	if err != nil {
+		return nil
+	}
+	for _, f := range fields {
+		if f.FieldKey == "work_item_status" {
+			out := make([]pm.RemoteStatus, 0, len(f.Options))
+			for _, o := range f.Options {
+				out = append(out, pm.RemoteStatus{Key: o.Value, Name: o.Label})
+			}
+			return out
+		}
+	}
+	return nil
+}
+
+func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey, flowMode string) ([]pm.RemoteStatus, []pm.RemoteStatus, map[string]string) {
+	var items []rawWorkItem
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+		"work_item_type_keys": []string{typeKey},
+		"page_num":            1,
+		"page_size":           1,
+	}, &items); err != nil || len(items) == 0 {
+		return nil, nil, nil
+	}
+	flowType := 0
+	if flowMode == "state_machine" {
+		flowType = 1
+	}
+	var wf rawWorkflowQueryResp
+	path := fmt.Sprintf("/open_api/%s/work_item/%s/%d/workflow/query", projectKey, typeKey, items[0].ID)
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": flowType}, &wf); err != nil {
+		return nil, nil, nil
+	}
+	if len(wf.StateFlowNodes) > 0 {
+		transitions := map[string]string{}
+		states := make([]pm.RemoteStatus, 0, len(wf.StateFlowNodes))
+		seen := map[string]bool{}
+		for _, n := range wf.StateFlowNodes {
+			key := strings.TrimSpace(n.StateKey)
+			if key == "" {
+				key = strings.TrimSpace(n.ID)
+			}
+			if n.TargetState.TransitionID > 0 {
+				transitions[key] = strconv.FormatInt(n.TargetState.TransitionID, 10)
+			}
+			if key != "" && !seen[key] {
+				seen[key] = true
+				name := strings.TrimSpace(n.Name)
+				if name == "" {
+					name = key
+				}
+				states = append(states, pm.RemoteStatus{Key: key, Name: name})
+			}
+			if n.TargetState.StateKey != "" && !seen[n.TargetState.StateKey] {
+				seen[n.TargetState.StateKey] = true
+				states = append(states, pm.RemoteStatus{Key: n.TargetState.StateKey, Name: n.TargetState.StateKey})
+			}
+		}
+		for _, c := range wf.Connections {
+			if c.TargetStateKey != "" && c.TransitionID > 0 {
+				transitions[c.TargetStateKey] = strconv.FormatInt(c.TransitionID, 10)
+			}
+		}
+		return nil, states, transitions
+	}
+	stages := make([]pm.RemoteStatus, 0, len(wf.WorkflowNodes))
+	for _, n := range wf.WorkflowNodes {
+		key := strings.TrimSpace(n.StateKey)
+		if key == "" {
+			key = strings.TrimSpace(n.ID)
+		}
+		if key != "" {
+			stages = append(stages, pm.RemoteStatus{Key: key, Name: n.Name})
+		}
+	}
+	return stages, nil, nil
+}
+
+func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.ExternalUser, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	keySet := map[string]bool{}
+
+	// 1. Space user groups (requires user-group scope; ignore permission errors and continue).
+	for _, groupType := range []string{"PROJECT_ADMIN", "PROJECT_MEMBER"} {
+		pageNum := 1
+		for {
+			var resp struct {
+				List []struct {
+					UserMembers []string `json:"user_members"`
+				} `json:"list"`
+				Pagination struct {
+					HasMore bool `json:"has_more"`
+				} `json:"pagination"`
+			}
+			err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/user_groups/members/page", projectKey), userKey, "", map[string]any{
+				"user_group_type": groupType,
+				"page_num":        pageNum,
+				"page_size":       100,
+			}, &resp)
+			if err != nil {
+				break
+			}
+			for _, g := range resp.List {
+				for _, uk := range g.UserMembers {
+					if uk != "" {
+						keySet[uk] = true
+					}
+				}
+			}
+			if !resp.Pagination.HasMore {
+				break
+			}
+			pageNum++
+		}
+	}
+
+	// 2. Space teams (GET /teams/all works without user-group scope).
+	p.collectTeamMembers(ctx, conn, userKey, projectKey, keySet)
+
+	// 3. Sample recent work items for owners and work_item_ids used for need_user_detail lookups.
+	idsByType := map[string][]int64{}
+	for _, typeKey := range []string{"story", "issue"} {
+		var items []rawWorkItem
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+			"work_item_type_keys": []string{typeKey},
+			"page_num":            1,
+			"page_size":           50,
+		}, &items); err != nil {
+			continue
+		}
+		for _, it := range items {
+			idsByType[typeKey] = append(idsByType[typeKey], it.ID)
+			for _, uk := range extractWorkItemUserKeys(it) {
+				keySet[uk] = true
+			}
+		}
+	}
+
+	// 4. Resolve via user/query (requires X-USER-KEY; virtual tokens only see plugin collaborators).
+	keys := make([]string, 0, len(keySet))
+	for k := range keySet {
+		keys = append(keys, k)
+	}
+	users, _ := p.BatchGetUsers(ctx, conn, userKey, keys, nil)
+	byKey := map[string]pm.ExternalUser{}
+	for _, u := range users {
+		byKey[u.ExternalUserID] = u
+	}
+
+	// 5. Fill in names for non-collaborator members via work_item/{type}/query need_user_detail=true.
+	missingByType := map[string][]int64{}
+	for typeKey, ids := range idsByType {
+		missingByType[typeKey] = ids
+	}
+	for typeKey, ids := range missingByType {
+		for i := 0; i < len(ids); i += 50 {
+			end := i + 50
+			if end > len(ids) {
+				end = len(ids)
+			}
+			var details []struct {
+				UserDetails []struct {
+					UserKey string `json:"user_key"`
+					NameCn  string `json:"name_cn"`
+					NameEn  string `json:"name_en"`
+					Email   string `json:"email"`
+				} `json:"user_details"`
+			}
+			path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, typeKey)
+			if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+				"work_item_ids": ids[i:end],
+				"expand":        map[string]any{"need_user_detail": true},
+			}, &details); err != nil {
+				continue
+			}
+			for _, d := range details {
+				for _, u := range d.UserDetails {
+					if u.UserKey == "" {
+						continue
+					}
+					name := u.NameCn
+					if name == "" {
+						name = u.NameEn
+					}
+					existing := byKey[u.UserKey]
+					if existing.Name == "" || existing.Name == existing.ExternalUserID {
+						existing.Name = name
+					}
+					if existing.Email == "" {
+						existing.Email = u.Email
+					}
+					existing.ExternalUserID = u.UserKey
+					byKey[u.UserKey] = existing
+				}
+			}
+		}
+	}
+
+	out := make([]pm.ExternalUser, 0, len(keySet))
+	for _, k := range keys {
+		if u, ok := byKey[k]; ok {
+			out = append(out, u)
+		} else {
+			out = append(out, pm.ExternalUser{ExternalUserID: k, Name: k})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
+	return out, nil
+}
+
+func (p *Provider) collectTeamMembers(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, keySet map[string]bool) {
+	for offset := 0; offset < 20; offset++ {
+		var teams []struct {
+			Members  []string `json:"members"`
+			UserKeys []string `json:"user_keys"`
+		}
+		path := fmt.Sprintf("/open_api/%s/teams/all?offset=%d&limit=300", projectKey, offset)
+		if err := p.client.doJSON(ctx, conn, http.MethodGet, path, userKey, "", nil, &teams); err != nil {
+			return
+		}
+		for _, t := range teams {
+			for _, uk := range t.Members {
+				if uk != "" {
+					keySet[uk] = true
+				}
+			}
+			for _, uk := range t.UserKeys {
+				if uk != "" {
+					keySet[uk] = true
+				}
+			}
+		}
+		if len(teams) < 300 {
+			return
+		}
+	}
+}
+
+func (p *Provider) BatchGetUsers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]pm.ExternalUser, error) {
+	out := []pm.ExternalUser{}
+	for i := 0; i < len(userKeys); i += 100 {
+		end := i + 100
+		if end > len(userKeys) {
+			end = len(userKeys)
+		}
+		users, err := p.queryUsers(ctx, conn, actorExternalID, map[string]any{"user_keys": userKeys[i:end]})
+		if err != nil {
+			// Virtual tokens return 30006 User Not Found for non-collaborators; skip batch and let detail lookup fill them.
+			continue
+		}
+		out = append(out, users...)
+	}
+	for i := 0; i < len(emails); i += 100 {
+		end := i + 100
+		if end > len(emails) {
+			end = len(emails)
+		}
+		users, err := p.queryUsers(ctx, conn, actorExternalID, map[string]any{"emails": emails[i:end]})
+		if err != nil {
+			continue
+		}
+		out = append(out, users...)
+	}
+	return out, nil
+}
+
+func (p *Provider) queryUsers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, reqBody map[string]any) ([]pm.ExternalUser, error) {
+	var users []struct {
+		UserKey   string `json:"user_key"`
+		NameCn    string `json:"name_cn"`
+		NameEn    string `json:"name_en"`
+		Email     string `json:"email"`
+		AvatarURL string `json:"avatar_url"`
+		Status    string `json:"status"`
+	}
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", actorExternalID, "", reqBody, &users); err != nil {
+		return nil, err
+	}
+	out := make([]pm.ExternalUser, 0, len(users))
+	for _, u := range users {
+		name := u.NameCn
+		if name == "" {
+			name = u.NameEn
+		}
+		out = append(out, pm.ExternalUser{
+			ExternalUserID: u.UserKey,
+			Name:           name,
+			Email:          u.Email,
+			AvatarURL:      u.AvatarURL,
+			Status:         u.Status,
+		})
+	}
+	return out, nil
+}
+
+func (p *Provider) CountWorkItems(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, filter pm.WorkItemFilter) (int64, map[string]int64, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	byType := map[string]int64{}
+	var total int64
+	types := filter.WorkItemTypes
+	if len(types) == 0 {
+		types = []string{"story", "issue"}
+	}
+	for _, typeKey := range types {
+		f := filter
+		f.WorkItemTypes = []string{typeKey}
+		pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", buildFilterBody(f, 1, 1), nil)
+		if err != nil {
+			return 0, nil, err
+		}
+		if pg != nil {
+			byType[typeKey] = pg.Total
+			total += pg.Total
+		}
+	}
+	return total, byType, nil
+}
+
+func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, filter pm.WorkItemFilter, cursor string) (*pm.WorkItemPage, error) {
+	userKey := strings.TrimSpace(actorExternalID)
 	pageNum := 1
 	if n, err := strconv.Atoi(cursor); err == nil && n > 0 {
 		pageNum = n
 	}
-
-	userKey := strings.TrimSpace(conn.Extra["default_user_key"])
-	reqBody := map[string]any{
-		"page_num":  pageNum,
-		"page_size": 50,
-	}
-	var allTypes []struct {
-		TypeKey string `json:"type_key"`
-	}
-	typesPath := fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey)
-	if err := p.client.doJSON(ctx, conn, http.MethodGet, typesPath, userKey, "", nil, &allTypes); err == nil && len(allTypes) > 0 {
-		typeKeys := make([]string, 0, len(allTypes))
-		for _, wt := range allTypes {
-			if k := strings.TrimSpace(wt.TypeKey); k != "" {
-				typeKeys = append(typeKeys, k)
-			}
-		}
-		if len(typeKeys) > 0 {
-			reqBody["work_item_type_keys"] = typeKeys
-		}
-	}
-	if since != nil && !since.IsZero() {
-		reqBody["updated_at"] = map[string]any{
-			"start": since.UnixMilli(),
-		}
-	}
-
+	pageSize := 50
 	var items []rawWorkItem
-	path := fmt.Sprintf("/open_api/%s/work_item/filter", projectKey)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", reqBody, &items); err != nil {
-		return nil, cursor, err
+	pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", buildFilterBody(filter, pageNum, pageSize), &items)
+	if err != nil {
+		return nil, err
 	}
-
+	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, filter.WorkItemTypes)
+	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
 	deltas := make([]pm.CanonicalWorkItemDelta, 0, len(items))
 	for _, it := range items {
-		deltas = append(deltas, normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it))
+		d := normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it, sprintField)
+		if name := typeNames[it.WorkItemTypeKey]; name != "" {
+			d.RemoteFields["work_item_type_name"] = name
+		}
+		deltas = append(deltas, d)
 	}
 	nextCursor := ""
-	if len(items) == 50 {
+	total := int64(len(items))
+	if pg != nil {
+		total = pg.Total
+		if pg.HasMore || (pg.Total > 0 && int64(pageNum*pageSize) < pg.Total) {
+			nextCursor = strconv.Itoa(pageNum + 1)
+		}
+	} else if len(items) == pageSize {
 		nextCursor = strconv.Itoa(pageNum + 1)
 	}
-	return deltas, nextCursor, nil
+	return &pm.WorkItemPage{Items: deltas, NextCursor: nextCursor, Total: total}, nil
+}
+
+func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	wt := strings.TrimSpace(workItemTypeKey)
+	if wt == "" {
+		wt = "story"
+	}
+	seen := make(map[int64]bool, len(workItemIDs))
+	ids := make([]int64, 0, len(workItemIDs))
+	for _, raw := range workItemIDs {
+		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err != nil || id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, []string{wt})
+	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
+	baseURL := resolveBaseURL(conn.BaseURL)
+	path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, wt)
+
+	out := make([]pm.CanonicalWorkItemDelta, 0, len(ids))
+	for i := 0; i < len(ids); i += 50 {
+		end := i + 50
+		if end > len(ids) {
+			end = len(ids)
+		}
+		var items []rawWorkItem
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+			"work_item_ids": ids[i:end],
+			"expand":        map[string]any{"need_workflow": true},
+		}, &items); err != nil {
+			return out, err
+		}
+		for _, it := range items {
+			if it.WorkItemTypeKey == "" {
+				it.WorkItemTypeKey = wt
+			}
+			d := normalizeWorkItem(baseURL, projectKey, it, sprintField)
+			if name := typeNames[it.WorkItemTypeKey]; name != "" {
+				d.RemoteFields["work_item_type_name"] = name
+			}
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
+func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string) map[string]string {
+	var allTypes []struct {
+		TypeKey string `json:"type_key"`
+		Name    string `json:"name"`
+	}
+	out := map[string]string{}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey), userKey, "", nil, &allTypes); err == nil {
+		for _, t := range allTypes {
+			out[t.TypeKey] = t.Name
+		}
+	}
+	return out
+}
+
+func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, types []string) string {
+	for _, typeKey := range types {
+		if typeKey == "sprint" {
+			continue
+		}
+		fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
+		if err != nil {
+			continue
+		}
+		for _, f := range fields {
+			if f.FieldKey == "sprint" || f.FieldName == "迭代" {
+				return f.FieldKey
+			}
+		}
+	}
+	return ""
+}
+
+func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.SprintDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	out := []pm.SprintDelta{}
+	for pageNum := 1; pageNum <= 20; pageNum++ {
+		var items []rawWorkItem
+		pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+			"work_item_type_keys": []string{"sprint"},
+			"page_num":            pageNum,
+			"page_size":           200,
+		}, &items)
+		if err != nil {
+			return out, err
+		}
+		for _, it := range items {
+			status := "planned"
+			switch strings.ToLower(it.WorkItemStatus.StateKey) {
+			case "doing", "in_progress", "active", "started", "进行中":
+				status = "active"
+			case "done", "completed", "closed", "finished", "已完成", "已结束":
+				status = "completed"
+			}
+			sp := pm.SprintDelta{
+				ExternalSprintID: strconv.FormatInt(it.ID, 10),
+				Name:             it.Name,
+				Status:           status,
+			}
+			for _, f := range it.Fields {
+				if ms := extractMillis(f.FieldValue); ms > 0 {
+					t := millisToTime(ms)
+					switch f.FieldKey {
+					case "start_date", "start_time", "field_start_date":
+						sp.StartAt = &t
+					case "end_date", "end_time", "field_end_date":
+						sp.EndAt = &t
+					}
+				}
+			}
+			out = append(out, sp)
+		}
+		if pg == nil || !pg.HasMore || len(items) < 200 {
+			break
+		}
+	}
+	return out, nil
+}
+
+func (p *Provider) CreateSprint(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, in pm.CreateSprintInput) (*pm.SprintDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	var dateKeys []string
+	if fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, "sprint"); err == nil {
+		for _, f := range fields {
+			if f.FieldTypeKey == "date" && (f.IsRequired == 1 || strings.Contains(f.FieldName, "开始") || strings.Contains(f.FieldName, "结束")) {
+				dateKeys = append(dateKeys, f.FieldKey)
+			}
+		}
+	}
+	if len(dateKeys) < 2 {
+		dateKeys = []string{"field_d8c964", "field_9e966a"}
+	}
+	startMs, err := dateStringToMillis(in.StartAt)
+	if err != nil {
+		return nil, fmt.Errorf("开始日期格式无效")
+	}
+	endMs, err := dateStringToMillis(in.EndAt)
+	if err != nil {
+		return nil, fmt.Errorf("结束日期格式无效")
+	}
+	body := map[string]any{
+		"work_item_type_key": "sprint",
+		"name":               strings.TrimSpace(in.Name),
+		"field_value_pairs": []map[string]any{
+			{"field_key": dateKeys[0], "field_value": startMs},
+			{"field_key": dateKeys[1], "field_value": endMs},
+		},
+	}
+	var rawData json.RawMessage
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/create", projectKey), userKey, "", body, &rawData); err != nil {
+		return nil, err
+	}
+	createdID, err := decodeExternalID(rawData)
+	if err != nil {
+		return nil, err
+	}
+	startT := millisToTime(startMs)
+	endT := millisToTime(endMs)
+	return &pm.SprintDelta{
+		ExternalSprintID: createdID,
+		Name:             strings.TrimSpace(in.Name),
+		Status:           "planned",
+		StartAt:          &startT,
+		EndAt:            &endT,
+	}, nil
+}
+
+func dateStringToMillis(s string) (int64, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, fmt.Errorf("empty date")
+	}
+	t, err := time.ParseInLocation("2006-01-02", s, cnZoneFeishu)
+	if err != nil {
+		return 0, err
+	}
+	return t.UnixMilli(), nil
+}
+
+var cnZoneFeishu = func() *time.Location {
+	if loc, err := time.LoadLocation("Asia/Shanghai"); err == nil {
+		return loc
+	}
+	return time.FixedZone("CST", 8*3600)
+}()
+
+func extractMillis(v any) int64 {
+	switch val := v.(type) {
+	case float64:
+		return int64(val)
+	case int64:
+		return val
+	case string:
+		n, _ := strconv.ParseInt(val, 10, 64)
+		return n
+	case map[string]any:
+		for _, k := range []string{"timestamp", "value", "start", "id"} {
+			if sub, ok := val[k]; ok {
+				if ms := extractMillis(sub); ms > 0 {
+					return ms
+				}
+			}
+		}
+	}
+	return 0
+}
+
+func buildFilterBody(filter pm.WorkItemFilter, pageNum, pageSize int) map[string]any {
+	body := map[string]any{
+		"page_num":  pageNum,
+		"page_size": pageSize,
+	}
+	if len(filter.WorkItemTypes) > 0 {
+		body["work_item_type_keys"] = filter.WorkItemTypes
+	}
+	if filter.UpdatedAfter != nil && !filter.UpdatedAfter.IsZero() {
+		body["updated_at"] = map[string]any{"start": filter.UpdatedAfter.UnixMilli()}
+	}
+	return body
 }
 
 func (p *Provider) ParseWebhook(_ context.Context, conn pm.ConnectionConfig, r *http.Request) ([]pm.CanonicalWorkItemDelta, error) {
@@ -233,113 +905,132 @@ func (p *Provider) ParseWebhook(_ context.Context, conn pm.ConnectionConfig, r *
 	if item.ID == 0 {
 		return nil, nil
 	}
-	delta := normalizeWorkItem(resolveBaseURL(conn.BaseURL), item.ProjectKey, item)
+	delta := normalizeWorkItem(resolveBaseURL(conn.BaseURL), item.ProjectKey, item, "")
 	if strings.Contains(strings.ToLower(payload.Header.EventType), "delete") {
 		delta.Deleted = true
 	}
+	delta.SprintExternalID = extractSprintID(delta.RemoteFields, "")
 	return []pm.CanonicalWorkItemDelta{delta}, nil
 }
 
-func (p *Provider) ResolveUserIdentity(ctx context.Context, conn pm.ConnectionConfig, projectKey, unionID, email, manualUserKey string) (string, map[string]any, error) {
-	if uk := strings.TrimSpace(manualUserKey); uk != "" {
-		return uk, map[string]any{"source": "manual", "user_key": uk}, nil
-	}
-	var candidates []map[string]any
-	if u := strings.TrimSpace(unionID); u != "" {
-		candidates = append(candidates, map[string]any{"out_ids": []string{u}})
-	}
-	if em := strings.TrimSpace(email); em != "" {
-		candidates = append(candidates, map[string]any{"emails": []string{em}})
-	}
-	if len(candidates) == 0 {
-		return "", nil, fmt.Errorf("union_id, email, or manual user_key is required")
-	}
+// Comment and workflow operations are implemented in workitem_ops.go.
 
-	type feishuUser struct {
-		UserKey   string `json:"user_key"`
-		NameCn    string `json:"name_cn"`
-		NameEn    string `json:"name_en"`
-		Email     string `json:"email"`
-		AvatarURL string `json:"avatar_url"`
-	}
-	var lastErr error
-	for _, reqBody := range candidates {
-		var users []feishuUser
-		if err := p.client.doJSON(ctx, conn, http.MethodPost, "/open_api/user/query", "", "", reqBody, &users); err != nil {
-			lastErr = err
+type rawWorkItem struct {
+	ID              int64  `json:"id"`
+	Name            string `json:"name"`
+	WorkItemTypeKey string `json:"work_item_type_key"`
+	ProjectKey      string `json:"project_key"`
+	UpdatedAt       int64  `json:"updated_at"`
+	CreatedAt       int64  `json:"created_at"`
+	CreatedBy       string `json:"created_by"`
+	WorkItemStatus  struct {
+		StateKey string `json:"state_key"`
+		Name     string `json:"name"`
+	} `json:"work_item_status"`
+	Fields []struct {
+		FieldKey   string `json:"field_key"`
+		FieldValue any    `json:"field_value"`
+	} `json:"fields"`
+	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
+}
+
+type rawWorkflowNode struct {
+	ID               string   `json:"id"`
+	StateKey         string   `json:"state_key"`
+	Name             string   `json:"name"`
+	Status           int      `json:"status"`
+	Owners           []string `json:"owners"`
+	DependsOn        []string `json:"depends_on"`
+	EstimateStartAt  int64    `json:"node_schedule_start"`
+	EstimateEndAt    int64    `json:"node_schedule_end"`
+	ActualFinishedAt int64    `json:"actual_finish_time"`
+}
+
+func extractRoleOwners(it rawWorkItem) []pm.RoleOwner {
+	for _, f := range it.Fields {
+		if f.FieldKey != "role_owners" {
 			continue
 		}
-		if len(users) == 0 || strings.TrimSpace(users[0].UserKey) == "" {
+		raw, err := json.Marshal(f.FieldValue)
+		if err != nil {
 			continue
 		}
-		u := users[0]
-		name := u.NameCn
-		if name == "" {
-			name = u.NameEn
-		}
-		return u.UserKey, map[string]any{
-			"name":       name,
-			"email":      u.Email,
-			"avatar_url": u.AvatarURL,
-			"user_key":   u.UserKey,
-		}, nil
-	}
-	if lastErr != nil {
-		return "", nil, lastErr
-	}
-	return "", nil, fmt.Errorf("no matching feishu project user found")
-}
-
-func (p *Provider) PushTransition(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, req pm.TransitionRequest) (*pm.TransitionResult, error) {
-	if strings.TrimSpace(actorExternalID) == "" {
-		return nil, fmt.Errorf("feishu project user_key is not bound for current user")
-	}
-
-	var path string
-	var body map[string]any
-	if req.Action == "complete_node" && req.NodeKey != "" {
-		path = fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/%s/operate",
-			req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID, req.NodeKey)
-		body = map[string]any{
-			"action": "confirm",
-			"fields": fieldsMapToSlice(req.Fields),
-		}
-	} else {
-		path = fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/state_change",
-			req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID)
-		body = map[string]any{
-			"transition_id": req.TargetState,
-			"fields":        fieldsMapToSlice(req.Fields),
+		var entries []pm.RoleOwner
+		if err := json.Unmarshal(raw, &entries); err == nil {
+			return entries
 		}
 	}
-
-	var resp rawWorkItem
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, req.IdempotencyKey, body, &resp); err != nil {
-		return nil, err
-	}
-
-	res := &pm.TransitionResult{
-		RemoteStatus:    resp.WorkItemStatus.StateKey,
-		RemoteUpdatedAt: time.Now().UTC(),
-	}
-	if resp.UpdatedAt > 0 {
-		res.RemoteUpdatedAt = millisToTime(resp.UpdatedAt)
-	}
-	for idx, n := range resp.WorkflowNodes {
-		res.Nodes = append(res.Nodes, normalizeNode(idx, n))
-	}
-	return res, nil
+	return nil
 }
 
-func (p *Provider) PushComment(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) error {
-	path := fmt.Sprintf("/open_api/%s/work_item/%s/%s/comment/create", projectKey, issueType, issueID)
-	payload := map[string]any{
-		"content": body,
+func extractWorkItemUserKeys(it rawWorkItem) []string {
+	set := map[string]bool{}
+	if it.CreatedBy != "" {
+		set[it.CreatedBy] = true
 	}
-	return p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, "", payload, nil)
+	for _, ro := range extractRoleOwners(it) {
+		for _, uk := range ro.Owners {
+			if uk != "" {
+				set[uk] = true
+			}
+		}
+	}
+	for _, n := range it.WorkflowNodes {
+		for _, uk := range n.Owners {
+			if uk != "" {
+				set[uk] = true
+			}
+		}
+	}
+	out := make([]string, 0, len(set))
+	for k := range set {
+		out = append(out, k)
+	}
+	return out
 }
 
-func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalWorkItemDelta {
+func extractSprintID(fields map[string]any, sprintFieldKey string) string {
+	keys := []string{"sprint"}
+	if sprintFieldKey != "" {
+		keys = append([]string{sprintFieldKey}, keys...)
+	}
+	for _, k := range keys {
+		v, ok := fields[k]
+		if !ok || v == nil {
+			continue
+		}
+		switch val := v.(type) {
+		case float64:
+			if val > 0 {
+				return strconv.FormatInt(int64(val), 10)
+			}
+		case int64:
+			if val > 0 {
+				return strconv.FormatInt(val, 10)
+			}
+		case string:
+			if val != "" && val != "0" {
+				return val
+			}
+		case []any:
+			if len(val) > 0 {
+				if s := extractSprintID(map[string]any{"v": val[0]}, "v"); s != "" {
+					return s
+				}
+			}
+		case map[string]any:
+			if id, ok := val["id"]; ok {
+				return extractSprintID(map[string]any{"v": id}, "v")
+			}
+			if id, ok := val["value"]; ok {
+				return extractSprintID(map[string]any{"v": id}, "v")
+			}
+		}
+	}
+	return ""
+}
+
+func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem, sprintFieldKey string) pm.CanonicalWorkItemDelta {
 	pk := projectKey
 	if it.ProjectKey != "" {
 		pk = it.ProjectKey
@@ -353,6 +1044,13 @@ func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalW
 	desc := ""
 	priority := "medium"
 	extraFields := map[string]any{}
+	roleOwners := extractRoleOwners(it)
+	if len(roleOwners) > 0 {
+		extraFields["role_owners"] = roleOwners
+	}
+	if it.CreatedBy != "" {
+		extraFields["created_by"] = it.CreatedBy
+	}
 	for _, f := range it.Fields {
 		switch f.FieldKey {
 		case "description":
@@ -371,19 +1069,71 @@ func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalW
 		nodes = append(nodes, normalizeNode(i, n))
 	}
 
-	return pm.CanonicalWorkItemDelta{
-		ExternalProjectKey: pk,
-		ExternalIssueType:  it.WorkItemTypeKey,
-		ExternalIssueID:    idStr,
-		ExternalURL:        fmt.Sprintf("%s/%s/story/detail/%s", strings.TrimRight(baseURL, "/"), pk, idStr),
-		Title:              it.Name,
-		Description:        desc,
-		RemoteStatus:       it.WorkItemStatus.StateKey,
-		Priority:           priority,
-		RemoteUpdatedAt:    updatedAt,
-		Nodes:              nodes,
-		RemoteFields:       extraFields,
+	parentExtID := ""
+	if it.WorkItemTypeKey == "sub_task" {
+		for _, k := range []string{"linked_work_item", "parent_work_item_id", "parent_id", "sub_task_parent_info"} {
+			if v, ok := extraFields[k]; ok && v != nil {
+				parentExtID = extractSprintID(map[string]any{"v": v}, "v")
+				if parentExtID != "" {
+					break
+				}
+			}
+		}
 	}
+
+	extNodeID := ""
+	extParentType := ""
+	if relNode, ok := extraFields["related_node"].(string); ok {
+		if nk := parseRelatedNodeKey(relNode, parentExtID); nk != "" {
+			extNodeID = nk
+			extParentType = "story"
+		}
+	}
+
+	return pm.CanonicalWorkItemDelta{
+		ExternalProjectKey:    pk,
+		ExternalIssueType:     it.WorkItemTypeKey,
+		ExternalIssueID:       idStr,
+		ExternalURL:           workItemURL(baseURL, pk, it.WorkItemTypeKey, idStr),
+		Title:                 it.Name,
+		Description:           desc,
+		RemoteStatus:          it.WorkItemStatus.StateKey,
+		Priority:              priority,
+		RemoteUpdatedAt:       updatedAt,
+		ParentExternalIssueID: parentExtID,
+		ExternalNodeID:        extNodeID,
+		ExternalParentType:    extParentType,
+		SprintExternalID:      extractSprintID(extraFields, sprintFieldKey),
+		Nodes:                 nodes,
+		RemoteFields:          extraFields,
+	}
+}
+
+func parseRelatedNodeKey(relatedNode, parentID string) string {
+	s := strings.TrimSpace(relatedNode)
+	if s == "" {
+		return ""
+	}
+	s = strings.TrimPrefix(s, "node_")
+	if parentID != "" && strings.HasSuffix(s, "_"+parentID) {
+		return strings.TrimSuffix(s, "_"+parentID)
+	}
+	if idx := strings.LastIndex(s, "_"); idx > 0 {
+		tail := s[idx+1:]
+		if len(tail) >= 6 {
+			allDigits := true
+			for i := 0; i < len(tail); i++ {
+				if tail[i] < '0' || tail[i] > '9' {
+					allDigits = false
+					break
+				}
+			}
+			if allDigits {
+				return s[:idx]
+			}
+		}
+	}
+	return s
 }
 
 func normalizeNode(idx int, n rawWorkflowNode) pm.CanonicalWorkflowNode {

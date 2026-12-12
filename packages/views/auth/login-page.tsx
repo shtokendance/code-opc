@@ -124,6 +124,9 @@ export function LoginPage({
   // because the user asked to leave. Without saying so, landing here reads as
   // the app having lost their work for no reason.
   const sessionExpired = useAuthStore((state) => state.expired);
+  // If no SSO provider is configured, keep the email form visible even when the
+  // caller asked to hide it — otherwise the card renders with no way to sign in.
+  const showEmailForm = !hideEmailInput || (!onWeComLogin && !google && !onGoogleLogin);
 
   // Check for existing session when CLI callback is present.
   // Prioritises cookie auth (= current browser session) to avoid authorising
@@ -485,13 +488,13 @@ export function LoginPage({
           <CardTitle className="text-display-sm">
             {t(($) => $.signin.title)}
           </CardTitle>
-          {!hideEmailInput && (
+          {showEmailForm && (
             <CardDescription>
               {t(($) => $.signin.description)}
             </CardDescription>
           )}
         </CardHeader>
-        {(sessionExpired || error || !hideEmailInput) && (
+        {(sessionExpired || error || showEmailForm) && (
           <CardContent className="space-y-4">
             {sessionExpired && (
               <Alert>
@@ -500,7 +503,7 @@ export function LoginPage({
                 </AlertDescription>
               </Alert>
             )}
-            {!hideEmailInput && (
+            {showEmailForm && (
               <form id="login-form" onSubmit={handleSendCode} className="space-y-4">
                 <div className="space-y-2">
                   <Label htmlFor="login-email">{t(($) => $.common.email)}</Label>
@@ -519,13 +522,13 @@ export function LoginPage({
                 )}
               </form>
             )}
-            {hideEmailInput && error && (
+            {!showEmailForm && error && (
               <p className="text-center text-body text-destructive">{error}</p>
             )}
           </CardContent>
         )}
         <CardFooter className="flex flex-col gap-3">
-          {!hideEmailInput && (
+          {showEmailForm && (
             <Button
               type="submit"
               form="login-form"

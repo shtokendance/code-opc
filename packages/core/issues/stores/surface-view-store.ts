@@ -42,6 +42,9 @@ function defaultsForSurface(
   set: StoreApi<IssueViewState>["setState"],
 ): IssueViewState {
   const defaults = viewStoreSlice(set);
+  if (surfaceKey.startsWith("sprint:")) {
+    return { ...defaults, viewMode: "list" };
+  }
   if (!surfaceKey.startsWith("project:")) return defaults;
   return {
     ...defaults,

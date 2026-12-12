@@ -77,17 +77,17 @@ func TestProvider_TokenCachingAndPullIncremental(t *testing.T) {
 		PluginSecret: "psec",
 	}
 
-	deltas, nextCursor, err := prov.PullIncremental(context.Background(), conn, "proj_a", nil, "1")
+	page, err := prov.PullWorkItems(context.Background(), conn, "7403191982325088259", "proj_a", pm.WorkItemFilter{}, "1")
 	if err != nil {
-		t.Fatalf("PullIncremental error: %v", err)
+		t.Fatalf("PullWorkItems error: %v", err)
 	}
-	if nextCursor != "" {
-		t.Fatalf("expected empty nextCursor, got %q", nextCursor)
+	if page.NextCursor != "" {
+		t.Fatalf("expected empty nextCursor, got %q", page.NextCursor)
 	}
-	if len(deltas) != 1 {
-		t.Fatalf("expected 1 delta, got %d", len(deltas))
+	if len(page.Items) != 1 {
+		t.Fatalf("expected 1 delta, got %d", len(page.Items))
 	}
-	d := deltas[0]
+	d := page.Items[0]
 	if d.ExternalIssueID != "1001" || d.Description != "第一行描述" || d.Priority != "high" {
 		t.Fatalf("unexpected delta: %+v", d)
 	}
@@ -96,8 +96,8 @@ func TestProvider_TokenCachingAndPullIncremental(t *testing.T) {
 	}
 
 	// Second call should reuse cached token without hitting plugin_token endpoint again.
-	if _, _, err := prov.PullIncremental(context.Background(), conn, "proj_a", nil, "1"); err != nil {
-		t.Fatalf("second PullIncremental error: %v", err)
+	if _, err := prov.PullWorkItems(context.Background(), conn, "7403191982325088259", "proj_a", pm.WorkItemFilter{}, "1"); err != nil {
+		t.Fatalf("second PullWorkItems error: %v", err)
 	}
 	if got := tokenCalls.Load(); got != 1 {
 		t.Fatalf("expected 1 plugin_token request, got %d", got)
@@ -179,7 +179,7 @@ func TestProvider_ParseWebhookSignature(t *testing.T) {
 	}
 }
 
-func TestProvider_PullSchemaResolvesProjectNamesWithUserKey(t *testing.T) {
+func TestProvider_ListSpacesResolvesProjectNamesWithUserKey(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -213,28 +213,27 @@ func TestProvider_PullSchemaResolvesProjectNamesWithUserKey(t *testing.T) {
 	defer srv.Close()
 
 	prov := NewProvider()
-	schema, err := prov.PullSchema(context.Background(), pm.ConnectionConfig{
+	projects, err := prov.ListSpaces(context.Background(), pm.ConnectionConfig{
 		Provider:     ProviderName,
 		BaseURL:      srv.URL,
 		PluginID:     "pid",
 		PluginSecret: "psec",
-		Extra:        map[string]string{"default_user_key": "7403191982325088259"},
-	}, "")
+	}, "7403191982325088259")
 	if err != nil {
-		t.Fatalf("PullSchema error: %v", err)
+		t.Fatalf("ListSpaces error: %v", err)
 	}
-	if len(schema.Projects) != 2 {
-		t.Fatalf("projects len = %d, want 2", len(schema.Projects))
+	if len(projects) != 2 {
+		t.Fatalf("projects len = %d, want 2", len(projects))
 	}
-	if schema.Projects[0].Key != "proj_1" || schema.Projects[0].Name != "核心交易项目" {
-		t.Fatalf("project[0] = %+v, want proj_1/核心交易项目", schema.Projects[0])
+	if projects[0].Key != "proj_1" || projects[0].Name != "核心交易项目" {
+		t.Fatalf("project[0] = %+v, want proj_1/核心交易项目", projects[0])
 	}
-	if schema.Projects[1].Key != "proj_2" || schema.Projects[1].Name != "proj_2" {
-		t.Fatalf("project[1] = %+v, want fallback proj_2/proj_2", schema.Projects[1])
+	if projects[1].Key != "proj_2" || projects[1].Name != "proj_2" {
+		t.Fatalf("project[1] = %+v, want fallback proj_2/proj_2", projects[1])
 	}
 }
 
-func TestProvider_PullIncrementalIncludesWorkItemTypeKeys(t *testing.T) {
+func TestProvider_PullWorkItemsIncludesWorkItemTypeKeys(t *testing.T) {
 	var gotTypeKeys []any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -269,15 +268,14 @@ func TestProvider_PullIncrementalIncludesWorkItemTypeKeys(t *testing.T) {
 	defer srv.Close()
 
 	prov := NewProvider()
-	_, _, err := prov.PullIncremental(context.Background(), pm.ConnectionConfig{
+	_, err := prov.PullWorkItems(context.Background(), pm.ConnectionConfig{
 		Provider:     ProviderName,
 		BaseURL:      srv.URL,
 		PluginID:     "pid",
 		PluginSecret: "psec",
-		Extra:        map[string]string{"default_user_key": "7403191982325088259"},
-	}, "proj_a", nil, "1")
+	}, "7403191982325088259", "proj_a", pm.WorkItemFilter{WorkItemTypes: []string{"story", "bug"}}, "1")
 	if err != nil {
-		t.Fatalf("PullIncremental error: %v", err)
+		t.Fatalf("PullWorkItems error: %v", err)
 	}
 	if len(gotTypeKeys) != 2 || gotTypeKeys[0] != "story" || gotTypeKeys[1] != "bug" {
 		t.Fatalf("work_item_type_keys = %v, want [story bug]", gotTypeKeys)
@@ -327,5 +325,654 @@ func TestProvider_ResolveUserIdentityFallsBackToEmail(t *testing.T) {
 	}
 	if uk != "7403191982325088259" {
 		t.Fatalf("user_key = %q, want 7403191982325088259", uk)
+	}
+}
+
+func TestProvider_CountWorkItemsReadsEnvelopePagination(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/filter":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			types, _ := body["work_item_type_keys"].([]any)
+			total := int64(38)
+			if len(types) > 0 && types[0] == "issue" {
+				total = 104
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code":   0,
+				"data":       []any{},
+				"pagination": map[string]any{"total": total, "page_num": 1, "page_size": 1, "has_more": total > 0},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	total, byType, err := prov.CountWorkItems(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_1", "proj_a", pm.WorkItemFilter{WorkItemTypes: []string{"story", "issue"}})
+	if err != nil {
+		t.Fatalf("CountWorkItems error: %v", err)
+	}
+	if total != 142 || byType["story"] != 38 || byType["issue"] != 104 {
+		t.Fatalf("total=%d byType=%v, want 142 story:38 issue:104", total, byType)
+	}
+}
+
+func TestProvider_GetSpaceSchemaLoadsRolesStatusesAndSprints(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"type_key": "story", "name": "需求", "is_disable": 2},
+				{"type_key": "disabled_type", "name": "停用", "is_disable": 1},
+			}})
+		case "/open_api/proj_a/work_item/type/story":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"flow_mode": "workflow"}})
+		case "/open_api/proj_a/flow_roles/story":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"id": "role_owner", "name": "需求负责人", "is_owner": true, "is_required": 1, "is_member_multi": true},
+			}})
+		case "/open_api/proj_a/work_item/story/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"fields": []map[string]any{
+					{"field_key": "work_item_status", "options": []map[string]any{{"label": "进行中", "value": "doing"}, {"label": "已结束", "value": "done"}}},
+				},
+			}})
+		case "/open_api/proj_a/work_item/filter":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			types, _ := body["work_item_type_keys"].([]any)
+			if len(types) > 0 && types[0] == "sprint" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"id": 72010001, "name": "2026-S12"}}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"id": 1001, "name": "样例需求"}}})
+		case "/open_api/proj_a/work_item/story/1001/workflow/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"workflow_nodes": []map[string]any{{"state_key": "dev", "name": "研发开发"}},
+			}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	schema, err := prov.GetSpaceSchema(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_1", "proj_a", []string{"story"})
+	if err != nil {
+		t.Fatalf("GetSpaceSchema error: %v", err)
+	}
+	if len(schema.WorkItemTypes) != 1 || schema.WorkItemTypes[0].WorkflowMode != "dag_nodes" {
+		t.Fatalf("unexpected work item types: %+v", schema.WorkItemTypes)
+	}
+	if len(schema.RolesByType["story"]) != 1 || !schema.RolesByType["story"][0].IsOwner {
+		t.Fatalf("unexpected roles: %+v", schema.RolesByType["story"])
+	}
+	if len(schema.StatusesByType["story"]) != 2 || schema.StatusesByType["story"][0].Key != "doing" {
+		t.Fatalf("unexpected statuses: %+v", schema.StatusesByType["story"])
+	}
+	if len(schema.StagesByType["story"]) != 1 || schema.StagesByType["story"][0].Key != "dev" {
+		t.Fatalf("unexpected stages: %+v", schema.StagesByType["story"])
+	}
+	if len(schema.Sprints) != 1 || schema.Sprints[0].Name != "2026-S12" {
+		t.Fatalf("unexpected sprints: %+v", schema.Sprints)
+	}
+}
+
+func TestProvider_ListSpaceMembersQueriesUserGroupPages(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/user_groups/members/page":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			uk := "7403191982325088259"
+			if body["user_group_type"] == "PROJECT_MEMBER" {
+				uk = "7403191982325088260"
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"list":       []map[string]any{{"user_members": []string{uk}}},
+				"pagination": map[string]any{"has_more": false},
+			}})
+		case "/open_api/user/query":
+			if r.Header.Get("X-USER-KEY") != "uk_admin" {
+				t.Fatalf("user/query X-USER-KEY = %q, want uk_admin", r.Header.Get("X-USER-KEY"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"user_key": "7403191982325088259", "name_cn": "管理员", "email": "admin@benlai.com"},
+				{"user_key": "7403191982325088260", "name_cn": "成员", "email": "dev@benlai.com"},
+			}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	users, err := prov.ListSpaceMembers(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_admin", "proj_a")
+	if err != nil {
+		t.Fatalf("ListSpaceMembers error: %v", err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("users len = %d, want 2", len(users))
+	}
+}
+
+func TestProvider_ListSpaceMembersVirtualTokenFallback(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/user_groups/members/page":
+			w.WriteHeader(http.StatusUnauthorized)
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 10301, "err_msg": "Check Token Perm Failed"})
+		case "/open_api/proj_a/teams/all":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0, "has_more": false,
+				"data": []map[string]any{{"team_id": 1, "team_name": "研发", "members": []string{"uk_collab", "uk_member"}}},
+			})
+		case "/open_api/proj_a/work_item/filter":
+			var body map[string]any
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			types, _ := body["work_item_type_keys"].([]any)
+			if len(types) == 0 || types[0] != "story" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{{
+					"id": 1001, "name": "需求1", "work_item_type_key": "story",
+					"fields": []map[string]any{
+						{"field_key": "role_owners", "field_value": []map[string]any{{"role": "owner", "owners": []string{"uk_member"}}}},
+					},
+				}},
+			})
+		case "/open_api/user/query":
+			if r.Header.Get("X-USER-KEY") != "uk_collab" {
+				t.Fatalf("X-USER-KEY = %q, want uk_collab", r.Header.Get("X-USER-KEY"))
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"user_key": "uk_collab", "name_cn": "协作者"},
+			}})
+		case "/open_api/proj_a/work_item/story/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{{
+					"id": 1001,
+					"user_details": []map[string]any{
+						{"user_key": "uk_member", "name_cn": "张三", "email": "zhangsan@benlai.com"},
+					},
+				}},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	users, err := prov.ListSpaceMembers(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_collab", "proj_a")
+	if err != nil {
+		t.Fatalf("ListSpaceMembers error: %v", err)
+	}
+	if len(users) != 2 {
+		t.Fatalf("users len = %d, want 2 (%+v)", len(users), users)
+	}
+	byID := map[string]pm.ExternalUser{}
+	for _, u := range users {
+		byID[u.ExternalUserID] = u
+	}
+	if byID["uk_member"].Name != "张三" || byID["uk_member"].Email != "zhangsan@benlai.com" {
+		t.Fatalf("uk_member not resolved from user_details: %+v", byID["uk_member"])
+	}
+	if byID["uk_collab"].Name != "协作者" {
+		t.Fatalf("uk_collab not resolved from user/query: %+v", byID["uk_collab"])
+	}
+}
+
+func TestProvider_UpdateWorkItemUsesUpdateFieldsAndResolvesPriority(t *testing.T) {
+	var gotBody map[string]any
+	var gotMethod string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/issue/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{
+						"field_key": "priority",
+						"options": []map[string]any{
+							{"label": "P0 紧急", "value": "opt_p0"},
+							{"label": "P1 高", "value": "opt_p1"},
+						},
+					},
+				},
+			})
+		case "/open_api/proj_a/flow_roles/issue":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"id": "role_dev", "name": "处理人", "is_owner": true},
+			}})
+		case "/open_api/proj_a/work_item/issue/9901":
+			gotMethod = r.Method
+			_ = json.NewDecoder(r.Body).Decode(&gotBody)
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	name := "修复支付超时"
+	prio := "high"
+	err := prov.UpdateWorkItem(context.Background(), conn, "uk_alice", "proj_a", "issue", "9901", pm.UpdateWorkItemInput{
+		Name:          &name,
+		Priority:      &prio,
+		UpdateOwners:  true,
+		OwnerUserKeys: []string{"uk_bob"},
+	})
+	if err != nil {
+		t.Fatalf("UpdateWorkItem error: %v", err)
+	}
+	if gotMethod != http.MethodPut {
+		t.Fatalf("method = %s, want PUT", gotMethod)
+	}
+	if _, hasOldKey := gotBody["field_value_pairs"]; hasOldKey {
+		t.Fatalf("must use update_fields instead of field_value_pairs: %+v", gotBody)
+	}
+	pairs, ok := gotBody["update_fields"].([]any)
+	if !ok || len(pairs) != 3 {
+		t.Fatalf("update_fields = %+v, want 3 entries", gotBody["update_fields"])
+	}
+	byKey := map[string]any{}
+	for _, raw := range pairs {
+		item := raw.(map[string]any)
+		byKey[item["field_key"].(string)] = item["field_value"]
+	}
+	if byKey["name"] != "修复支付超时" {
+		t.Fatalf("name = %v", byKey["name"])
+	}
+	prioMap, _ := byKey["priority"].(map[string]any)
+	if prioMap["value"] != "opt_p1" {
+		t.Fatalf("priority = %v, want opt_p1", byKey["priority"])
+	}
+	owners, _ := byKey["role_owners"].([]any)
+	if len(owners) != 1 || owners[0].(map[string]any)["role"] != "role_dev" {
+		t.Fatalf("role_owners = %v, want role_dev", byKey["role_owners"])
+	}
+}
+
+func TestProvider_CreateWorkItemDecodesBareInt64AndArrayMeta(t *testing.T) {
+	var createBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/issue/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{"field_key": "priority", "options": []map[string]any{{"label": "URGENT", "value": "0"}}},
+					{"field_key": "sprint", "field_name": "迭代"},
+					{"field_key": "_field_linked_story", "field_type_key": "work_item_related_select"},
+				},
+			})
+		case "/open_api/proj_a/template_list/issue":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     []map[string]any{{"template_id": "44590", "template_name": "标准缺陷", "is_disabled": 2}},
+			})
+		case "/open_api/proj_a/flow_roles/issue":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"id": "owner", "is_owner": true}}})
+		case "/open_api/proj_a/work_item/create":
+			_ = json.NewDecoder(r.Body).Decode(&createBody)
+			// Real Feishu OpenAPI returns bare int64 in data.
+			_, _ = w.Write([]byte(`{"err_code":0,"data":7204019999}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	res, err := prov.CreateWorkItem(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_alice", "proj_a", pm.CreateWorkItemInput{
+		WorkItemTypeKey:       "issue",
+		Name:                  "订单状态卡死",
+		Description:           "详情",
+		Priority:              "urgent",
+		OwnerUserKeys:         []string{"uk_bob"},
+		SprintExternalID:      "7001",
+		ParentStoryExternalID: "6001",
+	})
+	if err != nil {
+		t.Fatalf("CreateWorkItem error: %v", err)
+	}
+	if res.ExternalID != "7204019999" {
+		t.Fatalf("ExternalID = %q, want 7204019999", res.ExternalID)
+	}
+	if createBody["template_id"] != float64(44590) {
+		t.Fatalf("template_id = %v, want 44590", createBody["template_id"])
+	}
+	if len(createBody["field_value_pairs"].([]any)) < 5 {
+		t.Fatalf("expected >=5 field_value_pairs, got %+v", createBody["field_value_pairs"])
+	}
+}
+
+func TestProvider_PushStatusDynamicTransitionIDAndMultiHopBFS(t *testing.T) {
+	var seenTransitions []int64
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/issue/8801/workflow/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": map[string]any{
+					"state_flow_nodes": []map[string]any{
+						{"id": "open", "name": "待处理", "status": 2},
+						{"id": "fixing", "name": "处理中", "status": 1},
+						{"id": "resolved", "name": "已解决", "status": 1},
+					},
+					"connections": []map[string]any{
+						{"source_state_key": "open", "target_state_key": "fixing", "transition_id": 101},
+						{"source_state_key": "fixing", "target_state_key": "resolved", "transition_id": 202},
+					},
+				},
+			})
+		case "/open_api/proj_a/workflow/issue/8801/node/state_change":
+			var body struct {
+				TransitionID int64 `json:"transition_id"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			seenTransitions = append(seenTransitions, body.TransitionID)
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{}})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	res, err := prov.PushStatus(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_alice", pm.TransitionRequest{
+		ExternalProjectKey: "proj_a",
+		ExternalIssueType:  "issue",
+		ExternalIssueID:    "8801",
+		Action:             "transition_state",
+		TargetState:        "resolved",
+		IdempotencyKey:     "idem-bfs",
+	})
+	if err != nil {
+		t.Fatalf("PushStatus error: %v", err)
+	}
+	if len(seenTransitions) != 2 || seenTransitions[0] != 101 || seenTransitions[1] != 202 {
+		t.Fatalf("transitions = %v, want [101 202]", seenTransitions)
+	}
+	if res.RemoteStatus != "resolved" {
+		t.Fatalf("RemoteStatus = %q, want resolved", res.RemoteStatus)
+	}
+}
+
+func TestProvider_CommentCRUDReturnsAndUsesCommentID(t *testing.T) {
+	var methods []string
+	var paths []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/open_api/authen/plugin_token" {
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+			return
+		}
+		methods = append(methods, r.Method)
+		paths = append(paths, r.URL.Path)
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/open_api/proj_a/work_item/issue/9901/comment/create":
+			_, _ = w.Write([]byte(`{"err_code":0,"data":556677}`))
+		case r.Method == http.MethodPut && r.URL.Path == "/open_api/proj_a/work_item/issue/9901/comment/556677":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		case r.Method == http.MethodDelete && r.URL.Path == "/open_api/proj_a/work_item/issue/9901/comment/556677":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	cid, err := prov.PushComment(context.Background(), conn, "uk_alice", "proj_a", "issue", "9901", "初始评论")
+	if err != nil || cid != "556677" {
+		t.Fatalf("PushComment cid=%q err=%v", cid, err)
+	}
+	if err := prov.UpdateComment(context.Background(), conn, "uk_alice", "proj_a", "issue", "9901", cid, "编辑评论"); err != nil {
+		t.Fatalf("UpdateComment err=%v", err)
+	}
+	if err := prov.DeleteComment(context.Background(), conn, "uk_alice", "proj_a", "issue", "9901", cid); err != nil {
+		t.Fatalf("DeleteComment err=%v", err)
+	}
+	if len(methods) != 3 || methods[0] != "POST" || methods[1] != "PUT" || methods[2] != "DELETE" {
+		t.Fatalf("unexpected calls: %v %v", methods, paths)
+	}
+}
+
+func TestProvider_SubTaskCreateUpdateModifyDelete(t *testing.T) {
+	var seenModify map[string]any
+	var deletedPath string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case r.URL.Path == "/open_api/proj_a/work_item/story/3001/workflow/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data":     map[string]any{"workflow_nodes": []map[string]any{{"id": "n_dev", "state_key": "dev", "status": 2}}},
+			})
+		case r.Method == http.MethodPost && r.URL.Path == "/open_api/proj_a/work_item/story/3001/workflow/task":
+			_, _ = w.Write([]byte(`{"err_code":0,"data":8899}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/open_api/proj_a/work_item/story/3001/workflow/dev/task/8899":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		case r.Method == http.MethodPost && r.URL.Path == "/open_api/proj_a/work_item/story/3001/subtask/modify":
+			_ = json.NewDecoder(r.Body).Decode(&seenModify)
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		case r.Method == http.MethodDelete && r.URL.Path == "/open_api/proj_a/work_item/story/3001/task/8899":
+			deletedPath = r.URL.Path
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	taskID, nodeID, err := prov.CreateSubTask(context.Background(), conn, "uk_alice", "proj_a", "story", "3001", "写单测", "", []string{"uk_alice"}, 0, 0)
+	if err != nil || taskID != "8899" || nodeID != "dev" {
+		t.Fatalf("CreateSubTask taskID=%q nodeID=%q err=%v", taskID, nodeID, err)
+	}
+	newName := "补全单测"
+	if err := prov.UpdateSubTask(context.Background(), conn, "uk_alice", "proj_a", "story", "3001", nodeID, taskID, pm.SubTaskUpdateInput{Name: &newName}); err != nil {
+		t.Fatalf("UpdateSubTask err=%v", err)
+	}
+	if err := prov.ModifySubTask(context.Background(), conn, "uk_alice", "proj_a", "story", "3001", nodeID, taskID, "confirm"); err != nil {
+		t.Fatalf("ModifySubTask err=%v", err)
+	}
+	if seenModify["task_id"] != float64(8899) || seenModify["action"] != "confirm" || seenModify["node_id"] != "dev" {
+		t.Fatalf("seenModify = %+v", seenModify)
+	}
+	if err := prov.DeleteSubTask(context.Background(), conn, "uk_alice", "proj_a", "story", "3001", taskID); err != nil {
+		t.Fatalf("DeleteSubTask err=%v", err)
+	}
+	if deletedPath != "/open_api/proj_a/work_item/story/3001/task/8899" {
+		t.Fatalf("deletedPath = %q", deletedPath)
+	}
+}
+
+func TestProvider_DeleteAndAbortWorkItem(t *testing.T) {
+	var gotAbort map[string]any
+	var gotDeleted bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case r.Method == http.MethodPut && r.URL.Path == "/open_api/proj_a/work_item/issue/7701/abort":
+			_ = json.NewDecoder(r.Body).Decode(&gotAbort)
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		case r.Method == http.MethodDelete && r.URL.Path == "/open_api/proj_a/work_item/issue/7701":
+			gotDeleted = true
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": nil})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	if err := prov.AbortWorkItem(context.Background(), conn, "uk_alice", "proj_a", "issue", "7701", true, "Cancelled in CodeOPC"); err != nil {
+		t.Fatalf("AbortWorkItem err=%v", err)
+	}
+	if gotAbort["is_aborted"] != true || gotAbort["reason"] != "Cancelled in CodeOPC" {
+		t.Fatalf("gotAbort = %+v", gotAbort)
+	}
+	if err := prov.DeleteWorkItem(context.Background(), conn, "uk_alice", "proj_a", "issue", "7701"); err != nil {
+		t.Fatalf("DeleteWorkItem err=%v", err)
+	}
+	if !gotDeleted {
+		t.Fatalf("expected DELETE call")
+	}
+}
+
+func TestProvider_SubTaskExtractsLinkedWorkItemAndRelatedNode(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"type_key": "sub_task", "name": "任务"}}})
+		case "/open_api/proj_a/work_item/sub_task/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+		case "/open_api/proj_a/work_item/filter":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{
+						"id":                 7207685634,
+						"name":               "节点子任务1",
+						"work_item_type_key": "sub_task",
+						"fields": []map[string]any{
+							{"field_key": "linked_work_item", "field_value": 7167217400},
+							{"field_key": "related_node", "field_value": "node_state_28_7167217400"},
+						},
+					},
+					{
+						"id":                 7207685635,
+						"name":               "节点子任务2",
+						"work_item_type_key": "sub_task",
+						"fields": []map[string]any{
+							{"field_key": "linked_work_item", "field_value": 7184053484},
+							{"field_key": "related_node", "field_value": "node_end_7184053484"},
+						},
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	page, err := prov.PullWorkItems(context.Background(), conn, "uk_1", "proj_a", pm.WorkItemFilter{WorkItemTypes: []string{"sub_task"}}, "1")
+	if err != nil {
+		t.Fatalf("PullWorkItems error: %v", err)
+	}
+	if len(page.Items) != 2 {
+		t.Fatalf("len = %d, want 2", len(page.Items))
+	}
+	if page.Items[0].ParentExternalIssueID != "7167217400" || page.Items[0].ExternalNodeID != "state_28" || page.Items[0].ExternalParentType != "story" {
+		t.Fatalf("unexpected item[0]: %+v", page.Items[0])
+	}
+	if page.Items[1].ParentExternalIssueID != "7184053484" || page.Items[1].ExternalNodeID != "end" || page.Items[1].ExternalParentType != "story" {
+		t.Fatalf("unexpected item[1]: %+v", page.Items[1])
+	}
+}
+
+func TestProvider_PullWorkItemsByIDs(t *testing.T) {
+	var seenBody map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.URL.Path == "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case r.URL.Path == "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"type_key": "story", "name": "需求"}}})
+		case r.URL.Path == "/open_api/proj_a/work_item/story/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+		case r.Method == http.MethodPost && r.URL.Path == "/open_api/proj_a/work_item/story/query":
+			_ = json.NewDecoder(r.Body).Decode(&seenBody)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{
+						"id":                 7167217400,
+						"name":               "补拉的父需求",
+						"work_item_type_key": "story",
+						"workflow_nodes": []map[string]any{
+							{"id": "state_28", "state_key": "state_28", "name": "研发", "status": 2},
+						},
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	items, err := prov.PullWorkItemsByIDs(context.Background(), conn, "uk_1", "proj_a", "story", []string{"7167217400", "7167217400", "invalid"})
+	if err != nil {
+		t.Fatalf("PullWorkItemsByIDs error: %v", err)
+	}
+	ids, _ := seenBody["work_item_ids"].([]any)
+	expand, _ := seenBody["expand"].(map[string]any)
+	if len(ids) != 1 || ids[0] != float64(7167217400) || expand["need_workflow"] != true {
+		t.Fatalf("unexpected query body: %+v", seenBody)
+	}
+	if len(items) != 1 || items[0].ExternalIssueID != "7167217400" || items[0].Title != "补拉的父需求" || len(items[0].Nodes) != 1 {
+		t.Fatalf("unexpected items: %+v", items)
 	}
 }

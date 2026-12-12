@@ -215,6 +215,89 @@ func TestIssueTableProjectScopeAssigneeTypes(t *testing.T) {
 	}
 }
 
+func TestIssueTableSprintScopeCompilation(t *testing.T) {
+	firstSpec := issueTableQuerySpec{
+		Scope: issueTableScope{
+			Kind:     "sprint",
+			SprintID: "00000000-0000-0000-0000-000000000001",
+		},
+		Sort: issueTableSortRequest{Field: "position", Direction: "asc"},
+	}
+	secondSpec := issueTableQuerySpec{
+		Scope: issueTableScope{
+			Kind:     "sprint",
+			SprintID: "00000000-0000-0000-0000-000000000002",
+		},
+		Sort: issueTableSortRequest{Field: "position", Direction: "asc"},
+	}
+
+	firstFP, err := canonicalIssueTableFingerprint("00000000-0000-0000-0000-000000000010", firstSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	secondFP, err := canonicalIssueTableFingerprint("00000000-0000-0000-0000-000000000010", secondSpec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if firstFP == secondFP {
+		t.Fatal("different sprint_id values must produce different query fingerprints")
+	}
+
+	if testHandler == nil {
+		t.Skip("database not available")
+	}
+
+	spec := issueTableQuerySpec{
+		Scope: issueTableScope{
+			Kind:          "sprint",
+			SprintID:      "00000000-0000-0000-0000-000000000001",
+			AssigneeTypes: []string{"member"},
+		},
+		Sort: issueTableSortRequest{Field: "position", Direction: "asc"},
+	}
+
+	w := httptest.NewRecorder()
+	compiled, ok := testHandler.compileIssueTableQuery(
+		w,
+		newRequest(http.MethodPost, "/api/issues/table/rows", nil),
+		spec,
+	)
+	if !ok {
+		t.Fatalf("compile failed: %d %s", w.Code, w.Body.String())
+	}
+	if !strings.Contains(compiled.where, "i.sprint_id") {
+		t.Fatalf("sprint predicate missing: %q", compiled.where)
+	}
+	if !strings.Contains(compiled.where, "i.assignee_type = ANY") {
+		t.Fatalf("assignee-type narrowing missing on sprint scope: %q", compiled.where)
+	}
+
+	badSprint := spec
+	badSprint.Scope.SprintID = "not-a-uuid"
+	w = httptest.NewRecorder()
+	if _, ok := testHandler.compileIssueTableQuery(
+		w,
+		newRequest(http.MethodPost, "/api/issues/table/rows", nil),
+		badSprint,
+	); ok {
+		t.Fatal("invalid sprint_id must be rejected on sprint scope")
+	}
+	if w.Code != http.StatusBadRequest {
+		t.Fatalf("invalid sprint_id status = %d, want %d", w.Code, http.StatusBadRequest)
+	}
+
+	badAssignee := spec
+	badAssignee.Scope.AssigneeTypes = []string{"martian"}
+	w = httptest.NewRecorder()
+	if _, ok := testHandler.compileIssueTableQuery(
+		w,
+		newRequest(http.MethodPost, "/api/issues/table/rows", nil),
+		badAssignee,
+	); ok {
+		t.Fatal("invalid assignee_types must be rejected on sprint scope")
+	}
+}
+
 func TestIssueTableWorkingIssueIDsAreExplicitAndAssigneeIndependent(t *testing.T) {
 	if testHandler == nil {
 		t.Skip("database not available")

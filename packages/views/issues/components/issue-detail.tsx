@@ -3488,6 +3488,14 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
               />
             </PropRow>
           )}
+          {issue.sprint_name ? (
+            <PropRow interactive={false} label={t(($) => $.detail.prop_sprint)}>
+              <span className="inline-flex min-w-0 items-center gap-1.5 text-body">
+                <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" />
+                <span className="truncate">{issue.sprint_name}</span>
+              </span>
+            </PropRow>
+          ) : null}
           {visibleOptionalProps.has("labels") && (
             <PropRow label={t(($) => $.detail.prop_labels)}>
               <LabelPicker

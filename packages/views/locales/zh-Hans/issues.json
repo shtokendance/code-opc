@@ -621,7 +621,8 @@
       "created_for": "{{creator}} 代表 {{requester}} 创建于 {{date}}",
       "created_at": "创建于 {{time}}",
       "updated_at": "更新于 {{time}}"
-    }
+    },
+    "prop_sprint": "迭代"
   },
   "timeline": {
     "loading": "加载中...",

@@ -86,12 +86,14 @@ type IssueResponse struct {
 	// Stage groups sub-issues under the same parent into ordered barrier
 	// groups (null = unstaged). See service/issue_wakeup_system.go for how a
 	// closed stage wakes the parent's assignee.
-	Stage     *int32  `json:"stage"`
-	StartDate *string `json:"start_date"`
-	DueDate   *string `json:"due_date"`
-	CreatedAt string  `json:"created_at"`
-	UpdatedAt string  `json:"updated_at"`
-	Revision  int64   `json:"revision"`
+	Stage      *int32  `json:"stage"`
+	StartDate  *string `json:"start_date"`
+	SprintID   *string `json:"sprint_id,omitempty"`
+	SprintName *string `json:"sprint_name,omitempty"`
+	DueDate    *string `json:"due_date"`
+	CreatedAt  string  `json:"created_at"`
+	UpdatedAt  string  `json:"updated_at"`
+	Revision   int64   `json:"revision"`
 	// DescriptionRevision counts changes to the description alone. A whole
 	// rewrite sends it back as description_base_revision so it is merged
 	// with what others changed since. Omitted by list endpoints.
@@ -1446,6 +1448,14 @@ func (h *Handler) ListIssues(w http.ResponseWriter, r *http.Request) {
 		}
 		projectFilter = id
 	}
+	var sprintFilter pgtype.UUID
+	if s := r.URL.Query().Get("sprint_id"); s != "" {
+		id, ok := parseUUIDOrBadRequest(w, s, "sprint_id")
+		if !ok {
+			return
+		}
+		sprintFilter = id
+	}
 	// involves_user_id widens the assignee filter to surface issues where the
 	// user is the indirect assignee (their owned agent, or a squad led by an
 	// agent they own). Direct member-assignment is excluded by design — that is
@@ -1715,6 +1725,9 @@ func (h *Handler) ListIssues(w http.ResponseWriter, r *http.Request) {
 	}
 	if projectFilter.Valid {
 		where = append(where, fmt.Sprintf("i.project_id = %s::uuid", addArg(projectFilter)))
+	}
+	if sprintFilter.Valid {
+		where = append(where, fmt.Sprintf("i.sprint_id = %s::uuid", addArg(sprintFilter)))
 	}
 
 	// Table facets must be part of the server window. Applying them after
@@ -2579,6 +2592,15 @@ func (h *Handler) GetIssue(w http.ResponseWriter, r *http.Request) {
 	}
 	prefix := h.getIssuePrefix(r.Context(), issue.WorkspaceID)
 	resp := issueToResponse(issue, prefix)
+	var sprintID, sprintName string
+	if err := h.DB.QueryRow(r.Context(), `
+		SELECT sp.id::text, sp.name FROM pm_issue_link il
+		JOIN pm_sprint sp ON sp.id = il.sprint_id
+		WHERE il.issue_id = $1::uuid LIMIT 1
+	`, issue.ID).Scan(&sprintID, &sprintName); err == nil && sprintID != "" {
+		resp.SprintID = &sprintID
+		resp.SprintName = &sprintName
+	}
 	h.fillStatusCategory(r.Context(), issue.WorkspaceID, hidden, &resp)
 	detailLabels := h.labelsByIssue(r.Context(), issue.WorkspaceID, []pgtype.UUID{issue.ID})[uuidToString(issue.ID)]
 	if detailLabels == nil {

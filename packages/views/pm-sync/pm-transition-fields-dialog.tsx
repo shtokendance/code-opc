@@ -11,6 +11,7 @@ import {
 } from "@multica/ui/components/ui/dialog";
 import { Input } from "@multica/ui/components/ui/input";
 import type { PMFieldSchema } from "@multica/core/pm-sync";
+import { useT } from "../i18n";
 
 interface PMTransitionFieldsDialogProps {
   open: boolean;
@@ -29,6 +30,7 @@ export function PMTransitionFieldsDialog({
   onClose,
   onSubmit,
 }: PMTransitionFieldsDialogProps) {
+  const { t } = useT("settings");
   const [values, setValues] = useState<Record<string, string>>({});
 
   return (
@@ -40,17 +42,17 @@ export function PMTransitionFieldsDialog({
         <div className="flex flex-col gap-3 py-2">
           {fields.map((f) => (
             <div key={f.key} className="flex flex-col gap-1">
-              <label className="text-xs font-medium text-foreground">
+              <label className="text-caption font-medium text-foreground">
                 {f.label}
-                {f.required ? <span className="text-destructive ml-0.5">*</span> : null}
+                {f.required ? <span className="ml-0.5 text-destructive">*</span> : null}
               </label>
               {f.options && f.options.length > 0 ? (
                 <select
-                  className="h-9 rounded-md border bg-background px-3 text-sm"
+                  className="h-9 rounded-md border bg-background px-3 text-body"
                   value={values[f.key] ?? ""}
                   onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
                 >
-                  <option value="">请选择</option>
+                  <option value="">{t(($) => $.pm_sync.wf_select_ph)}</option>
                   {f.options.map((opt) => (
                     <option key={opt.value} value={opt.value}>
                       {opt.label}
@@ -62,7 +64,7 @@ export function PMTransitionFieldsDialog({
                   type={f.type === "date" ? "date" : f.type === "number" ? "number" : "text"}
                   value={values[f.key] ?? ""}
                   onChange={(e) => setValues((prev) => ({ ...prev, [f.key]: e.target.value }))}
-                  placeholder={`输入${f.label}`}
+                  placeholder={t(($) => $.pm_sync.wf_input_ph, { label: f.label })}
                 />
               )}
             </div>
@@ -70,13 +72,10 @@ export function PMTransitionFieldsDialog({
         </div>
         <DialogFooter>
           <Button variant="ghost" onClick={onClose} disabled={pending}>
-            取消
+            {t(($) => $.pm_sync.cancel)}
           </Button>
-          <Button
-            disabled={pending}
-            onClick={() => onSubmit(values)}
-          >
-            提交并流转
+          <Button disabled={pending} onClick={() => onSubmit(values)}>
+            {t(($) => $.pm_sync.wf_submit)}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -80,6 +80,12 @@ export function buildIssueSurfaceQueryPlan(
         createDefaults: { project_id: scope.projectId },
       };
     }
+    case "sprint":
+      return {
+        scopeKey,
+        queryFilter: { sprint_id: scope.sprintId },
+        createDefaults: {},
+      };
     case "my":
       return buildMyRelationPlan(scope, scopeKey);
     case "actor":

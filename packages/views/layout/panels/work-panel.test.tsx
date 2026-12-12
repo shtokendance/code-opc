@@ -33,7 +33,13 @@ import { renderWithI18n } from "../../test/i18n";
 import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import { KeptRowsRelease, WorkPanel } from "./work-panel";
 
-const apiMock = vi.hoisted(() => ({ listIssueTableRows: vi.fn(), getIssue: vi.fn() }));
+const apiMock = vi.hoisted(() => ({
+  listIssueTableRows: vi.fn(),
+  getIssue: vi.fn(),
+  request: vi.fn((url: string) =>
+    Promise.resolve(url.includes("/binding") ? { bound: true, provider: "feishu_project" } : []),
+  ),
+}));
 const actions = vi.hoisted(() => ({
   sidebar: {
     items: [
@@ -304,9 +310,10 @@ describe("WorkPanel sections", () => {
   const sections = () => Array.from(document.querySelectorAll<HTMLElement>("[data-mc='panel-section']"));
   const labels = () => sections().map((section) => section.querySelector("h3")?.textContent);
 
-  it("orders Pinned, Inbox, Views, Projects", () => {
+  it("orders Pinned, Inbox, Views, Projects, Sprints", async () => {
     renderPanel("/acme/my-issues", [PIN], [PROJECT]);
-    expect(labels()).toEqual(["Pinned", "Inbox", "Views", "Projects"]);
+    await screen.findByText("Sprints");
+    expect(labels()).toEqual(["Pinned", "Inbox", "Views", "Projects", "Sprints"]);
   });
 
   // The panel body drops the top margin of a section that is its first child.

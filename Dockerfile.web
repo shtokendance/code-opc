@@ -74,6 +74,8 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 ENV REMOTE_API_URL=http://backend:8080
+ARG NEXT_PUBLIC_PLATFORM_URL=
+ENV CODE_OPC_PLATFORM_URL=${NEXT_PUBLIC_PLATFORM_URL}
 
 # Copy standalone output (includes traced node_modules)
 COPY --from=builder --chown=nextjs:nodejs /app/apps/web/.next/standalone ./

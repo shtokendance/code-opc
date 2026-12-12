@@ -615,7 +615,8 @@
       "created_for": "Creada por {{creator}} en nombre de {{requester}} · {{date}}",
       "created_at": "Creada: {{time}}",
       "updated_at": "Actualizada: {{time}}"
-    }
+    },
+    "prop_sprint": "Sprint"
   },
   "timeline": {
     "loading": "Cargando...",

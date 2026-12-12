@@ -727,6 +727,11 @@ describe("LoginPage", () => {
     ).toBeInTheDocument();
   });
 
+  it("falls back to the email form when hideEmailInput is set but no SSO login is configured", () => {
+    renderWithI18n(<LoginPage onSuccess={vi.fn()} hideEmailInput={true} />);
+    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /continue/i })).toBeInTheDocument();
+  });
 });
 
 // ---------------------------------------------------------------------------

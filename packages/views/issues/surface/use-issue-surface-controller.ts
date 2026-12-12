@@ -618,6 +618,12 @@ export function useIssueSurfaceController({
         };
         break;
       }
+      case "sprint":
+        queryScope = {
+          kind: "sprint",
+          sprint_id: scope.sprintId,
+        };
+        break;
       case "my":
         queryScope = {
           kind: "my",

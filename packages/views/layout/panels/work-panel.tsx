@@ -24,6 +24,7 @@ import { INBOX_LIST, InboxSection, useInboxSectionRows } from "./inbox-section";
 import { PinnedSection, usePanelPins } from "./pinned-section";
 import { useKeptActiveItem } from "./sidebar-tree";
 import { ProjectsSection, useIssueInTree } from "./work-tree";
+import { SprintsSection } from "./sprints-section";
 import { ViewsSection, sidebarViewItemSource } from "./views-section";
 
 const EMPTY_PROJECTS: Project[] = [];
@@ -270,6 +271,8 @@ export function WorkPanel() {
               locatedSource={locatedSource}
             />
           )}
+
+          {wsId && <SprintsSection wsId={wsId} />}
         </PanelBody>
       </IssueContextMenuProvider>
     </>
