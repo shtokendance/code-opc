@@ -590,3 +590,15 @@ packages/views/pm-sync/
 - **数据库与幂等设计**：
   - `pm_story_link` 同时记录 **`project_id`** 与 **`root_issue_id`**（需求对应的项目 ID 与根任务 Issue ID，保证重复同步/更新时不重复建项目或根任务）；
   - 根任务的 `pm_issue_link.external_issue_id` 与项目的 `pm_story_link.external_story_id` 指向同一飞书需求 ID，更新时同步刷新项目字段与根任务字段。
+
+### 10.7 状态映射：无对应状态时默认「新建(对应项名称)」，同步时自动在工作区创建
+- **下拉框交互（向导 Step 2 / 链路状态配置）**：
+  - 选项 = 目标工作区现有 Issue 状态目录（7 个内置状态 + 已有自定义状态）+ **`新建 (<飞书状态名>)`**。
+  - 若飞书项目的状态在工作区状态目录中**没有同名项或尚未映射**，下拉框**默认选中「新建 (<飞书状态名>)」**；已有对应项则默认选中现有状态。
+- **同步时自动创建**：
+  - 创建同步链路 / 执行同步前，对选择了「新建」的飞书状态，在**目标 CodeOPC 工作区**的 `issue_status` 表中创建自定义状态（`is_system = false`，自动生成唯一 `key`，如 `fs_<hash>`，颜色可沿用飞书状态色或默认色）。
+  - 自动将映射写回链路配置：`飞书 state_key → 新建状态 key`，后续同步直接复用，不重复创建。
+- **生命周期分类（category）**：CodeOPC 自定义状态必须归属 `unstarted / started / done / closed` 之一：
+  - 默认按状态语义推断（待处理/未开始 → `unstarted`；进行中/待回归/评审中 → `started`；已完成/已解决/已结束 → `done`；已取消/已终止 → `closed`）；
+  - 若用户先从某个现有状态切换为「新建」，则默认沿用原选中状态的 `category`。
+- **适用边界**：自定义状态作用于任务（Issue）状态目录；项目（Project）状态仍为固定枚举（`planned / in_progress / paused / completed / cancelled`），不扩展自定义项目状态。
