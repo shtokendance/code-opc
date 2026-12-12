@@ -57,6 +57,7 @@ func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
 	r.Get("/api/pm/issues/{issueId}", s.getIssueDetail)
 	r.Post("/api/pm/issues/{issueId}/transition", s.transitionIssue)
 	r.Get("/api/pm/workspaces/{workspaceId}/sprints", s.listWorkspaceSprints)
+	r.Post("/api/pm/workspaces/{workspaceId}/sprints", s.createWorkspaceSprint)
 }
 
 func writeErr(w http.ResponseWriter, status int, err error) {
@@ -120,6 +121,20 @@ func (s *Service) listWorkspaceSprints(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Service) createWorkspaceSprint(w http.ResponseWriter, r *http.Request) {
+	var req CreateSprintInput
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	item, err := s.CreateWorkspaceSprint(r.Context(), requestUserID(r), chi.URLParam(r, "workspaceId"), req)
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusCreated, item)
 }
 
 func (s *Service) listConnections(w http.ResponseWriter, r *http.Request) {

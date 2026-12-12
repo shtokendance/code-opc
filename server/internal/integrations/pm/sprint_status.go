@@ -106,6 +106,50 @@ func (s *Service) ListWorkspaceStatuses(ctx context.Context, userID, wsID string
 	return out, rows.Err()
 }
 
+func (s *Service) CreateWorkspaceSprint(ctx context.Context, userID, wsID string, in CreateSprintInput) (*SprintView, error) {
+	if !s.isWorkspaceMember(ctx, wsID, userID) {
+		return nil, fmt.Errorf("无权访问该工作区")
+	}
+	if strings.TrimSpace(in.Name) == "" {
+		return nil, fmt.Errorf("请填写迭代名称")
+	}
+	var connID, extProjectKey, providerID, actorID string
+	err := s.pool.QueryRow(ctx, `
+		SELECT ps.connection_id::text, ps.external_project_key, c.provider, COALESCE(ps.sync_actor_user_id::text, ps.created_by::text)
+		FROM pm_project_sync ps JOIN pm_connection c ON c.id = ps.connection_id
+		WHERE ps.target_workspace_id = $1::uuid AND ps.sync_enabled = TRUE
+		ORDER BY ps.created_at ASC LIMIT 1
+	`, wsID).Scan(&connID, &extProjectKey, &providerID, &actorID)
+	if err != nil {
+		return nil, fmt.Errorf("该工作区未绑定飞书项目空间")
+	}
+	uk, err := s.requireActorUserKey(ctx, userID, providerID)
+	if err != nil {
+		return nil, err
+	}
+	cfg, prov, err := s.loadConnectionAndProvider(ctx, "", connID)
+	if err != nil {
+		return nil, err
+	}
+	sp, err := prov.CreateSprint(ctx, cfg, uk, extProjectKey, in)
+	if err != nil {
+		return nil, fmt.Errorf("同步创建飞书迭代失败: %w", err)
+	}
+	_, err = s.pool.Exec(ctx, `
+		INSERT INTO pm_sprint (id, workspace_id, connection_id, external_project_key, external_sprint_id, name, status, start_date, end_date, created_at, updated_at)
+		VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9, NOW(), NOW())
+		ON CONFLICT (connection_id, external_project_key, external_sprint_id)
+		DO UPDATE SET name = EXCLUDED.name, start_date = EXCLUDED.start_date, end_date = EXCLUDED.end_date, updated_at = NOW()
+	`, dbid.NewV7(), wsID, connID, extProjectKey, sp.ExternalSprintID, sp.Name, sp.Status, sp.StartAt, sp.EndAt)
+	if err != nil {
+		return nil, err
+	}
+	var v SprintView
+	_ = s.pool.QueryRow(ctx, `SELECT id::text, name, status, start_date, end_date, 0 FROM pm_sprint WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_sprint_id = $3`, connID, extProjectKey, sp.ExternalSprintID).Scan(&v.ID, &v.Name, &v.Status, &v.StartAt, &v.EndAt, &v.IssueCount)
+	_ = actorID
+	return &v, nil
+}
+
 func (s *Service) ListWorkspaceSprints(ctx context.Context, userID, wsID string) ([]SprintView, error) {
 	if !s.isWorkspaceMember(ctx, wsID, userID) {
 		return nil, fmt.Errorf("无权访问该工作区")

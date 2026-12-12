@@ -230,7 +230,18 @@
       "col_due": "截止日期",
       "status_planned": "未開始",
       "status_active": "進行中",
-      "status_completed": "已完成"
+      "status_completed": "已完成",
+      "create_title": "新建迭代",
+      "create_desc": "在目前工作區建立迭代，並同步到對應的飛書專案空間。",
+      "field_name": "迭代名稱",
+      "name_placeholder": "如：迭代20261216-20261231",
+      "field_start": "開始日期",
+      "field_end": "結束日期",
+      "cancel": "取消",
+      "create_submit": "建立並同步",
+      "create_ok": "迭代已建立並同步到飛書專案",
+      "create_failed": "建立迭代失敗",
+      "tasks_heading": "迭代任務"
     }
   },
   "account": {

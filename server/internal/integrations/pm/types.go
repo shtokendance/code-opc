@@ -189,6 +189,13 @@ type SprintDelta struct {
 	EndAt            *time.Time `json:"end_at,omitempty"`
 }
 
+// CreateSprintInput is the payload for creating a sprint locally and in the remote PM system.
+type CreateSprintInput struct {
+	Name    string `json:"name"`
+	StartAt string `json:"start_at"` // YYYY-MM-DD
+	EndAt   string `json:"end_at"`   // YYYY-MM-DD
+}
+
 // WorkspaceStatusView describes an issue status in the target CodeOPC workspace.
 type WorkspaceStatusView struct {
 	Key      string `json:"key"`
@@ -295,6 +302,7 @@ type PMProvider interface {
 	CountWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error)
 	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
 	PullSprints(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]SprintDelta, error)
+	CreateSprint(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, in CreateSprintInput) (*SprintDelta, error)
 	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)
 	PushTransition(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
 	PushStatus(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)

@@ -230,7 +230,18 @@
       "col_due": "Due date",
       "status_planned": "Planned",
       "status_active": "Active",
-      "status_completed": "Completed"
+      "status_completed": "Completed",
+      "create_title": "New Sprint",
+      "create_desc": "Create a sprint in this workspace and sync it to the linked Feishu Project space.",
+      "field_name": "Sprint name",
+      "name_placeholder": "e.g. Sprint 2026-12-16",
+      "field_start": "Start date",
+      "field_end": "End date",
+      "cancel": "Cancel",
+      "create_submit": "Create & sync",
+      "create_ok": "Sprint created and synced to Feishu Project",
+      "create_failed": "Failed to create sprint",
+      "tasks_heading": "Sprint tasks"
     }
   },
   "account": {

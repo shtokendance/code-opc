@@ -708,6 +708,80 @@ func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, ac
 	return out, nil
 }
 
+func (p *Provider) CreateSprint(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, in pm.CreateSprintInput) (*pm.SprintDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	var meta struct {
+		Fields []struct {
+			FieldKey   string `json:"field_key"`
+			FieldName  string `json:"field_name"`
+			FieldType  string `json:"field_type_key"`
+			IsRequired int    `json:"is_required"`
+		} `json:"fields"`
+	}
+	var dateKeys []string
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/sprint/meta", projectKey), userKey, "", nil, &meta); err == nil {
+		fields := meta.Fields
+		for _, f := range fields {
+			if f.FieldType == "date" && (f.IsRequired == 1 || strings.Contains(f.FieldName, "开始") || strings.Contains(f.FieldName, "结束")) {
+				dateKeys = append(dateKeys, f.FieldKey)
+			}
+		}
+	}
+	if len(dateKeys) < 2 {
+		dateKeys = []string{"field_d8c964", "field_9e966a"}
+	}
+	startMs, err := dateStringToMillis(in.StartAt)
+	if err != nil {
+		return nil, fmt.Errorf("开始日期格式无效")
+	}
+	endMs, err := dateStringToMillis(in.EndAt)
+	if err != nil {
+		return nil, fmt.Errorf("结束日期格式无效")
+	}
+	body := map[string]any{
+		"work_item_type_key": "sprint",
+		"name":               strings.TrimSpace(in.Name),
+		"field_value_pairs": []map[string]any{
+			{"field_key": dateKeys[0], "field_value": startMs},
+			{"field_key": dateKeys[1], "field_value": endMs},
+		},
+	}
+	var created struct {
+		ID int64 `json:"id"`
+	}
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/create", projectKey), userKey, "", body, &created); err != nil {
+		return nil, err
+	}
+	startT := millisToTime(startMs)
+	endT := millisToTime(endMs)
+	return &pm.SprintDelta{
+		ExternalSprintID: strconv.FormatInt(created.ID, 10),
+		Name:             strings.TrimSpace(in.Name),
+		Status:           "planned",
+		StartAt:          &startT,
+		EndAt:            &endT,
+	}, nil
+}
+
+func dateStringToMillis(s string) (int64, error) {
+	s = strings.TrimSpace(s)
+	if s == "" {
+		return 0, fmt.Errorf("empty date")
+	}
+	t, err := time.ParseInLocation("2006-01-02", s, cnZoneFeishu)
+	if err != nil {
+		return 0, err
+	}
+	return t.UnixMilli(), nil
+}
+
+var cnZoneFeishu = func() *time.Location {
+	if loc, err := time.LoadLocation("Asia/Shanghai"); err == nil {
+		return loc
+	}
+	return time.FixedZone("CST", 8*3600)
+}()
+
 func extractMillis(v any) int64 {
 	switch val := v.(type) {
 	case float64:

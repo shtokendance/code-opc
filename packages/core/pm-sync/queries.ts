@@ -268,6 +268,18 @@ export function pmSprintsOptions(wsId: string) {
   });
 }
 
+export function useCreatePMSprint(wsId: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (payload: { name: string; start_at: string; end_at: string }) =>
+      api.request(`/api/pm/workspaces/${encodeURIComponent(wsId)}/sprints`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }) as Promise<PMSprint>,
+    onSuccess: () => qc.invalidateQueries({ queryKey: pmKeys.sprints(wsId) }),
+  });
+}
+
 export function pmIssueDetailOptions(wsId: string, issueId: string) {
   return queryOptions({
     queryKey: pmKeys.issueDetail(wsId, issueId),

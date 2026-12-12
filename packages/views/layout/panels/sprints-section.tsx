@@ -2,9 +2,11 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, Circle, Play } from "@multica/ui/icons";
+import { CheckCircle2, Circle, Play, Plus } from "@multica/ui/icons";
+import { IconButton } from "@multica/ui/components/common/icon-button";
 import { useWorkspacePaths } from "@multica/core/paths";
 import { pmSprintsOptions } from "@multica/core/pm-sync";
+import { SprintCreateDialog } from "../../pm-sync/sprint-create-dialog";
 import { useT } from "../../i18n";
 import { PanelLink, PanelList, PanelSection, isPathWithin } from "../panel-nav";
 import { useNavigation } from "../../navigation";
@@ -18,31 +20,54 @@ function SprintStatusIcon({ status }: { status: string }) {
 export function SprintsSection({ wsId }: { wsId: string }) {
   const { t } = useT("layout");
   const [collapsed, setCollapsed] = useState(false);
+  const [createOpen, setCreateOpen] = useState(false);
   const paths = useWorkspacePaths();
-  const { pathname } = useNavigation();
+  const navigation = useNavigation();
+  const { pathname } = navigation;
   const sprintsQuery = useQuery(pmSprintsOptions(wsId));
   const sprints = sprintsQuery.data ?? [];
 
-  if (sprints.length === 0) return null;
-
   return (
-    <PanelSection
-      label={t(($) => $.nav.sprints)}
-      collapsed={collapsed}
-      onCollapsedChange={setCollapsed}
-    >
-      <PanelList>
-        {sprints.map((sp) => (
-          <PanelLink
-            key={sp.id}
-            href={paths.sprintDetail(sp.id)}
-            label={sp.name}
-            icon={<SprintStatusIcon status={sp.status} />}
-            active={isPathWithin(pathname, paths.sprintDetail(sp.id))}
-            trailing={<span className="text-caption text-muted-foreground">{sp.issue_count}</span>}
-          />
-        ))}
-      </PanelList>
-    </PanelSection>
+    <>
+      <PanelSection
+        label={t(($) => $.nav.sprints)}
+        collapsed={collapsed}
+        onCollapsedChange={setCollapsed}
+        action={
+          <IconButton
+            label={t(($) => $.panels.sprints.create_title)}
+            size="icon-xs"
+            className="text-muted-foreground"
+            onClick={() => setCreateOpen(true)}
+          >
+            <Plus />
+          </IconButton>
+        }
+      >
+        {sprints.length === 0 ? (
+          <li className="px-2 py-1.5 text-caption text-muted-foreground">{t(($) => $.panels.sprints.empty)}</li>
+        ) : (
+          <PanelList>
+            {sprints.map((sp) => (
+              <PanelLink
+                key={sp.id}
+                href={paths.sprintDetail(sp.id)}
+                label={sp.name}
+                icon={<SprintStatusIcon status={sp.status} />}
+                active={isPathWithin(pathname, paths.sprintDetail(sp.id))}
+                trailing={<span className="text-caption text-muted-foreground">{sp.issue_count}</span>}
+              />
+            ))}
+          </PanelList>
+        )}
+      </PanelSection>
+
+      <SprintCreateDialog
+        wsId={wsId}
+        open={createOpen}
+        onOpenChange={setCreateOpen}
+        onCreated={(sp) => navigation.push(paths.sprintDetail(sp.id))}
+      />
+    </>
   );
 }

@@ -304,9 +304,9 @@ describe("WorkPanel sections", () => {
   const sections = () => Array.from(document.querySelectorAll<HTMLElement>("[data-mc='panel-section']"));
   const labels = () => sections().map((section) => section.querySelector("h3")?.textContent);
 
-  it("orders Pinned, Inbox, Views, Projects", () => {
+  it("orders Pinned, Inbox, Views, Projects, Sprints", () => {
     renderPanel("/acme/my-issues", [PIN], [PROJECT]);
-    expect(labels()).toEqual(["Pinned", "Inbox", "Views", "Projects"]);
+    expect(labels()).toEqual(["Pinned", "Inbox", "Views", "Projects", "Sprints"]);
   });
 
   // The panel body drops the top margin of a section that is its first child.
