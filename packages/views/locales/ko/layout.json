@@ -241,7 +241,10 @@
       "create_submit": "Create & sync",
       "create_ok": "Sprint created and synced to Feishu Project",
       "create_failed": "Failed to create sprint",
-      "tasks_heading": "Sprint tasks"
+      "tasks_heading": "Sprint tasks",
+      "prop_section": "Sprint properties",
+      "field_status": "Status",
+      "field_workspace": "Workspace"
     }
   },
   "account": {

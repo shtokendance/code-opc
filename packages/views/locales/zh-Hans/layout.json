@@ -241,7 +241,10 @@
       "create_submit": "创建并同步",
       "create_ok": "迭代已创建并同步到飞书项目",
       "create_failed": "创建迭代失败",
-      "tasks_heading": "迭代任务"
+      "tasks_heading": "迭代任务",
+      "prop_section": "迭代属性",
+      "field_status": "状态",
+      "field_workspace": "所属工作区"
     }
   },
   "account": {

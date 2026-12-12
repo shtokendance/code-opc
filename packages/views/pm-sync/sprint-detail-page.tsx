@@ -8,12 +8,17 @@ import { api } from "@multica/core/api";
 import { issueRouteRef, useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { pmSprintsOptions } from "@multica/core/pm-sync";
+import { ActorAvatar } from "../common/actor-avatar";
+import { StatusIcon } from "../issues/components/status-icon";
+import { ObjectPanelSection, ObjectProperty } from "../layout/object-page";
+import { PageHeader, PAGE_GUTTER } from "../layout/page-header";
 import { AppLink, useNavigation } from "../navigation";
 import { useT } from "../i18n";
 import { SprintCreateDialog } from "./sprint-create-dialog";
 
 export function SprintDetailPage({ sprintId }: { sprintId: string }) {
   const { t } = useT("layout");
+  const { t: tIssues } = useT("issues");
   const ws = useCurrentWorkspace();
   const wsId = ws?.id ?? "";
   const paths = useWorkspacePaths();
@@ -32,99 +37,107 @@ export function SprintDetailPage({ sprintId }: { sprintId: string }) {
   const issues = tasksQuery.data?.issues ?? [];
 
   return (
-    <div className="flex h-full min-h-0">
-      {/* Left column: sprint summary & properties (mirrors project overview column) */}
-      <aside className="flex w-72 shrink-0 flex-col gap-5 overflow-y-auto border-r bg-muted/10 p-5">
-        <Button variant="link" size="sm" className="h-auto self-start px-0 text-muted-foreground" nativeButton={false} render={<AppLink href={paths.projects()} />}>
-          <ArrowLeft className="size-3.5" />
-          {t(($) => $.panels.sprints.back_to_projects)}
-        </Button>
-
-        <div className="space-y-2">
-          <div className="flex size-10 items-center justify-center rounded-lg border bg-card">
-            <CalendarDays className="size-5 text-muted-foreground" />
-          </div>
-          <h1 className="text-title-lg font-semibold leading-snug">{sprint?.name ?? t(($) => $.panels.sprints.loading)}</h1>
+    <div className="flex h-full min-h-0 flex-col" data-mc="object-page" data-type="sprint">
+      <PageHeader>
+        <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
+          <Button variant="ghost" size="icon-xs" aria-label={t(($) => $.panels.sprints.back_to_projects)} nativeButton={false} render={<AppLink href={paths.projects()} />}>
+            <ArrowLeft className="size-4" />
+          </Button>
+          <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+          <h1 className="truncate text-title-md font-semibold">{sprint?.name ?? t(($) => $.panels.sprints.loading)}</h1>
           {sprint ? (
-            <span className="inline-flex rounded-full border px-2.5 py-0.5 text-caption">
+            <span className="shrink-0 rounded-full border px-2 py-0.5 text-caption text-muted-foreground">
               {t(($) => $.panels.sprints[`status_${sprint.status}` as "status_active"])}
             </span>
           ) : null}
         </div>
-
-        <div className="space-y-3 border-t pt-4 text-body">
-          <div className="space-y-1">
-            <div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.field_start)}</div>
-            <div>{sprint?.start_at?.slice(0, 10) ?? "—"}</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.field_end)}</div>
-            <div>{sprint?.end_at?.slice(0, 10) ?? "—"}</div>
-          </div>
-          <div className="space-y-1">
-            <div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.col_status)}</div>
-            <div>{String(t(($) => $.panels.sprints.task_count, { count: tasksQuery.data?.total ?? issues.length }))}</div>
-          </div>
-        </div>
-
         <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
           <Plus className="size-3.5" />
           {t(($) => $.panels.sprints.create_title)}
         </Button>
-      </aside>
+      </PageHeader>
 
-      {/* Right column: all tasks in this sprint */}
-      <section className="flex min-w-0 flex-1 flex-col overflow-y-auto p-6">
-        <h2 className="mb-4 text-title-md font-semibold">{t(($) => $.panels.sprints.tasks_heading)}</h2>
-        {tasksQuery.isLoading ? (
-          <div className="flex flex-1 items-center justify-center">
-            <Loader2 className="size-6 animate-spin text-muted-foreground" />
-          </div>
-        ) : issues.length === 0 ? (
-          <div className="flex flex-1 items-center justify-center rounded-lg border border-dashed text-caption text-muted-foreground">
-            {t(($) => $.panels.sprints.empty)}
-          </div>
-        ) : (
-          <div className="overflow-hidden rounded-lg border">
-            <table className="w-full text-body">
-              <thead className="bg-muted/40 text-caption text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-2.5 text-left font-medium">{t(($) => $.panels.sprints.col_id)}</th>
-                  <th className="px-4 py-2.5 text-left font-medium">{t(($) => $.panels.sprints.col_title)}</th>
-                  <th className="px-4 py-2.5 text-left font-medium">{t(($) => $.panels.sprints.col_labels)}</th>
-                  <th className="px-4 py-2.5 text-left font-medium">{t(($) => $.panels.sprints.col_status)}</th>
-                  <th className="px-4 py-2.5 text-left font-medium">{t(($) => $.panels.sprints.col_due)}</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y">
+      <div className="flex min-h-0 flex-1">
+        {/* Center: all tasks in this sprint, styled like the project task list */}
+        <main className="min-w-0 flex-1 overflow-y-auto">
+          <div className={PAGE_GUTTER}>
+            <div className="mb-2 flex items-center justify-between px-2 text-caption text-muted-foreground">
+              <span>{t(($) => $.panels.sprints.tasks_heading)}</span>
+              <span>{String(t(($) => $.panels.sprints.task_count, { count: tasksQuery.data?.total ?? issues.length }))}</span>
+            </div>
+            {tasksQuery.isLoading ? (
+              <div className="flex items-center justify-center py-16">
+                <Loader2 className="size-5 animate-spin text-muted-foreground" />
+              </div>
+            ) : issues.length === 0 ? (
+              <div className="flex items-center justify-center rounded-lg border border-dashed py-16 text-caption text-muted-foreground">
+                {t(($) => $.panels.sprints.empty)}
+              </div>
+            ) : (
+              <div className="overflow-hidden rounded-lg border">
+                <div className="grid grid-cols-[110px_minmax(0,1fr)_180px_140px_110px] items-center gap-3 border-b bg-muted/40 px-3 py-2 text-caption text-muted-foreground">
+                  <span>{t(($) => $.panels.sprints.col_status)}</span>
+                  <span>{t(($) => $.panels.sprints.col_title)}</span>
+                  <span>{t(($) => $.panels.sprints.col_labels)}</span>
+                  <span>{tIssues(($) => $.detail.prop_assignee)}</span>
+                  <span className="text-right">{t(($) => $.panels.sprints.col_due)}</span>
+                </div>
                 {issues.map((issue) => (
-                  <tr key={issue.id} className="transition-colors hover:bg-accent/50">
-                    <td className="px-4 py-2.5 text-caption text-muted-foreground">
-                      <AppLink href={paths.issueDetail(issueRouteRef(issue))}>{issue.identifier}</AppLink>
-                    </td>
-                    <td className="max-w-md px-4 py-2.5">
-                      <AppLink href={paths.issueDetail(issueRouteRef(issue))} className="block truncate font-medium hover:text-primary">
-                        {issue.title}
-                      </AppLink>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex flex-wrap gap-1">
-                        {(issue.labels ?? []).map((lbl) => (
-                          <span key={lbl.id} className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">
-                            {lbl.name}
-                          </span>
-                        ))}
-                      </div>
-                    </td>
-                    <td className="px-4 py-2.5 text-caption">{statusCatalog.labelOf(issue.status)}</td>
-                    <td className="px-4 py-2.5 text-caption text-muted-foreground">{issue.due_date ?? "—"}</td>
-                  </tr>
+                  <AppLink
+                    key={issue.id}
+                    href={paths.issueDetail(issueRouteRef(issue))}
+                    className="grid grid-cols-[110px_minmax(0,1fr)_180px_140px_110px] items-center gap-3 border-b px-3 py-2 text-body transition-colors last:border-b-0 hover:bg-accent/50"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <StatusIcon status={issue.status} category={statusCatalog.categoryOf(issue.status)} className="size-4 shrink-0" />
+                      <span className="truncate text-caption text-muted-foreground">{issue.identifier}</span>
+                    </span>
+                    <span className="truncate font-medium">{issue.title}</span>
+                    <span className="flex min-w-0 flex-wrap gap-1">
+                      {(issue.labels ?? []).map((lbl) => (
+                        <span key={lbl.id} className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">
+                          {lbl.name}
+                        </span>
+                      ))}
+                    </span>
+                    <span className="flex min-w-0 items-center gap-1.5">
+                      {issue.assignee_id && issue.assignee_type ? (
+                        <ActorAvatar actorType={issue.assignee_type} actorId={issue.assignee_id} size="sm" enableHoverCard />
+                      ) : (
+                        <span className="text-caption text-muted-foreground">—</span>
+                      )}
+                    </span>
+                    <span className="text-right text-caption text-muted-foreground">{issue.due_date ?? "—"}</span>
+                  </AppLink>
                 ))}
-              </tbody>
-            </table>
+              </div>
+            )}
           </div>
-        )}
-      </section>
+        </main>
+
+        {/* Right properties sidebar — same primitive as ProjectPropertiesPanel */}
+        <aside className="hidden w-80 shrink-0 overflow-y-auto border-l bg-card/30 p-4 lg:block">
+          <ObjectPanelSection title={t(($) => $.panels.sprints.prop_section)}>
+            <ObjectProperty label={t(($) => $.panels.sprints.field_status)}>
+              <span className="rounded-full border px-2 py-0.5 text-caption">
+                {sprint ? t(($) => $.panels.sprints[`status_${sprint.status}` as "status_active"]) : "—"}
+              </span>
+            </ObjectProperty>
+            <ObjectProperty label={t(($) => $.panels.sprints.field_start)}>
+              <span>{sprint?.start_at?.slice(0, 10) ?? "—"}</span>
+            </ObjectProperty>
+            <ObjectProperty label={t(($) => $.panels.sprints.field_end)}>
+              <span>{sprint?.end_at?.slice(0, 10) ?? "—"}</span>
+            </ObjectProperty>
+            <ObjectProperty label={t(($) => $.panels.sprints.field_workspace)}>
+              <span className="truncate">{ws?.name ?? "—"}</span>
+            </ObjectProperty>
+            <ObjectProperty label={t(($) => $.panels.sprints.col_status)}>
+              <span>{String(t(($) => $.panels.sprints.task_count, { count: tasksQuery.data?.total ?? issues.length }))}</span>
+            </ObjectProperty>
+          </ObjectPanelSection>
+        </aside>
+      </div>
 
       <SprintCreateDialog
         wsId={wsId}

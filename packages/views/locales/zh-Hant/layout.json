@@ -241,7 +241,10 @@
       "create_submit": "建立並同步",
       "create_ok": "迭代已建立並同步到飛書專案",
       "create_failed": "建立迭代失敗",
-      "tasks_heading": "迭代任務"
+      "tasks_heading": "迭代任務",
+      "prop_section": "迭代屬性",
+      "field_status": "狀態",
+      "field_workspace": "所屬工作區"
     }
   },
   "account": {
