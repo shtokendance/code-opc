@@ -238,6 +238,8 @@ export interface Issue {
   // helpers in @multica/core/issues/date to format/compare — never `new Date()`
   // + local formatting, which shifts the day by the viewer's offset.
   start_date: string | null;
+  sprint_id?: string | null;
+  sprint_name?: string | null;
   due_date: string | null;
   metadata: IssueMetadata;
   // Custom property values keyed by property definition id. Always present

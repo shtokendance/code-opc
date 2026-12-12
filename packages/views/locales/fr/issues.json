@@ -632,7 +632,8 @@
       "created_for": "Créée par {{creator}} au nom de {{requester}} · {{date}}",
       "created_at": "Créée : {{time}}",
       "updated_at": "Mise à jour : {{time}}"
-    }
+    },
+    "prop_sprint": "Sprint"
   },
   "timeline": {
     "loading": "Chargement...",

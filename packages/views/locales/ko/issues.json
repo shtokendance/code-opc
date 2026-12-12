@@ -621,7 +621,8 @@
       "created_for": "{{creator}} 님이 {{requester}} 님을 대신해 {{date}}에 생성",
       "created_at": "생성: {{time}}",
       "updated_at": "업데이트: {{time}}"
-    }
+    },
+    "prop_sprint": "스프린트"
   },
   "timeline": {
     "loading": "불러오는 중...",

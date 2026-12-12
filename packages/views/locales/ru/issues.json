@@ -653,7 +653,8 @@
       "created_for": "Автор: {{creator}} от имени {{requester}} · {{date}}",
       "created_at": "Создана: {{time}}",
       "updated_at": "Обновлена: {{time}}"
-    }
+    },
+    "prop_sprint": "Спринт"
   },
   "timeline": {
     "loading": "Загрузка...",

@@ -38,10 +38,12 @@ type ProjectResponse struct {
 	CreatorID   *string `json:"creator_id"`
 	// StartDate / DueDate are calendar days ("YYYY-MM-DD"), no time-of-day or
 	// timezone — same contract as issue.start_date / issue.due_date.
-	StartDate *string `json:"start_date"`
-	DueDate   *string `json:"due_date"`
-	CreatedAt string  `json:"created_at"`
-	UpdatedAt string  `json:"updated_at"`
+	StartDate  *string `json:"start_date"`
+	DueDate    *string `json:"due_date"`
+	SprintID   *string `json:"sprint_id,omitempty"`
+	SprintName *string `json:"sprint_name,omitempty"`
+	CreatedAt  string  `json:"created_at"`
+	UpdatedAt  string  `json:"updated_at"`
 	// LastActivityAt is the later of the project's own updated_at and the
 	// latest activity on any of its issues.
 	LastActivityAt string `json:"last_activity_at"`
@@ -376,6 +378,16 @@ func (h *Handler) GetProject(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	resp := projectToResponse(project)
+	var sprintID, sprintName string
+	if err := h.DB.QueryRow(r.Context(), `
+		SELECT sp.id::text, sp.name FROM pm_story_link sl
+		JOIN pm_issue_link il ON il.connection_id = sl.connection_id AND il.external_project_key = sl.external_project_key AND il.external_issue_id = sl.external_story_id
+		JOIN pm_sprint sp ON sp.id = il.sprint_id
+		WHERE sl.project_id = $1::uuid LIMIT 1
+	`, project.ID).Scan(&sprintID, &sprintName); err == nil && sprintID != "" {
+		resp.SprintID = &sprintID
+		resp.SprintName = &sprintName
+	}
 	h.fillProjectIssueStats(r.Context(), &resp, project)
 	resp.ResourceCount = h.loadProjectResourceCount(r.Context(), project.ID)
 	writeJSON(w, http.StatusOK, resp)

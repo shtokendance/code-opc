@@ -1,7 +1,7 @@
 "use client";
 
 import type { ReactNode } from "react";
-import { Check, Lock } from "@multica/ui/icons";
+import { CalendarDays, Check, Lock } from "@multica/ui/icons";
 import { cn } from "@multica/ui/lib/utils";
 import {
   DropdownMenu,
@@ -136,6 +136,14 @@ export function ProjectPropertiesPanel({
         <ObjectProperty label={t(($) => $.detail.prop_due_date)}>
           {field(<ProjectDueDatePicker dueDate={project.due_date} onUpdate={onUpdate} />)}
         </ObjectProperty>
+        {project.sprint_name ? (
+          <ObjectProperty label={tIssues(($) => $.detail.prop_sprint)}>
+            <span className="inline-flex items-center gap-1.5 text-body">
+              <CalendarDays className="size-3.5 text-muted-foreground" />
+              {project.sprint_name}
+            </span>
+          </ObjectProperty>
+        ) : null}
         <ObjectProperty label={tIssues(($) => $.workflows.project.label)}>
           {field(<ProjectWorkflowControl project={project} onOpen={onOpenWorkflow} />)}
         </ObjectProperty>
