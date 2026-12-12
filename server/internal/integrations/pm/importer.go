@@ -178,6 +178,7 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_import_job SET status = 'cancelled', finished_at = NOW(), updated_at = NOW() WHERE id = $1::uuid`, jobID)
 		return
 	}
+	_ = s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey)
 	if runErr != nil {
 		_, _ = s.pool.Exec(ctx, `
 			UPDATE pm_import_job SET status = 'failed', error_summary = $2, finished_at = NOW(), updated_at = NOW()

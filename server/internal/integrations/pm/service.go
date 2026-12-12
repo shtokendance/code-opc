@@ -663,6 +663,15 @@ func (s *Service) normalizeSyncInput(ctx context.Context, userID string, in *Cre
 	if strings.TrimSpace(in.ExternalProjectKey) == "" {
 		return fmt.Errorf("请选择要同步的飞书空间")
 	}
+	if in.ConnectionID == "" {
+		in.ConnectionID = s.firstConnectionID(ctx, userID, providerID)
+	}
+	var dupLink bool
+	if err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS(SELECT 1 FROM pm_project_sync WHERE connection_id = $1::uuid AND external_project_key = $2 AND created_by = $3::uuid)
+	`, in.ConnectionID, in.ExternalProjectKey, userID).Scan(&dupLink); err == nil && dupLink {
+		return fmt.Errorf("该飞书空间已配置同步链路，请在已有链路上「补导历史」或「配置」")
+	}
 	if len(in.WorkItemTypes) == 0 {
 		in.WorkItemTypes = []string{"story", "issue"}
 	}
@@ -920,13 +929,30 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 		filter.SprintIDs = scope.SprintIDs
 	}
 
-	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
-		slog.Warn("pm: sync sprints failed", "sync_id", syncID, "error", err)
-	}
 	created, updated, _, syncErr := s.runPullLoop(ctx, wsID, connID, extProjectKey, actorID, providerID, filter, &cursor, statusMap, ownerMap, memberMap, nil)
 	if syncErr != nil {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_project_sync SET last_sync_error = $2, updated_at = NOW() WHERE id = $1::uuid`, syncID, syncErr.Error())
 		return created + updated, syncErr
+	}
+	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
+		slog.Warn("pm: sync sprints failed", "sync_id", syncID, "error", err)
+	}
+	// A link with no synced items yet has nothing to increment from; pull full scope on manual sync.
+	if created+updated == 0 && actorUserID != "" && !full && filter.UpdatedAfter != nil {
+		var hasLinks bool
+		_ = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pm_issue_link WHERE connection_id = $1::uuid AND external_project_key = $2) OR EXISTS(SELECT 1 FROM pm_story_link WHERE connection_id = $1::uuid AND external_project_key = $2)`, connID, extProjectKey).Scan(&hasLinks)
+		if !hasLinks {
+			fullCursor := "1"
+			fullFilter := filter
+			fullFilter.UpdatedAfter = nil
+			c2, u2, _, err2 := s.runPullLoop(ctx, wsID, connID, extProjectKey, actorID, providerID, fullFilter, &fullCursor, statusMap, ownerMap, memberMap, nil)
+			if err2 == nil {
+				created += c2
+				updated += u2
+				cursor = fullCursor
+				_ = s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey)
+			}
+		}
 	}
 	_, err = s.pool.Exec(ctx, `
 		UPDATE pm_project_sync SET sync_cursor = $2, last_synced_at = NOW(), last_sync_error = '', updated_at = NOW() WHERE id = $1::uuid
@@ -1034,6 +1060,9 @@ func (s *Service) applyDelta(
 	memberMap MemberMappingConfig,
 	delta CanonicalWorkItemDelta,
 ) (bool, error) {
+	if delta.ExternalIssueType == "sprint" {
+		return false, nil
+	}
 	if delta.ExternalIssueType == "story" {
 		return s.applyStoryDelta(ctx, wsID, connID, fallbackCreatorID, providerID, statusMap, ownerMap, memberMap, extProjectKey, delta)
 	}

@@ -75,6 +75,12 @@ func (s *Service) resolveTargetWorkspace(ctx context.Context, userID string, in 
 	if name == "" {
 		name = strings.TrimSpace(in.ExternalProjectKey)
 	}
+	var dupName bool
+	if err := s.pool.QueryRow(ctx, `
+		SELECT EXISTS(SELECT 1 FROM workspace w JOIN member m ON m.workspace_id = w.id WHERE m.user_id = $1::uuid AND w.name = $2)
+	`, userID, name).Scan(&dupName); err == nil && dupName {
+		return "", fmt.Errorf("你已存在同名工作区「%s」，请选择已有工作区或修改名称", name)
+	}
 	u := uuidString(dbid.NewV7())
 	slug := "fs-" + strings.ReplaceAll(u[:8], "-", "")
 	prefix := "FS" + strings.ToUpper(strings.ReplaceAll(u[9:11], "-", ""))
