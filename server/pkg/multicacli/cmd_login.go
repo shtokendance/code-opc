@@ -55,9 +55,9 @@ const tokenPromptSentinel = "prompt"
 func init() {
 	// No backticks in the usage string: pflag's UnquoteUsage treats the first
 	// backquoted segment as the flag's value placeholder in help output.
-	loginCmd.Flags().String("token", "", "Authenticate using a personal access token (mul_... user PAT or mcn_... Cloud Node PAT). Pass --token mul_... / --token mcn_... to supply it inline, or --token alone to be prompted interactively.")
+	loginCmd.Flags().String("token", "", "Authenticate using a personal access token (mul_...). Pass --token mul_... to supply it inline, or --token alone to be prompted interactively.")
 	// NoOptDefVal lets `--token` (no value) keep its old prompt-mode behavior
-	// while `--token mul_...` / `--token mcn_...` and the `=value` form
+	// while `--token mul_...` and the `=value` form
 	// consume the value normally.
 	loginCmd.Flags().Lookup("token").NoOptDefVal = tokenPromptSentinel
 	loginCmd.Flags().String(callbackHostFlag, "", callbackHostFlagHelp)

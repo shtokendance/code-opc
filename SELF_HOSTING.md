@@ -95,7 +95,7 @@ Once ready:
 
 > **Note:** If you prefer to run the Docker Compose steps manually, see [Manual Docker Compose Setup](#manual-docker-compose-setup) below.
 
-> **Live doc co-editing (optional):** Docs are off until `FF_DOCS_V1=true` is set in `.env`, and then save through the API on their own. To let everyone in a doc edit it together in real time, add `COLLAB_SECRET=<output of openssl rand -hex 32>` and `COMPOSE_PROFILES=collab` to `.env` and run `make selfhost` again; this starts the `collab` service. Set both together. See [Advanced Configuration → Live Doc Co-editing](SELF_HOSTING_ADVANCED.md#live-doc-co-editing-optional).
+> **Live doc co-editing (optional):** Docs save through the API on their own. To let everyone in a doc edit it together in real time, add `COLLAB_SECRET=<output of openssl rand -hex 32>` and `COMPOSE_PROFILES=collab` to `.env` and run `make selfhost` again; this starts the `collab` service. Set both together. See [Advanced Configuration → Live Doc Co-editing](SELF_HOSTING_ADVANCED.md#live-doc-co-editing-optional).
 
 ### Step 2 — Log In
 
@@ -105,7 +105,7 @@ Open http://localhost:3000 in your browser. The Docker self-host stack defaults 
 - **Without email configured:** the verification code is generated server-side and printed to the backend container logs (look for `[DEV] Verification code for ...:`). Useful for one-off testing on a single machine.
 - **Deterministic local/private testing:** set `APP_ENV=development` and `CODEOPC_DEV_VERIFICATION_CODE=888888` in `.env`, then restart the backend. This fixed code is ignored when `APP_ENV=production`.
 
-Changes to `ALLOW_SIGNUP`, `DISABLE_WORKSPACE_CREATION`, `WORKSPACE_CREATION_ALLOWED_EMAILS`, and `GOOGLE_CLIENT_ID` also take effect after restarting the backend / compose stack. The web UI reads `ALLOW_SIGNUP`, `DISABLE_WORKSPACE_CREATION`, and `GOOGLE_CLIENT_ID` from `/api/config` at runtime, so no web rebuild is needed. `WORKSPACE_CREATION_ALLOWED_EMAILS` is read only by the backend and is not exposed through `/api/config`. See [Advanced Configuration → Signup Controls](SELF_HOSTING_ADVANCED.md#signup-controls-optional) for the recommended sequence to lock down workspace creation, or to limit it to selected users.
+Changes to `ALLOW_SIGNUP`, `DISABLE_WORKSPACE_CREATION`, `WORKSPACE_CREATION_ALLOWED_EMAILS`, `ACCESS_ALLOWED_EMAILS`, and `GOOGLE_CLIENT_ID` also take effect after restarting the backend / compose stack. The web UI reads `ALLOW_SIGNUP`, `DISABLE_WORKSPACE_CREATION`, and `GOOGLE_CLIENT_ID` from `/api/config` at runtime, so no web rebuild is needed. `WORKSPACE_CREATION_ALLOWED_EMAILS` and `ACCESS_ALLOWED_EMAILS` are read only by the backend and are not exposed through `/api/config`. See [Advanced Configuration → Signup Controls](SELF_HOSTING_ADVANCED.md#signup-controls-optional) for the recommended sequence to lock down workspace creation, limit it to selected users, or restrict the whole instance to selected accounts.
 
 > **Warning:** do **not** set `CODEOPC_DEV_VERIFICATION_CODE` on a publicly reachable instance — anyone who knows an email address can then log in with that fixed code.
 
@@ -178,8 +178,8 @@ codeopc daemon status
 ### Step 4 — Verify & Start Using
 
 1. Open your workspace in the web app at http://localhost:3000
-2. Navigate to **Settings → Runtimes** — you should see your machine listed
-3. Go to **Settings → Agents** and create a new agent
+2. Navigate to **Team → Runtimes** in the sidebar — you should see your machine listed
+3. Go to **Team → Agents** and create a new agent
 4. Create an issue and assign it to your agent — it will pick up the task automatically
 
 ---
@@ -282,7 +282,6 @@ helm upgrade codeopc oci://ghcr.io/codeopc-ai/charts/codeopc \
   --version <chart-version> \
   -n codeopc \
   -f my-values.yaml \
-  --set backend.config.featureFlags.docs_v1=true \
   --set collab.enabled=true
 ```
 
@@ -335,7 +334,7 @@ The chart defaults to `APP_ENV=production` (set in `values.yaml` under `backend.
   kubectl -n codeopc rollout restart deploy/codeopc-backend
   ```
 
-`ALLOW_SIGNUP`, `DISABLE_WORKSPACE_CREATION`, `WORKSPACE_CREATION_ALLOWED_EMAILS`, and `GOOGLE_CLIENT_ID` likewise live under `backend.config.*` in `values.yaml` (as `allowSignup`, `disableWorkspaceCreation`, `workspaceCreationAllowedEmails`, and `googleClientId`). After `helm upgrade`, the backend pod will roll automatically because the ConfigMap hash changes; the web UI reads `allowSignup`, `disableWorkspaceCreation`, and `googleClientId` from `/api/config` at runtime, so no web rebuild is needed. `workspaceCreationAllowedEmails` is read only by the backend and is not exposed through `/api/config`.
+`ALLOW_SIGNUP`, `DISABLE_WORKSPACE_CREATION`, `WORKSPACE_CREATION_ALLOWED_EMAILS`, `ACCESS_ALLOWED_EMAILS`, and `GOOGLE_CLIENT_ID` likewise live under `backend.config.*` in `values.yaml` (as `allowSignup`, `disableWorkspaceCreation`, `workspaceCreationAllowedEmails`, `accessAllowedEmails`, and `googleClientId`). After `helm upgrade`, the backend pod will roll automatically because the ConfigMap hash changes; the web UI reads `allowSignup`, `disableWorkspaceCreation`, and `googleClientId` from `/api/config` at runtime, so no web rebuild is needed. `workspaceCreationAllowedEmails` and `accessAllowedEmails` are read only by the backend and are not exposed through `/api/config`.
 
 > **Warning:** do **not** set `CODEOPC_DEV_VERIFICATION_CODE` on a publicly reachable instance — anyone who knows an email address can then log in with that fixed code.
 

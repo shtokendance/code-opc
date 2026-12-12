@@ -22,11 +22,11 @@ These have sensible defaults and only need to be set when tuning a large or cons
 |----------|-------------|---------|
 | `DATABASE_MAX_CONNS` | pgxpool max connections per pod. `pod_count × DATABASE_MAX_CONNS` should stay well below the Postgres `max_connections` ceiling. With a connection pooler (PgBouncer / RDS Proxy / Supavisor) in front, this can be raised significantly. | `25` |
 | `DATABASE_MIN_CONNS` | pgxpool warm baseline connections per pod. Auto-clamped to `DATABASE_MAX_CONNS`. | `5` |
-| `DATABASE_REPLICA_URL` | Optional PostgreSQL read-only replica connection string. New connections are validated as read-only, but no business traffic uses the replica until a read path explicitly opts in. | - |
+| `DATABASE_REPLICA_URL` | Optional PostgreSQL read-only replica connection string. New connections are validated as read-only. Eligible eventual-consistency read paths (issue lists/search/comments/blockers, inbox reads, agent/run history and presence, chat session lists, and selected background scans) route to the replica; consistency-sensitive reads and writes stay on primary. | - |
 | `DATABASE_REPLICA_MAX_CONNS` | Maximum replica connections per pod. This budget is independent of `DATABASE_MAX_CONNS`. | `10` |
 | `DATABASE_REPLICA_MIN_CONNS` | Warm replica connections per pod. | `0` |
 
-Budget the sum of primary and replica pool limits across every API pod against the PostgreSQL cluster connection ceiling. The replica pool defaults to a five-minute connection lifetime (overridable with the `pool_max_conn_lifetime` URL parameter) so read-only validation is refreshed after promotion. Replica configuration is non-critical: invalid configuration or runtime connection failure makes explicitly opted-in reads fall back to primary, with a short passive circuit preventing every request from paying the connection timeout. Existing read paths remain primary-only until migrated individually. Replica reads have no application-enforced staleness bound; monitor replication lag in the database layer and keep consistency-sensitive reads on primary.
+Budget the sum of primary and replica pool limits across every API pod against the PostgreSQL cluster connection ceiling. The replica pool defaults to a five-minute connection lifetime (overridable with the `pool_max_conn_lifetime` URL parameter) so read-only validation is refreshed after promotion. Replica configuration is non-critical: invalid configuration or runtime connection failure makes replica-routed reads fall back to primary, with a short passive circuit preventing every request from paying the connection timeout. Only read paths that explicitly opt into eventual-consistency routing use the replica; all other reads stay on primary. Replica reads have no application-enforced staleness bound; monitor replication lag in the database layer and keep consistency-sensitive reads on primary.
 
 ### Email (Required for Authentication)
 
@@ -76,6 +76,7 @@ Changes take effect after restarting the backend / compose stack. The web UI rea
 | `ALLOWED_EMAILS` | Optional comma-separated allowlist of exact email addresses |
 | `DISABLE_WORKSPACE_CREATION` | Set to `true` to make `POST /api/workspaces` return 403 for every caller — users can only join workspaces they were invited to |
 | `WORKSPACE_CREATION_ALLOWED_EMAILS` | Optional comma-separated list of exact email addresses allowed to create workspaces. When set, everyone else gets 403 from `POST /api/workspaces`. Ignored when `DISABLE_WORKSPACE_CREATION=true` |
+| `ACCESS_ALLOWED_EMAILS` | Optional comma-separated list of accounts allowed to sign in and call the API: exact addresses or `*@domain` wildcards. When set, everyone else gets 403 on every API call |
 
 Changes take effect after restarting the backend / compose stack. The web UI reads `ALLOW_SIGNUP` and `DISABLE_WORKSPACE_CREATION` from `/api/config` at runtime, so no web rebuild is needed.
 
@@ -110,6 +111,22 @@ Things to know:
 - This list is separate from `ALLOWED_EMAILS` / `ALLOWED_EMAIL_DOMAINS`, which only control who can sign up.
 
 > Note: setting `ALLOW_SIGNUP=false` enables invite-only account creation. A new user with a live pending workspace invitation can create an account with the invited email; users without an allowlist match or a valid invitation remain blocked. Invitations also permit emails outside configured allowlists when `ALLOW_SIGNUP=true`. Revocation does not delete accounts already created using an invitation or prevent those accounts from signing in. Combine this with `DISABLE_WORKSPACE_CREATION=true` when invitees must join an existing workspace instead of creating their own.
+
+#### Restricting the whole instance to selected accounts
+
+To let only certain people use the instance at all, set `ACCESS_ALLOWED_EMAILS`. Each entry is either an exact address or `*@domain` for every address on that domain:
+
+```dotenv
+ACCESS_ALLOWED_EMAILS=*@example.com,contractor@partner.com
+```
+
+- Empty (the default) → no restriction.
+- Otherwise, sign-in (verification code and Google) is refused for any other email, and every authenticated API request from any other account returns 403 with code `access_not_allowed`. This covers browser sessions, personal access tokens, daemon tokens, and agent task tokens. A browser that is already signed in is signed out and told the account is not allowed.
+- Bound IM channel messages and Slack slash commands from excluded accounts are refused before creating chats, issues, or agent runs. Queued tasks originated by an excluded account are failed when a daemon picks them up, before they start.
+- WebSocket connections are refused too: a handshake authenticated by the session cookie gets 403, and a client that authenticates in its first message gets an error message and the connection is closed.
+- Unlike `ALLOWED_EMAILS` / `ALLOWED_EMAIL_DOMAINS`, it applies to existing accounts too, and an invitation does not bypass it. Removing someone from the list cuts off their API access after a restart. File-download cookies (CloudFront signed cookies, when configured) that were already issued stay valid until they expire.
+- `*@example.com` does not match subdomains such as `dev.example.com`; list them separately. Internationalized domains must be written in their ASCII form (`xn--...`).
+- A malformed entry (for example `example.com` without `*@`, or a domain containing a space) stops the backend from starting.
 
 ### File Storage (Optional)
 
@@ -188,6 +205,7 @@ If the frontend and backend are served from different hostnames, `COOKIE_DOMAIN`
 | `METRICS_ADDR` | empty | Optional Prometheus metrics listener, for example `127.0.0.1:9090` |
 | `FRONTEND_PORT` | `3000` | Frontend port. Host port in Compose; the container always listens on `3000` internally. |
 | `CORS_ALLOWED_ORIGINS` | Value of `FRONTEND_ORIGIN` | Comma-separated list of allowed origins. Governs **both** the HTTP CORS allowlist **and** the WebSocket `Origin` check. A browser origin that isn't listed here (and isn't `localhost`) has its real-time WebSocket upgrade rejected with `403`, so live updates stop working until a manual refresh. |
+| `ALLOW_PRIVATE_CLI_CALLBACK` | `false` | Set to `true` on self-hosted LAN deployments to allow strictly parsed RFC 1918 IPv4 addresses (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`) as browser CLI login callback hosts in addition to loopback (`localhost`, `127.0.0.1`, `[::1]`). Read by the web UI from `/api/config` at runtime (backend restart required, no web rebuild). |
 | `LOG_LEVEL` | `info` | Log level: `debug`, `info`, `warn`, `error` |
 
 > **Which source wins depends on the entry point**, and only the alias order above
@@ -213,7 +231,6 @@ Some features are switched with `FF_<FLAG_KEY>` variables: `true`, `false` (or `
 
 | Variable | Default | Description |
 |----------|---------|-------------|
-| `FF_DOCS_V1` | off | Workspace Docs. |
 | `FF_LOCAL_SEARCH_INDEX` | on | Web and Desktop keep a local search index per workspace. Set `off` to make clients search through the server again. |
 | `FF_DASHBOARD_HISTORY_365D` | on | The 365-day range on the Analytics page. Set `off` if year-long dashboard queries are too slow for your database. |
 
@@ -225,13 +242,12 @@ With Helm, list flags by key under `backend.config.featureFlags`; each becomes `
 backend:
   config:
     featureFlags:
-      docs_v1: true
       local_search_index: false
 ```
 
 ### Live Doc Co-editing (Optional)
 
-Docs (`FF_DOCS_V1=true`, see [Feature Flags](#feature-flags-optional)) work without it: every edit saves through the API. The `collab` service adds live co-editing, where everyone in a doc sees each other's cursors and changes as they type, and the editor shows **Live**. Editors never connect to it directly. They open a WebSocket to `/collab` on the backend, the same way they reach `/ws`, and the backend forwards it.
+Docs work without it: every edit saves through the API. The `collab` service adds live co-editing, where everyone in a doc sees each other's cursors and changes as they type. Editors never connect to it directly. They open a WebSocket to `/collab` on the backend, the same way they reach `/ws`, and the backend forwards it.
 
 | Variable | Service | Description |
 |----------|---------|-------------|
@@ -249,7 +265,7 @@ COLLAB_SECRET=<openssl rand -hex 32>
 COMPOSE_PROFILES=collab
 ```
 
-Set them together. A secret with no running collab service leaves every editor waiting 8 seconds before it falls back to saving through the API. Run exactly one collab instance: each open doc lives in that one process's memory. A reverse proxy needs a `/collab` route next to `/ws` (see [Reverse Proxy](#reverse-proxy)).
+Set them together. A secret with no running collab service leaves every editor waiting 8 seconds before it falls back to saving through the API. Run exactly one collab instance: each open doc lives in that one process's memory. Use a secret of its own for every deployment, and rotate it (restarting backend and collab together) whenever it may have leaked. Keep the collab service and the backend's callback port (`COLLAB_CALLBACK_ADDR`) off any network other than the one they share; the Helm chart can enforce that with `collab.networkPolicy.enabled`. A reverse proxy needs a `/collab` route next to `/ws` (see [Reverse Proxy](#reverse-proxy)).
 
 ### Private CA Certificates (Optional)
 
@@ -342,6 +358,29 @@ Things to know:
 - **Only the trust problem is fixed.** An expired certificate, or one that does
   not cover the host name in the URL, is still rejected; fix the certificate
   itself.
+
+### Agent Secret Encryption
+
+Agent environment variables, custom launch arguments and MCP server configs
+often hold API keys. By default they are stored as plain JSON and the backend
+logs a warning at startup.
+
+To store them encrypted (AES-256-GCM), the backend needs AWS KMS: data keys
+live in the `data_encryption_key` table wrapped by a KMS key, and the backend
+unwraps them with `kms:Decrypt`. Set `MULTICA_DATA_KEY_KMS_KEY_ID` to the KMS
+key ARN, add a data key to the table, then encrypt the settings that already
+exist:
+
+```bash
+docker compose -f docker-compose.selfhost.yml exec backend ./agent_secrets encrypt
+docker compose -f docker-compose.selfhost.yml exec backend ./agent_secrets status
+```
+
+`agent_secrets` prints counts only and is safe to rerun. Once the table holds a
+key or any value is encrypted, the backend refuses to start without the KMS
+configuration. To go back to a release older than this feature, run
+`./agent_secrets decrypt` first. Adding keys, rotation and rollback are
+described in [docs/agent-secret-encryption.md](docs/agent-secret-encryption.md).
 
 ### WeCom frame tracing
 
@@ -715,10 +754,10 @@ COOKIE_DOMAIN=                       # empty: cookies are host-only on app.examp
 # Frontend
 NEXT_PUBLIC_API_URL=                 # empty: the client uses relative /api paths on the page origin
 NEXT_PUBLIC_WS_URL=                  # empty
-REMOTE_API_URL=http://backend:8080   # upstream for /v1, /api, /auth and /health
+REMOTE_API_URL=http://backend:8080   # upstream for /v1, /api, /auth, /health, and the MCP/OAuth paths listed below
 ```
 
-Serve everything from the single `app.example.com` vhost. HTTP works out of the box, because the frontend forwards `/v1`, `/api`, `/auth` and `/health` to `REMOTE_API_URL`. WebSockets do **not** go through those rewrites, so add a block for `/ws` and `/collab` to the frontend vhost that reaches the backend directly:
+Serve everything from the single `app.example.com` vhost. HTTP works out of the box, because the frontend forwards `/v1`, `/api`, `/auth`, `/health`, `/mcp`, `/w/:slug/mcp`, `/.well-known/oauth-*`, `/.well-known/openid-configuration`, and `/oauth/{register,token,revoke}` to `REMOTE_API_URL` (while rendering `/oauth/authorize` in the web app). WebSockets do **not** go through those rewrites, so add a block for `/ws` and `/collab` to the frontend vhost that reaches the backend directly:
 
 ```nginx
 # Add to the app.example.com server block above

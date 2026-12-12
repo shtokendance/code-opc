@@ -17,9 +17,7 @@ import { issueStatusCategory } from "@multica/core/issues";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { workspaceKeys } from "@multica/core/workspace/queries";
 import { projectKeys } from "@multica/core/projects/queries";
-import { configStore, featureFlagEnabled } from "@multica/core/config";
 import { docKeys, docTreeOptions } from "@multica/core/docs";
-import { DOCS_V1_FLAG } from "@multica/core/feature-flags";
 import { useAuthStore } from "@multica/core/auth";
 import { canAssignAgentToIssue } from "@multica/core/permissions";
 import { isAgentRuntimeBound } from "@multica/core/agents";
@@ -504,12 +502,26 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         }
         return false;
       },
-      [orderedItems, selectItem, selectedIndex],
+      [orderedItems, selectItem, selectedIndex, setSelectedKey],
     );
 
     useImperativeHandle(ref, () => ({
       onKeyDown: ({ event }) => handlePickerKeyDown(event),
     }), [handlePickerKeyDown]);
+
+    if (orderedItems.length === 0) {
+      const isWaitingForServer =
+        normalizedQuery !== "" &&
+        (isSearching || searchedQuery !== normalizedQuery);
+
+      return (
+        <div className="rounded-md border bg-popover p-2 text-caption text-muted-foreground shadow-menu">
+          {isWaitingForServer
+            ? t(($) => $.mention.searching)
+            : t(($) => $.mention.no_results)}
+        </div>
+      );
+    }
 
     const hasContextGroups = orderedItems.some((item) => item.group === "current" || item.group === "recent");
     const contextLayout = hasContextGroups;
@@ -565,8 +577,8 @@ export const MentionList = forwardRef<MentionListRef, MentionListProps>(
         className={cn(
           "flex flex-col overflow-hidden border bg-popover",
           contextLayout
-            ? "max-h-[min(420px,var(--suggestion-available-height,420px))] w-96 rounded-lg shadow-xl"
-            : "max-h-[min(300px,var(--suggestion-available-height,300px))] w-72 rounded-md shadow-md",
+            ? "max-h-[min(420px,var(--suggestion-available-height,420px))] w-96 rounded-lg shadow-floating"
+            : "max-h-[min(300px,var(--suggestion-available-height,300px))] w-72 rounded-md shadow-menu",
         )}
       >
         <div className="flex shrink-0 items-center gap-1.5 border-b px-2.5 py-1.5">
@@ -805,22 +817,20 @@ function projectToMention(p: {
   };
 }
 
-/** Whether the `@` menu offers docs: the server's docs_v1 flag. */
-function docsEnabled(): boolean {
-  return featureFlagEnabled(configStore.getState().featureFlags, DOCS_V1_FLAG);
-}
-
 /**
  * Docs a mention query offers: title matches (substring or pinyin), or the most
- * recently updated docs before anything is typed. Untitled docs are skipped —
- * there is nothing to type to find them, and nothing to show in the chip.
+ * recently updated docs before anything is typed. Untitled docs and private
+ * docs are skipped — private drafts should not be suggested into shared
+ * issues or team docs.
  */
 export function matchDocMentions(
-  docs: readonly Pick<DocSummary, "id" | "title" | "updatedAt">[],
+  docs: readonly Pick<DocSummary, "id" | "title" | "updatedAt" | "visibility">[],
   query: string,
 ): MentionItem[] {
   const q = query.trim().toLowerCase();
-  const titled = docs.filter((d) => d.title.trim() !== "");
+  const titled = docs.filter(
+    (d) => d.title.trim() !== "" && d.visibility !== "private",
+  );
   const picked = q
     ? titled
         .filter((d) => d.title.toLowerCase().includes(q) || matchesPinyin(d.title, q))
@@ -997,13 +1007,9 @@ export function createMentionSuggestion(
 
     // Docs come from the workspace doc tree. A session that has not opened
     // Docs yet loads it on this first `@`; docs join from the next keystroke.
-    // None while docs_v1 is off.
-    let docItems: MentionItem[] = [];
-    if (docsEnabled()) {
-      const docTree = qc.getQueryData<DocTree>(docKeys.tree(wsId));
-      if (!docTree) void qc.prefetchQuery(docTreeOptions(wsId));
-      docItems = matchDocMentions(docTree?.docs ?? [], query);
-    }
+    const docTree = qc.getQueryData<DocTree>(docKeys.tree(wsId));
+    if (!docTree) void qc.prefetchQuery(docTreeOptions(wsId));
+    const docItems = matchDocMentions(docTree?.docs ?? [], query);
 
     return [...allItem, ...userItems, ...issueItems, ...projectItems, ...docItems];
   }
@@ -1012,7 +1018,7 @@ export function createMentionSuggestion(
   // keystroke) predates. Selection survives: MentionList pins it by identity.
   function withCachedDocs(items: MentionItem[], query: string): MentionItem[] {
     const wsId = getCurrentWsId();
-    const docTree = wsId && docsEnabled() ? qc.getQueryData<DocTree>(docKeys.tree(wsId)) : undefined;
+    const docTree = wsId ? qc.getQueryData<DocTree>(docKeys.tree(wsId)) : undefined;
     if (!docTree) return items;
     const listed = new Set(items.filter((item) => item.type === "doc").map((item) => item.id));
     const fresh = matchDocMentions(docTree.docs, query).filter((doc) => !listed.has(doc.id));

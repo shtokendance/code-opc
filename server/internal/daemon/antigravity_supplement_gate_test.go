@@ -29,9 +29,13 @@ func TestAntigravitySupplementHookCommandGate(t *testing.T) {
 	}
 
 	for name, env := range map[string]*execenv.Environment{
-		"nil env":         nil,
-		"local directory": {WorkDir: "/Users/me/project", LocalDirectory: true},
-		"local worktree":  {WorkDir: "/Users/me/project-wt", LocalWorktree: &execenv.LocalWorktree{}},
+		"nil env":                 nil,
+		"local directory":         {WorkDir: "/Users/me/project", LocalDirectory: true},
+		"worktree without a path": {WorkDir: "/Users/me/project-wt", LocalWorktree: &execenv.LocalWorktree{}},
+		"worktree subdirectory": {
+			WorkDir:       filepath.Join(workdir, "pkg"),
+			LocalWorktree: &execenv.LocalWorktree{Path: workdir, WorkDir: filepath.Join(workdir, "pkg")},
+		},
 	} {
 		if _, ok := antigravitySupplementHookCommand(env); ok {
 			t.Fatalf("%s: antigravity steering offered", name)

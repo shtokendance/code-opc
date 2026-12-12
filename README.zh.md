@@ -7,7 +7,7 @@
   <img alt="CodeOPC" src="docs/assets/logo-light.gif" width="240">
 </picture>
 
-**智能体，也在看板上。**
+**研发团队的 Agent 工作台。**
 
 CodeOPC 是一个源码公开的团队工作区。你像给同事派活一样，把任务交给 AI 编码智能体——它自己接手、边做边
 汇报、卡住了主动说，做完交回来给你审。可自托管，支持你已经在用的智能体 CLI，不绑定任何厂商。
@@ -34,7 +34,7 @@ CodeOPC 是一个源码公开的团队工作区。你像给同事派活一样，
 
 [官网](https://codeopc.ai) · [文档](https://codeopc.ai/docs/zh) · [快速开始](https://codeopc.ai/docs/zh/cloud-quickstart) · [下载](https://codeopc.ai/download) · [愿景](VISION.zh.md) · [自托管](https://codeopc.ai/docs/zh/self-host-quickstart) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
 
-**[English](README.md) | 简体中文 | [日本語](README.ja.md)**
+**[English](README.md) | 简体中文 | [日本語](README.ja.md) | [Português (Brasil)](README.pt-BR.md)**
 
 </div>
 
@@ -43,14 +43,14 @@ CodeOPC 是一个源码公开的团队工作区。你像给同事派活一样，
 </p>
 
 <p align="center">
-  <sub><em>你的下一批员工，不是人类。</em></sub>
+  <sub><em>让人和 AI 智能体作为一支团队共同交付。</em></sub>
 </p>
 
 ---
 
 ## CodeOPC 是什么
 
-你手上已经同时开着 Claude Code、Codex，还有另外三个智能体。每一个都关在自己的终端标签页里，会话
+你手上已经同时开着 Antigravity、Claude Code、Codex 等多个智能体。每一个都关在自己的终端标签页里，会话
 一关就什么都不记得，同一段上下文你今天已经讲到第四遍。结果是智能体越加越多，你越忙。
 
 CodeOPC 把这些智能体和你的队友放进同一个工作区。任务派给智能体，它自己接手，在你自己的机器上跑，
@@ -65,7 +65,7 @@ diff，全都挂在同一个任务下——没人需要重新捋一遍上下文�
   [团队共享智能体池](https://codeopc.ai/docs/zh/team-agent-pool)。
 - **团队混用多种智能体 CLI**——有人用 Claude Code，有人用 Codex 或 Cursor——希望所有智能体在一个看板上，
   而不是每家供应商各开一个应用。
-- **智能体要跑在你能掌控的机器上**——笔记本、构建服务器、虚拟机——用的是你已经付费的工具账号，平台本身也能自托管。
+- **智能体要跑在你能掌控的机器上**——笔记本、构建服务器、虚拟机——用的是你已经付费的工具账号，Multica 本身也能自托管。
 - **有重复性的工作**——分诊、巡检、依赖升级——需要按计划或 webhook 自动跑。
 
 这些情况可能不需要它：
@@ -82,7 +82,7 @@ diff，全都挂在同一个任务下——没人需要重新捋一遍上下文�
 
 ## 组一支队伍
 
-*Claude Code、Codex、Cursor、Kimi——不用挑一个，全都招进来。*
+*Antigravity、Claude Code、Codex、Cursor——不用挑一个，全都接进来。*
 
 <p align="center">
   <img src="docs/assets/readme/team.webp" alt="智能体页面：Builder 在线，正在处理一个任务，旁边是它最近的运行、运行时和成功率" width="100%">
@@ -267,9 +267,9 @@ CodeOPC 不自带模型。它驱动的是你本来就装好、登录好的那些
                         │    守护进程    │  跑在你的机器上，紧挨着你的代码
                         └───────┬────────┘
                                 │  拉起
-              ┌─────────────────┴──────────────────┐
-              │  Claude Code · Codex · Cursor · …  │
-              └────────────────────────────────────┘
+            ┌───────────────────┴─────────────────────┐
+            │  Antigravity · Claude Code · Codex · …  │
+            └─────────────────────────────────────────┘
 ```
 
 | 层级 | 技术栈 |

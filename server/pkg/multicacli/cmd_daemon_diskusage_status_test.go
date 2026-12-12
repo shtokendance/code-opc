@@ -390,7 +390,7 @@ func setupTaskDiskUsageContext(t *testing.T, home, ownerServerURL string) string
 
 	t.Setenv("CODEOPC_AGENT_ID", "agent-test")
 	t.Setenv("CODEOPC_TASK_ID", "task-test")
-	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-multica"))
+	t.Setenv("CODEOPC_TASK_CONFIG_ROOT", filepath.Join(t.TempDir(), "task-codeopc"))
 	t.Setenv(daemon.TaskWorkspacesRootEnv, injectedRoot)
 	return injectedRoot
 }
@@ -616,5 +616,78 @@ func TestPrintDiskUsageTaskTableMarksInPlaceRun(t *testing.T) {
 	}
 	if unknownRow == "" || strings.Contains(unknownRow, "in place") {
 		t.Fatalf("expected an unmarked row for the unknown run, got %q", unknownRow)
+	}
+}
+
+func TestRunDaemonDiskUsageAllProfilesIncludesNestedProfiles(t *testing.T) {
+	pinHumanCLIContext(t)
+	home := mkProfiles(t, "desktop-host", "team/dev")
+	t.Setenv("CODEOPC_WORKSPACES_ROOT", "")
+	nightlyRoot := filepath.Join(t.TempDir(), "nightly-root")
+	if err := cli.SaveCLIConfigForProfile(cli.CLIConfig{WorkspacesRoot: nightlyRoot}, "team/nightly"); err != nil {
+		t.Fatal(err)
+	}
+
+	writeDefaultDiskUsageTaskFile(t, home, "ws0", "task0", "workdir/main.go")
+	writeDiskUsageTaskFile(t, home, "desktop-host", "ws1", "task1", "workdir/main.go")
+	writeDiskUsageTaskFile(t, home, "team/dev", "ws2", "task2", "workdir/main.go")
+	writeDiskUsageFile(t, filepath.Join(nightlyRoot, "ws3", "task3", "workdir", "main.go"))
+
+	cmd := newDiskUsageTestCmd(t)
+	for flag, value := range map[string]string{"all-profiles": "true", "output": "json"} {
+		if err := cmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := captureStdout(t, func() error { return runDaemonDiskUsage(cmd, nil) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report daemon.AggregateDiskUsageReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("decode disk usage report: %v", err)
+	}
+	var names []string
+	for _, root := range report.Roots {
+		names = append(names, root.Profile)
+	}
+	if got, want := strings.Join(names, ","), ",desktop-host,team/dev,team/nightly"; got != want {
+		t.Errorf("reported profiles = %q, want %q (default first)", got, want)
+	}
+	if report.TotalTaskCount != 4 || report.TotalSizeBytes != 4 {
+		t.Errorf("aggregate = %d runs / %d bytes, want 4 runs / 4 bytes", report.TotalTaskCount, report.TotalSizeBytes)
+	}
+}
+
+func TestRunDaemonDiskUsageAllProfilesDoesNotDoubleCountNestedRoots(t *testing.T) {
+	pinHumanCLIContext(t)
+	home := mkProfiles(t, "team", "team/dev")
+	t.Setenv("CODEOPC_WORKSPACES_ROOT", "")
+
+	writeDiskUsageTaskFile(t, home, "team", "ws0", "task0", "workdir/main.go")
+	writeDiskUsageTaskFile(t, home, "team/dev", "ws1", "task1", "workdir/main.go")
+
+	cmd := newDiskUsageTestCmd(t)
+	for flag, value := range map[string]string{"all-profiles": "true", "output": "json"} {
+		if err := cmd.Flags().Set(flag, value); err != nil {
+			t.Fatal(err)
+		}
+	}
+	out, err := captureStdout(t, func() error { return runDaemonDiskUsage(cmd, nil) })
+	if err != nil {
+		t.Fatal(err)
+	}
+	var report daemon.AggregateDiskUsageReport
+	if err := json.Unmarshal([]byte(out), &report); err != nil {
+		t.Fatalf("decode disk usage report: %v", err)
+	}
+	if len(report.Roots) != 3 || report.TotalTaskCount != 2 || report.TotalSizeBytes != 2 {
+		t.Fatalf("want default, team and team/dev, with a combined 2 runs / 2 bytes; got %s", out)
+	}
+	for i, profile := range []string{"team", "team/dev"} {
+		root := report.Roots[i+1]
+		if root.Profile != profile || root.Report.TotalTaskCount != 1 || root.Report.TotalSizeBytes != 1 {
+			t.Errorf("want %s with one run and one byte; got %+v", profile, root)
+		}
 	}
 }

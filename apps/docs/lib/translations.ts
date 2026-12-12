@@ -74,6 +74,20 @@ export const uiTranslations: Partial<Record<string, Partial<Translations>>> = {
     "Toggle Theme(theme switcher)(aria-label)": "Changer de thème",
     "Edit on GitHub(edit page)": "Modifier sur GitHub",
   },
+  "pt-BR": {
+    "Search(search trigger)": "Buscar",
+    "Search(search dialog)": "Buscar",
+    "No results found(search dialog)": "Nenhum resultado encontrado",
+    "On this page(table of contents)": "Nesta página",
+    "No Headings(table of contents)": "Sem títulos",
+    "Last updated on(page footer)": "Última atualização em",
+    "Choose a language(language switcher)": "Escolher idioma",
+    "Choose a language(language switcher)(aria-label)": "Escolher idioma",
+    "Next Page(pagination)": "Próxima página",
+    "Previous Page(pagination)": "Página anterior",
+    "Toggle Theme(theme switcher)(aria-label)": "Alternar tema",
+    "Edit on GitHub(edit page)": "Editar no GitHub",
+  },
 };
 
 // Display name shown in the LanguageToggle dropdown.
@@ -84,6 +98,7 @@ export const localeLabels: Record<string, string> = {
   ko: "한국어",
   ja: "日本語",
   fr: "Français",
+  "pt-BR": "Português (Brasil)",
 };
 
 // Copy for the welcome page (Hero + Byline). Pages are translated as MDX;

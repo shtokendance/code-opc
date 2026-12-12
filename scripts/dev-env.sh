@@ -43,7 +43,7 @@ WORKSPACE_SLUG="${CODEOPC_DEV_WORKSPACE_SLUG:-dev}"
 ALL_COMPONENTS="api collab web daemon desktop"
 DEFAULT_COMPONENTS="api collab web"
 
-# An agent runs with TMPDIR=/tmp/multica-task-<id>, deleted when the run ends.
+# An agent runs with TMPDIR=/tmp/codeopc-task-<id>, deleted when the run ends.
 # Anything the Go toolchain builds there goes with it, so a binary started from
 # such a build stops being re-executable the moment its creator finishes.
 DEV_TMPDIR="${CODEOPC_DEV_TMPDIR:-$HOME/.codeopc/dev-tmp}"
@@ -226,8 +226,17 @@ EOF
 # The trailing `|| true` is load-bearing on macOS's bash 3.2: `x="$(fn)"` inside
 # a function aborts the script under `set -e` when fn's last command fails, and
 # "no process is listening" is the normal answer here, not an error.
+#
+# lsof before 4.94 (Ubuntu 22.04 ships 4.93.2) skips a process whose name
+# contains a space, and Next.js names itself "next-server (v…)". ss reads the
+# same sockets over netlink, so it answers on Linux when lsof comes back empty.
 port_listener_pid() {
-  lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1 || true
+  local pid
+  pid="$(lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1 || true)"
+  if [ -z "$pid" ] && command -v ss >/dev/null 2>&1; then
+    pid="$(ss -Hltnp "sport = :$1" 2>/dev/null | grep -o 'pid=[0-9]*' | head -1 | cut -d= -f2 || true)"
+  fi
+  printf '%s' "$pid"
 }
 
 port_free() { [ -z "$(port_listener_pid "$1")" ]; }
@@ -263,6 +272,12 @@ renderer_port_for_offset() {
 
 collab_port_for_offset() {
   printf '%s' $((14000 + $1))
+}
+
+# Where the api serves the collab service's callbacks (COLLAB_CALLBACK_ADDR):
+# a listener of its own, kept off the public port.
+collab_callback_port() {
+  printf '%s' $((${1:-$COLLAB_PORT} + 1000))
 }
 
 desktop_app_data_root() {
@@ -304,8 +319,8 @@ slot_backend_port_ok() {
 slot_database_name_ok() {
   local db=$1 offset=$2 slug
   valid_offset "$offset" || return 1
-  case "$db" in multica_*_"$offset") ;; *) return 1 ;; esac
-  slug="${db#multica_}"
+  case "$db" in codeopc_*_"$offset") ;; *) return 1 ;; esac
+  slug="${db#codeopc_}"
   slug="${slug%_"$offset"}"
   case "$slug" in ""|*[!a-z0-9_]*) return 1 ;; esac
 }
@@ -318,7 +333,7 @@ slot_identity_problem() {
   elif ! slot_backend_port_ok "$port" "$offset"; then
     printf "backend port %s is not slot %s's port %s" "$port" "$offset" "$((18080 + offset))"
   elif ! slot_database_name_ok "$db" "$offset"; then
-    printf "database %s is not slot %s's (multica_<slug>_%s)" "$db" "$offset" "$offset"
+    printf "database %s is not slot %s's (codeopc_<slug>_%s)" "$db" "$offset" "$offset"
   else
     url_db="$(database_url_name "$url")"
     [ "$url_db" = "$db" ] \
@@ -397,6 +412,7 @@ allocate_offset() {
     port_free "$frontend" || continue
     port_free "$renderer" || continue
     port_free "$collab" || continue
+    port_free "$(collab_callback_port "$collab")" || continue
     printf '%s' "$offset"
     return 0
   done
@@ -463,7 +479,7 @@ set_env_value() {
 # sourcing a file without the key leaves those in force.
 rewrite_env_ports() {
   local file="$REPO_ROOT/$1" offset=$2 backend=$3 frontend=$4 db=$5 database_url base_url
-  base_url="${DATABASE_URL:-postgres://${POSTGRES_USER:-multica}:${POSTGRES_PASSWORD:-multica}@localhost:${POSTGRES_PORT:-5432}/postgres?sslmode=disable}"
+  base_url="${DATABASE_URL:-postgres://${POSTGRES_USER:-codeopc}:${POSTGRES_PASSWORD:-codeopc}@localhost:${POSTGRES_PORT:-5432}/postgres?sslmode=disable}"
   database_url="$(database_url_with_name "$base_url" "$db")" \
     || die "DATABASE_URL is not a valid PostgreSQL URL: $base_url"
   set_env_value "$file" PORT "$backend"
@@ -864,11 +880,17 @@ Run 'make down' here first — a leftover instance answers /health with 200 and 
   # Taken before the compile starts, so an edit made while it runs reads as
   # stale next time instead of being assumed compiled in.
   fingerprint="$(api_source_fingerprint)"
+  # On Linux a non-dumpable process's /proc/<pid>/fd is root-only, so neither
+  # lsof nor ss can name the api as the :$BACKEND_PORT listener, and the
+  # ownership check below would stop every api it launches.
   if [ -n "$collab_url" ]; then
-    launch_detached api env COLLAB_INTERNAL_URL="$collab_url" COLLAB_SECRET="$(collab_secret)" \
+    launch_detached api env CODEOPC_ALLOW_PROCESS_DUMP=1 \
+      COLLAB_INTERNAL_URL="$collab_url" COLLAB_SECRET="$(collab_secret)" \
+      COLLAB_CALLBACK_ADDR="127.0.0.1:$(collab_callback_port)" \
       make -C "$REPO_ROOT" -s api-dev ENV_FILE="$ENV_FILE"
   else
-    launch_detached api env COLLAB_INTERNAL_URL= make -C "$REPO_ROOT" -s api-dev ENV_FILE="$ENV_FILE"
+    launch_detached api env CODEOPC_ALLOW_PROCESS_DUMP=1 COLLAB_INTERNAL_URL= \
+      make -C "$REPO_ROOT" -s api-dev ENV_FILE="$ENV_FILE"
   fi
   printf '%s %s\n' "$(cat "$(pid_file api)")" "$fingerprint" > "$(api_build_file)"
   printf '%s\n' "$collab_url" > "$(api_collab_file)"
@@ -1707,7 +1729,7 @@ bind_paths() {
   STATE_DIR="$(env_dir "$NAME")"
   LOG_DIR="$STATE_DIR/logs"
   PROFILE_DIR="$DEV_PROFILES_HOME/$PROFILE"
-  WORKSPACES_ROOT="${WORKSPACES_ROOT:-$DEV_WORKSPACES_PARENT/multica_workspaces_$PROFILE}"
+  WORKSPACES_ROOT="${WORKSPACES_ROOT:-$DEV_WORKSPACES_PARENT/codeopc_workspaces_$PROFILE}"
   DESKTOP_RENDERER_PORT="${DESKTOP_RENDERER_PORT:-$(renderer_port_for_offset "$OFFSET")}"
   COLLAB_PORT="${COLLAB_PORT:-$(collab_port_for_offset "$OFFSET")}"
   DESKTOP_APP_SUFFIX="${DESKTOP_APP_SUFFIX:-$NAME}"
@@ -1864,7 +1886,7 @@ cmd_up() {
       fi
       offset="$(allocate_offset "$REPO_ROOT")" || die "No free slot left; run 'make gc' or 'make list'."
       local new_backend=$((18080 + offset)) new_frontend=$((13000 + offset))
-      local new_db="multica_$(slugify "$(basename "$REPO_ROOT")")_${offset}"
+      local new_db="codeopc_$(slugify "$(basename "$REPO_ROOT")")_${offset}"
       rewrite_env_ports "$ENV_FILE" "$offset" "$new_backend" "$new_frontend" "$new_db"
       load_env_file "$ENV_FILE"
       verify_env_ports "$ENV_FILE" "$new_backend" "$new_frontend" "$new_db"
@@ -1878,7 +1900,7 @@ cmd_up() {
     NAME="${name:-$(slugify "$(basename "$REPO_ROOT")")-${offset}}"
     require_env_name "$NAME"
     PROFILE="dev-$(slugify "$(basename "$REPO_ROOT")")-${offset}"
-    WORKSPACES_ROOT="$DEV_WORKSPACES_PARENT/multica_workspaces_$PROFILE"
+    WORKSPACES_ROOT="$DEV_WORKSPACES_PARENT/codeopc_workspaces_$PROFILE"
     DESKTOP_RENDERER_PORT="$(renderer_port_for_offset "$offset")"
     COLLAB_PORT="$(collab_port_for_offset "$offset")"
     DESKTOP_APP_SUFFIX="$NAME"
@@ -2019,7 +2041,7 @@ cmd_destroy() {
   done
 
   if ! slot_database_name_ok "$DB_NAME" "$OFFSET"; then
-    warn "refusing to drop database $DB_NAME: it is not slot $OFFSET's database (multica_<slug>_$OFFSET)"
+    warn "refusing to drop database $DB_NAME: it is not slot $OFFSET's database (codeopc_<slug>_$OFFSET)"
     failures=$((failures + 1))
   elif command -v psql >/dev/null 2>&1; then
     admin_url="$(admin_database_url "$DATABASE_URL")"
@@ -2056,7 +2078,7 @@ cmd_destroy() {
     failures=$((failures + 1))
   fi
 
-  expected_workspaces="$DEV_WORKSPACES_PARENT/multica_workspaces_$PROFILE"
+  expected_workspaces="$DEV_WORKSPACES_PARENT/codeopc_workspaces_$PROFILE"
   if [ "$WORKSPACES_ROOT" != "$expected_workspaces" ]; then
     warn "refusing to remove unexpected workspaces root $WORKSPACES_ROOT (expected $expected_workspaces)"
     failures=$((failures + 1))

@@ -16,12 +16,14 @@ const pages = new Map<string, { url: string }>([
   ["ko:", { url: "/ko" }],
   ["ja:", { url: "/ja" }],
   ["fr:", { url: "/fr" }],
+  ["pt-BR:", { url: "/pt-BR" }],
   ["en:agents", { url: "/agents" }],
   ["zh:agents", { url: "/zh/agents" }],
   ["zh-Hant:agents", { url: "/zh-Hant/agents" }],
   ["ko:agents", { url: "/ko/agents" }],
   ["ja:agents", { url: "/ja/agents" }],
   ["fr:agents", { url: "/fr/agents" }],
+  ["pt-BR:agents", { url: "/pt-BR/agents" }],
 ]);
 
 vi.mock("@/lib/source", () => ({

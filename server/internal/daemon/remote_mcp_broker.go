@@ -404,7 +404,8 @@ func (proxy *remoteMCPProxy) ServeHTTP(w http.ResponseWriter, request *http.Requ
 		return
 	}
 	var rpcRequest remoteMCPRequest
-	if err := json.Unmarshal(raw, &rpcRequest); err != nil || rpcRequest.JSONRPC != "2.0" {
+	// A null id could match any response on a shared SSE stream; MCP forbids it.
+	if err := json.Unmarshal(raw, &rpcRequest); err != nil || rpcRequest.JSONRPC != "2.0" || bytes.Equal(bytes.TrimSpace(rpcRequest.ID), []byte("null")) {
 		writeRemoteMCPError(w, rpcRequest.ID, -32600, "Remote MCP request is invalid")
 		return
 	}
@@ -468,8 +469,24 @@ func (proxy *remoteMCPProxy) ServeHTTP(w http.ResponseWriter, request *http.Requ
 		return
 	}
 	defer response.Body.Close()
-	responseBody, err := io.ReadAll(io.LimitReader(response.Body, remotemcp.MaxResponseBytes+1))
-	if err != nil || len(responseBody) > remotemcp.MaxResponseBytes {
+	if response.StatusCode < 200 || response.StatusCode >= 300 {
+		resultClass = "remote_error"
+		writeRemoteMCPError(w, rpcRequest.ID, -32000, "Remote MCP service returned an error")
+		return
+	}
+	var responseBody []byte
+	isSSE := strings.HasPrefix(strings.ToLower(strings.TrimSpace(response.Header.Get("Content-Type"))), "text/event-stream")
+	decodedSSE := len(bytes.TrimSpace(rpcRequest.ID)) > 0 && isSSE
+	if rpcRequest.Method == "tools/list" || decodedSSE {
+		// Decode while reading: an SSE stream may stay open after the response.
+		responseBody, err = remotemcp.ReadResponse(response, rpcRequest.ID)
+	} else {
+		responseBody, err = io.ReadAll(io.LimitReader(response.Body, remotemcp.MaxResponseBytes+1))
+		if err == nil && len(responseBody) > remotemcp.MaxResponseBytes {
+			err = remotemcp.ErrResponseTooLarge
+		}
+	}
+	if errors.Is(err, remotemcp.ErrResponseTooLarge) {
 		resultClass = "remote_error"
 		writeRemoteMCPError(w, rpcRequest.ID, -32001, "Remote MCP response exceeded the allowed limit")
 		return
@@ -492,6 +509,8 @@ func (proxy *remoteMCPProxy) ServeHTTP(w http.ResponseWriter, request *http.Requ
 			writeRemoteMCPError(w, rpcRequest.ID, -32004, "Remote MCP tool schema changed and requires review")
 			return
 		}
+		w.Header().Set("Content-Type", "application/json")
+	} else if decodedSSE {
 		w.Header().Set("Content-Type", "application/json")
 	} else if contentType := response.Header.Get("Content-Type"); contentType != "" {
 		w.Header().Set("Content-Type", contentType)
@@ -1144,7 +1163,7 @@ func (proxy *remoteMCPProxy) filterToolsListResponse(raw []byte) ([]byte, error)
 	}
 	byName := make(map[string]json.RawMessage, len(tools))
 	for _, tool := range tools {
-		canonical, err := canonicalRemoteMCPJSON(tool.InputSchema)
+		canonical, err := remotemcp.CanonicalInputSchema(tool.InputSchema)
 		if err != nil {
 			return nil, err
 		}
@@ -1165,15 +1184,6 @@ func (proxy *remoteMCPProxy) filterToolsListResponse(raw []byte) ([]byte, error)
 	result["tools"], _ = json.Marshal(filtered)
 	response["result"], _ = json.Marshal(result)
 	return json.Marshal(response)
-}
-
-func canonicalRemoteMCPJSON(raw json.RawMessage) (json.RawMessage, error) {
-	var value any
-	if err := json.Unmarshal(raw, &value); err != nil {
-		return nil, err
-	}
-	canonical, err := json.Marshal(value)
-	return json.RawMessage(canonical), err
 }
 
 func writeRemoteMCPError(w http.ResponseWriter, id json.RawMessage, code int, message string) {

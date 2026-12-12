@@ -13,6 +13,7 @@ import (
 	"github.com/multica-ai/multica/server/internal/cli"
 	"github.com/multica-ai/multica/server/internal/daemon/execenv"
 	"github.com/multica-ai/multica/server/pkg/agent"
+	"github.com/multica-ai/multica/server/pkg/httptransport"
 )
 
 var (
@@ -72,6 +73,7 @@ func init() {
 	issueCmd.GroupID = groupCore
 	inboxCmd.GroupID = groupCore
 	issueStatusCatalogCmd.GroupID = groupCore
+	docCmd.GroupID = groupCore
 	projectCmd.GroupID = groupCore
 	workflowCmd.GroupID = groupCore
 	labelCmd.GroupID = groupCore
@@ -90,6 +92,8 @@ func init() {
 	// Runtime commands
 	daemonCmd.GroupID = groupRuntime
 	runtimeCmd.GroupID = groupRuntime
+	environmentCmd.GroupID = groupRuntime
+	mcpBridgeCmd.GroupID = groupRuntime
 
 	// Additional commands
 	authCmd.GroupID = groupAdditional
@@ -131,8 +135,21 @@ func init() {
 	rootCmd.AddCommand(updateCmd)
 	rootCmd.AddCommand(versionCmd)
 	rootCmd.AddCommand(mcpCmd)
+	mcpBridgeCmd.GroupID = groupRuntime
+	rootCmd.AddCommand(mcpBridgeCmd)
 
+	cobra.OnInitialize(applyPersistedTLSSettings)
 	initHelp(rootCmd)
+}
+
+// applyPersistedTLSSettings turns the profile's disable_tls_mlkem into
+// GODEBUG=tlsmlkem=0 before the command dials the server.
+func applyPersistedTLSSettings() {
+	profile, _ := rootCmd.PersistentFlags().GetString("profile")
+	cfg, err := cli.LoadCLIConfigForProfile(profile)
+	if err == nil && cfg.DisableTLSMLKEM {
+		httptransport.DisableMLKEM()
+	}
 }
 
 // IsCLIInvocation determines if the provided args represent an invocation of the codeopc CLI

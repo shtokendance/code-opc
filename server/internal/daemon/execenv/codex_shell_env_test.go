@@ -63,15 +63,15 @@ func TestCodexShellEnvAllowlistUsesExactTaskAndSafeInheritedNames(t *testing.T) 
 	want := []string{
 		"ANTHROPIC_API_KEY",
 		"APPDATA",
+		"CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID",
+		"CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE",
+		"CODEOPC_SERVER_URL",
+		"CODEOPC_TOKEN",
 		"COMSPEC",
 		"CUSTOM_FLAG",
 		"HTTPS_PROXY",
 		"LANG",
 		"LOCALAPPDATA",
-		"CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_ID",
-		"CODEOPC_QUICK_CREATE_DEFAULT_ASSIGNEE_TYPE",
-		"CODEOPC_SERVER_URL",
-		"CODEOPC_TOKEN",
 		"PATH",
 		"PATHEXT",
 		"SDKROOT",
@@ -109,8 +109,8 @@ func TestCodexShellEnvAllowlistOnlyAuthorizesExplicitCustomSecrets(t *testing.T)
 
 	got := CodexShellEnvAllowlist(inherited, explicit, authorizedExplicit)
 	want := []string{
-		"CUSTOM_ACCESS_TOKEN",
 		"CODEOPC_TOKEN",
+		"CUSTOM_ACCESS_TOKEN",
 		"PATH",
 		"x_secret",
 		"Y_KEY",

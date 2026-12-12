@@ -97,7 +97,7 @@ Authenticate using a personal access token directly. Useful for headless environ
 codeopc auth status
 ```
 
-Shows your current server and user when the token can be verified. If verification fails, check the reported error before signing in again.
+Shows your current server and user when the token can be verified. On self-hosted servers that report a build version (`server_version` in `/api/config`), the `Server:` line appends that version and prints a warning to stderr when the CLI is a newer release than the server (commands that require newer server features also name both versions in their update-the-server errors). If verification fails, check the reported error before signing in again.
 
 ### Logout
 
@@ -265,6 +265,17 @@ command says so and names the path it looked for, which is the fastest way to
 find out that the daemon you care about is running on a different profile —
 `codeopc daemon status --profile <name>` confirms which one is live.
 
+### Garbage Collection
+
+```bash
+multica daemon gc --dry-run                    # Preview what would be reclaimed
+multica daemon gc --artifacts-only             # Reclaim only regenerable caches
+multica daemon gc --max-bytes 20GiB            # Override quota ceiling for this pass
+multica daemon gc --output json
+```
+
+Reclaims disk space from daemon workspaces and repository caches on demand. When the daemon for the active profile is running (and `--workspaces-root` is not overridden to another root), the request is delegated to the live daemon so in-memory running-task and local-environment guards remain authoritative; when the daemon is stopped, GC runs directly against the workspaces root. `daemon gc` is unavailable inside a daemon-managed agent task.
+
 ### Supported Agents
 
 The daemon auto-detects these AI CLIs on your PATH:
@@ -376,38 +387,46 @@ Daemon behavior is configured via flags or environment variables:
 
 | Setting | Flag | Env Variable | Default |
 |---------|------|--------------|---------|
-| Poll interval | `--poll-interval` | `CODEOPC_DAEMON_POLL_INTERVAL` | `30s` (catch-up fallback; WebSocket wake signals deliver work sooner) |
-| Healthy WebSocket claim poll upper bound | `--ws-claim-poll-interval` | `CODEOPC_DAEMON_WS_CLAIM_POLL_INTERVAL` | `3m` (configured independently of `--poll-interval`; downward jitter makes the normal interval `2m30s`–`2m45s`, while old servers and uncertain claims retain the ordinary poll interval) |
-| Heartbeat interval | `--heartbeat-interval` | `CODEOPC_DAEMON_HEARTBEAT_INTERVAL` | `15s` |
-| Daemon log level | — | `LOG_LEVEL` | `debug` (or persist per profile with `codeopc config set log_level <level>`; `LOG_LEVEL` takes precedence) |
-| Daemon log max size (MB) | — | `CODEOPC_DAEMON_LOG_MAX_SIZE_MB` | `20` (or persist per profile with `daemon_log_max_size_mb`) |
-| Daemon log max backups | — | `CODEOPC_DAEMON_LOG_MAX_BACKUPS` | `5` (or persist per profile with `daemon_log_max_backups`) |
-| Daemon log max age (days) | — | `CODEOPC_DAEMON_LOG_MAX_AGE_DAYS` | `30` (or persist per profile with `daemon_log_max_age_days`) |
-| Agent timeout | `--agent-timeout` | `CODEOPC_AGENT_TIMEOUT` | `0` (no cap; bounded by the watchdogs) |
-| Agent idle watchdog | — | `CODEOPC_AGENT_IDLE_WATCHDOG` | `2h` (`0` disables the whole watchdog suite) |
-| Agent tool watchdog | — | `CODEOPC_AGENT_TOOL_WATCHDOG` | same as the idle watchdog (`0` = never force-stop during a tool call) |
-| Codex semantic inactivity timeout | `--codex-semantic-inactivity-timeout` | `CODEOPC_CODEX_SEMANTIC_INACTIVITY_TIMEOUT` | same as the idle watchdog (Codex's timer is not tool-aware, so it tracks the larger of the idle / tool budgets) |
-| Codex first-turn no-progress timeout | — | `CODEOPC_CODEX_FIRST_TURN_TIMEOUT` | `0` (keeps the built-in `60s` ceiling) |
-| Codex handshake timeout | `--codex-handshake-timeout` | `CODEOPC_CODEX_HANDSHAKE_TIMEOUT` | `30s`; `thread/start` and `thread/resume`: `60s` (an explicit value overrides both budgets globally) |
-| Codex turn-interrupt timeout | — | `CODEOPC_CODEX_TURN_INTERRUPT_TIMEOUT` | `2s` (bounded grace period for `turn/interrupt` acknowledgement and `turn/completed`; tune from the logged interrupt latency on unusually slow hosts) |
-| OpenCode idle watchdog | — | `CODEOPC_OPENCODE_IDLE_WATCHDOG` | `10m` (`0` falls back to the generic idle watchdog; cannot extend it) |
-| Max concurrent tasks | `--max-concurrent-tasks` | `CODEOPC_DAEMON_MAX_CONCURRENT_TASKS` | `20` |
-| Daemon ID | `--daemon-id` | `CODEOPC_DAEMON_ID` | Persistent UUID stored in `~/.codeopc/daemon.id` and shared across profiles |
-| Device name | `--device-name` | `CODEOPC_DAEMON_DEVICE_NAME` | hostname |
-| Runtime name | `--runtime-name` | `CODEOPC_AGENT_RUNTIME_NAME` | `Local Agent` |
-| Workspaces root | — | `CODEOPC_WORKSPACES_ROOT` | `~/multica_workspaces` |
-| GC enabled | — | `CODEOPC_GC_ENABLED` | `true` (set `false`/`0` to disable) |
-| GC scan interval | — | `CODEOPC_GC_INTERVAL` | `2h` |
-| GC TTL (done/cancelled issues) | — | `CODEOPC_GC_TTL` | `24h` |
-| GC completed-task TTL (issue tasks) | — | `CODEOPC_GC_COMPLETED_TASK_TTL` | `14d` (set `0` to disable) |
-| GC orphan TTL (no `.gc_meta.json`) | — | `CODEOPC_GC_ORPHAN_TTL` | `72h` |
-| GC artifact TTL (completed tasks) | — | `CODEOPC_GC_ARTIFACT_TTL` | `12h` (set `0` to disable) |
-| GC artifact patterns | — | `CODEOPC_GC_ARTIFACT_PATTERNS` | `node_modules,.next,.turbo` |
-| GC repo cache TTL (`.repos`) | — | `CODEOPC_GC_REPO_TTL` | `720h` (30d; set `0` to disable) |
-| GC repo maintenance | — | `CODEOPC_GC_REPO_MAINTENANCE_ENABLED` | `true` (set `false`/`0` to disable heavy Git maintenance only) |
-| GC Hermes memory TTL (per-agent `memories/`) | — | `CODEOPC_GC_HERMES_MEMORY_TTL` | `2160h` (90d; set `0` to disable) |
-| GC Hermes session TTL (per-conversation `state.db`) | — | `CODEOPC_GC_HERMES_SESSION_TTL` | `336h` (14d; set `0` to disable) |
-| GC task temp legacy TTL (pre-lock `codeopc-task-*`) | — | `CODEOPC_GC_TASK_TEMP_LEGACY_TTL` | `0` (disabled; set a duration to opt in) |
+| Poll interval | `--poll-interval` | `MULTICA_DAEMON_POLL_INTERVAL` | `30s` (catch-up fallback; WebSocket wake signals deliver work sooner) |
+| Healthy WebSocket claim poll upper bound | `--ws-claim-poll-interval` | `MULTICA_DAEMON_WS_CLAIM_POLL_INTERVAL` | `3m` (configured independently of `--poll-interval`; downward jitter makes the normal interval `2m30s`–`2m45s`, while old servers and uncertain claims retain the ordinary poll interval) |
+| Heartbeat interval | `--heartbeat-interval` | `MULTICA_DAEMON_HEARTBEAT_INTERVAL` | `15s` |
+| Daemon log level | — | `LOG_LEVEL` | `debug` (or persist per profile with `multica config set log_level <level>`; `LOG_LEVEL` takes precedence) |
+| Daemon log max size (MB) | — | `MULTICA_DAEMON_LOG_MAX_SIZE_MB` | `20` (or persist per profile with `daemon_log_max_size_mb`) |
+| Daemon log max backups | — | `MULTICA_DAEMON_LOG_MAX_BACKUPS` | `5` (or persist per profile with `daemon_log_max_backups`) |
+| Daemon log max age (days) | — | `MULTICA_DAEMON_LOG_MAX_AGE_DAYS` | `30` (or persist per profile with `daemon_log_max_age_days`) |
+| Agent timeout | `--agent-timeout` | `MULTICA_AGENT_TIMEOUT` | `0` (no cap; bounded by the watchdogs) |
+| Agent idle watchdog | — | `MULTICA_AGENT_IDLE_WATCHDOG` | `2h` (`0` disables the whole watchdog suite) |
+| Agent tool watchdog | — | `MULTICA_AGENT_TOOL_WATCHDOG` | same as the idle watchdog (`0` = never force-stop during a tool call) |
+| Codex semantic inactivity timeout | `--codex-semantic-inactivity-timeout` | `MULTICA_CODEX_SEMANTIC_INACTIVITY_TIMEOUT` | same as the idle watchdog (Codex's timer is not tool-aware, so it tracks the larger of the idle / tool budgets) |
+| Codex first-turn no-progress timeout | — | `MULTICA_CODEX_FIRST_TURN_TIMEOUT` | `0` (keeps the built-in `60s` ceiling) |
+| Codex handshake timeout | `--codex-handshake-timeout` | `MULTICA_CODEX_HANDSHAKE_TIMEOUT` | `30s`; `thread/start` and `thread/resume`: `60s` (an explicit value overrides both budgets globally) |
+| Codex turn-interrupt timeout | — | `MULTICA_CODEX_TURN_INTERRUPT_TIMEOUT` | `2s` (bounded grace period for `turn/interrupt` acknowledgement and `turn/completed`; tune from the logged interrupt latency on unusually slow hosts) |
+| OpenCode idle watchdog | — | `MULTICA_OPENCODE_IDLE_WATCHDOG` | `10m` (`0` falls back to the generic idle watchdog; cannot extend it) |
+| Max concurrent tasks | `--max-concurrent-tasks` | `MULTICA_DAEMON_MAX_CONCURRENT_TASKS` | `20` |
+| Daemon ID | `--daemon-id` | `MULTICA_DAEMON_ID` | Persistent UUID stored in `~/.multica/daemon.id` and shared across profiles |
+| Device name | `--device-name` | `MULTICA_DAEMON_DEVICE_NAME` | hostname |
+| Runtime name | `--runtime-name` | `MULTICA_AGENT_RUNTIME_NAME` | `Local Agent` |
+| Workspaces root | — | `MULTICA_WORKSPACES_ROOT` | `~/codeopc_workspaces` |
+| GC enabled | — | `MULTICA_GC_ENABLED` | `true` (set `false`/`0` to disable) |
+| GC scan interval | — | `MULTICA_GC_INTERVAL` | `2h` |
+| GC TTL (done/cancelled issues, archived chats, merged branches) | — | `MULTICA_GC_TTL` | `24h` |
+| GC completed-task TTL (issue tasks) | — | `MULTICA_GC_COMPLETED_TASK_TTL` | `14d` (set `0` to disable) |
+| GC unchanged-checkout TTL (open issues) | — | `MULTICA_GC_UNCHANGED_CHECKOUT_TTL` | `24h` (set `0` to disable) |
+| GC idle-chat-checkout TTL (active chats) | — | `MULTICA_GC_IDLE_CHAT_CHECKOUT_TTL` | `7d` (set `0` to disable) |
+| GC orphan TTL (no `.gc_meta.json`) | — | `MULTICA_GC_ORPHAN_TTL` | `72h` |
+| GC artifact TTL (completed tasks) | — | `MULTICA_GC_ARTIFACT_TTL` | `12h` (set `0` to disable) |
+| GC artifact patterns | — | `MULTICA_GC_ARTIFACT_PATTERNS` | `node_modules,.next,.turbo,dist,build,out,.vite,.cache,.nuxt,.svelte-kit,coverage,.parcel-cache,.pnpm-store,target,.venv,venv,__pycache__,.pytest_cache,.mypy_cache,.ruff_cache,.tox,DerivedData,Pods,.gradle,.dart_tool,.build` |
+| GC disk quota ceiling (`WorkspacesRoot`) | — | `MULTICA_GC_MAX_BYTES` | `50GiB` (accepts bytes or `KB`/`KiB`/`MB`/`MiB`/`GB`/`GiB`/`TB`/`TiB`; `0` disables) |
+| GC repo cache TTL (`.repos`) | — | `MULTICA_GC_REPO_TTL` | `720h` (30d; set `0` to disable) |
+| GC repo maintenance | — | `MULTICA_GC_REPO_MAINTENANCE_ENABLED` | `true` (set `false`/`0` to disable heavy Git maintenance only) |
+| GC repo maintenance prune age | — | `MULTICA_GC_REPO_PRUNE_AGE` | `7d` |
+| Repo cache partial clone (`--filter=blob:none`) | — | `MULTICA_REPO_PARTIAL_CLONE` | `true` (auto-falls back to full clone when unsupported) |
+| GC Codex session TTL (`~/.codex/multica-sessions/`) | — | `MULTICA_GC_CODEX_SESSION_TTL` | `336h` (14d; set `0` to disable) |
+| GC Claude orphan transcript TTL (`~/.claude/projects/`) | — | `MULTICA_GC_CLAUDE_SESSION_TTL` | `336h` (14d; set `0` to disable) |
+| GC Hermes memory TTL (per-agent `memories/`) | — | `MULTICA_GC_HERMES_MEMORY_TTL` | `2160h` (90d; set `0` to disable) |
+| GC Hermes session TTL (per-conversation `state.db`) | — | `MULTICA_GC_HERMES_SESSION_TTL` | `336h` (14d; set `0` to disable) |
+| GC task temp legacy TTL (pre-lock `multica-task-*`) | — | `MULTICA_GC_TASK_TEMP_LEGACY_TTL` | `0` (disabled; set a duration to opt in) |
+| Extra TLS CA bundle | — | `MULTICA_CA_BUNDLE` | empty (PEM file of extra CAs trusted in addition to the system store for CLI and daemon API TLS; on Windows and macOS `SSL_CERT_FILE` is trusted too; forwarded into agent runs) |
 
 #### Workspace garbage collection
 
@@ -505,7 +524,7 @@ The daemon launches Qwen Code as `qwen -p <prompt> --output-format stream-json`.
 
 #### `mcp_config` on ACP runtimes
 
-ACP-family runtimes — Hermes, Kimi, Kiro, Grok, Qoder, Reasonix, Trae, QwenPaw, MiniMax Code, Dim, and any custom runtime profile whose `protocol_family` is one of them — receive MCP servers **over the ACP session protocol**, not through a config file. The daemon translates the agent's `mcp_config` into ACP's `McpServer` array and sends it with `session/new`, and again with that runtime's resume request (`session/resume` on Hermes, Kimi, Qoder and Reasonix; `session/load` on Kiro, Grok, Trae, QwenPaw and Dim) so a resumed task keeps the same tools. MiniMax Code 0.1.2 advertises no session-loading capability, so a later run falls back to a fresh session.
+ACP-family runtimes — Hermes, Kimi, Kiro, Grok, Qoder, Reasonix, Trae, QwenPaw, MiniMax Code, Dim, and any custom runtime profile whose `protocol_family` is one of them — receive MCP servers **over the ACP session protocol**, not through a config file. The daemon translates the agent's `mcp_config` into ACP's `McpServer` array and sends it with `session/new`, and again with that runtime's resume request (`session/resume` on Hermes, Kimi, Qoder and Reasonix; `session/load` on Kiro, Grok, Trae, QwenPaw, Dim and MiniMax Code) so a resumed task keeps the same tools. MiniMax Code loads the prior session with `session/load`; a CLI that advertises no session-loading capability falls back to a fresh session.
 
 Nothing is written to the runtime's own config file, and the runtime's own file is not read or merged. `~/.hermes/…`, `~/.jcode/mcp.json` and the like stay untouched; an agent's servers travel with its tasks instead of being installed per machine.
 
@@ -640,6 +659,22 @@ Passing no `<workspace-id>` resolves to the current default workspace, so `codeo
 codeopc workspace member list <workspace-id>
 ```
 
+### Repositories & Sparse Checkout
+
+```bash
+# Manage workspace repositories (optional cone-mode sparse checkout defaults)
+multica repo list
+multica repo add https://github.com/org/monorepo --sparse-paths apps/web,packages/ui
+multica repo add https://github.com/org/monorepo --clear-sparse-paths
+multica repo remove https://github.com/org/monorepo
+
+# Check out a repository inside an agent task (with optional sparse-checkout overrides)
+multica repo checkout https://github.com/org/monorepo [--ref <ref>] [--fresh] \
+  [--sparse-paths apps/web,packages/ui | --no-sparse]
+```
+
+Cone-mode sparse checkout materializes only the listed repository-relative directories plus root files. Resolution precedence is `--no-sparse` > CLI `--sparse-paths` > project `github_repo` `sparse_paths` (`multica project resource add/update --sparse-paths`, `update --clear-sparse-paths`) > workspace repo `sparse_paths` > full checkout. `--no-sparse` only applies to a fresh checkout (such as a repository's first checkout in a task, or with `--fresh`, which discards uncommitted changes); kept checkouts preserve their existing sparse state. Expand an existing checkout on demand without discarding work using `git -C <path> sparse-checkout add <dir>` or `git -C <path> sparse-checkout disable` (to expand it fully).
+
 ## Issues
 
 ### List Issues
@@ -658,7 +693,9 @@ codeopc issue list --output json --fields=id,title,status,priority  # narrow the
 codeopc issue list --output json --resolve-properties  # property names beside the ids
 ```
 
-Table output shows a routable issue `KEY` such as `MUL-123`; copy that key into follow-up commands like `issue get`, `issue comment list`, `issue status`, or `--parent`. Add `--full-id` when you need canonical UUIDs. Available filters: `--status`, `--priority`, `--assignee` / `--assignee-id`, `--project`, `--blocked` (only issues waiting for unfinished manual blockers or earlier stages), `--metadata`, `--property`, plus `--limit` and `--offset` for paging. Use `--assignee-id <uuid>` for unambiguous filtering when names overlap.
+By default (when `--status` is omitted), `issue list` hides `cancelled` issues and custom statuses in the `closed` category while keeping `done` issues visible. Pass `--include-closed` to include them, or name a status explicitly with `--status` (for example `--status cancelled`).
+
+Table output shows a routable issue `KEY` such as `MUL-123`; copy that key into follow-up commands like `issue get`, `issue comment list`, `issue status`, or `--parent`. Add `--full-id` when you need canonical UUIDs. Available filters: `--status`, `--include-closed`, `--priority`, `--assignee` / `--assignee-id`, `--project`, `--blocked` (only issues waiting for unfinished manual blockers or earlier stages), `--metadata`, `--property`, plus `--limit` and `--offset` for paging. Use `--assignee-id <uuid>` for unambiguous filtering when names overlap.
 
 If the server cannot count the matching issues, the list request fails with `failed to count issues` instead of returning the page length as a fabricated total. Successful response fields are unchanged. This trades availability of a partial page for an explicit failure that callers can retry.
 
@@ -860,9 +897,15 @@ codeopc issue comment add <issue-id> --content-file note.md --steer <run-id>
 # issue, parent, content, steer flags, and attachments.
 codeopc issue comment add <issue-id> --content-file note.md --idempotency-key <key>
 
+# Pin or unpin a comment (returned as pinned_comments by issue get)
+multica issue comment pin <comment-id>
+multica issue comment unpin <comment-id>
+
 # Delete a comment
 codeopc issue comment delete <comment-id>
 ```
+
+Bare `@Name` in comment prose is plain text and does not notify a member or trigger an agent. `issue comment add` warns on stderr without resolving names, modifying the comment, or failing the command; use the canonical mention link (`[@Name](mention://member/<id>)`, `[@Name](mention://agent/<id>)`, or `[@Name](mention://squad/<id>)`) when you intend to mention someone. Code spans, links, email addresses, and package/path tokens are excluded from this diagnostic. If a canonical `@agent` or `@squad` mention cannot be triggered (for example, blocked by permissions or routing), the comment is still saved and the CLI prints `Mention not triggered: <type> <id> was blocked (<reason_code>).` to stderr.
 
 **`--before` / `--before-id` semantics depend on the paging mode**, by
 design — same flag, different scope:
@@ -1146,6 +1189,8 @@ codeopc config set daemon_log_max_age_days 14
 
 Daemon profile keys (`device_name`, `runtime_name`, `workspaces_root`, `max_concurrent_tasks`, `poll_interval`, `ws_claim_poll_interval`, `heartbeat_interval`, `log_level`, `daemon_log_max_size_mb`, `daemon_log_max_backups`, `daemon_log_max_age_days`, `agent_timeout`, `agent_idle_watchdog`, `agent_tool_watchdog`, `codex_semantic_inactivity_timeout`, `codex_handshake_timeout`, `disable_auto_update`, `auto_update_check_interval`, `disable_auto_reload`) are read when the daemon starts. Pass `""` to clear a saved setting. Precedence is `--flag` > environment variable (`CODEOPC_*` or `LOG_LEVEL`) > `config.json` > built-in default.
 
+`disable_tls_mlkem` (`true` / `false`) applies to every CLI command and the daemon (including one started at login via autostart) for networks that drop large post-quantum TLS handshakes: setting it to `true` applies `GODEBUG=tlsmlkem=0` unless `GODEBUG` already sets `tlsmlkem`.
+
 ## Autopilot Commands
 
 Autopilots are scheduled/triggered automations that dispatch agent tasks (either by creating an issue or by running an agent directly).
@@ -1225,6 +1270,19 @@ trigger at all, and says so rather than failing generically.
 codeopc autopilot runs <id>
 codeopc autopilot runs <id> --limit 50 --output json
 ```
+
+### Webhook Deliveries
+
+```bash
+multica autopilot deliveries <id>
+multica autopilot deliveries <id> --limit 50 --output json
+```
+
+Every webhook request the autopilot received, newest first — including
+`ignored` ones that created no run and so never appear in `runs`. The table
+shows `REASON` (`reason_code`) and `ERROR`; `--output json` also carries
+`payload_condition_failure`, the condition that rejected a `payload_filtered`
+delivery and the payload value it saw.
 
 ### Schedule Triggers
 
@@ -1323,7 +1381,7 @@ codeopc squad delete <squad-id>
 
 Member type flags default to `agent`; pass `--type member` to `squad member add` / `remove`, or `--member-type member` to `squad member set-role`, for a human member.
 
-`--handoff-mode` accepts `leader` (default: every member reply returns to the leader) or `direct` (members hand work to the next member by `@`-mentioning them directly without waking the leader; fixed guardrails return the issue to the leader after 3 back-and-forth rounds, 20 member handoffs in 24 hours, a failed member run, or a reply naming no next owner).
+`--handoff-mode` accepts `leader` (default: a member reply returns to the leader unless it `@`-mentions an agent or squad, which then runs instead) or `direct` (members hand work to the next member by `@`-mentioning them directly without waking the leader; fixed guardrails return the issue to the leader after 3 back-and-forth rounds, 20 member handoffs in 24 hours, a failed member run, or a reply naming no next owner).
 
 ## Quick Actions
 
@@ -1354,6 +1412,61 @@ codeopc quick-action run "Code Review" MUL-123
 ```
 
 Creating, updating, archiving, restoring, and deleting quick actions require a human member (`--visibility public` requires workspace `owner` or `admin` and a publicly invocable target). During an agent run, private quick actions are reachable only when the run was started by their creator on a runtime that member still owns; runs started by another member see only public actions.
+
+## Docs
+
+Manage workspace and personal (`Only me`) docs, folders, version history, and doc discussions:
+
+```bash
+# List docs and folders, search titles and content, or read a doc
+multica doc list [--scope workspace|private|all]
+multica doc search "onboarding" --limit 20 [--scope workspace|private|all]
+multica doc get <doc-id>
+multica doc get <doc-id> --output content     # Markdown body only
+
+# Create, replace quoted text (safe while people are editing), or update a full doc
+multica doc create --title "Runbook" --folder <folder-id> --visibility workspace|private \
+  --content-file ./runbook.md --message "Initial draft"
+multica doc edit <doc-id> --old "Owner: TBD" --new "Owner: Dana"
+multica doc update <doc-id> --base-revision <revision> --content-file ./runbook.md
+
+# Move a doc into a folder, back to the top level, or switch visibility (publish / reclaim)
+multica doc move <doc-id> --folder <folder-id> [--visibility workspace|private]
+multica doc move <doc-id> --folder root [--visibility workspace|private]
+
+# Read version history or restore an earlier version (creates a new version)
+multica doc history <doc-id>
+multica doc history <doc-id> --version 3 --output content
+multica doc restore <doc-id> --version 3 --base-revision <revision>
+
+# Read discussions and reply in an existing thread
+multica doc comment list <doc-id> [--thread <comment-id>] [--include-resolved]
+multica doc comment add <doc-id> --parent <comment-id> --content-file ./reply.md
+
+# Manage folders
+multica doc folder list [--scope workspace|private|all]
+multica doc folder create --title "Runbooks" [--parent <folder-id>|root] [--visibility workspace|private]
+multica doc folder update <folder-id> --title "Engineering Runbooks"
+multica doc folder move <folder-id> --parent <folder-id>|root [--visibility workspace|private]
+```
+
+`doc list`, `doc search`, and `doc folder list` accept `--scope workspace|private|all` (agent runs default to `workspace` unless explicitly requesting `private` or `all`). `doc create`, `doc move`, `doc folder create`, and `doc folder move` accept `--visibility workspace|private` (changing visibility via `doc move` / `doc folder move` is human-only). `doc edit` accepts `--old` / `--old-file`, `--new` / `--new-file`, and `--replace-all` without requiring `--base-revision`, making it safe while people are editing. `doc update` and `doc restore` require `--base-revision` from `doc get`. Starting, resolving, or deleting doc discussions, and deleting docs or folders, are done in the app rather than from the CLI.
+
+A workspace doc holds at most 65,536 characters (Unicode code points) across `doc create`, `doc update`, `doc edit`, and `doc restore`; longer writes are rejected with HTTP 413 (`field_too_long`). A longer doc saved before this limit can still be edited and shortened (not made longer), and bypasses live co-editing until it is under the limit.
+
+## Multica MCP (stdio bridge)
+
+Expose your Multica workspace as a local stdio Model Context Protocol (MCP) server for external coding agents and MCP clients without configuring OAuth or a separate static token:
+
+```bash
+# Pin calls to a specific workspace slug (forwards to /w/<slug>/mcp)
+multica mcp --workspace <workspace-slug>
+
+# Or pass an explicit personal access token (defaults to MULTICA_TOKEN or logged-in profile)
+multica mcp --workspace <workspace-slug> --token mul_xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx
+```
+
+`multica mcp` reads newline-delimited JSON-RPC 2.0 messages from stdin and forwards them over HTTP to `<server-url>/w/<slug>/mcp` (when `--workspace` is a slug) or `<server-url>/mcp` (passing a UUID workspace selector via `X-Workspace-ID`). It captures `initialize.clientInfo.name` and forwards it in `X-MCP-Client` so comments and audit logs identify the external client. See **Settings → Multica MCP** for remote Streamable HTTP OAuth 2.1 setup and static token fallback.
 
 ## Other Commands
 

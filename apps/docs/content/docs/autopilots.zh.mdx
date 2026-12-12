@@ -19,7 +19,7 @@ import { AutopilotDemo } from "@/components/demos/autopilot-demo";
 在侧边栏打开**自动化**，选择模板或从空白开始，然后配置：
 
 - **名称**：说明这条自动化负责什么；
-- **Runbook**：智能体每次运行时读取的目标、背景、约束和步骤；
+- **Runbook**：智能体每次运行时读取的目标、背景、约束和步骤（最多 65,536 个字符）；
 - **执行方**：一个智能体或小队；
 - **关联项目**：可选，让自动创建的任务进入指定项目；
 - **输出模式**：创建任务，或仅运行；
@@ -39,7 +39,7 @@ import { AutopilotDemo } from "@/components/demos/autopilot-demo";
 | **创建任务** | 每次触发先创建一条任务，再分配给执行方；讨论、状态和执行记录都保留在任务中。 | 需要团队查看、确认或继续处理的工作。 |
 | **仅运行** | 直接创建运行，不产生任务；结果只在自动化的运行历史中查看。 | 无需协作记录的后台运行。 |
 
-**创建任务**模式和普通任务用同一个运行队列：运行时离线时照样先创建任务，运行等运行时上线后开始。
+**创建任务**模式和普通任务用同一个运行队列：运行时离线时照样先创建任务，运行等运行时上线后开始。在任务详情页中，自动化生成的任务描述默认折叠为单行标题栏，显示自动化名称、触发来源、时间与大致字数（提供直达自动化页面的链接以及 **展开** / **收起** 开关），让智能体的结果评论直接呈现在首屏；展开后 webhook 原始负载也会默认折叠，页内搜索（`⌘F` / `Ctrl+F`）命中折叠内容时会自动展开。
 
 **仅运行**要求运行时在触发时可用；否则本次运行会显示为"已跳过"，不会留下一个等待中的任务。
 
@@ -182,6 +182,21 @@ CodeOPC 定期检查近期运行是否持续失败：过去 7 天内已完成或
 - 创建者和 owner/admin 可以把协作者加入"管理访问"；
 - 协作者可以编辑、运行和管理触发器，但不能继续授予其他人权限；
 - 能管理自动化不代表一定能运行它使用的智能体，智能体 Access 仍然生效。
+
+## 使用 CLI
+
+```bash
+codeopc autopilot get <autopilot-id> --output json
+codeopc autopilot trigger <autopilot-id>
+codeopc autopilot runs <autopilot-id>
+codeopc autopilot deliveries <autopilot-id>
+codeopc autopilot trigger-rotate-url <autopilot-id> <trigger-id>
+```
+
+`autopilot get` 默认把 `webhook_token`、`webhook_path` 和 `webhook_url` 设为 `null`，并返回 `has_webhook_token` 与 `webhook_token_hint`。确实需要拿到当前有效凭证时才加 `--show-secrets`；CLI 把警告输出到 stderr，管道中的 JSON 不受影响。
+
+完整参数见[使用 CLI](/cli)。
+
 ## 接下来
 
 - [分配任务给智能体](/assigning-issues) — 分配与确认窗口。

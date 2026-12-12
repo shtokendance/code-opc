@@ -27,6 +27,7 @@ import (
 	logger_pkg "github.com/multica-ai/multica/server/internal/logger"
 	"github.com/multica-ai/multica/server/internal/selfexec"
 	"github.com/multica-ai/multica/server/internal/util"
+	"github.com/multica-ai/multica/server/pkg/httptransport"
 )
 
 var daemonCmd = &cobra.Command{
@@ -158,6 +159,7 @@ func init() {
 	daemonCmd.AddCommand(daemonProbeRuntimesCmd)
 	daemonCmd.AddCommand(daemonLogsCmd)
 	daemonCmd.AddCommand(daemonDiskUsageCmd)
+	daemonCmd.AddCommand(daemonGCCmd)
 }
 
 type daemonRuntimeProbe struct {
@@ -654,7 +656,10 @@ func runDaemonBackground(cmd *cobra.Command) error {
 		errLogOffset = info.Size()
 	}
 
+	// The child re-reads disable_tls_mlkem from the profile itself.
+	childEnv := httptransport.EnvWithoutInjectedMLKEM(os.Environ())
 	child := exec.Command(exePath, args...)
+	child.Env = childEnv
 	child.Stdout = logFile
 	child.Stderr = logFile
 	// On Windows we want to break the child out of the parent shell's Job
@@ -669,6 +674,7 @@ func runDaemonBackground(cmd *cobra.Command) error {
 			// Retry without breakaway. Reset the cmd state — exec.Cmd is
 			// not safe to Start() twice, so build a fresh one.
 			child = exec.Command(exePath, args...)
+			child.Env = childEnv
 			child.Stdout = logFile
 			child.Stderr = logFile
 			child.SysProcAttr = daemonSysProcAttr(false)
@@ -809,6 +815,8 @@ func daemonStartupFailureError(logs daemonStartupLogs, waitErr error, profile, s
 		strings.Contains(joined, "returned 401") ||
 		strings.Contains(joined, "not authenticated"):
 		return fmt.Errorf("daemon failed to start: the server rejected your login token (it may have expired or been revoked).\nRun '%s' to sign in again, then rerun 'codeopc daemon start'.\nFull log: %s", loginHint, logs.logPath)
+	case strings.Contains(strings.ToLower(daemonStartupExitReason(lines, crashLines)), "tls handshake timeout"):
+		return fmt.Errorf("daemon failed to start: %s\nFull log: %s", cli.TLSHandshakeTimeoutMessage(), logs.logPath)
 	case strings.Contains(joined, "connection refused") ||
 		strings.Contains(joined, "no such host") ||
 		strings.Contains(joined, "i/o timeout") ||
@@ -844,6 +852,26 @@ func daemonStartupFailureError(logs daemonStartupLogs, waitErr error, profile, s
 		fmt.Fprintf(&b, "\nCrash output: %s", logs.errLogPath)
 	}
 	return errors.New(b.String())
+}
+
+// daemonStartupExitReason returns the text that describes why the child
+// exited. The child prints its final error (already formatted, with no
+// "Error: " prefix) to raw stderr, so whatever this attempt wrote to the
+// crash sink is the exit cause. Only when the crash sink is empty does it
+// fall back to the structured log, minus DBG lines: startup logs failures it
+// survives at debug level (the opening token renewal does), and matching a
+// network symptom there could blame a hiccup that was not the exit cause.
+func daemonStartupExitReason(lines, crashLines []string) string {
+	if len(crashLines) > 0 {
+		return strings.Join(crashLines, "\n")
+	}
+	kept := make([]string, 0, len(lines))
+	for _, line := range lines {
+		if !strings.Contains(line, " DBG ") {
+			kept = append(kept, line)
+		}
+	}
+	return strings.Join(kept, "\n")
 }
 
 // filterDaemonLogNoise drops DBG/INF log lines from an excerpt, keeping
@@ -1574,7 +1602,7 @@ func runDaemonStatus(cmd *cobra.Command, _ []string) error {
 	case "running":
 		printDaemonStatusReport(os.Stdout, label, health)
 	case "starting":
-		fmt.Fprintf(os.Stdout, "%s: starting (pid %v)\n", label, health["pid"])
+		fmt.Fprintf(os.Stdout, "%s: starting (pid %s)\n", label, formatHealthPID(health["pid"]))
 	default:
 		fmt.Fprintf(os.Stdout, "%s: stopped\n", label)
 	}
@@ -1619,13 +1647,39 @@ func describeDaemonManager(launchedBy string) string {
 	return launchedBy
 }
 
+// formatHealthPID renders the pid from a decoded daemon health response. The
+// map comes from encoding/json, so an integer pid arrives as a float64, and
+// fmt's %v switches to exponent notation once it needs seven digits: a pid of
+// 1531839 prints as "1.531839e+06". Converting to int first keeps the pid
+// readable, which matters because a daemon that has been up a while is exactly
+// the one a reader is trying to identify. Anything that is not a number is
+// passed through unchanged so an older or newer daemon still shows something.
+func formatHealthPID(v any) string {
+	switch pid := v.(type) {
+	case float64:
+		return strconv.FormatInt(int64(pid), 10)
+	case float32:
+		return strconv.FormatInt(int64(pid), 10)
+	case int:
+		return strconv.Itoa(pid)
+	case int64:
+		return strconv.FormatInt(pid, 10)
+	case string:
+		return pid
+	case nil:
+		return "?"
+	default:
+		return fmt.Sprint(pid)
+	}
+}
+
 // printDaemonStatusReport renders a key/value summary of the daemon health
 // response. The value column is aligned to the widest label so the dynamic
 // "Daemon [profile]" row stays in step with the static rows below it.
 func printDaemonStatusReport(w io.Writer, label string, health map[string]any) {
 	type row struct{ key, value string }
 	rows := []row{
-		{label, fmt.Sprintf("running (pid %v, uptime %v)", health["pid"], health["uptime"])},
+		{label, fmt.Sprintf("running (pid %s, uptime %v)", formatHealthPID(health["pid"]), health["uptime"])},
 	}
 	if version, ok := health["cli_version"].(string); ok && version != "" {
 		rows = append(rows, row{"Version", version})
@@ -2200,18 +2254,32 @@ func enumerateDiskUsageRoots() ([]daemon.DiskUsageRoot, error) {
 		out = append(out, daemon.DiskUsageRoot{Profile: "", Root: root})
 	}
 
-	profilesRoot, err := profilesRootDir()
+	// Use the same configured profile names as daemon status. A directory
+	// like "team" may just contain profiles such as "team/dev", not be a
+	// profile itself.
+	names, err := knownProfiles()
 	if err != nil {
 		return out, nil
 	}
-	entries, err := os.ReadDir(profilesRoot)
-	if err != nil {
-		return out, nil
+	// Keep finding pre-existing flat roots even if their profile config
+	// is missing. A bare parent of a configured nested profile is a
+	// namespace, unless it is also itself a configured profile.
+	configured := make(map[string]bool, len(names))
+	namespaces := make(map[string]bool)
+	for _, name := range names {
+		configured[name] = true
+		if top, _, nested := strings.Cut(name, "/"); nested {
+			namespaces[top] = true
+		}
 	}
-	names := make([]string, 0, len(entries))
-	for _, entry := range entries {
-		if entry.IsDir() {
-			names = append(names, entry.Name())
+	if profilesRoot, err := profilesRootDir(); err == nil {
+		if entries, err := os.ReadDir(profilesRoot); err == nil {
+			for _, entry := range entries {
+				name := entry.Name()
+				if entry.IsDir() && !configured[name] && !namespaces[name] {
+					names = append(names, name)
+				}
+			}
 		}
 	}
 	sort.Strings(names)

@@ -7,7 +7,7 @@
   <img alt="CodeOPC" src="docs/assets/logo-light.gif" width="240">
 </picture>
 
-**ボードで一緒に働く、AI エージェント。**
+**コーディングエージェントのためのチームワークスペース。**
 
 CodeOPC はソース公開型のワークスペースです。チームメイトに頼むのと同じように、AI コーディングエージェントに
 仕事を割り当てられます。エージェントはタスクを引き受け、進捗を報告し、詰まっている点を共有し、
@@ -35,7 +35,7 @@ CodeOPC はソース公開型のワークスペースです。チームメイト
 
 [Web サイト](https://codeopc.ai) · [ドキュメント](https://codeopc.ai/docs/ja) · [クイックスタート](https://codeopc.ai/docs/ja/cloud-quickstart) · [ダウンロード](https://codeopc.ai/download) · [ビジョン](VISION.md) · [セルフホスト](https://codeopc.ai/docs/ja/self-host-quickstart) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
 
-**[English](README.md) | [简体中文](README.zh.md) | 日本語**
+**[English](README.md) | [简体中文](README.zh.md) | 日本語 | [Português (Brasil)](README.pt-BR.md)**
 
 </div>
 
@@ -44,14 +44,14 @@ CodeOPC はソース公開型のワークスペースです。チームメイト
 </p>
 
 <p align="center">
-  <sub><em>次に雇う 10 人は、人間ではありません。</em></sub>
+  <sub><em>人と AI エージェントが、ひとつのチームとして届ける。</em></sub>
 </p>
 
 ---
 
 ## CodeOPC とは？
 
-Claude Code や Codex に加えて、ほかに 3 つのエージェントもすでに使っているかもしれません。それぞれが別のターミナルタブで動き、
+Antigravity、Claude Code、Codex などのエージェントをすでに複数使っているかもしれません。それぞれが別のターミナルタブで動き、
 セッションが終わるとすべて忘れてしまうので、同じ説明を今日だけでもう 4 回も繰り返しています。
 エージェントを増やすほど、1 日のうち子守りに取られる時間が増えていきます。
 
@@ -69,7 +69,7 @@ CodeOPC は、こうしたエージェントとチームメイトを 1 つのワ
 - **チームで複数のエージェント CLI を併用している**。Claude Code を使う人もいれば Codex や Cursor を使う人もいて、
   ベンダーごとにアプリを分けずに 1 つのボードにまとめたい。
 - **エージェントを自分たちが管理するマシンで動かしたい**。ノートパソコン、ビルドサーバー、VM で、すでに契約しているツールの
-  アカウントを使い、プラットフォーム自体もセルフホストできます。
+  アカウントを使い、Multica 自体もセルフホストできます。
 - **繰り返し発生する作業がある**。トリアージ、監査、依存関係の更新などを、スケジュールや webhook で実行したい。
 
 次のような場合は、おそらく別のツールが合っています。
@@ -86,7 +86,7 @@ CodeOPC は、こうしたエージェントとチームメイトを 1 つのワ
 
 ## チームを作る。
 
-*Claude Code、Codex、Cursor、Kimi。どれか 1 つを選ぶ必要はありません。全員を雇いましょう。*
+*Antigravity、Claude Code、Codex、Cursor。どれか 1 つを選ぶ必要はありません。すべてつなぎましょう。*
 
 <p align="center">
   <img src="docs/assets/readme/team.webp" alt="CodeOPC のエージェントページ。Builder はオンラインでタスクに取り組んでおり、その横に最近の実行、ランタイム、成功率が表示されています" width="100%">
@@ -158,7 +158,7 @@ CodeOPC は、こうしたエージェントとチームメイトを 1 つのワ
 
 組織内で利用するためのセルフホストは無料です。詳しくは[ライセンス](#ライセンス)をご覧ください。
 
-前提条件は 1 つだけです。エージェントを動かすマシンに、Claude Code、Codex、Cursor などの
+前提条件は 1 つだけです。エージェントを動かすマシンに、Antigravity、Claude Code、Codex、Cursor などの
 [対応するエージェント CLI](#対応するエージェント-cli) を 1 つ以上インストールし、サインインしておいてください。
 CodeOPC はそれらを呼び出して動かしますが、CLI 自体は同梱していません。
 
@@ -278,9 +278,9 @@ Gemini CLI には対応していません。組み込みツールから削除さ
                         │  Agent daemon  │  runs on your machine, next to your code
                         └───────┬────────┘
                                 │  spawns
-              ┌─────────────────┴──────────────────┐
-              │  Claude Code · Codex · Cursor · …  │
-              └────────────────────────────────────┘
+            ┌───────────────────┴─────────────────────┐
+            │  Antigravity · Claude Code · Codex · …  │
+            └─────────────────────────────────────────┘
 ```
 
 | レイヤー | スタック |

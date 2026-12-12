@@ -268,9 +268,9 @@ type SubTaskUpdateInput struct {
 
 // RemoteTransition describes an available state transition edge on a stateflow work item.
 type RemoteTransition struct {
-	TransitionID   int64  `json:"transition_id"`
-	SourceStateKey string `json:"source_state_key"`
-	TargetStateKey string `json:"target_state_key"`
+	TransitionID    int64  `json:"transition_id"`
+	SourceStateKey  string `json:"source_state_key"`
+	TargetStateKey  string `json:"target_state_key"`
 	TargetStateName string `json:"target_state_name,omitempty"`
 }
 

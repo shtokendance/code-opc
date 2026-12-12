@@ -82,10 +82,10 @@ echo "  Backend:  ${backend_url}"
 echo ""
 if [ "$mode" = "build" ]; then
   echo "Built images locally via docker-compose.selfhost.build.yml."
-  echo "Local tags: multica-backend:dev and multica-web:dev."
+  echo "Local tags: codeopc-backend:dev and codeopc-web:dev."
 else
-  echo "Images: ${CODEOPC_BACKEND_IMAGE:-ghcr.io/multica-ai/multica-backend}:${MULTICA_IMAGE_TAG:-latest}"
-  echo "        ${CODEOPC_WEB_IMAGE:-ghcr.io/multica-ai/multica-web}:${MULTICA_IMAGE_TAG:-latest}"
+  echo "Images: ${CODEOPC_BACKEND_IMAGE:-ghcr.io/codeopc-ai/codeopc-backend}:${CODEOPC_IMAGE_TAG:-latest}"
+  echo "        ${CODEOPC_WEB_IMAGE:-ghcr.io/codeopc-ai/codeopc-web}:${CODEOPC_IMAGE_TAG:-latest}"
 fi
 case ",${COMPOSE_PROFILES:-}," in
   *,collab,*) echo "Live doc co-editing: on (collab service)" ;;
@@ -95,5 +95,5 @@ echo "Log in: configure RESEND_API_KEY in .env for email codes,"
 echo "        or read the generated code from backend logs when Resend is unset."
 echo ""
 echo "Next — install the CLI and connect your machine:"
-echo "  brew install multica-ai/tap/codeopc"
+echo "  brew install codeopc-ai/tap/codeopc"
 echo "  codeopc setup self-host"

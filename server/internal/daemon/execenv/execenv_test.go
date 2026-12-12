@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"sort"
 	"strings"
 	"sync"
 	"testing"
@@ -1064,7 +1065,7 @@ func TestReuseRefreshesSkillsWithoutDuplicating(t *testing.T) {
 		names = append(names, e.Name())
 	}
 	if len(names) != 1 || names[0] != "issue-review" {
-		t.Fatalf("after re-dispatch the skills dir = %v, want exactly [issue-review] with no -multica duplicates", names)
+		t.Fatalf("after re-dispatch the skills dir = %v, want exactly [issue-review] with no -codeopc duplicates", names)
 	}
 
 	// The surviving skill keeps its natural slug in frontmatter, so the agent
@@ -1133,7 +1134,7 @@ func TestReuseReclaimsManagedSkillDirWithStrayAgentFile(t *testing.T) {
 		names = append(names, e.Name())
 	}
 	if len(names) != 1 || names[0] != "issue-review" {
-		t.Fatalf("after reuse with a stray agent file the skills dir = %v, want exactly [issue-review] with no -multica duplicate", names)
+		t.Fatalf("after reuse with a stray agent file the skills dir = %v, want exactly [issue-review] with no -codeopc duplicate", names)
 	}
 
 	// The managed skill dir is platform-owned: reclaiming it drops the agent's
@@ -1330,7 +1331,7 @@ func TestInjectRuntimeConfigBackgroundTaskSafetyProviderAgnostic(t *testing.T) {
 		{"claude", "CLAUDE.md"},
 		{"codex", "AGENTS.md"},
 		{"codebuddy", "CODEBUDDY.md"},
-		{"antigravity", "AGENTS.md"},
+		{"antigravity", ""}, // split rule files
 		{"opencode", "AGENTS.md"},
 		{"codearts", "AGENTS.md"},
 		{"hermes", "AGENTS.md"},
@@ -1344,11 +1345,16 @@ func TestInjectRuntimeConfigBackgroundTaskSafetyProviderAgnostic(t *testing.T) {
 			if _, err := InjectRuntimeConfig(dir, tc.name, TaskContextForEnv{IssueID: "issue-1"}); err != nil {
 				t.Fatalf("InjectRuntimeConfig failed: %v", err)
 			}
-			data, err := os.ReadFile(filepath.Join(dir, tc.file))
-			if err != nil {
-				t.Fatalf("read %s: %v", tc.file, err)
+			var s string
+			if tc.file == "" {
+				s = readAntigravityRuleFiles(t, dir)
+			} else {
+				data, err := os.ReadFile(filepath.Join(dir, tc.file))
+				if err != nil {
+					t.Fatalf("read %s: %v", tc.file, err)
+				}
+				s = string(data)
 			}
-			s := string(data)
 			providerPins := []string{
 				"no background-completion wakeup",
 				"whatever a tool response promises",
@@ -1742,7 +1748,7 @@ func TestWriteContextFilesForcesSkillFrontmatterNameToSlug(t *testing.T) {
 // The directory-name == frontmatter-name invariant must survive collision
 // fallback, where the allocated slug is NOT sanitizeSkillName(Name). A
 // user-installed skill already sitting at the natural slug pushes CodeOPC's
-// copy to `<slug>-multica`; the frontmatter has to follow it there, or the
+// copy to `<slug>-codeopc`; the frontmatter has to follow it there, or the
 // skill answers to the user's slug on Claude and to its own stale name on
 // OpenCode.
 func TestWriteContextFilesFrontmatterNameFollowsCollisionSlug(t *testing.T) {
@@ -1762,7 +1768,7 @@ func TestWriteContextFilesFrontmatterNameFollowsCollisionSlug(t *testing.T) {
 	ctx := TaskContextForEnv{
 		IssueID: "collision-test",
 		AgentSkills: []SkillContextForEnv{
-			{Name: "Review", Content: "---\nname: whatever-upstream-said\n---\n\nmultica body"},
+			{Name: "Review", Content: "---\nname: whatever-upstream-said\n---\n\ncodeopc body"},
 		},
 	}
 
@@ -1784,7 +1790,7 @@ func TestWriteContextFilesFrontmatterNameFollowsCollisionSlug(t *testing.T) {
 	if err != nil {
 		t.Fatalf("read relocated SKILL.md: %v", err)
 	}
-	want := "---\nname: review-multica\n---\n\nmultica body"
+	want := "---\nname: review-multica\n---\n\ncodeopc body"
 	if string(moved) != want {
 		t.Errorf("frontmatter name did not follow the collision slug; got:\n%s\nwant:\n%s", moved, want)
 	}
@@ -2146,6 +2152,8 @@ func TestInjectRuntimeConfigQoderCN(t *testing.T) {
 // TestInjectRuntimeConfigAntigravity pins that AGENTS.md for Antigravity
 // advertises native skill discovery (rather than the .agent_context fallback)
 // — the CLI inherits Gemini CLI's workspace skill layout at .agents/skills/.
+// Antigravity caps each rule file at 24,000 bytes, so the brief goes to split
+// always-on rule files instead of AGENTS.md (GitHub #11480).
 func TestInjectRuntimeConfigAntigravity(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
@@ -2155,29 +2163,80 @@ func TestInjectRuntimeConfigAntigravity(t *testing.T) {
 		AgentSkills: []SkillContextForEnv{{Name: "Coding", Content: "Write good code."}},
 	}
 
-	if _, err := InjectRuntimeConfig(dir, "antigravity", ctx); err != nil {
+	brief, err := InjectRuntimeConfig(dir, "antigravity", ctx)
+	if err != nil {
 		t.Fatalf("InjectRuntimeConfig failed: %v", err)
 	}
-
-	content, err := os.ReadFile(filepath.Join(dir, "AGENTS.md"))
-	if err != nil {
-		t.Fatalf("failed to read AGENTS.md: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "AGENTS.md")); !os.IsNotExist(err) {
+		t.Fatalf("antigravity must not get an AGENTS.md brief, stat err = %v", err)
 	}
 
-	s := string(content)
+	s := readAntigravityRuleFiles(t, dir)
+	if len(strings.TrimRight(s, "\n")) != len(strings.TrimRight(brief, "\n")) {
+		t.Fatalf("rule files carry %d bytes, want the brief's %d:\n%s", len(s), len(brief), s)
+	}
 	if !strings.Contains(s, "CodeOPC Agent Runtime") {
-		t.Error("AGENTS.md missing meta skill header")
+		t.Error("rule files missing meta skill header")
 	}
 	// Listed by on-disk slug rather than the display name (MUL-5529).
 	if !strings.Contains(s, "coding") {
-		t.Error("AGENTS.md missing skill name")
+		t.Error("rule files missing skill name")
 	}
 	if !strings.Contains(s, "discovered automatically") {
-		t.Error("AGENTS.md for Antigravity should advertise native skill discovery")
+		t.Error("Antigravity brief should advertise native skill discovery")
 	}
 	if strings.Contains(s, ".agent_context/skills/") {
-		t.Error("AGENTS.md for Antigravity must not reference the .agent_context/skills/ fallback")
+		t.Error("Antigravity brief must not reference the .agent_context/skills/ fallback")
 	}
+}
+
+// readAntigravityRuleFiles returns the bodies of the daemon's rule files in
+// file order, without their frontmatter and marker.
+func readAntigravityRuleFiles(t *testing.T, workDir string) string {
+	t.Helper()
+	var b strings.Builder
+	for _, file := range readAntigravityRuleFileList(t, workDir) {
+		b.WriteString(file.body)
+	}
+	return b.String()
+}
+
+type writtenRuleFile struct {
+	name, trigger, header, body string
+	size                        int
+}
+
+func readAntigravityRuleFileList(t *testing.T, workDir string) []writtenRuleFile {
+	t.Helper()
+	paths, err := filepath.Glob(filepath.Join(antigravityRulesDir(workDir), antigravityRuleFilePrefix+"*.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	sort.Strings(paths)
+	var files []writtenRuleFile
+	for _, path := range paths {
+		data, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		content := string(data)
+		if !isAntigravityRuleFile(content) {
+			continue // a repository rule sharing the prefix
+		}
+		header, body, _ := strings.Cut(content, antigravityRuleFileMarker+"\n")
+		trigger := ""
+		for _, line := range strings.Split(content, "\n") {
+			if v, ok := strings.CutPrefix(line, "trigger: "); ok {
+				trigger = v
+				break
+			}
+		}
+		files = append(files, writtenRuleFile{name: filepath.Base(path), trigger: trigger, header: header, body: body, size: len(data)})
+	}
+	if len(files) == 0 {
+		t.Fatalf("no antigravity rule files in %s", workDir)
+	}
+	return files
 }
 
 // TestInjectRuntimeConfigDim verifies that the runtime brief is delivered to
@@ -4412,7 +4471,7 @@ func TestReuseRestoresCodexHome(t *testing.T) {
 		t.Fatalf("config.toml not found in reused CodexHome: %v", err)
 	}
 	if !strings.Contains(string(data), multicaManagedBeginMarker) {
-		t.Error("reused config.toml missing multica-managed block")
+		t.Error("reused config.toml missing codeopc-managed block")
 	}
 }
 
@@ -5423,7 +5482,7 @@ func TestInjectRuntimeConfigMentionLoopHardening(t *testing.T) {
 			// Notifying FOLLOWERS is a false need: delivery already happens.
 			// Scoped to followers on purpose — for a non-follower, a mention
 			// IS how they find out (Elon's review catch on #7245).
-			"followers of the issue already see your comment",
+			"followers already see your comment",
 			"completion notifications are platform-owned",
 			// The one real function, with its scope.
 			"pulls someone into work they are not doing yet",

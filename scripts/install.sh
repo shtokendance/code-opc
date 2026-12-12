@@ -24,6 +24,10 @@ BREW_PACKAGE="multica-ai/tap/codeopc"
 SELFHOST_BACKEND_PORT=""
 SELFHOST_FRONTEND_PORT=""
 
+# Result of setup_server's health check; the summary reports backend readiness
+# from it instead of assuming the stack answered.
+SELFHOST_BACKEND_READY=false
+
 # Colors (disabled when not a terminal)
 if [ -t 1 ] || [ -t 2 ]; then
   BOLD='\033[1m'
@@ -527,10 +531,10 @@ setup_server() {
 
   # Wait for health check
   info "Waiting for backend to be ready..."
-  local ready=false
+  SELFHOST_BACKEND_READY=false
   for i in $(seq 1 45); do
     if curl -sf "http://localhost:${SELFHOST_BACKEND_PORT}/health" >/dev/null 2>&1; then
-      ready=true
+      SELFHOST_BACKEND_READY=true
       break
     fi
     sleep 2
@@ -539,7 +543,7 @@ setup_server() {
   if [ "$ready" = true ]; then
     ok "CodeOPC server is running"
   else
-    warn "Server is still starting. You can check logs with:"
+    warn "Backend readiness was not confirmed. Check logs with:"
     echo "  cd $INSTALL_DIR && docker compose -f docker-compose.selfhost.yml logs"
     echo ""
   fi

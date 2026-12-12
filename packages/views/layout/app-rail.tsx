@@ -19,11 +19,10 @@ import { CSS } from "@dnd-kit/utilities";
 import { CheckCheck, ExternalLink, Link2, RotateCcw, Settings, Users, type IconComponent } from "@multica/ui/icons";
 import { toast } from "sonner";
 import { useChatStore } from "@multica/core/chat";
+import { HelpLauncher } from "./help-launcher";
 import { useMarkAllChatSessionsRead } from "@multica/core/chat/mutations";
 import { chatSessionsOptions } from "@multica/core/chat/queries";
 import { countUnreadChatMessages } from "@multica/core/chat/unread";
-import { useFeatureEnabled } from "@multica/core/config";
-import { DOCS_V1_FLAG } from "@multica/core/feature-flags";
 import {
   deduplicateInboxItems,
   inboxListOptions,
@@ -369,7 +368,7 @@ function SortableRailItem({ id, children }: { id: RailSpaceId; children: React.R
       ref={setNodeRef}
       data-rail-item={id}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("relative rounded-xl", isDragging && "z-10 bg-app-shell shadow-[var(--menu-shadow)]")}
+      className={cn("relative rounded-xl", isDragging && "z-10 bg-app-shell shadow-menu")}
       {...listeners}
     >
       {children}
@@ -387,9 +386,11 @@ const DRAG_MODIFIERS = [restrictToVerticalAxis, restrictToFirstScrollableAncesto
  */
 export function AppRail({
   topSlot,
+  footerSlot,
   className,
 }: {
   topSlot?: React.ReactNode;
+  footerSlot?: React.ReactNode;
   className?: string;
 }) {
   const { t } = useT("layout");
@@ -405,13 +406,6 @@ export function AppRail({
   const savedOrder = useRailOrderStore((s) => s.order);
   const setOrder = useRailOrderStore((s) => s.setOrder);
   const order = useMemo(() => resolveRailOrder(savedOrder), [savedOrder]);
-  // Docs stays in the saved order while docs_v1 is off, so it comes back in
-  // place when the flag is turned on; it is only left out of what renders.
-  const docsEnabled = useFeatureEnabled(DOCS_V1_FLAG, false);
-  const visibleOrder = useMemo(
-    () => (docsEnabled ? order : order.filter((id) => id !== "docs")),
-    [docsEnabled, order],
-  );
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 5 } }));
   const { arm: armClickGuard, release: releaseClickGuard } = useDragClickGuard();
 
@@ -489,9 +483,9 @@ export function AppRail({
           onDragEnd={onDragEnd}
           onDragCancel={releaseClickGuard}
         >
-          <SortableContext items={visibleOrder} strategy={verticalListSortingStrategy}>
+          <SortableContext items={order} strategy={verticalListSortingStrategy}>
             <ul className="flex flex-col items-center gap-0.5">
-              {visibleOrder.map((id) => (
+              {order.map((id) => (
                 <SortableRailItem key={id} id={id}>
                   <RailSpaceLink
                     space={id}
@@ -507,6 +501,8 @@ export function AppRail({
         </DndContext>
       )}
       <div className="mt-auto flex flex-col items-center gap-1 pt-2">
+        {footerSlot}
+        <HelpLauncher />
         <TooltipHint label={t(($) => $.nav.settings)} side="right">
           <AppLink
             href={shell?.spaceHref("settings", p.settings()) ?? p.settings()}

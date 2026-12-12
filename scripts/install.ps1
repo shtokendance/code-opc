@@ -22,6 +22,10 @@ $InstallDir    = if ($env:CODEOPC_INSTALL_DIR) { $env:CODEOPC_INSTALL_DIR } else
 $script:SelfHostBackendPort  = $null
 $script:SelfHostFrontendPort = $null
 
+# Result of Install-Server's health check; the summary reports backend
+# readiness from it instead of assuming the stack answered.
+$script:SelfHostBackendReady = $false
+
 # ---------------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------------
@@ -580,11 +584,11 @@ function Install-Server {
     }
 
     Write-Info "Waiting for backend to be ready..."
-    $ready = $false
+    $script:SelfHostBackendReady = $false
     for ($i = 1; $i -le 45; $i++) {
         try {
             $null = Invoke-WebRequest -Uri "http://localhost:$($script:SelfHostBackendPort)/health" -UseBasicParsing -TimeoutSec 2
-            $ready = $true
+            $script:SelfHostBackendReady = $true
             break
         } catch {
             Start-Sleep -Seconds 2
@@ -594,7 +598,7 @@ function Install-Server {
     if ($ready) {
         Write-Ok "CodeOPC server is running"
     } else {
-        Write-Warn "Server is still starting. Check logs with:"
+        Write-Warn "Backend readiness was not confirmed. Check logs with:"
         Write-Host "  cd $InstallDir; docker compose -f docker-compose.selfhost.yml logs"
     }
 

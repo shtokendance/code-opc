@@ -12,6 +12,7 @@ import {
   type RuntimeConfigResult,
 } from "../../../shared/runtime-config";
 import type { FreezeBreadcrumb } from "../../../shared/freeze-breadcrumb";
+import type { DesktopAuthCallbackRejection } from "../../../shared/auth-session";
 import { parseIssueWindowPath, type DesktopWindowContext } from "../../../shared/issue-window";
 
 // Declare global Wails bindings
@@ -563,6 +564,11 @@ export async function initWailsDesktopAPI(): Promise<void> {
     onLogLine: () => () => {},
     openLogFile: async () => ({ success: true }),
     focusEnvironment: async () => ({ ok: true }),
+    // Embedded daemon storage management is not yet exposed via Wails App
+    // bindings; return typed unsupported results instead of throwing.
+    getStorage: async () => ({ ok: false as const, error: "Storage management is not supported in the embedded desktop daemon yet." }),
+    cleanStorage: async () => ({ ok: false as const, error: "Storage cleanup is not supported in the embedded desktop daemon yet." }),
+    revealStoragePath: async () => ({ ok: false as const, error: "Storage path reveal is not supported in the embedded desktop daemon yet." }),
     onStatusChange: (callback: (status: any) => void) =>
       wailsEventsOn("daemon:status-changed", callback),
   };
@@ -661,6 +667,12 @@ export async function initWailsDesktopAPI(): Promise<void> {
 
     onIssueOpen: (callback: (url: string) => void) =>
       wailsEventsOn("issue:open", callback),
+
+    // Browser-nonce login is superseded in Wails by the loopback OAuth server
+    // (startLoginOAuthServer); return a safe unsupported result for callers.
+    startBrowserLogin: async () => ({ ok: false as const, reason: "no_runtime_config" as const }),
+
+    onAuthCallbackRejected: (_callback: (reason: DesktopAuthCallbackRejection) => void) => () => {},
 
     openExternal: async (url: string) => {
       try {
