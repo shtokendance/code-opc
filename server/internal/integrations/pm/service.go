@@ -1442,8 +1442,8 @@ func extractScheduleDates(delta CanonicalWorkItemDelta) (startDate, dueDate pgty
 	if endMs <= 0 {
 		endMs = int64(extractNumericMillis(delta.RemoteFields["finish_time"]))
 	}
-	if startMs > 0 {
-		t := time.UnixMilli(startMs).UTC()
+	if sysStartMs := int64(extractNumericMillis(delta.RemoteFields["start_time"])); sysStartMs > 0 {
+		t := time.UnixMilli(sysStartMs).UTC()
 		createdAt = &t
 	}
 	return calendarDateFromMillis(startMs), calendarDateFromMillis(endMs), createdAt
