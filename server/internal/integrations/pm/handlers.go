@@ -56,6 +56,7 @@ func (s *Service) RegisterAccountRoutes(r chi.Router) {
 func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
 	r.Get("/api/pm/issues/{issueId}", s.getIssueDetail)
 	r.Post("/api/pm/issues/{issueId}/transition", s.transitionIssue)
+	r.Get("/api/pm/workspaces/{workspaceId}/binding", s.getWorkspaceBinding)
 	r.Get("/api/pm/workspaces/{workspaceId}/sprints", s.listWorkspaceSprints)
 	r.Post("/api/pm/workspaces/{workspaceId}/sprints", s.createWorkspaceSprint)
 }
@@ -112,6 +113,15 @@ func (s *Service) listTargetWorkspaceStatuses(w http.ResponseWriter, r *http.Req
 		return
 	}
 	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Service) getWorkspaceBinding(w http.ResponseWriter, r *http.Request) {
+	view, err := s.GetWorkspaceBinding(r.Context(), requestUserID(r), chi.URLParam(r, "workspaceId"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, view)
 }
 
 func (s *Service) listWorkspaceSprints(w http.ResponseWriter, r *http.Request) {

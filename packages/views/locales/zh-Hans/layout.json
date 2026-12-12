@@ -252,7 +252,8 @@
       "progress_section": "进度",
       "progress_summary": "{{total}} 个任务中已完成 {{done}} 个",
       "view_list": "列表视图",
-      "view_board": "看板视图"
+      "view_board": "看板视图",
+      "create_unbound_hint": "请先绑定你的飞书项目账号后再创建迭代，以便飞书侧准确记录操作人。"
     }
   },
   "account": {

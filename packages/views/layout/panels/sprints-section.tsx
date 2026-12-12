@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { CheckCircle2, Circle, Play, Plus } from "@multica/ui/icons";
 import { IconButton } from "@multica/ui/components/common/icon-button";
 import { useWorkspacePaths } from "@multica/core/paths";
-import { pmSprintsOptions } from "@multica/core/pm-sync";
+import { pmSprintsOptions, pmWorkspaceBindingOptions } from "@multica/core/pm-sync";
 import { SprintCreateDialog } from "../../pm-sync/sprint-create-dialog";
 import { useT } from "../../i18n";
 import { PanelLink, PanelList, PanelSection, isPathWithin } from "../panel-nav";
@@ -24,8 +24,14 @@ export function SprintsSection({ wsId }: { wsId: string }) {
   const paths = useWorkspacePaths();
   const navigation = useNavigation();
   const { pathname } = navigation;
+  const bindingQuery = useQuery(pmWorkspaceBindingOptions(wsId));
   const sprintsQuery = useQuery(pmSprintsOptions(wsId));
   const sprints = sprintsQuery.data ?? [];
+
+  // Only workspaces with a configured PM provider expose Feishu sprint sync.
+  if (!bindingQuery.data?.bound && sprints.length === 0) {
+    return null;
+  }
 
   return (
     <>

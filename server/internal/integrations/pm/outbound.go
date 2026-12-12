@@ -64,8 +64,12 @@ func (s *Service) handleIssueUpdatedOutbound(ctx context.Context, e events.Event
 		SELECT l.connection_id::text, l.external_project_key, l.external_issue_type, l.external_issue_id,
 		       c.provider, COALESCE(ps.status_mapping, '{}'::jsonb)
 		FROM pm_issue_link l
+		JOIN issue i ON i.id = l.issue_id
 		JOIN pm_connection c ON c.id = l.connection_id
-		LEFT JOIN pm_project_sync ps ON ps.connection_id = l.connection_id AND ps.external_project_key = l.external_project_key
+		JOIN pm_project_sync ps ON ps.connection_id = l.connection_id
+			AND ps.external_project_key = l.external_project_key
+			AND ps.target_workspace_id = i.workspace_id
+			AND ps.sync_enabled = TRUE
 		WHERE l.issue_id = $1::uuid
 		LIMIT 1
 	`, issueID).Scan(&connID, &projectKey, &issueType, &extIssueID, &providerID, &stRaw)
@@ -165,7 +169,13 @@ func (s *Service) handleProjectUpdatedOutbound(ctx context.Context, e events.Eve
 	var connID, extProjectKey, extStoryID, providerID string
 	err = s.pool.QueryRow(ctx, `
 		SELECT sl.connection_id::text, sl.external_project_key, sl.external_story_id, c.provider
-		FROM pm_story_link sl JOIN pm_connection c ON c.id = sl.connection_id
+		FROM pm_story_link sl
+		JOIN project p ON p.id = sl.project_id
+		JOIN pm_connection c ON c.id = sl.connection_id
+		JOIN pm_project_sync ps ON ps.connection_id = sl.connection_id
+			AND ps.external_project_key = sl.external_project_key
+			AND ps.target_workspace_id = p.workspace_id
+			AND ps.sync_enabled = TRUE
 		WHERE sl.project_id = $1::uuid
 	`, proj.ID).Scan(&connID, &extProjectKey, &extStoryID, &providerID)
 	if err != nil {

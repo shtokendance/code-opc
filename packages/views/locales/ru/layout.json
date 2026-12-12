@@ -244,7 +244,8 @@
       "progress_section": "Progress",
       "progress_summary": "{{done}} of {{total}} tasks completed",
       "view_list": "List view",
-      "view_board": "Board view"
+      "view_board": "Board view",
+      "create_unbound_hint": "Bind your Feishu Project account first so the sprint is created under your identity."
     }
   },
   "account": {

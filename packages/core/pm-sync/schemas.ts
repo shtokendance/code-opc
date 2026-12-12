@@ -114,6 +114,11 @@ export const pmWorkspaceStatusSchema = z.object({
   is_system: z.boolean().catch(false),
 });
 
+export const pmWorkspaceBindingSchema = z.object({
+  bound: z.boolean().default(false),
+  provider: z.string().default(""),
+});
+
 export const pmSprintSchema = z.object({
   id: z.string(),
   name: z.string(),

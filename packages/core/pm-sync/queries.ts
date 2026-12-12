@@ -17,6 +17,7 @@ import {
   pmSpaceMembersResponseSchema,
   pmSpaceSchemaSchema,
   pmUserBindingResponseSchema,
+  pmWorkspaceBindingSchema,
 } from "./schemas";
 import type {
   PMConnection,
@@ -250,6 +251,21 @@ export function pmWorkspaceStatusesOptions(wsId: string, targetWorkspaceId: stri
         "/api/pm/target-workspaces/{id}/statuses",
       ) as PMWorkspaceStatus[],
     enabled: Boolean(wsId && targetWorkspaceId && enabled),
+  });
+}
+
+export function pmWorkspaceBindingOptions(wsId: string) {
+  return queryOptions({
+    queryKey: ["pm-sync", wsId, "workspace-binding"],
+    queryFn: async () =>
+      parseWithFallback(
+        await api.request(`/api/pm/workspaces/${encodeURIComponent(wsId)}/binding`),
+        pmWorkspaceBindingSchema,
+        { bound: false, provider: "" },
+        { endpoint: "/api/pm/workspaces/{id}/binding" },
+      ),
+    enabled: Boolean(wsId),
+    staleTime: 30_000,
   });
 }
 

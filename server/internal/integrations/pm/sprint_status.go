@@ -150,6 +150,25 @@ func (s *Service) CreateWorkspaceSprint(ctx context.Context, userID, wsID string
 	return &v, nil
 }
 
+// GetWorkspaceBinding reports whether the workspace has an enabled external PM provider mapping.
+func (s *Service) GetWorkspaceBinding(ctx context.Context, userID, wsID string) (map[string]any, error) {
+	if !s.isWorkspaceMember(ctx, wsID, userID) {
+		return nil, fmt.Errorf("无权访问该工作区")
+	}
+	var providerID string
+	err := s.pool.QueryRow(ctx, `
+		SELECT c.provider
+		FROM pm_project_sync ps
+		JOIN pm_connection c ON c.id = ps.connection_id
+		WHERE ps.target_workspace_id = $1::uuid AND ps.sync_enabled = TRUE
+		ORDER BY ps.created_at ASC LIMIT 1
+	`, wsID).Scan(&providerID)
+	if err != nil {
+		return map[string]any{"bound": false, "provider": ""}, nil
+	}
+	return map[string]any{"bound": true, "provider": providerID}, nil
+}
+
 func (s *Service) ListWorkspaceSprints(ctx context.Context, userID, wsID string) ([]SprintView, error) {
 	if !s.isWorkspaceMember(ctx, wsID, userID) {
 		return nil, fmt.Errorf("无权访问该工作区")

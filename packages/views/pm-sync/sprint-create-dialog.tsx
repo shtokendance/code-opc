@@ -15,7 +15,8 @@ import {
 import { Input } from "@multica/ui/components/ui/input";
 import { Label } from "@multica/ui/components/ui/label";
 import { Loader2 } from "@multica/ui/icons";
-import { useCreatePMSprint, type PMSprint } from "@multica/core/pm-sync";
+import { useQuery } from "@tanstack/react-query";
+import { pmUserBindingOptions, useCreatePMSprint, type PMSprint } from "@multica/core/pm-sync";
 import { useT } from "../i18n";
 
 export function SprintCreateDialog({
@@ -34,6 +35,8 @@ export function SprintCreateDialog({
   const [startAt, setStartAt] = useState("");
   const [endAt, setEndAt] = useState("");
   const createMutation = useCreatePMSprint(wsId);
+  const bindingQuery = useQuery({ ...pmUserBindingOptions(wsId), enabled: open });
+  const unbound = bindingQuery.data ? !bindingQuery.data.bound : false;
 
   useEffect(() => {
     if (open) {
@@ -53,6 +56,11 @@ export function SprintCreateDialog({
           <DialogDescription>{t(($) => $.panels.sprints.create_desc)}</DialogDescription>
         </DialogHeader>
         <div className="space-y-4 py-2">
+          {unbound ? (
+            <div className="rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-caption text-amber-700 dark:text-amber-300">
+              {t(($) => $.panels.sprints.create_unbound_hint)}
+            </div>
+          ) : null}
           <div className="space-y-1.5">
             <Label htmlFor="pm-sprint-name">{t(($) => $.panels.sprints.field_name)}</Label>
             <Input
@@ -78,7 +86,7 @@ export function SprintCreateDialog({
             {t(($) => $.panels.sprints.cancel)}
           </DialogClose>
           <Button
-            disabled={!valid || createMutation.isPending}
+            disabled={!valid || unbound || createMutation.isPending}
             onClick={() =>
               createMutation.mutate(
                 { name: name.trim(), start_at: startAt, end_at: endAt },
