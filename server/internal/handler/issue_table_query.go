@@ -71,6 +71,7 @@ type issueTableScope struct {
 	Kind          string              `json:"kind"`
 	AssigneeTypes []string            `json:"assignee_types,omitempty"`
 	ProjectID     string              `json:"project_id,omitempty"`
+	SprintID      string              `json:"sprint_id,omitempty"`
 	Actor         *issueTableActorRef `json:"actor,omitempty"`
 	Relation      string              `json:"relation,omitempty"`
 }
@@ -593,6 +594,16 @@ func (h *Handler) compileIssueTableQuery(w http.ResponseWriter, r *http.Request,
 			return issueTableSQL{}, false
 		}
 		where = append(where, fmt.Sprintf("i.project_id = %s::uuid", addArg(projectID)))
+		if !appendAssigneeTypes() {
+			return issueTableSQL{}, false
+		}
+	case "sprint":
+		sprintID, err := util.ParseUUID(spec.Scope.SprintID)
+		if err != nil {
+			writeError(w, http.StatusBadRequest, "invalid scope.sprint_id")
+			return issueTableSQL{}, false
+		}
+		where = append(where, fmt.Sprintf("i.sprint_id = %s::uuid", addArg(sprintID)))
 		if !appendAssigneeTypes() {
 			return issueTableSQL{}, false
 		}

@@ -20,6 +20,9 @@ describe("issue surface scope", () => {
     expect(issueScopeKey({ type: "project", projectId: "p1" })).toBe(
       "project:p1",
     );
+    expect(issueScopeKey({ type: "sprint", sprintId: "sp-1" })).toBe(
+      "sprint:sp-1",
+    );
     expect(
       issueScopeKey({
         type: "actor",
@@ -54,6 +57,13 @@ describe("issue surface scope", () => {
       scopeKey: "project:p1:members",
       queryFilter: { project_id: "p1", assignee_types: ["member"] },
       createDefaults: { project_id: "p1" },
+    });
+    expect(
+      buildIssueSurfaceQueryPlan({ type: "sprint", sprintId: "sp-1" }),
+    ).toEqual({
+      scopeKey: "sprint:sp-1",
+      queryFilter: { sprint_id: "sp-1" },
+      createDefaults: {},
     });
     expect(
       buildIssueSurfaceQueryPlan({

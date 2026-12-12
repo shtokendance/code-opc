@@ -8,7 +8,7 @@ import { useWorkspacePaths } from "@multica/core/paths";
 import { pmSprintsOptions, pmWorkspaceBindingOptions } from "@multica/core/pm-sync";
 import { SprintCreateDialog } from "../../pm-sync/sprint-create-dialog";
 import { useT } from "../../i18n";
-import { PanelLink, PanelList, PanelSection, isPathWithin } from "../panel-nav";
+import { PanelCount, PanelLink, PanelList, PanelSection, isPathWithin } from "../panel-nav";
 import { useNavigation } from "../../navigation";
 
 function SprintStatusIcon({ status }: { status: string }) {
@@ -61,7 +61,7 @@ export function SprintsSection({ wsId }: { wsId: string }) {
                 label={sp.name}
                 icon={<SprintStatusIcon status={sp.status} />}
                 active={isPathWithin(pathname, paths.sprintDetail(sp.id))}
-                trailing={<span className="text-caption text-muted-foreground">{sp.issue_count}</span>}
+                trailing={<PanelCount value={sp.issue_count} />}
               />
             ))}
           </PanelList>

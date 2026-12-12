@@ -1,235 +1,825 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "motion/react";
+import { useDefaultLayout, usePanelRef } from "react-resizable-panels";
 import { useQuery } from "@tanstack/react-query";
-import { CalendarDays, CheckCircle2, Circle, LayoutGrid, List, Loader2, PanelRight, Play, Plus } from "@multica/ui/icons";
-import { Button } from "@multica/ui/components/ui/button";
+import { toast } from "sonner";
+import {
+  CalendarClock,
+  CalendarDays,
+  ChevronDown,
+  FileQuestion,
+  Filter,
+  Link2,
+  ListTodo,
+  ListTree,
+  PanelRight,
+  Plus,
+  User,
+} from "@multica/ui/icons";
+import { Button, buttonVariants } from "@multica/ui/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@multica/ui/components/ui/dropdown-menu";
+import { NumberFlow } from "@multica/ui/components/ui/number-flow";
+import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@multica/ui/components/ui/resizable";
+import { Separator } from "@multica/ui/components/ui/separator";
+import { Sheet, SheetContent } from "@multica/ui/components/ui/sheet";
+import { Tabs, TabsList, TabsTrigger } from "@multica/ui/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@multica/ui/components/ui/tooltip";
+import { useIsMobile } from "@multica/ui/hooks/use-mobile";
+import { copyText } from "@multica/ui/lib/clipboard";
+import { UI_EASE_IN, UI_EASE_OUT, UI_MOTION_DURATION } from "@multica/ui/lib/motion";
 import { cn } from "@multica/ui/lib/utils";
-import { api } from "@multica/core/api";
-import { issueRouteRef, useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
+import { useReducedMotion } from "@multica/core/appearance";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
-import { pmSprintsOptions } from "@multica/core/pm-sync";
+import { formatDateOnly } from "@multica/core/issues/date";
+import { sprintSummaryIssuesOptions } from "@multica/core/issues/queries";
+import { getIssueSurfaceViewStore } from "@multica/core/issues/stores";
+import { countAdvancedConditions } from "@multica/core/issues/stores/filter-tree";
+import { useViewStore, useViewStoreApi } from "@multica/core/issues/stores/view-store-context";
+import { issueScopeKey } from "@multica/core/issues/surface/scope";
+import { labelListOptions } from "@multica/core/labels";
+import { useCurrentWorkspace, useWorkspacePaths } from "@multica/core/paths";
+import { pmSprintsOptions, type PMSprint } from "@multica/core/pm-sync";
+import type { Issue, IssueStatusCategory, Label } from "@multica/core/types";
+import { useActorName } from "@multica/core/workspace/hooks";
 import { ActorAvatar } from "../common/actor-avatar";
-import { StatusIcon } from "../issues/components/status-icon";
+import { useLocale, useT } from "../i18n";
+import { FilterChipsBar, useFilterChips } from "../issues/components/filter-chips-bar";
+import { IssueDisplayControls, IssueFilterMenu } from "../issues/components/issues-header";
+import { WorkspaceAgentWorkingChip } from "../issues/components/workspace-agent-working-chip";
+import { IssueSurface } from "../issues/surface/issue-surface";
+import type { IssueSurfaceController } from "../issues/surface/use-issue-surface-controller";
+import {
+  AnimatedRightSidebar,
+  getAnimatedRightSidebarInitialOpen,
+  rightSidebarPanelMotionProps,
+  useAnimatedRightSidebarState,
+  useRightSidebarShortcut,
+} from "../layout/animated-right-sidebar";
+import { CollectionPageState } from "../layout/collection-page";
 import { ObjectPanelSection, ObjectProperty } from "../layout/object-page";
-import { PageHeader, PAGE_GUTTER } from "../layout/page-header";
-import { AppLink, useNavigation } from "../navigation";
-import { useT } from "../i18n";
+import { PageHeader } from "../layout/page-header";
+import { RefreshablePageIcon } from "../layout/refreshable-page-icon";
+import { AppLink, currentPath, useNavigation } from "../navigation";
 import { SprintCreateDialog } from "./sprint-create-dialog";
 
-type SprintTab = "tasks" | "overview";
+export const SPRINT_DETAIL_LAYOUT_ID = "multica_sprint_detail_layout";
+
+const EMPTY_ISSUES: Issue[] = [];
+const EMPTY_LABELS: Label[] = [];
+
+export type SprintBreakdownFilter =
+  | { kind: "assignee"; type: "member" | "agent" | "squad"; id: string }
+  | { kind: "unassigned" }
+  | { kind: "label"; id: string };
+
+export interface SprintAssigneeBreakdownRow {
+  assignee_type: "member" | "agent" | "squad" | null;
+  assignee_id: string | null;
+  completed: number;
+  scope: number;
+}
+
+export interface SprintLabelBreakdownRow {
+  label_id: string | null;
+  completed: number;
+  scope: number;
+}
+
+export interface SprintMetrics {
+  completed: number;
+  started: number;
+  unstarted: number;
+  cancelled: number;
+  scope: number;
+  percent: number;
+  byAssignee: SprintAssigneeBreakdownRow[];
+  byLabel: SprintLabelBreakdownRow[];
+}
+
+/**
+ * Derive sprint progress and assignee/label breakdowns from sprint issues,
+ * matching ProjectDetail's progress rules (cancelled excluded from scope).
+ */
+export function computeSprintMetrics(
+  issues: readonly Issue[],
+  categoryOf: (status: Issue["status"]) => IssueStatusCategory,
+): SprintMetrics {
+  let completed = 0;
+  let started = 0;
+  let unstarted = 0;
+  let cancelled = 0;
+  const assigneeMap = new Map<string, SprintAssigneeBreakdownRow>();
+  const labelMap = new Map<string, SprintLabelBreakdownRow>();
+
+  for (const issue of issues) {
+    const category = categoryOf(issue.status);
+    if (category === "closed") {
+      cancelled++;
+      continue;
+    }
+
+    const isDone = category === "done";
+    if (isDone) completed++;
+    else if (category === "started") started++;
+    else unstarted++;
+
+    const hasAssignee = Boolean(issue.assignee_type && issue.assignee_id);
+    const assigneeKey = hasAssignee ? `${issue.assignee_type}:${issue.assignee_id}` : "unassigned";
+    const assigneeRow = assigneeMap.get(assigneeKey) ?? {
+      assignee_type: hasAssignee ? issue.assignee_type : null,
+      assignee_id: hasAssignee ? issue.assignee_id : null,
+      completed: 0,
+      scope: 0,
+    };
+    assigneeRow.scope++;
+    if (isDone) assigneeRow.completed++;
+    assigneeMap.set(assigneeKey, assigneeRow);
+
+    const issueLabels = issue.labels ?? [];
+    if (issueLabels.length === 0) {
+      const unlabeled = labelMap.get("unlabeled") ?? { label_id: null, completed: 0, scope: 0 };
+      unlabeled.scope++;
+      if (isDone) unlabeled.completed++;
+      labelMap.set("unlabeled", unlabeled);
+    } else {
+      for (const label of issueLabels) {
+        const labelRow = labelMap.get(label.id) ?? { label_id: label.id, completed: 0, scope: 0 };
+        labelRow.scope++;
+        if (isDone) labelRow.completed++;
+        labelMap.set(label.id, labelRow);
+      }
+    }
+  }
+
+  const scope = completed + started + unstarted;
+  const byAssignee = [...assigneeMap.values()].sort((a, b) => {
+    if (b.scope !== a.scope) return b.scope - a.scope;
+    if (a.assignee_id === null && b.assignee_id !== null) return 1;
+    if (a.assignee_id !== null && b.assignee_id === null) return -1;
+    return 0;
+  });
+  const byLabel = [...labelMap.values()].sort((a, b) => {
+    if (b.scope !== a.scope) return b.scope - a.scope;
+    if (a.label_id === null && b.label_id !== null) return 1;
+    if (a.label_id !== null && b.label_id === null) return -1;
+    return 0;
+  });
+
+  return {
+    completed,
+    started,
+    unstarted,
+    cancelled,
+    scope,
+    percent: scope > 0 ? Math.floor((completed * 100) / scope) : 0,
+    byAssignee,
+    byLabel,
+  };
+}
+
+function sprintStatusLabelKey(status: string | undefined): "status_active" | "status_completed" | "status_planned" {
+  if (status === "active") return "status_active";
+  if (status === "completed") return "status_completed";
+  return "status_planned";
+}
+
+function SprintSurfaceHeader({
+  sprint,
+  issueCount,
+  controller,
+  onCopyLink,
+  onOpenCreateSprint,
+  trailing,
+}: {
+  sprint: PMSprint | undefined;
+  issueCount: number;
+  controller: IssueSurfaceController;
+  onCopyLink: () => void;
+  onOpenCreateSprint: () => void;
+  trailing: ReactNode;
+}) {
+  const { t } = useT("layout");
+  const { t: tIssues } = useT("issues");
+  const { t: tProjects } = useT("projects");
+  const reduceMotion = useReducedMotion();
+  const storeApi = useViewStoreApi();
+  const dateFilter = useViewStore((s) => s.dateFilter);
+  const setDateFilter = useViewStore((s) => s.setDateFilter);
+  const agentRunningFilter = useViewStore((s) => s.agentRunningFilter);
+  const toggleAgentRunningFilter = useViewStore((s) => s.toggleAgentRunningFilter);
+  const advancedFilter = useViewStore((s) => s.advancedFilter);
+  const advancedMode = advancedFilter !== null;
+  const { chips: filterChips } = useFilterChips(dateFilter, setDateFilter);
+  const filterCount =
+    filterChips.filter((chip) => chip.key !== "advanced").length +
+    countAdvancedConditions(advancedFilter);
+  const filterLabel = advancedMode ? tIssues(($) => $.filters.advanced_title) : tIssues(($) => $.views.filter);
+  const filterTooltip =
+    filterChips.length > 0
+      ? `${filterLabel} · ${filterChips.map((chip) => chip.label).join(tIssues(($) => $.workflows.list_separator))}`
+      : filterLabel;
+  const showAgentsChip = agentRunningFilter || (controller.workingAgents?.length ?? 0) > 0;
+
+  return (
+    <>
+      <PageHeader className="@container/issue-header">
+        <div className="flex min-w-0 flex-1 items-center gap-1 self-stretch overflow-x-clip">
+          <DropdownMenu>
+            <h1 className="flex min-w-20">
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-7 min-w-0 max-w-64 shrink gap-2 px-2 text-body font-medium text-foreground"
+                  />
+                }
+              >
+                <RefreshablePageIcon refreshing={controller.isRefreshing}>
+                  <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
+                </RefreshablePageIcon>
+                <span className="min-w-0 truncate">{sprint?.name ?? t(($) => $.panels.sprints.loading)}</span>
+                <ChevronDown className="size-3 shrink-0 text-muted-foreground" />
+              </DropdownMenuTrigger>
+            </h1>
+            <DropdownMenuContent align="start" className="w-auto min-w-52">
+              <DropdownMenuItem onClick={onCopyLink}>
+                <Link2 className="size-3.5" />
+                {tProjects(($) => $.detail.copy_link)}
+              </DropdownMenuItem>
+              <DropdownMenuItem onClick={onOpenCreateSprint}>
+                <Plus className="size-3.5" />
+                {t(($) => $.panels.sprints.create_title)}
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+
+          <span className="shrink-0 px-1.5 text-caption tabular-nums text-muted-foreground">
+            {t(($) => $.panels.sprints.tab_tasks)} {issueCount}
+          </span>
+
+          <IssueFilterMenu
+            align="start"
+            tooltip={filterTooltip}
+            summaryTitle={sprint?.name}
+            scopedIssues={controller.surfaceIssues}
+            facetCountsExact={controller.facetCountsExact}
+            tableFacetCounts={controller.tableFacetCounts}
+            onTableFacetChange={controller.setActiveTableFacet}
+            dateFilter={dateFilter}
+            onDateFilterChange={setDateFilter}
+            trigger={
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "h-7 min-w-7 shrink-0 gap-1.5 px-1.5 text-muted-foreground",
+                  filterCount > 0 && "text-foreground",
+                )}
+                aria-label={
+                  filterCount > 0 && !advancedMode
+                    ? tIssues(($) => $.views.filter_count, { count: filterCount })
+                    : filterLabel
+                }
+              >
+                {advancedMode ? <ListTree className="size-4" /> : <Filter className="size-4" />}
+                {filterCount > 0 && (
+                  <span className="rounded-sm bg-brand/10 px-1 text-caption font-medium tabular-nums text-brand">
+                    {filterCount}
+                  </span>
+                )}
+              </Button>
+            }
+          />
+
+          <AnimatePresence initial={false}>
+            {controller.hasActiveFilters && (
+              <motion.span
+                key="dirty-actions"
+                initial={reduceMotion ? false : { opacity: 0, x: -4, scale: 0.97 }}
+                animate={{
+                  opacity: 1,
+                  x: 0,
+                  scale: 1,
+                  transition: { duration: reduceMotion ? 0 : UI_MOTION_DURATION.fast, ease: UI_EASE_OUT },
+                }}
+                exit={
+                  reduceMotion
+                    ? { opacity: 0, transition: { duration: 0 } }
+                    : {
+                        opacity: 0,
+                        x: -4,
+                        scale: 0.97,
+                        transition: { duration: UI_MOTION_DURATION.micro, ease: UI_EASE_IN },
+                      }
+                }
+                className="flex shrink-0 items-center gap-1"
+              >
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 px-2 text-muted-foreground"
+                  onClick={() => {
+                    storeApi.getState().clearFilters();
+                    setDateFilter(null);
+                  }}
+                >
+                  {tIssues(($) => $.views.reset)}
+                </Button>
+              </motion.span>
+            )}
+          </AnimatePresence>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1">
+          {showAgentsChip && (
+            <WorkspaceAgentWorkingChip
+              value={agentRunningFilter}
+              onToggle={toggleAgentRunningFilter}
+              agents={controller.workingAgents}
+              compact
+            />
+          )}
+          <IssueDisplayControls
+            hideFilter
+            iconOnly
+            scopedIssues={controller.surfaceIssues}
+            allowGantt={false}
+            facetCountsExact={controller.facetCountsExact}
+            tableFacetCounts={controller.tableFacetCounts}
+            onTableFacetChange={controller.setActiveTableFacet}
+          />
+          <Separator orientation="vertical" className="ml-1 data-vertical:h-4 data-vertical:self-center" />
+          {trailing}
+        </div>
+      </PageHeader>
+      <FilterChipsBar dateFilter={dateFilter} onDateFilterChange={setDateFilter} />
+    </>
+  );
+}
+
+function BreakdownRow({
+  icon,
+  name,
+  tag,
+  completed,
+  scope,
+  onClick,
+}: {
+  icon: ReactNode;
+  name: string;
+  tag?: ReactNode;
+  completed: number;
+  scope: number;
+  onClick?: () => void;
+}) {
+  const content = (
+    <>
+      {icon}
+      <span className="min-w-0 flex-1 truncate text-left">
+        {name}
+        {tag}
+      </span>
+      <span className="h-1.5 w-16 shrink-0 overflow-hidden rounded-full bg-muted">
+        <span
+          className="block h-full rounded-full bg-info transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+          style={{ width: `${scope > 0 ? (completed / scope) * 100 : 0}%` }}
+        />
+      </span>
+      <span className="w-10 shrink-0 text-right tabular-nums text-muted-foreground">
+        {completed}/{scope}
+      </span>
+    </>
+  );
+
+  return (
+    <li>
+      {onClick ? (
+        <button
+          type="button"
+          onClick={onClick}
+          className="-mx-1.5 flex w-[calc(100%+0.75rem)] items-center gap-2 rounded-md px-1.5 py-0.5 text-caption transition-colors hover:bg-accent/60"
+        >
+          {content}
+        </button>
+      ) : (
+        <div className="flex items-center gap-2 py-0.5 text-caption">{content}</div>
+      )}
+    </li>
+  );
+}
 
 export function SprintDetailPage({ sprintId }: { sprintId: string }) {
   const { t } = useT("layout");
-  const { t: tIssues } = useT("issues");
+  const { t: tProjects } = useT("projects");
+  const locale = useLocale();
   const ws = useCurrentWorkspace();
   const wsId = ws?.id ?? "";
   const paths = useWorkspacePaths();
   const navigation = useNavigation();
+  const isMobile = useIsMobile();
   const statusCatalog = useIssueStatuses(wsId);
-  const [tab, setTab] = useState<SprintTab>("tasks");
-  const [boardMode, setBoardMode] = useState(false);
-  const [sidebarOpen, setSidebarOpen] = useState(true);
+  const { getActorName } = useActorName();
+  const [breakdownAxis, setBreakdownAxis] = useState<"assignee" | "label">("assignee");
   const [createOpen, setCreateOpen] = useState(false);
 
   const sprintsQuery = useQuery(pmSprintsOptions(wsId));
   const sprint = (sprintsQuery.data ?? []).find((s) => s.id === sprintId);
-
-  const tasksQuery = useQuery({
-    queryKey: ["pm-sprint-tasks", wsId, sprintId],
-    queryFn: () => api.listIssues({ workspace_id: wsId, sprint_id: sprintId, limit: 200 }),
-    enabled: Boolean(wsId && sprintId),
+  const sprintSummaryQuery = useQuery(sprintSummaryIssuesOptions(wsId, sprintId));
+  const sprintIssues = sprintSummaryQuery.data ?? EMPTY_ISSUES;
+  const { data: labels = EMPTY_LABELS } = useQuery({
+    ...labelListOptions(wsId),
+    enabled: Boolean(wsId),
   });
-  const issues = useMemo(() => tasksQuery.data?.issues ?? [], [tasksQuery.data]);
 
-  const progress = useMemo(() => {
-    let done = 0;
-    let started = 0;
-    let unstarted = 0;
-    for (const i of issues) {
-      const cat = statusCatalog.categoryOf(i.status);
-      if (cat === "done" || cat === "closed") done++;
-      else if (cat === "started") started++;
-      else unstarted++;
-    }
-    const total = issues.length;
-    return {
-      done,
-      started,
-      unstarted,
-      total,
-      pct: total > 0 ? Math.round(((done + started * 0.5) / total) * 100) : 0,
-    };
-  }, [issues, statusCatalog]);
-
-  const groups = useMemo(
-    () => [
-      { key: "started", label: tIssues(($) => $.status.in_progress), items: issues.filter((i) => statusCatalog.categoryOf(i.status) === "started") },
-      { key: "unstarted", label: tIssues(($) => $.status.todo), items: issues.filter((i) => statusCatalog.categoryOf(i.status) === "unstarted") },
-      { key: "done", label: tIssues(($) => $.status.done), items: issues.filter((i) => { const c = statusCatalog.categoryOf(i.status); return c === "done" || c === "closed"; }) },
-    ],
-    [issues, statusCatalog, tIssues],
+  const metrics = useMemo(
+    () => computeSprintMetrics(sprintIssues, statusCatalog.categoryOf),
+    [sprintIssues, statusCatalog],
   );
 
-  return (
-    <div className="flex h-full min-h-0 flex-col" data-mc="object-page" data-type="sprint">
-      <PageHeader>
-        <div className="flex min-w-0 flex-1 items-center gap-2 px-2">
-          <CalendarDays className="size-4 shrink-0 text-muted-foreground" />
-          <h1 className="max-w-64 truncate text-title-md font-semibold">{sprint?.name ?? t(($) => $.panels.sprints.loading)}</h1>
-          <nav className="ml-4 flex h-full items-center gap-1 self-stretch">
-            <button
-              type="button"
-              onClick={() => setTab("overview")}
-              className={cn("h-full border-b-2 px-2.5 text-caption transition-colors", tab === "overview" ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
-            >
-              {t(($) => $.panels.sprints.tab_overview)}
-            </button>
-            <button
-              type="button"
-              onClick={() => setTab("tasks")}
-              className={cn("h-full border-b-2 px-2.5 text-caption transition-colors", tab === "tasks" ? "border-foreground font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground")}
-            >
-              {t(($) => $.panels.sprints.tab_tasks)} <span className="ml-1 text-muted-foreground">{progress.total}</span>
-            </button>
-          </nav>
-        </div>
-        <div className="flex items-center gap-1.5">
-          <Button variant="outline" size="sm" onClick={() => setCreateOpen(true)}>
-            <Plus className="size-3.5" />
-            {t(($) => $.panels.sprints.create_title)}
-          </Button>
-          <Button variant="ghost" size="icon-sm" aria-label={t(($) => $.panels.sprints.toggle_sidebar)} onClick={() => setSidebarOpen((v) => !v)}>
-            <PanelRight className="size-4" />
-          </Button>
-        </div>
-      </PageHeader>
+  const issueScope = useMemo(() => ({ type: "sprint" as const, sprintId }), [sprintId]);
 
-      <div className="flex min-h-0 flex-1">
-        <main className="min-w-0 flex-1 overflow-y-auto">
-          {tab === "overview" ? (
-            <div className={cn("max-w-2xl space-y-4 py-6", PAGE_GUTTER)}>
-              <h2 className="text-title-lg font-semibold">{sprint?.name}</h2>
-              <div className="grid grid-cols-2 gap-4 rounded-lg border p-4 text-body">
-                <div><div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.field_status)}</div>{sprint ? t(($) => $.panels.sprints[`status_${sprint.status}` as "status_active"]) : "—"}</div>
-                <div><div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.field_workspace)}</div>{ws?.name}</div>
-                <div><div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.field_start)}</div>{sprint?.start_at?.slice(0, 10) ?? "—"}</div>
-                <div><div className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.field_end)}</div>{sprint?.end_at?.slice(0, 10) ?? "—"}</div>
+  const { defaultLayout, onLayoutChanged } = useDefaultLayout({ id: SPRINT_DETAIL_LAYOUT_ID });
+  const sidebarRef = usePanelRef();
+  const rightSidebarShortcutTargetRef = useRef<HTMLDivElement | null>(null);
+  const desktopSidebarInitialOpen = getAnimatedRightSidebarInitialOpen(true, defaultLayout);
+  const {
+    open: desktopSidebarOpen,
+    visualOpen: desktopSidebarVisualOpen,
+    motionEnabled: desktopSidebarMotionEnabled,
+    beginToggle: beginDesktopSidebarToggle,
+    handleResize: handleDesktopSidebarResize,
+  } = useAnimatedRightSidebarState(desktopSidebarInitialOpen);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+  const sidebarOpen = isMobile ? mobileSidebarOpen : desktopSidebarOpen;
+
+  useEffect(() => {
+    if (isMobile) setMobileSidebarOpen(false);
+  }, [isMobile]);
+
+  const handleToggleSidebar = useCallback(() => {
+    if (isMobile) {
+      setMobileSidebarOpen((open) => !open);
+      return;
+    }
+    const panel = sidebarRef.current;
+    if (!panel) return;
+    const nextOpen = panel.isCollapsed();
+    beginDesktopSidebarToggle(nextOpen);
+    window.requestAnimationFrame(() => {
+      if (nextOpen) panel.expand();
+      else panel.collapse();
+    });
+  }, [beginDesktopSidebarToggle, isMobile, sidebarRef]);
+
+  useRightSidebarShortcut(rightSidebarShortcutTargetRef, handleToggleSidebar);
+
+  const handleCopyLink = useCallback(() => {
+    void copyText(navigation.getShareableUrl(currentPath(navigation))).then((ok) => {
+      if (ok) toast.success(tProjects(($) => $.detail.toast_link_copied));
+    });
+  }, [navigation, tProjects]);
+
+  const showFilteredIssues = useCallback(
+    (filter: SprintBreakdownFilter) => {
+      const store = getIssueSurfaceViewStore(issueScopeKey({ type: "sprint", sprintId }));
+      store.getState().clearFilters();
+      if (filter.kind === "assignee") {
+        store.setState({ assigneeFilters: [{ type: filter.type, id: filter.id }] });
+      } else if (filter.kind === "unassigned") {
+        store.setState({ includeNoAssignee: true });
+      } else {
+        store.setState({ labelFilters: [filter.id] });
+      }
+      setMobileSidebarOpen(false);
+    },
+    [sprintId],
+  );
+
+  if (sprintsQuery.isSuccess && !sprint) {
+    return (
+      <div data-mc="object-page" data-type="sprint" className="flex h-full flex-col">
+        <CollectionPageState
+          icon={FileQuestion}
+          title={t(($) => $.panels.sprints.not_found)}
+          actions={
+            <AppLink href={paths.projects()} className={buttonVariants({ variant: "outline", size: "sm" })}>
+              {t(($) => $.panels.sprints.back_to_projects)}
+            </AppLink>
+          }
+        />
+      </div>
+    );
+  }
+
+  const startRaw = sprint?.start_at?.slice(0, 10) || null;
+  const endRaw = sprint?.end_at?.slice(0, 10) || null;
+  const startLabel = startRaw
+    ? formatDateOnly(startRaw, { month: "short", day: "numeric", year: "numeric" }, locale) || startRaw
+    : "";
+  const endLabel = endRaw
+    ? formatDateOnly(endRaw, { month: "short", day: "numeric", year: "numeric" }, locale) || endRaw
+    : "";
+
+  const legend = [
+    {
+      key: "completed",
+      label: tProjects(($) => $.detail.progress_panel.legend_completed),
+      count: metrics.completed,
+      swatch: "bg-info",
+    },
+    {
+      key: "started",
+      label: tProjects(($) => $.detail.progress_panel.legend_started),
+      count: metrics.started,
+      swatch: "bg-warning",
+    },
+    {
+      key: "unstarted",
+      label: tProjects(($) => $.detail.progress_panel.legend_unstarted),
+      count: metrics.unstarted,
+      swatch: "bg-muted",
+    },
+  ];
+  const share = (n: number) => `${metrics.scope > 0 ? (n / metrics.scope) * 100 : 0}%`;
+
+  const sidebarContent = (
+    <div className="space-y-5">
+      <div data-testid="sprint-properties">
+        <ObjectPanelSection title={tProjects(($) => $.detail.section_properties)}>
+          <ObjectProperty label={t(($) => $.panels.sprints.field_status)}>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                className={cn(
+                  "size-2 shrink-0 rounded-full",
+                  sprint?.status === "active"
+                    ? "bg-emerald-500"
+                    : sprint?.status === "completed"
+                      ? "bg-blue-500"
+                      : "bg-muted-foreground/50",
+                )}
+              />
+              <span className="truncate">
+                {sprint ? t(($) => $.panels.sprints[sprintStatusLabelKey(sprint.status)]) : "—"}
+              </span>
+            </span>
+          </ObjectProperty>
+          <ObjectProperty label={t(($) => $.panels.sprints.field_start)}>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <CalendarClock className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              {startLabel ? (
+                <span className="truncate tabular-nums">{startLabel}</span>
+              ) : (
+                <span className="truncate text-muted-foreground">{tProjects(($) => $.detail.no_start_date)}</span>
+              )}
+            </span>
+          </ObjectProperty>
+          <ObjectProperty label={t(($) => $.panels.sprints.field_end)}>
+            <span className="inline-flex min-w-0 items-center gap-1.5">
+              <CalendarDays className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+              {endLabel ? (
+                <span className="truncate tabular-nums">{endLabel}</span>
+              ) : (
+                <span className="truncate text-muted-foreground">{tProjects(($) => $.detail.no_due_date)}</span>
+              )}
+            </span>
+          </ObjectProperty>
+          <ObjectProperty label={t(($) => $.panels.sprints.field_workspace)}>
+            <span className="truncate">{ws?.name ?? "—"}</span>
+          </ObjectProperty>
+        </ObjectPanelSection>
+      </div>
+
+      <div className="space-y-5" data-testid="sprint-insights">
+        <ObjectPanelSection title={tProjects(($) => $.detail.section_progress)}>
+          {metrics.scope === 0 ? (
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2">
+                <span className="text-title font-semibold tabular-nums">0%</span>
+                <span className="text-caption text-muted-foreground">{tProjects(($) => $.detail.no_issues_yet)}</span>
               </div>
+              <div className="h-2 rounded-full bg-muted" />
+              {metrics.cancelled > 0 && (
+                <p className="text-caption text-muted-foreground">
+                  {tProjects(($) => $.detail.progress_panel.cancelled_note, { count: metrics.cancelled })}
+                </p>
+              )}
             </div>
           ) : (
-            <div className={cn("py-4", PAGE_GUTTER)}>
-              <div className="mb-3 flex items-center justify-between px-2">
-                <span className="text-caption text-muted-foreground">{t(($) => $.panels.sprints.tasks_heading)}</span>
-                <div className="flex items-center gap-1 rounded-md border p-0.5">
-                  <Button variant={boardMode ? "ghost" : "secondary"} size="icon-xs" aria-label={t(($) => $.panels.sprints.view_list)} onClick={() => setBoardMode(false)}>
-                    <List className="size-3.5" />
-                  </Button>
-                  <Button variant={boardMode ? "secondary" : "ghost"} size="icon-xs" aria-label={t(($) => $.panels.sprints.view_board)} onClick={() => setBoardMode(true)}>
-                    <LayoutGrid className="size-3.5" />
-                  </Button>
-                </div>
+            <div className="space-y-2">
+              <div className="flex items-baseline gap-2">
+                <NumberFlow value={metrics.percent} suffix="%" className="text-title font-semibold tabular-nums" />
+                <span className="text-caption text-muted-foreground">
+                  {tProjects(($) => $.detail.progress_panel.summary, {
+                    count: metrics.scope,
+                    completed: metrics.completed,
+                  })}
+                </span>
               </div>
-
-              {tasksQuery.isLoading ? (
-                <div className="flex justify-center py-16"><Loader2 className="size-5 animate-spin text-muted-foreground" /></div>
-              ) : issues.length === 0 ? (
-                <div className="flex justify-center rounded-lg border border-dashed py-16 text-caption text-muted-foreground">{t(($) => $.panels.sprints.empty)}</div>
-              ) : boardMode ? (
-                <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-                  {groups.map((g) => (
-                    <div key={g.key} className="rounded-lg bg-muted/30 p-2.5">
-                      <div className="mb-2 flex items-center justify-between px-1 text-caption font-medium">
-                        <span>{g.label}</span><span className="text-muted-foreground">{g.items.length}</span>
-                      </div>
-                      <div className="space-y-2">
-                        {g.items.map((issue) => (
-                          <AppLink key={issue.id} href={paths.issueDetail(issueRouteRef(issue))} className="block space-y-2 rounded-md border bg-card p-2.5 transition-colors hover:border-primary/40">
-                            <div className="flex items-center gap-1.5 text-caption text-muted-foreground">
-                              <StatusIcon status={issue.status} category={statusCatalog.categoryOf(issue.status)} className="size-3.5" />
-                              {issue.identifier}
-                            </div>
-                            <div className="line-clamp-2 text-body font-medium">{issue.title}</div>
-                            <div className="flex flex-wrap gap-1">
-                              {(issue.labels ?? []).map((lbl) => (
-                                <span key={lbl.id} className="rounded-full bg-muted px-1.5 py-0.5 text-caption text-muted-foreground">{lbl.name}</span>
-                              ))}
-                            </div>
-                          </AppLink>
-                        ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="overflow-hidden rounded-lg border">
-                  {issues.map((issue) => (
-                    <AppLink
-                      key={issue.id}
-                      href={paths.issueDetail(issueRouteRef(issue))}
-                      className="flex items-center gap-3 border-b px-3 py-2 text-body transition-colors last:border-b-0 hover:bg-accent/50"
-                    >
-                      <StatusIcon status={issue.status} category={statusCatalog.categoryOf(issue.status)} className="size-4 shrink-0" />
-                      <span className="w-20 shrink-0 truncate text-caption text-muted-foreground">{issue.identifier}</span>
-                      <span className="min-w-0 flex-1 truncate font-medium">{issue.title}</span>
-                      <span className="flex shrink-0 gap-1">
-                        {(issue.labels ?? []).map((lbl) => (
-                          <span key={lbl.id} className="rounded-full bg-muted px-2 py-0.5 text-caption text-muted-foreground">{lbl.name}</span>
-                        ))}
-                      </span>
-                      {issue.assignee_id && issue.assignee_type ? (
-                        <ActorAvatar actorType={issue.assignee_type} actorId={issue.assignee_id} size="sm" enableHoverCard />
-                      ) : null}
-                      <span className="w-20 shrink-0 text-right text-caption text-muted-foreground">{issue.due_date ?? ""}</span>
-                    </AppLink>
-                  ))}
-                </div>
+              <div
+                className="flex h-2 overflow-hidden rounded-full bg-muted"
+                role="img"
+                aria-label={legend.map((item) => `${item.label} ${item.count}`).join(", ")}
+              >
+                <div
+                  className="h-full bg-info transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                  style={{ width: share(metrics.completed) }}
+                />
+                <div
+                  className="h-full bg-warning transition-[width] duration-200 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none"
+                  style={{ width: share(metrics.started) }}
+                />
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-caption text-muted-foreground">
+                {legend.map((item) => (
+                  <span key={item.key} className="inline-flex items-center gap-1.5">
+                    <span className={cn("size-2 rounded-xs", item.swatch)} aria-hidden="true" />
+                    {item.label}
+                    <span className="tabular-nums text-foreground">{item.count}</span>
+                  </span>
+                ))}
+              </div>
+              {metrics.cancelled > 0 && (
+                <p className="text-caption text-muted-foreground">
+                  {tProjects(($) => $.detail.progress_panel.cancelled_note, { count: metrics.cancelled })}
+                </p>
               )}
             </div>
           )}
-        </main>
+        </ObjectPanelSection>
 
-        {sidebarOpen ? (
-          <aside className="hidden w-72 shrink-0 overflow-y-auto border-l bg-card/30 p-4 lg:block">
-            <ObjectPanelSection title={t(($) => $.panels.sprints.prop_section)}>
-              <ObjectProperty label={t(($) => $.panels.sprints.field_status)}>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className={cn("size-2 rounded-full", sprint?.status === "active" ? "bg-emerald-500" : sprint?.status === "completed" ? "bg-blue-500" : "bg-muted-foreground/50")} />
-                  {sprint ? t(($) => $.panels.sprints[`status_${sprint.status}` as "status_active"]) : "—"}
-                </span>
-              </ObjectProperty>
-              <ObjectProperty label={t(($) => $.panels.sprints.field_workspace)}>
-                <span className="truncate">{ws?.name ?? "—"}</span>
-              </ObjectProperty>
-              <ObjectProperty label={t(($) => $.panels.sprints.field_start)}>
-                <span>{sprint?.start_at?.slice(0, 10) ?? "—"}</span>
-              </ObjectProperty>
-              <ObjectProperty label={t(($) => $.panels.sprints.field_end)}>
-                <span>{sprint?.end_at?.slice(0, 10) ?? "—"}</span>
-              </ObjectProperty>
-            </ObjectPanelSection>
-
-            <ObjectPanelSection title={t(($) => $.panels.sprints.progress_section)}>
-              <div className="space-y-2 px-0.5">
-                <div className="flex items-baseline gap-2">
-                  <span className="text-title-lg font-semibold">{progress.pct}%</span>
-                  <span className="text-caption text-muted-foreground">
-                    {t(($) => $.panels.sprints.progress_summary, { done: progress.done, total: progress.total })}
-                  </span>
-                </div>
-                <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-                  <div className="h-full bg-emerald-500 transition-all" style={{ width: `${progress.total > 0 ? (progress.done / progress.total) * 100 : 0}%` }} />
-                </div>
-                <div className="flex flex-wrap gap-3 text-caption text-muted-foreground">
-                  <span className="inline-flex items-center gap-1"><CheckCircle2 className="size-3 text-blue-500" />{t(($) => $.panels.sprints.status_completed)} {progress.done}</span>
-                  <span className="inline-flex items-center gap-1"><Play className="size-3 text-amber-500" />{t(($) => $.panels.sprints.status_active)} {progress.started}</span>
-                  <span className="inline-flex items-center gap-1"><Circle className="size-3" />{t(($) => $.panels.sprints.status_planned)} {progress.unstarted}</span>
-                </div>
-              </div>
-            </ObjectPanelSection>
-          </aside>
-        ) : null}
+        {metrics.scope > 0 && (
+          <ObjectPanelSection title={tProjects(($) => $.detail.section_breakdown)}>
+            <div className="space-y-2.5">
+              <Tabs value={breakdownAxis} onValueChange={(v) => setBreakdownAxis(v as "assignee" | "label")}>
+                <TabsList className="h-7 w-full">
+                  <TabsTrigger value="assignee" className="text-caption">
+                    {tProjects(($) => $.detail.progress_panel.axis_assignee)}
+                  </TabsTrigger>
+                  <TabsTrigger value="label" className="text-caption">
+                    {tProjects(($) => $.detail.progress_panel.axis_label)}
+                  </TabsTrigger>
+                </TabsList>
+              </Tabs>
+              {breakdownAxis === "assignee" ? (
+                <ul className="space-y-1" aria-label={tProjects(($) => $.detail.progress_panel.by_assignee)}>
+                  {metrics.byAssignee.map((row) => {
+                    const type = row.assignee_type;
+                    const id = row.assignee_id;
+                    return (
+                      <BreakdownRow
+                        key={`${type ?? "none"}:${id ?? ""}`}
+                        icon={
+                          type && id ? (
+                            <ActorAvatar actorType={type} actorId={id} size="sm" />
+                          ) : (
+                            <span className="flex size-5 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
+                              <User className="size-3" aria-hidden="true" />
+                            </span>
+                          )
+                        }
+                        name={type && id ? getActorName(type, id) : tProjects(($) => $.detail.progress_panel.unassigned)}
+                        tag={
+                          type === "agent" ? (
+                            <span className="ml-1.5 rounded-sm border px-1 text-micro text-muted-foreground">
+                              {tProjects(($) => $.detail.progress_panel.agent_tag)}
+                            </span>
+                          ) : undefined
+                        }
+                        completed={row.completed}
+                        scope={row.scope}
+                        onClick={() =>
+                          showFilteredIssues(type && id ? { kind: "assignee", type, id } : { kind: "unassigned" })
+                        }
+                      />
+                    );
+                  })}
+                </ul>
+              ) : (
+                <ul className="space-y-1" aria-label={tProjects(($) => $.detail.progress_panel.by_label)}>
+                  {metrics.byLabel.map((row) => {
+                    const id = row.label_id;
+                    const label = id ? labels.find((l) => l.id === id) : undefined;
+                    return (
+                      <BreakdownRow
+                        key={id ?? "none"}
+                        icon={
+                          <span className="flex size-5 shrink-0 items-center justify-center" aria-hidden="true">
+                            <span
+                              className={cn(
+                                "size-2.5 rounded-full",
+                                !label && "border border-dashed border-muted-foreground",
+                              )}
+                              style={label ? { backgroundColor: label.color } : undefined}
+                            />
+                          </span>
+                        }
+                        name={id ? (label?.name ?? "…") : tProjects(($) => $.detail.progress_panel.unlabeled)}
+                        completed={row.completed}
+                        scope={row.scope}
+                        onClick={id ? () => showFilteredIssues({ kind: "label", id }) : undefined}
+                      />
+                    );
+                  })}
+                </ul>
+              )}
+            </div>
+          </ObjectPanelSection>
+        )}
       </div>
+    </div>
+  );
+
+  const sidebarToggle = (
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <Button
+            variant={sidebarOpen ? "secondary" : "ghost"}
+            size="icon-sm"
+            className={sidebarOpen ? "" : "text-muted-foreground"}
+            aria-label={tProjects(($) => $.detail.sidebar_tooltip)}
+            onClick={handleToggleSidebar}
+          >
+            <PanelRight />
+          </Button>
+        }
+      />
+      <TooltipContent side="bottom">{tProjects(($) => $.detail.sidebar_tooltip)}</TooltipContent>
+    </Tooltip>
+  );
+
+  const issueCount = sprintSummaryQuery.data ? sprintIssues.length : (sprint?.issue_count ?? 0);
+
+  return (
+    <>
+      <ResizablePanelGroup
+        data-mc="object-page"
+        data-type="sprint"
+        orientation="horizontal"
+        className="flex-1 min-h-0"
+        defaultLayout={defaultLayout}
+        onLayoutChanged={onLayoutChanged}
+      >
+        <ResizablePanel id="content" minSize="50%">
+          <div ref={rightSidebarShortcutTargetRef} className="flex h-full flex-col">
+            <IssueSurface
+              scope={issueScope}
+              modes={["list", "board", "table", "swimlane"]}
+              allowCreate={false}
+              renderHeader={({ controller }) => (
+                <SprintSurfaceHeader
+                  sprint={sprint}
+                  issueCount={issueCount}
+                  controller={controller}
+                  onCopyLink={handleCopyLink}
+                  onOpenCreateSprint={() => setCreateOpen(true)}
+                  trailing={sidebarToggle}
+                />
+              )}
+              renderEmpty={() => (
+                <CollectionPageState
+                  icon={ListTodo}
+                  title={t(($) => $.panels.sprints.empty)}
+                />
+              )}
+            />
+          </div>
+        </ResizablePanel>
+        {!isMobile && <ResizableHandle />}
+        {!isMobile && (
+          <ResizablePanel
+            id="sidebar"
+            {...rightSidebarPanelMotionProps}
+            data-right-sidebar-motion={desktopSidebarMotionEnabled ? "enabled" : undefined}
+            defaultSize={desktopSidebarOpen ? 320 : 0}
+            minSize={260}
+            maxSize={420}
+            collapsible
+            groupResizeBehavior="preserve-pixel-size"
+            panelRef={sidebarRef}
+            onResize={handleDesktopSidebarResize}
+          >
+            <AnimatedRightSidebar open={desktopSidebarVisualOpen} motionEnabled={desktopSidebarMotionEnabled}>
+              {sidebarContent}
+            </AnimatedRightSidebar>
+          </ResizablePanel>
+        )}
+        {isMobile && (
+          <Sheet open={mobileSidebarOpen} onOpenChange={setMobileSidebarOpen}>
+            <SheetContent side="right" showCloseButton={false} className="w-[320px] overflow-y-auto p-4">
+              {sidebarContent}
+            </SheetContent>
+          </Sheet>
+        )}
+      </ResizablePanelGroup>
 
       <SprintCreateDialog
         wsId={wsId}
@@ -237,6 +827,6 @@ export function SprintDetailPage({ sprintId }: { sprintId: string }) {
         onOpenChange={setCreateOpen}
         onCreated={(sp) => navigation.push(paths.sprintDetail(sp.id))}
       />
-    </div>
+    </>
   );
 }

@@ -10,6 +10,7 @@ export type IssueScope =
       userId: string;
     }
   | { type: "project"; projectId: string; actorKind?: WorkspaceIssueActorKind }
+  | { type: "sprint"; sprintId: string }
   | {
       type: "actor";
       actorType: Extract<IssueAssigneeType, "member" | "agent">;
@@ -77,5 +78,7 @@ export function issueScopeKey(scope: IssueScope): string {
       return `actor:${scope.actorType}:${scope.actorId}:${scope.relation}`;
     case "team":
       return `team:${scope.teamId}`;
+    case "sprint":
+      return `sprint:${scope.sprintId}`;
   }
 }

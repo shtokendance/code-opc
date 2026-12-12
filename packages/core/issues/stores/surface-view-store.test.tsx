@@ -129,6 +129,18 @@ describe("issue surface view store registry", () => {
     ).toBe(true);
   });
 
+  it("defaults fresh sprint surfaces to list view while preserving user overrides", async () => {
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+
+    const sprintStore = getIssueSurfaceViewStore("sprint:sp-1");
+    expect(sprintStore.getState().viewMode).toBe("list");
+    expect(getIssueSurfaceViewStore("workspace:all").getState().viewMode).toBe("board");
+
+    sprintStore.getState().setViewMode("board");
+    expect(sprintStore.getState().viewMode).toBe("board");
+  });
+
   it("isolates view state by surface key inside one workspace registry", async () => {
     setCurrentWorkspace("acme", "ws_a");
     await flush();

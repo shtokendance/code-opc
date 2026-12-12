@@ -62,6 +62,7 @@ function legacyParamsForStatus(
     limit: 50,
     offset: 0,
     ...(scope.kind === "project" ? { project_id: scope.project_id } : {}),
+    ...(scope.kind === "sprint" ? { sprint_id: scope.sprint_id } : {}),
     ...(scope.kind === "assignee" && scope.actor
       ? {
           assignee_type: scope.actor.type,

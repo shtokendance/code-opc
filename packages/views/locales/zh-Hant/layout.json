@@ -253,7 +253,8 @@
       "progress_summary": "{{total}} 個任務中已完成 {{done}} 個",
       "view_list": "列表視圖",
       "view_board": "看板視圖",
-      "create_unbound_hint": "請先綁定你的飛書項目帳號後再建立迭代，以便飛書側準確記錄操作人。"
+      "create_unbound_hint": "請先綁定你的飛書項目帳號後再建立迭代，以便飛書側準確記錄操作人。",
+      "not_found": "找不到該迭代"
     }
   },
   "account": {
