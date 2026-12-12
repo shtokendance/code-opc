@@ -12,6 +12,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/multica-ai/multica/server/internal/integrations/pm"
@@ -22,11 +23,21 @@ const ProviderName = "feishu_project"
 // Provider implements pm.PMProvider for Feishu Project (project.feishu.cn).
 type Provider struct {
 	client *Client
+
+	cacheMu       sync.RWMutex
+	metaCache     map[string]cachedFieldConfs
+	templateCache map[string]cachedTemplateID
+	rolesCache    map[string]cachedRoles
 }
 
 // NewProvider returns a new Feishu Project provider adapter.
 func NewProvider() *Provider {
-	return &Provider{client: NewClient()}
+	return &Provider{
+		client:        NewClient(),
+		metaCache:     make(map[string]cachedFieldConfs),
+		templateCache: make(map[string]cachedTemplateID),
+		rolesCache:    make(map[string]cachedRoles),
+	}
 }
 
 func (p *Provider) ProviderID() string {
@@ -64,7 +75,7 @@ func (p *Provider) Capabilities() pm.ProviderCapabilities {
 		RequiresDynamicForm:         true,
 		SupportsComments:            true,
 		SupportsBidirectionalStatus: true,
-		SupportsCreateWorkItem:      false,
+		SupportsCreateWorkItem:      true,
 		SupportsFileImport:          false,
 		AuthMode:                    "plugin_user_key",
 	}
@@ -189,6 +200,7 @@ func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig,
 		}
 	}
 
+	workflowModeByType := map[string]string{}
 	for _, t := range allTypes {
 		if !enabled[t.TypeKey] {
 			continue
@@ -203,6 +215,7 @@ func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig,
 				mode = "state_machine"
 			}
 		}
+		workflowModeByType[t.TypeKey] = mode
 		schema.WorkItemTypes = append(schema.WorkItemTypes, pm.RemoteWorkItemType{
 			Key:          t.TypeKey,
 			Name:         t.Name,
@@ -218,7 +231,7 @@ func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig,
 		if opts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey); len(opts) > 0 {
 			schema.StatusesByType[typeKey] = opts
 		}
-		stages, stateNodes, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey)
+		stages, stateNodes, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey, workflowModeByType[typeKey])
 		if len(stages) > 0 {
 			schema.StagesByType[typeKey] = stages
 		}
@@ -272,19 +285,11 @@ func (p *Provider) fetchFlowRoles(ctx context.Context, conn pm.ConnectionConfig,
 }
 
 func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
-	var meta struct {
-		Fields []struct {
-			FieldKey string `json:"field_key"`
-			Options  []struct {
-				Label string `json:"label"`
-				Value string `json:"value"`
-			} `json:"options"`
-		} `json:"fields"`
-	}
-	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/%s/meta", projectKey, typeKey), userKey, "", nil, &meta); err != nil {
+	fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
+	if err != nil {
 		return nil
 	}
-	for _, f := range meta.Fields {
+	for _, f := range fields {
 		if f.FieldKey == "work_item_status" {
 			out := make([]pm.RemoteStatus, 0, len(f.Options))
 			for _, o := range f.Options {
@@ -296,7 +301,7 @@ func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionCon
 	return nil
 }
 
-func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) ([]pm.RemoteStatus, []pm.RemoteStatus, map[string]string) {
+func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey, flowMode string) ([]pm.RemoteStatus, []pm.RemoteStatus, map[string]string) {
 	var items []rawWorkItem
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
 		"work_item_type_keys": []string{typeKey},
@@ -305,23 +310,13 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 	}, &items); err != nil || len(items) == 0 {
 		return nil, nil, nil
 	}
-	var wf struct {
-		StateFlowNodes []struct {
-			StateKey    string `json:"state_key"`
-			Name        string `json:"name"`
-			TargetState struct {
-				StateKey     string `json:"state_key"`
-				TransitionID int64  `json:"transition_id"`
-			} `json:"target_state"`
-		} `json:"state_flow_nodes"`
-		WorkflowNodes []struct {
-			StateKey string `json:"state_key"`
-			Name     string `json:"name"`
-		} `json:"workflow_nodes"`
+	flowType := 0
+	if flowMode == "state_machine" {
+		flowType = 1
 	}
-	body := map[string]any{"flow_type": 0}
+	var wf rawWorkflowQueryResp
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/%d/workflow/query", projectKey, typeKey, items[0].ID)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", body, &wf); err != nil {
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": flowType}, &wf); err != nil {
 		return nil, nil, nil
 	}
 	if len(wf.StateFlowNodes) > 0 {
@@ -329,23 +324,42 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 		states := make([]pm.RemoteStatus, 0, len(wf.StateFlowNodes))
 		seen := map[string]bool{}
 		for _, n := range wf.StateFlowNodes {
-			if n.TargetState.TransitionID > 0 {
-				transitions[n.StateKey] = strconv.FormatInt(n.TargetState.TransitionID, 10)
+			key := strings.TrimSpace(n.StateKey)
+			if key == "" {
+				key = strings.TrimSpace(n.ID)
 			}
-			if !seen[n.StateKey] {
-				seen[n.StateKey] = true
-				states = append(states, pm.RemoteStatus{Key: n.StateKey, Name: n.Name})
+			if n.TargetState.TransitionID > 0 {
+				transitions[key] = strconv.FormatInt(n.TargetState.TransitionID, 10)
+			}
+			if key != "" && !seen[key] {
+				seen[key] = true
+				name := strings.TrimSpace(n.Name)
+				if name == "" {
+					name = key
+				}
+				states = append(states, pm.RemoteStatus{Key: key, Name: name})
 			}
 			if n.TargetState.StateKey != "" && !seen[n.TargetState.StateKey] {
 				seen[n.TargetState.StateKey] = true
 				states = append(states, pm.RemoteStatus{Key: n.TargetState.StateKey, Name: n.TargetState.StateKey})
 			}
 		}
+		for _, c := range wf.Connections {
+			if c.TargetStateKey != "" && c.TransitionID > 0 {
+				transitions[c.TargetStateKey] = strconv.FormatInt(c.TransitionID, 10)
+			}
+		}
 		return nil, states, transitions
 	}
 	stages := make([]pm.RemoteStatus, 0, len(wf.WorkflowNodes))
 	for _, n := range wf.WorkflowNodes {
-		stages = append(stages, pm.RemoteStatus{Key: n.StateKey, Name: n.Name})
+		key := strings.TrimSpace(n.StateKey)
+		if key == "" {
+			key = strings.TrimSpace(n.ID)
+		}
+		if key != "" {
+			stages = append(stages, pm.RemoteStatus{Key: key, Name: n.Name})
+		}
 	}
 	return stages, nil, nil
 }
@@ -625,6 +639,58 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 	return &pm.WorkItemPage{Items: deltas, NextCursor: nextCursor, Total: total}, nil
 }
 
+func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	wt := strings.TrimSpace(workItemTypeKey)
+	if wt == "" {
+		wt = "story"
+	}
+	seen := make(map[int64]bool, len(workItemIDs))
+	ids := make([]int64, 0, len(workItemIDs))
+	for _, raw := range workItemIDs {
+		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
+		if err != nil || id <= 0 || seen[id] {
+			continue
+		}
+		seen[id] = true
+		ids = append(ids, id)
+	}
+	if len(ids) == 0 {
+		return nil, nil
+	}
+
+	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, []string{wt})
+	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
+	baseURL := resolveBaseURL(conn.BaseURL)
+	path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, wt)
+
+	out := make([]pm.CanonicalWorkItemDelta, 0, len(ids))
+	for i := 0; i < len(ids); i += 50 {
+		end := i + 50
+		if end > len(ids) {
+			end = len(ids)
+		}
+		var items []rawWorkItem
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+			"work_item_ids": ids[i:end],
+			"expand":        map[string]any{"need_workflow": true},
+		}, &items); err != nil {
+			return out, err
+		}
+		for _, it := range items {
+			if it.WorkItemTypeKey == "" {
+				it.WorkItemTypeKey = wt
+			}
+			d := normalizeWorkItem(baseURL, projectKey, it, sprintField)
+			if name := typeNames[it.WorkItemTypeKey]; name != "" {
+				d.RemoteFields["work_item_type_name"] = name
+			}
+			out = append(out, d)
+		}
+	}
+	return out, nil
+}
+
 func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string) map[string]string {
 	var allTypes []struct {
 		TypeKey string `json:"type_key"`
@@ -644,16 +710,11 @@ func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.Connection
 		if typeKey == "sprint" {
 			continue
 		}
-		var meta struct {
-			Fields []struct {
-				FieldKey  string `json:"field_key"`
-				FieldName string `json:"field_name"`
-			} `json:"fields"`
-		}
-		if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/%s/meta", projectKey, typeKey), userKey, "", nil, &meta); err != nil {
+		fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
+		if err != nil {
 			continue
 		}
-		for _, f := range meta.Fields {
+		for _, f := range fields {
 			if f.FieldKey == "sprint" || f.FieldName == "迭代" {
 				return f.FieldKey
 			}
@@ -710,19 +771,10 @@ func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, ac
 
 func (p *Provider) CreateSprint(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, in pm.CreateSprintInput) (*pm.SprintDelta, error) {
 	userKey := strings.TrimSpace(actorExternalID)
-	var meta struct {
-		Fields []struct {
-			FieldKey   string `json:"field_key"`
-			FieldName  string `json:"field_name"`
-			FieldType  string `json:"field_type_key"`
-			IsRequired int    `json:"is_required"`
-		} `json:"fields"`
-	}
 	var dateKeys []string
-	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/sprint/meta", projectKey), userKey, "", nil, &meta); err == nil {
-		fields := meta.Fields
+	if fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, "sprint"); err == nil {
 		for _, f := range fields {
-			if f.FieldType == "date" && (f.IsRequired == 1 || strings.Contains(f.FieldName, "开始") || strings.Contains(f.FieldName, "结束")) {
+			if f.FieldTypeKey == "date" && (f.IsRequired == 1 || strings.Contains(f.FieldName, "开始") || strings.Contains(f.FieldName, "结束")) {
 				dateKeys = append(dateKeys, f.FieldKey)
 			}
 		}
@@ -746,80 +798,23 @@ func (p *Provider) CreateSprint(ctx context.Context, conn pm.ConnectionConfig, a
 			{"field_key": dateKeys[1], "field_value": endMs},
 		},
 	}
-	var created struct {
-		ID int64 `json:"id"`
+	var rawData json.RawMessage
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/create", projectKey), userKey, "", body, &rawData); err != nil {
+		return nil, err
 	}
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/create", projectKey), userKey, "", body, &created); err != nil {
+	createdID, err := decodeExternalID(rawData)
+	if err != nil {
 		return nil, err
 	}
 	startT := millisToTime(startMs)
 	endT := millisToTime(endMs)
 	return &pm.SprintDelta{
-		ExternalSprintID: strconv.FormatInt(created.ID, 10),
+		ExternalSprintID: createdID,
 		Name:             strings.TrimSpace(in.Name),
 		Status:           "planned",
 		StartAt:          &startT,
 		EndAt:            &endT,
 	}, nil
-}
-
-func (p *Provider) UpdateWorkItem(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, issueType, issueID string, fields map[string]any) error {
-	if len(fields) == 0 {
-		return nil
-	}
-	body := map[string]any{"field_value_pairs": fieldsMapToSlice(fields)}
-	if name, ok := fields["name"].(string); ok {
-		body["name"] = name
-	}
-	return p.client.doJSON(ctx, conn, http.MethodPut, fmt.Sprintf("/open_api/%s/work_item/%s/%s", projectKey, issueType, issueID), actorExternalID, "", body, nil)
-}
-
-func (p *Provider) CreateSubTask(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, parentStoryID, name, note string, assigneeKeys []string, startMs, endMs int64) (string, error) {
-	var wf struct {
-		WorkflowNodes []struct {
-			ID       string `json:"id"`
-			StateKey string `json:"state_key"`
-			Status   int    `json:"status"`
-		} `json:"workflow_nodes"`
-	}
-	nodeID := ""
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/story/%s/workflow/query", projectKey, parentStoryID), actorExternalID, "", map[string]any{"flow_type": 0}, &wf); err == nil {
-		for _, pass := range []int{2, 1} {
-			for _, n := range wf.WorkflowNodes {
-				if n.Status == pass {
-					nodeID = n.StateKey
-					if nodeID == "" {
-						nodeID = n.ID
-					}
-					break
-				}
-			}
-			if nodeID != "" {
-				break
-			}
-		}
-	}
-	if nodeID == "" {
-		return "", fmt.Errorf("未能获取父需求的可创建子任务节点")
-	}
-	body := map[string]any{"node_id": nodeID, "name": name}
-	if note != "" {
-		body["note"] = note
-	}
-	if len(assigneeKeys) > 0 {
-		body["assignee"] = assigneeKeys
-	}
-	if startMs > 0 || endMs > 0 {
-		body["schedule"] = map[string]any{"estimate_start_date": startMs, "estimate_end_date": endMs}
-	}
-	var created struct {
-		ID int64 `json:"id"`
-	}
-	path := fmt.Sprintf("/open_api/%s/work_item/story/%s/workflow/task", projectKey, parentStoryID)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, "", body, &created); err != nil {
-		return "", err
-	}
-	return strconv.FormatInt(created.ID, 10), nil
 }
 
 func dateStringToMillis(s string) (int64, error) {
@@ -918,54 +913,7 @@ func (p *Provider) ParseWebhook(_ context.Context, conn pm.ConnectionConfig, r *
 	return []pm.CanonicalWorkItemDelta{delta}, nil
 }
 
-func (p *Provider) PushTransition(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, req pm.TransitionRequest) (*pm.TransitionResult, error) {
-	if strings.TrimSpace(actorExternalID) == "" {
-		return nil, fmt.Errorf("feishu project user_key is not bound for current user")
-	}
-	path := fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/%s/operate",
-		req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID, req.NodeKey)
-	body := map[string]any{
-		"action": "confirm",
-		"fields": fieldsMapToSlice(req.Fields),
-	}
-	return p.doTransition(ctx, conn, actorExternalID, req.IdempotencyKey, path, body)
-}
-
-func (p *Provider) PushStatus(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, req pm.TransitionRequest) (*pm.TransitionResult, error) {
-	if strings.TrimSpace(actorExternalID) == "" {
-		return nil, fmt.Errorf("feishu project user_key is not bound for current user")
-	}
-	path := fmt.Sprintf("/open_api/%s/workflow/%s/%s/node/state_change",
-		req.ExternalProjectKey, req.ExternalIssueType, req.ExternalIssueID)
-	body := map[string]any{
-		"transition_id": req.TargetState,
-		"fields":        fieldsMapToSlice(req.Fields),
-	}
-	return p.doTransition(ctx, conn, actorExternalID, req.IdempotencyKey, path, body)
-}
-
-func (p *Provider) doTransition(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, idemKey, path string, body map[string]any) (*pm.TransitionResult, error) {
-	var resp rawWorkItem
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, idemKey, body, &resp); err != nil {
-		return nil, err
-	}
-	res := &pm.TransitionResult{
-		RemoteStatus:    resp.WorkItemStatus.StateKey,
-		RemoteUpdatedAt: time.Now().UTC(),
-	}
-	if resp.UpdatedAt > 0 {
-		res.RemoteUpdatedAt = millisToTime(resp.UpdatedAt)
-	}
-	for idx, n := range resp.WorkflowNodes {
-		res.Nodes = append(res.Nodes, normalizeNode(idx, n))
-	}
-	return res, nil
-}
-
-func (p *Provider) PushComment(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) error {
-	path := fmt.Sprintf("/open_api/%s/work_item/%s/%s/comment/create", projectKey, issueType, issueID)
-	return p.client.doJSON(ctx, conn, http.MethodPost, path, actorExternalID, "", map[string]any{"content": body}, nil)
-}
+// Comment and workflow operations are implemented in workitem_ops.go.
 
 type rawWorkItem struct {
 	ID              int64  `json:"id"`
@@ -1123,7 +1071,7 @@ func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem, sprintFieldKe
 
 	parentExtID := ""
 	if it.WorkItemTypeKey == "sub_task" {
-		for _, k := range []string{"parent_work_item_id", "parent_id", "sub_task_parent_info"} {
+		for _, k := range []string{"linked_work_item", "parent_work_item_id", "parent_id", "sub_task_parent_info"} {
 			if v, ok := extraFields[k]; ok && v != nil {
 				parentExtID = extractSprintID(map[string]any{"v": v}, "v")
 				if parentExtID != "" {
@@ -1133,21 +1081,59 @@ func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem, sprintFieldKe
 		}
 	}
 
+	extNodeID := ""
+	extParentType := ""
+	if relNode, ok := extraFields["related_node"].(string); ok {
+		if nk := parseRelatedNodeKey(relNode, parentExtID); nk != "" {
+			extNodeID = nk
+			extParentType = "story"
+		}
+	}
+
 	return pm.CanonicalWorkItemDelta{
 		ExternalProjectKey:    pk,
 		ExternalIssueType:     it.WorkItemTypeKey,
 		ExternalIssueID:       idStr,
-		ExternalURL:           fmt.Sprintf("%s/%s/story/detail/%s", strings.TrimRight(baseURL, "/"), pk, idStr),
+		ExternalURL:           workItemURL(baseURL, pk, it.WorkItemTypeKey, idStr),
 		Title:                 it.Name,
 		Description:           desc,
 		RemoteStatus:          it.WorkItemStatus.StateKey,
 		Priority:              priority,
 		RemoteUpdatedAt:       updatedAt,
 		ParentExternalIssueID: parentExtID,
+		ExternalNodeID:        extNodeID,
+		ExternalParentType:    extParentType,
 		SprintExternalID:      extractSprintID(extraFields, sprintFieldKey),
 		Nodes:                 nodes,
 		RemoteFields:          extraFields,
 	}
+}
+
+func parseRelatedNodeKey(relatedNode, parentID string) string {
+	s := strings.TrimSpace(relatedNode)
+	if s == "" {
+		return ""
+	}
+	s = strings.TrimPrefix(s, "node_")
+	if parentID != "" && strings.HasSuffix(s, "_"+parentID) {
+		return strings.TrimSuffix(s, "_"+parentID)
+	}
+	if idx := strings.LastIndex(s, "_"); idx > 0 {
+		tail := s[idx+1:]
+		if len(tail) >= 6 {
+			allDigits := true
+			for i := 0; i < len(tail); i++ {
+				if tail[i] < '0' || tail[i] > '9' {
+					allDigits = false
+					break
+				}
+			}
+			if allDigits {
+				return s[:idx]
+			}
+		}
+	}
+	return s
 }
 
 func normalizeNode(idx int, n rawWorkflowNode) pm.CanonicalWorkflowNode {

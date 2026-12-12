@@ -243,6 +243,64 @@ CREATE INDEX IF NOT EXISTS idx_pm_sprint_ws
 	ON pm_sprint (workspace_id, status);
 `,
 	},
+	{
+		version: 5,
+		name:    "pm_bidirectional_sync_comments_subtasks_and_logs",
+		sql: `
+ALTER TABLE pm_issue_link
+	ADD COLUMN IF NOT EXISTS external_node_id TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS external_parent_type TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS last_local_pushed_at TIMESTAMPTZ;
+
+ALTER TABLE pm_story_link
+	ADD COLUMN IF NOT EXISTS external_url TEXT NOT NULL DEFAULT '',
+	ADD COLUMN IF NOT EXISTS last_sync_origin TEXT NOT NULL DEFAULT 'remote',
+	ADD COLUMN IF NOT EXISTS last_local_pushed_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS pm_comment_link (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	comment_id UUID NOT NULL,
+	issue_id UUID NOT NULL,
+	source_task_id UUID,
+	connection_id UUID NOT NULL,
+	external_project_key TEXT NOT NULL,
+	external_issue_type TEXT NOT NULL,
+	external_issue_id TEXT NOT NULL,
+	external_comment_id TEXT NOT NULL,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_comment_link_comment_id
+	ON pm_comment_link (comment_id);
+CREATE INDEX IF NOT EXISTS idx_pm_comment_link_issue_id
+	ON pm_comment_link (issue_id);
+CREATE INDEX IF NOT EXISTS idx_pm_comment_link_source_task
+	ON pm_comment_link (source_task_id) WHERE source_task_id IS NOT NULL;
+
+CREATE TABLE IF NOT EXISTS pm_sync_log (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	project_sync_id UUID,
+	direction TEXT NOT NULL DEFAULT 'outbound',
+	event_type TEXT NOT NULL,
+	entity_type TEXT NOT NULL,
+	entity_id TEXT NOT NULL,
+	external_id TEXT NOT NULL DEFAULT '',
+	actor_user_id UUID,
+	status TEXT NOT NULL,
+	message TEXT NOT NULL DEFAULT '',
+	duration_ms INTEGER NOT NULL DEFAULT 0,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE INDEX IF NOT EXISTS idx_pm_sync_log_sync_created
+	ON pm_sync_log (project_sync_id, created_at DESC);
+CREATE INDEX IF NOT EXISTS idx_pm_sync_log_ws_created
+	ON pm_sync_log (workspace_id, created_at DESC);
+`,
+	},
 }
 
 // EnsureSchema initializes the independent PM tables idempotently using pm_schema_migrations.

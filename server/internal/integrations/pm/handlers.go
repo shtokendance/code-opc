@@ -3,6 +3,7 @@ package pm
 import (
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"strings"
 
@@ -41,6 +42,7 @@ func (s *Service) RegisterAccountRoutes(r chi.Router) {
 	r.Delete("/api/pm/project-syncs/{syncId}", s.deleteProjectSync)
 	r.Post("/api/pm/project-syncs/{syncId}/sync", s.triggerSync)
 	r.Post("/api/pm/project-syncs/{syncId}/backfill", s.backfillProjectSync)
+	r.Get("/api/pm/project-syncs/{syncId}/logs", s.listSyncLogs)
 
 	r.Get("/api/pm/imports", s.listImports)
 	r.Post("/api/pm/imports", s.createImport)
@@ -56,6 +58,7 @@ func (s *Service) RegisterAccountRoutes(r chi.Router) {
 func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
 	r.Get("/api/pm/issues/{issueId}", s.getIssueDetail)
 	r.Post("/api/pm/issues/{issueId}/transition", s.transitionIssue)
+	r.Post("/api/pm/issues/{issueId}/retry-sync", s.retryIssueSync)
 	r.Get("/api/pm/workspaces/{workspaceId}/binding", s.getWorkspaceBinding)
 	r.Get("/api/pm/workspaces/{workspaceId}/sprints", s.listWorkspaceSprints)
 	r.Post("/api/pm/workspaces/{workspaceId}/sprints", s.createWorkspaceSprint)
@@ -317,6 +320,15 @@ func (s *Service) backfillProjectSync(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusCreated, job)
 }
 
+func (s *Service) listSyncLogs(w http.ResponseWriter, r *http.Request) {
+	items, err := s.ListSyncLogs(r.Context(), requestUserID(r), chi.URLParam(r, "syncId"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
 func (s *Service) listImports(w http.ResponseWriter, r *http.Request) {
 	jobs, err := s.ListImportJobs(r.Context(), requestUserID(r), r.URL.Query().Get("sync_id"))
 	if err != nil {
@@ -422,9 +434,31 @@ func (s *Service) deleteUserBinding(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getIssueDetail(w http.ResponseWriter, r *http.Request) {
-	detail, err := s.GetIssueDetail(r.Context(), middleware.WorkspaceIDFromContext(r.Context()), chi.URLParam(r, "issueId"))
+	refresh := r.URL.Query().Get("refresh_workflow") == "true"
+	detail, err := s.GetIssueDetail(r.Context(), middleware.WorkspaceIDFromContext(r.Context()), requestUserID(r), chi.URLParam(r, "issueId"), refresh)
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, detail)
+}
+
+func (s *Service) retryIssueSync(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		Fields map[string]any `json:"fields"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil && !errors.Is(err, io.EOF) {
+		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid request body"})
+		return
+	}
+	detail, err := s.RetryIssueSync(r.Context(), middleware.WorkspaceIDFromContext(r.Context()), requestUserID(r), chi.URLParam(r, "issueId"), req.Fields)
+	if err != nil {
+		var valErr *TransitionValidationError
+		if errors.As(err, &valErr) {
+			writeJSON(w, http.StatusUnprocessableEntity, valErr)
+			return
+		}
+		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, detail)

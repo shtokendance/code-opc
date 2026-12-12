@@ -63,20 +63,146 @@ func (s *Service) resolveSprintUUID(ctx context.Context, connID, extProjectKey, 
 	return id, err == nil
 }
 
-func (s *Service) backfillParentIssues(ctx context.Context, connID, extProjectKey string) {
+func (s *Service) repairStoredParentLinks(ctx context.Context, connID, extProjectKey string) {
+	if s.pool == nil {
+		return
+	}
 	_, _ = s.pool.Exec(ctx, `
-		UPDATE issue i SET parent_issue_id = parent_link.issue_id, updated_at = NOW()
+		UPDATE pm_issue_link
+		SET
+			external_parent_issue_id = COALESCE(
+				NULLIF(external_parent_issue_id, ''),
+				CASE
+					WHEN external_issue_type = 'sub_task'
+					 AND jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number')
+					 AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL
+					 AND BTRIM(remote_fields->>'linked_work_item') <> '0'
+					THEN BTRIM(remote_fields->>'linked_work_item')
+					WHEN external_issue_type = 'issue'
+					 AND jsonb_typeof(remote_fields->'_field_linked_story') IN ('string', 'number')
+					 AND NULLIF(BTRIM(remote_fields->>'_field_linked_story'), '') IS NOT NULL
+					 AND BTRIM(remote_fields->>'_field_linked_story') <> '0'
+					THEN BTRIM(remote_fields->>'_field_linked_story')
+					ELSE ''
+				END
+			),
+			external_parent_story_id = COALESCE(
+				NULLIF(external_parent_story_id, ''),
+				CASE
+					WHEN external_issue_type = 'sub_task'
+					 AND jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number')
+					 AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL
+					 AND BTRIM(remote_fields->>'linked_work_item') <> '0'
+					THEN BTRIM(remote_fields->>'linked_work_item')
+					WHEN external_issue_type = 'issue'
+					 AND jsonb_typeof(remote_fields->'_field_linked_story') IN ('string', 'number')
+					 AND NULLIF(BTRIM(remote_fields->>'_field_linked_story'), '') IS NOT NULL
+					 AND BTRIM(remote_fields->>'_field_linked_story') <> '0'
+					THEN BTRIM(remote_fields->>'_field_linked_story')
+					ELSE ''
+				END
+			),
+			external_node_id = COALESCE(
+				NULLIF(external_node_id, ''),
+				CASE
+					WHEN jsonb_typeof(remote_fields->'related_node') = 'string'
+					 AND NULLIF(BTRIM(remote_fields->>'related_node'), '') IS NOT NULL THEN
+						CASE
+							WHEN jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number')
+							 AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL
+							 AND BTRIM(remote_fields->>'related_node') LIKE ('node_%_' || BTRIM(remote_fields->>'linked_work_item'))
+							THEN regexp_replace(
+								regexp_replace(BTRIM(remote_fields->>'related_node'), '^node_', ''),
+								'_' || BTRIM(remote_fields->>'linked_work_item') || '$',
+								''
+							)
+							ELSE regexp_replace(
+								regexp_replace(BTRIM(remote_fields->>'related_node'), '^node_', ''),
+								'_[0-9]{6,}$',
+								''
+							)
+						END
+					ELSE ''
+				END
+			),
+			external_parent_type = COALESCE(
+				NULLIF(external_parent_type, ''),
+				CASE
+					WHEN external_issue_type = 'sub_task'
+					 AND (
+						(jsonb_typeof(remote_fields->'related_node') = 'string' AND NULLIF(BTRIM(remote_fields->>'related_node'), '') IS NOT NULL)
+						OR (jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number') AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL AND BTRIM(remote_fields->>'linked_work_item') <> '0')
+					 )
+					THEN 'story'
+					ELSE ''
+				END
+			),
+			updated_at = NOW()
+		WHERE connection_id = $1::uuid
+		  AND external_project_key = $2
+		  AND (
+			(external_parent_issue_id = '' AND (
+				(external_issue_type = 'sub_task' AND jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number') AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL AND BTRIM(remote_fields->>'linked_work_item') <> '0')
+				OR (external_issue_type = 'issue' AND jsonb_typeof(remote_fields->'_field_linked_story') IN ('string', 'number') AND NULLIF(BTRIM(remote_fields->>'_field_linked_story'), '') IS NOT NULL AND BTRIM(remote_fields->>'_field_linked_story') <> '0')
+			))
+			OR (external_parent_story_id = '' AND (
+				(external_issue_type = 'sub_task' AND jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number') AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL AND BTRIM(remote_fields->>'linked_work_item') <> '0')
+				OR (external_issue_type = 'issue' AND jsonb_typeof(remote_fields->'_field_linked_story') IN ('string', 'number') AND NULLIF(BTRIM(remote_fields->>'_field_linked_story'), '') IS NOT NULL AND BTRIM(remote_fields->>'_field_linked_story') <> '0')
+			))
+			OR (external_node_id = '' AND jsonb_typeof(remote_fields->'related_node') = 'string' AND NULLIF(BTRIM(remote_fields->>'related_node'), '') IS NOT NULL)
+			OR (external_parent_type = '' AND external_issue_type = 'sub_task' AND (
+				(jsonb_typeof(remote_fields->'related_node') = 'string' AND NULLIF(BTRIM(remote_fields->>'related_node'), '') IS NOT NULL)
+				OR (jsonb_typeof(remote_fields->'linked_work_item') IN ('string', 'number') AND NULLIF(BTRIM(remote_fields->>'linked_work_item'), '') IS NOT NULL AND BTRIM(remote_fields->>'linked_work_item') <> '0')
+			))
+		  )
+	`, connID, extProjectKey)
+}
+
+func (s *Service) backfillParentIssues(ctx context.Context, connID, extProjectKey string) {
+	if s.pool == nil {
+		return
+	}
+	_, _ = s.pool.Exec(ctx, `
+		UPDATE issue i
+		SET parent_issue_id = parent_link.issue_id,
+		    project_id = COALESCE(i.project_id, parent_issue.project_id),
+		    updated_at = NOW()
 		FROM pm_issue_link child_link
 		JOIN pm_issue_link parent_link
 		  ON parent_link.connection_id = child_link.connection_id
 		 AND parent_link.external_project_key = child_link.external_project_key
-		 AND parent_link.external_issue_id = child_link.external_parent_issue_id
+		 AND parent_link.external_issue_id = COALESCE(NULLIF(child_link.external_parent_issue_id, ''), child_link.external_parent_story_id)
+		JOIN issue parent_issue
+		  ON parent_issue.id = parent_link.issue_id
 		WHERE i.id = child_link.issue_id
 		  AND child_link.connection_id = $1::uuid
 		  AND child_link.external_project_key = $2
-		  AND child_link.external_parent_issue_id <> ''
-		  AND (i.parent_issue_id IS NULL OR i.parent_issue_id <> parent_link.issue_id)
+		  AND COALESCE(NULLIF(child_link.external_parent_issue_id, ''), child_link.external_parent_story_id) <> ''
 		  AND parent_link.issue_id <> i.id
+		  AND (
+			i.parent_issue_id IS DISTINCT FROM parent_link.issue_id
+			OR (i.project_id IS NULL AND parent_issue.project_id IS NOT NULL)
+		  )
+	`, connID, extProjectKey)
+
+	_, _ = s.pool.Exec(ctx, `
+		UPDATE issue i
+		SET project_id = COALESCE(i.project_id, sl.project_id),
+		    parent_issue_id = COALESCE(i.parent_issue_id, CASE WHEN sl.root_issue_id <> i.id THEN sl.root_issue_id ELSE NULL END),
+		    updated_at = NOW()
+		FROM pm_issue_link child_link
+		JOIN pm_story_link sl
+		  ON sl.connection_id = child_link.connection_id
+		 AND sl.external_project_key = child_link.external_project_key
+		 AND sl.external_story_id = COALESCE(NULLIF(child_link.external_parent_story_id, ''), child_link.external_parent_issue_id)
+		WHERE i.id = child_link.issue_id
+		  AND child_link.connection_id = $1::uuid
+		  AND child_link.external_project_key = $2
+		  AND COALESCE(NULLIF(child_link.external_parent_story_id, ''), child_link.external_parent_issue_id) <> ''
+		  AND (
+			(i.project_id IS NULL AND sl.project_id IS NOT NULL)
+			OR (i.parent_issue_id IS NULL AND sl.root_issue_id IS NOT NULL AND sl.root_issue_id <> i.id)
+		  )
 	`, connID, extProjectKey)
 }
 
@@ -113,15 +239,19 @@ func (s *Service) CreateWorkspaceSprint(ctx context.Context, userID, wsID string
 	if strings.TrimSpace(in.Name) == "" {
 		return nil, fmt.Errorf("请填写迭代名称")
 	}
-	var connID, extProjectKey, providerID, actorID string
+	var connID, extProjectKey, providerID, actorID, syncDir string
 	err := s.pool.QueryRow(ctx, `
-		SELECT ps.connection_id::text, ps.external_project_key, c.provider, COALESCE(ps.sync_actor_user_id::text, ps.created_by::text)
+		SELECT ps.connection_id::text, ps.external_project_key, c.provider,
+		       COALESCE(ps.sync_actor_user_id::text, ps.created_by::text), ps.sync_direction
 		FROM pm_project_sync ps JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.target_workspace_id = $1::uuid AND ps.sync_enabled = TRUE
-		ORDER BY ps.created_at ASC LIMIT 1
-	`, wsID).Scan(&connID, &extProjectKey, &providerID, &actorID)
+		ORDER BY CASE WHEN ps.sync_direction = 'bidirectional' THEN 0 ELSE 1 END, ps.created_at ASC LIMIT 1
+	`, wsID).Scan(&connID, &extProjectKey, &providerID, &actorID, &syncDir)
 	if err != nil {
 		return nil, fmt.Errorf("该工作区未绑定飞书项目空间")
+	}
+	if syncDir != "bidirectional" {
+		return nil, fmt.Errorf("该工作区未开启飞书项目双向同步，无法同步新建迭代")
 	}
 	uk, err := s.requireActorUserKey(ctx, userID, providerID)
 	if err != nil {
@@ -155,18 +285,23 @@ func (s *Service) GetWorkspaceBinding(ctx context.Context, userID, wsID string) 
 	if !s.isWorkspaceMember(ctx, wsID, userID) {
 		return nil, fmt.Errorf("无权访问该工作区")
 	}
-	var providerID string
+	var providerID, syncDir string
 	err := s.pool.QueryRow(ctx, `
-		SELECT c.provider
+		SELECT c.provider, ps.sync_direction
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.target_workspace_id = $1::uuid AND ps.sync_enabled = TRUE
-		ORDER BY ps.created_at ASC LIMIT 1
-	`, wsID).Scan(&providerID)
+		ORDER BY CASE WHEN ps.sync_direction = 'bidirectional' THEN 0 ELSE 1 END, ps.created_at ASC LIMIT 1
+	`, wsID).Scan(&providerID, &syncDir)
 	if err != nil {
-		return map[string]any{"bound": false, "provider": ""}, nil
+		return map[string]any{"bound": false, "provider": "", "sync_direction": "", "bidirectional": false}, nil
 	}
-	return map[string]any{"bound": true, "provider": providerID}, nil
+	return map[string]any{
+		"bound":          true,
+		"provider":       providerID,
+		"sync_direction": syncDir,
+		"bidirectional":  syncDir == "bidirectional",
+	}, nil
 }
 
 func (s *Service) ListWorkspaceSprints(ctx context.Context, userID, wsID string) ([]SprintView, error) {

@@ -175,6 +175,8 @@ type CanonicalWorkItemDelta struct {
 	Deleted               bool                    `json:"deleted"`
 	RemoteUpdatedAt       time.Time               `json:"remote_updated_at"`
 	ParentExternalIssueID string                  `json:"parent_external_issue_id,omitempty"`
+	ExternalNodeID        string                  `json:"external_node_id,omitempty"`
+	ExternalParentType    string                  `json:"external_parent_type,omitempty"`
 	SprintExternalID      string                  `json:"sprint_external_id,omitempty"`
 	Nodes                 []CanonicalWorkflowNode `json:"nodes"`
 	RemoteFields          map[string]any          `json:"remote_fields,omitempty"`
@@ -213,6 +215,88 @@ type SprintView struct {
 	StartAt    *time.Time `json:"start_at,omitempty"`
 	EndAt      *time.Time `json:"end_at,omitempty"`
 	IssueCount int        `json:"issue_count"`
+}
+
+// CreateWorkItemInput captures the normalized fields needed to create a remote work item.
+type CreateWorkItemInput struct {
+	WorkItemTypeKey       string         `json:"work_item_type_key"`
+	TemplateID            int64          `json:"template_id,omitempty"`
+	Name                  string         `json:"name"`
+	Description           string         `json:"description,omitempty"`
+	Priority              string         `json:"priority,omitempty"`
+	OwnerUserKeys         []string       `json:"owner_user_keys,omitempty"`
+	OwnerRoleID           string         `json:"owner_role_id,omitempty"`
+	StartMs               int64          `json:"start_ms,omitempty"`
+	EndMs                 int64          `json:"end_ms,omitempty"`
+	SprintExternalID      string         `json:"sprint_external_id,omitempty"`
+	ParentStoryExternalID string         `json:"parent_story_external_id,omitempty"`
+	ExtraFields           map[string]any `json:"extra_fields,omitempty"`
+}
+
+// CreateWorkItemResult holds the created remote work item ID and canonical URL.
+type CreateWorkItemResult struct {
+	ExternalID  string `json:"external_id"`
+	ExternalURL string `json:"external_url"`
+}
+
+// UpdateWorkItemInput describes partial updates pushed to a remote work item.
+type UpdateWorkItemInput struct {
+	Name                  *string        `json:"name,omitempty"`
+	Description           *string        `json:"description,omitempty"`
+	Priority              *string        `json:"priority,omitempty"`
+	OwnerUserKeys         []string       `json:"owner_user_keys,omitempty"`
+	UpdateOwners          bool           `json:"update_owners,omitempty"`
+	OwnerRoleID           string         `json:"owner_role_id,omitempty"`
+	StartMs               *int64         `json:"start_ms,omitempty"`
+	EndMs                 *int64         `json:"end_ms,omitempty"`
+	UpdateSchedule        bool           `json:"update_schedule,omitempty"`
+	SprintExternalID      *string        `json:"sprint_external_id,omitempty"`
+	ParentStoryExternalID *string        `json:"parent_story_external_id,omitempty"`
+	ExtraFields           map[string]any `json:"extra_fields,omitempty"`
+}
+
+// SubTaskUpdateInput describes partial updates pushed to a workflow-node subtask.
+type SubTaskUpdateInput struct {
+	Name            *string  `json:"name,omitempty"`
+	Note            *string  `json:"note,omitempty"`
+	AssigneeKeys    []string `json:"assignee_keys,omitempty"`
+	UpdateAssignees bool     `json:"update_assignees,omitempty"`
+	StartMs         int64    `json:"start_ms,omitempty"`
+	EndMs           int64    `json:"end_ms,omitempty"`
+	UpdateSchedule  bool     `json:"update_schedule,omitempty"`
+}
+
+// RemoteTransition describes an available state transition edge on a stateflow work item.
+type RemoteTransition struct {
+	TransitionID   int64  `json:"transition_id"`
+	SourceStateKey string `json:"source_state_key"`
+	TargetStateKey string `json:"target_state_key"`
+	TargetStateName string `json:"target_state_name,omitempty"`
+}
+
+// WorkflowSnapshot captures the live DAG nodes or stateflow transitions for a work item.
+type WorkflowSnapshot struct {
+	FlowMode             string                  `json:"flow_mode"`
+	CurrentStateKey      string                  `json:"current_state_key,omitempty"`
+	CurrentStateName     string                  `json:"current_state_name,omitempty"`
+	Nodes                []CanonicalWorkflowNode `json:"nodes"`
+	AvailableTransitions []RemoteTransition      `json:"available_transitions"`
+	AllConnections       []RemoteTransition      `json:"all_connections,omitempty"`
+}
+
+// SyncLogView describes one entry in pm_sync_log.
+type SyncLogView struct {
+	ID         string    `json:"id"`
+	Direction  string    `json:"direction"`
+	EventType  string    `json:"event_type"`
+	EntityType string    `json:"entity_type"`
+	EntityID   string    `json:"entity_id"`
+	ExternalID string    `json:"external_id"`
+	ActorName  string    `json:"actor_name,omitempty"`
+	Status     string    `json:"status"`
+	Message    string    `json:"message"`
+	DurationMs int       `json:"duration_ms"`
+	CreatedAt  time.Time `json:"created_at"`
 }
 
 // TransitionRequest captures a user-initiated workflow node completion or state transition.
@@ -282,10 +366,30 @@ type ScopeFilterConfig struct {
 
 // SyncOptionsConfig persists per-link sync toggles.
 type SyncOptionsConfig struct {
-	SyncComments       bool   `json:"sync_comments"`
-	WorkflowFetchMode  string `json:"workflow_fetch_mode"` // lazy | batch
-	ConflictPolicy     string `json:"conflict_policy"`     // feishu_wins | latest_wins
-	AllowDAGTransition bool   `json:"allow_dag_transition"`
+	SyncComments        bool                      `json:"sync_comments"`
+	WorkflowFetchMode   string                    `json:"workflow_fetch_mode"` // lazy | batch
+	ConflictPolicy      string                    `json:"conflict_policy"`     // feishu_wins | latest_wins
+	AllowDAGTransition  bool                      `json:"allow_dag_transition"`
+	SyncAgentRuns       *bool                     `json:"sync_agent_runs,omitempty"`
+	SyncCreateRemote    *bool                     `json:"sync_create_remote,omitempty"`
+	SyncDeleteRemote    *bool                     `json:"sync_delete_remote,omitempty"`
+	DefaultCreateFields map[string]map[string]any `json:"default_create_fields,omitempty"`
+}
+
+func (c SyncOptionsConfig) ShouldSyncComments() bool {
+	return c.SyncComments
+}
+
+func (c SyncOptionsConfig) ShouldSyncAgentRuns() bool {
+	return c.SyncAgentRuns == nil || *c.SyncAgentRuns
+}
+
+func (c SyncOptionsConfig) ShouldSyncCreateRemote() bool {
+	return c.SyncCreateRemote == nil || *c.SyncCreateRemote
+}
+
+func (c SyncOptionsConfig) ShouldSyncDeleteRemote() bool {
+	return c.SyncDeleteRemote == nil || *c.SyncDeleteRemote
 }
 
 // PMProvider is the pluggable adapter interface implemented by each third-party PM system.
@@ -301,14 +405,24 @@ type PMProvider interface {
 	BatchGetUsers(ctx context.Context, conn ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]ExternalUser, error)
 	CountWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error)
 	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
+	PullWorkItemsByIDs(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]CanonicalWorkItemDelta, error)
 	PullSprints(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]SprintDelta, error)
 	CreateSprint(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, in CreateSprintInput) (*SprintDelta, error)
-	UpdateWorkItem(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID string, fields map[string]any) error
-	CreateSubTask(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, parentStoryID, name, note string, assigneeKeys []string, startMs, endMs int64) (string, error)
+	CreateWorkItem(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, in CreateWorkItemInput) (*CreateWorkItemResult, error)
+	UpdateWorkItem(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID string, in UpdateWorkItemInput) error
+	DeleteWorkItem(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID string) error
+	AbortWorkItem(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID string, aborted bool, reason string) error
+	CreateSubTask(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, parentType, parentID, name, note string, assigneeKeys []string, startMs, endMs int64) (taskID string, nodeID string, err error)
+	UpdateSubTask(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, parentType, parentID, nodeID, taskID string, in SubTaskUpdateInput) error
+	ModifySubTask(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, parentType, parentID, nodeID, taskID, action string) error
+	DeleteSubTask(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, parentType, parentID, taskID string) error
+	QueryWorkflow(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, flowMode string) (*WorkflowSnapshot, error)
 	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)
 	PushTransition(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
 	PushStatus(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
-	PushComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) error
+	PushComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) (string, error)
+	UpdateComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, commentID, body string) error
+	DeleteComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, commentID string) error
 }
 
 // ConnectionView is the API-safe projection of pm_connection (secrets masked).
@@ -401,19 +515,24 @@ type UserBindingView struct {
 
 // IssueDetailView returns PM sync metadata and workflow nodes for a single Issue.
 type IssueDetailView struct {
-	IssueID            string                  `json:"issue_id"`
-	Linked             bool                    `json:"linked"`
-	Provider           string                  `json:"provider,omitempty"`
-	ExternalProjectKey string                  `json:"external_project_key,omitempty"`
-	ExternalIssueType  string                  `json:"external_issue_type,omitempty"`
-	ExternalIssueID    string                  `json:"external_issue_id,omitempty"`
-	ExternalURL        string                  `json:"external_url,omitempty"`
-	WorkflowMode       string                  `json:"workflow_mode,omitempty"`
-	SyncStatus         string                  `json:"sync_status,omitempty"`
-	SyncError          string                  `json:"sync_error,omitempty"`
-	RemoteUpdatedAt    *time.Time              `json:"remote_updated_at,omitempty"`
-	Nodes              []CanonicalWorkflowNode `json:"nodes"`
-	RemoteFields       map[string]any          `json:"remote_fields,omitempty"`
+	IssueID              string                  `json:"issue_id"`
+	Linked               bool                    `json:"linked"`
+	Provider             string                  `json:"provider,omitempty"`
+	SyncDirection        string                  `json:"sync_direction,omitempty"`
+	ExternalProjectKey   string                  `json:"external_project_key,omitempty"`
+	ExternalIssueType    string                  `json:"external_issue_type,omitempty"`
+	ExternalIssueID      string                  `json:"external_issue_id,omitempty"`
+	ExternalNodeID       string                  `json:"external_node_id,omitempty"`
+	ExternalURL          string                  `json:"external_url,omitempty"`
+	WorkflowMode         string                  `json:"workflow_mode,omitempty"`
+	SyncStatus           string                  `json:"sync_status,omitempty"`
+	SyncError            string                  `json:"sync_error,omitempty"`
+	RemoteUpdatedAt      *time.Time              `json:"remote_updated_at,omitempty"`
+	CurrentStateKey      string                  `json:"current_state_key,omitempty"`
+	CurrentStateName     string                  `json:"current_state_name,omitempty"`
+	Nodes                []CanonicalWorkflowNode `json:"nodes"`
+	AvailableTransitions []RemoteTransition      `json:"available_transitions"`
+	RemoteFields         map[string]any          `json:"remote_fields,omitempty"`
 }
 
 // OverviewView summarizes a provider's workspace connection and current-user identity status.

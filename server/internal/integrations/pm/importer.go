@@ -74,7 +74,7 @@ func (s *Service) CreateBackfillJob(ctx context.Context, userID, syncID string, 
 }
 
 func (s *Service) CreateOneTimeImport(ctx context.Context, userID string, in CreateProjectSyncInput) (*ImportJobView, error) {
-	if err := s.normalizeSyncInput(ctx, userID, &in); err != nil {
+	if err := s.normalizeSyncInput(ctx, userID, "", &in); err != nil {
 		return nil, err
 	}
 	wsID, err := s.resolveTargetWorkspace(ctx, userID, &in)
