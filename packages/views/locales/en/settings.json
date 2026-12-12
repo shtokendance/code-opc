@@ -2595,6 +2595,7 @@
     "sync_link_types_wrap": "({{types}})",
     "st_create_new": "Create ({{name}})",
     "st_create_hint": "This status will be created in the target workspace during sync",
-    "cfg_no_existing_ws": "No available workspaces (requires workspace admin/owner role and no PM plugin). Please create a new workspace."
+    "cfg_no_existing_ws": "No available workspaces (requires workspace admin/owner role and no PM plugin). Please create a new workspace.",
+    "sync_queued_toast": "Full sync started in the background — track progress below the link"
   }
 }

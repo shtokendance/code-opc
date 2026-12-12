@@ -2595,6 +2595,7 @@
     "sync_link_types_wrap": "({{types}})",
     "st_create_new": "Crear ({{name}})",
     "st_create_hint": "Este estado se creará en el espacio de trabajo de destino al sincronizar",
-    "cfg_no_existing_ws": "No hay espacios disponibles (requiere rol admin/propietario y sin plugin PM). Crea uno nuevo."
+    "cfg_no_existing_ws": "No hay espacios disponibles (requiere rol admin/propietario y sin plugin PM). Crea uno nuevo.",
+    "sync_queued_toast": "Sincronización completa iniciada en segundo plano — sigue el progreso bajo el enlace"
   }
 }

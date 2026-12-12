@@ -174,7 +174,7 @@ func (s *Service) reconcileAll(ctx context.Context) {
 	rows.Close()
 
 	for _, id := range ids {
-		if _, syncErr := s.SyncProject(ctx, id, "", false); syncErr != nil {
+		if _, _, syncErr := s.SyncProject(ctx, id, "", false); syncErr != nil {
 			slog.Warn("pm: scheduled sync skipped/failed", "sync_id", id, "error", syncErr)
 		}
 	}
@@ -871,8 +871,8 @@ func (s *Service) DeleteProjectSync(ctx context.Context, userID, syncID string) 
 	return err
 }
 
-// SyncProject pulls incremental/full work items from the external PM provider into the target CodeOPC workspace.
-func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, full bool) (int, error) {
+// SyncProject pulls incremental work items inline, or queues an async job for full / first-time syncs.
+func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, full bool) (int, string, error) {
 	var connID, wsID, extProjectKey, cursor, actorID, providerID string
 	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw []byte
 	var lastSyncedAt *time.Time
@@ -885,32 +885,50 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 		WHERE ps.id = $1::uuid AND ps.sync_enabled = TRUE
 	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &cursor, &lastSyncedAt, &actorID, &providerID)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
-	if actorUserID != "" {
+	isManual := actorUserID != ""
+	if isManual {
 		actorID = actorUserID
 	}
 	if actorID == "" {
-		return 0, fmt.Errorf("未指定后台同步执行人")
+		return 0, "", fmt.Errorf("未指定后台同步执行人")
 	}
 	if _, err := s.requireActorUserKey(ctx, actorID, providerID); err != nil {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_project_sync SET last_sync_error = $2, updated_at = NOW() WHERE id = $1::uuid`, syncID, err.Error())
-		return 0, err
+		return 0, "", err
 	}
 	if _, _, err := s.loadConnectionAndProvider(ctx, "", connID); err != nil {
-		return 0, err
+		return 0, "", err
 	}
 
 	var types []string
+	var scope ScopeFilterConfig
+	_ = json.Unmarshal(typesRaw, &types)
+	_ = json.Unmarshal(scopeRaw, &scope)
+
+	// Full sync or a first-time manual sync with no linked rows can be huge (tens of thousands of items):
+	// run it in the background import worker instead of blocking the HTTP request past proxy timeouts.
+	if isManual {
+		var hasLinks bool
+		_ = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pm_issue_link WHERE connection_id = $1::uuid AND external_project_key = $2) OR EXISTS(SELECT 1 FROM pm_story_link WHERE connection_id = $1::uuid AND external_project_key = $2)`, connID, extProjectKey).Scan(&hasLinks)
+		if full || !hasLinks {
+			var running bool
+			_ = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pm_import_job WHERE project_sync_id = $1::uuid AND status IN ('pending', 'running'))`, syncID).Scan(&running)
+			if running {
+				return 0, "", fmt.Errorf("已有同步/导入任务正在进行中，请稍候")
+			}
+			jobID, err := s.createImportJob(ctx, wsID, connID, syncID, "", "sync_full", actorID, extProjectKey, scope, types)
+			return 0, jobID, err
+		}
+	}
+
 	var statusMap map[string]TypeStatusMapping
 	var ownerMap map[string]OwnerRoleRule
 	var memberMap MemberMappingConfig
-	var scope ScopeFilterConfig
-	_ = json.Unmarshal(typesRaw, &types)
 	_ = json.Unmarshal(stRaw, &statusMap)
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
-	_ = json.Unmarshal(scopeRaw, &scope)
 
 	filter := WorkItemFilter{WorkItemTypes: types}
 	if !full {
@@ -929,35 +947,19 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 		filter.SprintIDs = scope.SprintIDs
 	}
 
+	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
+		slog.Warn("pm: sync sprints before pull failed", "sync_id", syncID, "error", err)
+	}
 	created, updated, _, syncErr := s.runPullLoop(ctx, wsID, connID, extProjectKey, actorID, providerID, filter, &cursor, statusMap, ownerMap, memberMap, nil)
 	if syncErr != nil {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_project_sync SET last_sync_error = $2, updated_at = NOW() WHERE id = $1::uuid`, syncID, syncErr.Error())
-		return created + updated, syncErr
+		return created + updated, "", syncErr
 	}
-	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
-		slog.Warn("pm: sync sprints failed", "sync_id", syncID, "error", err)
-	}
-	// A link with no synced items yet has nothing to increment from; pull full scope on manual sync.
-	if created+updated == 0 && actorUserID != "" && !full && filter.UpdatedAfter != nil {
-		var hasLinks bool
-		_ = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM pm_issue_link WHERE connection_id = $1::uuid AND external_project_key = $2) OR EXISTS(SELECT 1 FROM pm_story_link WHERE connection_id = $1::uuid AND external_project_key = $2)`, connID, extProjectKey).Scan(&hasLinks)
-		if !hasLinks {
-			fullCursor := "1"
-			fullFilter := filter
-			fullFilter.UpdatedAfter = nil
-			c2, u2, _, err2 := s.runPullLoop(ctx, wsID, connID, extProjectKey, actorID, providerID, fullFilter, &fullCursor, statusMap, ownerMap, memberMap, nil)
-			if err2 == nil {
-				created += c2
-				updated += u2
-				cursor = fullCursor
-				_ = s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey)
-			}
-		}
-	}
+	_ = s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey)
 	_, err = s.pool.Exec(ctx, `
 		UPDATE pm_project_sync SET sync_cursor = $2, last_synced_at = NOW(), last_sync_error = '', updated_at = NOW() WHERE id = $1::uuid
 	`, syncID, cursor)
-	return created + updated, err
+	return created + updated, "", err
 }
 
 func (s *Service) runPullLoop(

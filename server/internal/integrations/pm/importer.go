@@ -142,6 +142,10 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
 
+	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
+		// Continue even if sprint metadata fails; work items can still be imported.
+		_ = err
+	}
 	filter := WorkItemFilter{
 		WorkItemTypes: filterCfg.WorkItemTypes,
 		OnlyOpen:      filterCfg.OnlyOpen,
@@ -185,6 +189,9 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 			WHERE id = $1::uuid
 		`, jobID, runErr.Error())
 		return
+	}
+	if syncID != "" {
+		_, _ = s.pool.Exec(ctx, `UPDATE pm_project_sync SET last_synced_at = NOW(), last_sync_error = '', updated_at = NOW() WHERE id = $1::uuid`, syncID)
 	}
 	_, _ = s.pool.Exec(ctx, `
 		UPDATE pm_import_job SET status = 'completed', finished_at = NOW(), updated_at = NOW() WHERE id = $1::uuid

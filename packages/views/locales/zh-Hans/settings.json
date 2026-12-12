@@ -2572,6 +2572,7 @@
     "sync_link_types_wrap": "（{{types}}）",
     "st_create_new": "新建 ({{name}})",
     "st_create_hint": "同步时将在目标工作区自动创建该状态",
-    "cfg_no_existing_ws": "暂无可选工作区（需工作区管理员或所有者权限，且未绑定项目管理插件），请选择「新建 CodeOPC 工作区」。"
+    "cfg_no_existing_ws": "暂无可选工作区（需工作区管理员或所有者权限，且未绑定项目管理插件），请选择「新建 CodeOPC 工作区」。",
+    "sync_queued_toast": "已开始后台全量同步，可在链路下方查看进度"
   }
 }

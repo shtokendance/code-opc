@@ -14,6 +14,7 @@ import {
   pmSpaceMembersOptions,
   pmSpaceSchemaOptions,
   pmTargetWorkspacesOptions,
+  pmWorkspaceStatusesOptions,
   useCreatePMProjectSync,
   useUpdatePMProjectSync,
   type PMOwnerRoleRule,
@@ -129,6 +130,11 @@ export function PMSyncWizard({
     syncActorUserID: editingSync?.sync_actor_user_id ?? currentUserID,
   }));
 
+  const wsStatusCatalogQuery = useQuery(
+    pmWorkspaceStatusesOptions(wsId, draft.targetWorkspaceId, draft.targetMode === "existing" && Boolean(draft.targetWorkspaceId)),
+  );
+  const wsStatusCatalog = draft.targetMode === "existing" ? (wsStatusCatalogQuery.data ?? []) : [];
+
   useEffect(() => {
     if (!draft.connectionId && connections[0]?.id) {
       setDraft((prev) => ({ ...prev, connectionId: connections[0]?.id ?? "" }));
@@ -198,6 +204,24 @@ export function PMSyncWizard({
   const workflowModeByType = Object.fromEntries(
     draft.availableTypes.map((t) => [t.key, t.workflow_mode]),
   );
+
+  // Materialize the displayed default status mappings (including "__create__:<name>") for untouched rows.
+  const effectiveStatusMapping: Record<string, PMTypeStatusMapping> = { ...draft.statusMapping };
+  for (const wt of draft.availableTypes) {
+    if (!draft.workItemTypes.includes(wt.key)) continue;
+    const remoteStatuses = wt.workflow_mode === "dag_nodes"
+      ? draft.stagesByType[wt.key] ?? []
+      : draft.statusesByType[wt.key] ?? [];
+    if (remoteStatuses.length === 0) continue;
+    const existing = effectiveStatusMapping[wt.key] ?? { inbound: {}, outbound: {} };
+    const inbound = { ...existing.inbound };
+    for (const st of remoteStatuses) {
+      if (inbound[st.key]) continue;
+      const sameNameKey = wsStatusCatalog.find((s) => s.name === st.name)?.key;
+      inbound[st.key] = sameNameKey ?? `__create__:${st.name}`;
+    }
+    effectiveStatusMapping[wt.key] = { ...existing, inbound };
+  }
   const webhookURL = connections.find((c) => c.id === draft.connectionId)?.webhook_url;
   const targetWorkspaceName =
     targetWorkspacesQuery.data?.find((w) => w.id === draft.targetWorkspaceId)?.name ?? "";
@@ -219,7 +243,7 @@ export function PMSyncWizard({
       sync_direction: draft.syncDirection,
       work_item_types: draft.workItemTypes,
       workflow_mode_by_type: workflowModeByType,
-      status_mapping: draft.statusMapping,
+      status_mapping: effectiveStatusMapping,
       owner_role_mapping: draft.ownerRoleMapping,
       member_mapping: {
         overrides: draft.memberOverrides,

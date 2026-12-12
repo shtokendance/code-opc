@@ -270,12 +270,12 @@ func (s *Service) deleteProjectSync(w http.ResponseWriter, r *http.Request) {
 
 func (s *Service) triggerSync(w http.ResponseWriter, r *http.Request) {
 	full := r.URL.Query().Get("full") == "true"
-	count, err := s.SyncProject(r.Context(), chi.URLParam(r, "syncId"), requestUserID(r), full)
+	count, jobID, err := s.SyncProject(r.Context(), chi.URLParam(r, "syncId"), requestUserID(r), full)
 	if err != nil {
 		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"synced": count})
+	writeJSON(w, http.StatusOK, map[string]any{"synced": count, "job_id": jobID})
 }
 
 func (s *Service) backfillProjectSync(w http.ResponseWriter, r *http.Request) {

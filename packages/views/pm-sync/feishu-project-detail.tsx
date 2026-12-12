@@ -406,7 +406,12 @@ export function FeishuProjectDetail({
                           triggerSync.mutate(
                             { syncId: s.id },
                             {
-                              onSuccess: (res) => toast.success(t(($) => $.pm_sync.sync_ok_toast, { count: res.synced })),
+                              onSuccess: (res) =>
+                                toast.success(
+                                  res.job_id
+                                    ? t(($) => $.pm_sync.sync_queued_toast)
+                                    : t(($) => $.pm_sync.sync_ok_toast, { count: res.synced }),
+                                ),
                               onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.sync_failed)),
                             },
                           )

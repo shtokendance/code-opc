@@ -402,7 +402,7 @@ export function useTriggerPMSync(wsId: string) {
       api.request(
         `/api/pm/project-syncs/${encodeURIComponent(syncId)}/sync${full ? "?full=true" : ""}`,
         { method: "POST" },
-      ) as Promise<{ synced: number }>,
+      ) as Promise<{ synced: number; job_id?: string }>,
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
       void qc.invalidateQueries({ queryKey: ["issues", wsId] });
