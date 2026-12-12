@@ -186,7 +186,38 @@ git diff --name-only release..HEAD | xargs grep -inE "multica|MULTICA_" || true
 
 ### 检查点 6：数据库迁移与企业自研模块核对
 
-- 检查 `server/internal/migrations/` 是否有与上游新增迁移重号的序号冲突，如有则按当前最大前缀重编号并运行迁移校验测试。
+#### 1. 逐版本核对双方迁移，一点点合并，确保最大兼容
+
+上游与 `code-opc` 可能在同一基线上各自新增迁移，**禁止只对比文件名或盲目重编号覆盖**。必须逐个版本核对并理解双方的 migration，一点点进行合并：
+
+1. **列出双方相对共同祖先的新增迁移并逐个阅读**：
+   ```bash
+   BASE=$(git merge-base release <target>)
+   # 上游新增的迁移
+   git diff --name-status "$BASE"..<target> -- server/migrations/
+   # 我方新增的迁移
+   git diff --name-status "$BASE"..release -- server/migrations/
+   ```
+2. **理解每个版本的真实意图与依赖顺序**：确认每个迁移建了哪些表/列/索引、回填了什么数据，以及后续迁移是否依赖它。若双方改动涉及同一张表、同一列或同一索引，需对照 SQL 合并为兼容双方的最终结构（例如一方加列、一方调整默认值或约束），不能因文件名不同就跳过语义核对。
+3. **序号冲突处理以最大兼容为准，保证幂等与可重入**：
+   - 迁移运行器以完整文件名（如 `685_docs`）作为 `schema_migrations` 的版本键，但 `migrations_lint_test.go` 要求 129 起数字前缀唯一，以便发布与运维按序号唯一定位变更。
+   - 若双方占用了相同序号，仅对**确认尚未在任何环境执行过**的分支迁移按当前最高序号 + 1 重编号，并运行 `go test ./cmd/migrate ./internal/migrations` 校验。
+   - **已在部署环境执行过的迁移不要轻易改名**：改名会被视为新迁移重复执行。确需调整时，必须让迁移 SQL 保持幂等（`IF NOT EXISTS` / `IF EXISTS`），或通过 `server/cmd/migrate/main.go` 中的 `upMigrationConditions` / `downMigrationConditions` 识别已应用的变更并安全跳过，防止重复建表/加列报错或破坏已有数据。
+   - 当前 `release` 基线已存在历史重号 `685_docs` / `685_project_knowledge_base` 与 `686_doc_folder_pkey_index` / `686_project_knowledge_base_uniq_idx`，会导致 `TestMigrationNumericPrefixesAreUnique` 失败。验证时应区分该存量失败与本次新引入的重号；如需清理存量重号，须单独评估已部署库的 `schema_migrations` 兼容方案，不要在功能合并中顺手改名。
+
+#### 2. 并发索引与条件跳过的特殊规则
+
+- **并发索引独立成文件**：所有迁移创建的索引（含新表上的索引）必须使用 `CREATE [UNIQUE] INDEX CONCURRENTLY`，且每个并发索引单独占一个单语句迁移文件。
+- **注册中断清理钩子**：在 `server/cmd/migrate/main.go` 的 `concurrentIndexCleanups`（up 方向）与 `concurrentDownIndexCleanups`（down 方向）中登记 `版本号 -> 索引名`，确保中断留下的 INVALID 索引在重试前被清理。
+- **条件跳过的幂等性**：被条件跳过的迁移仍会写入 `schema_migrations`；后续引用这些对象的 DDL 必须使用 `IF EXISTS` / `IF NOT EXISTS`，并注明对象缺失时的恢复方式。
+
+#### 3. 飞书项目（PM）独立迁移表
+
+- 飞书项目同步的表结构不走 `server/migrations/`，而是维护在 `server/internal/integrations/pm/schema.go` 的 `pmMigrations` 列表中（独立记录于 `pm_schema_migrations` 表）。
+- 合并或新增 PM 字段时，在 `pmMigrations` 末尾按 `version + 1` 追加迁移，DDL 使用 `CREATE TABLE IF NOT EXISTS`、`ADD COLUMN IF NOT EXISTS`、`CREATE INDEX IF NOT EXISTS` 保证可重复执行。
+
+#### 4. 企业自研模块兼容性回归
+
 - 逐一检查 `code-opc` 自研功能是否受上游重构影响：
   - 飞书项目双向同步：`server/internal/integrations/pm/`、`packages/core/pm-sync/`、`packages/views/pm-sync/`；
   - 企业 MCP、内置 `codeopc` MCP Server、浏览器自动化与 LLM/Header 透传逻辑。

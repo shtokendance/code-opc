@@ -15,6 +15,6 @@
    - **彻底清理 Multica 相关内容**：扫描并替换合入改动中的品牌文案、CLI 命令、Prompt、`CODEOPC_*` 环境变量、配置目录及 `CodeOPC` 产物名。
    - `apps/desktop/src/preload/index.d.ts` 变更同步到 `apps/desktop/src/renderer/src/platform/wails-desktop-api.ts`。
    - 同步更新 `apps/desktop/package.json`、`app.go`、`daemon_service.go` 版本号并保持 `LaunchedBy: "desktop"`。
-   - 核对数据库迁移序号及飞书同步、企业 MCP 等自研模块兼容性。
+   - 逐版本理解并核对双方数据库 migration（`server/migrations/` 与 `server/internal/integrations/pm/schema.go`），一点点合并并保持幂等、最大兼容；同步检查飞书同步、企业 MCP 等自研模块兼容性。
 5. **验证与打包**：服务端 `go test` / `go build`、根目录 `pnpm typecheck && pnpm lint && pnpm test`、`apps/desktop` `go test -v .` 与 `pnpm package:mac:test`（或 `pnpm package:all-native`）。
 6. **推送与合流**：`git push -u origin feature/desktop-embedded-daemon` 后在 `shtokendance/code-opc` 提 PR 合入 `release`。
