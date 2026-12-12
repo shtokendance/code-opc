@@ -23,6 +23,7 @@ func (s *Service) RegisterAccountRoutes(r chi.Router) {
 	r.Get("/api/pm/overview", s.getOverview)
 	r.Get("/api/pm/feishu-oauth/start", s.startFeishuOAuth)
 	r.Get("/api/pm/target-workspaces", s.listTargetWorkspaces)
+	r.Get("/api/pm/target-workspaces/{workspaceId}/statuses", s.listTargetWorkspaceStatuses)
 
 	r.Get("/api/pm/connections", s.listConnections)
 	r.Post("/api/pm/connections", s.createConnection)
@@ -55,6 +56,7 @@ func (s *Service) RegisterAccountRoutes(r chi.Router) {
 func (s *Service) RegisterWorkspaceRoutes(r chi.Router) {
 	r.Get("/api/pm/issues/{issueId}", s.getIssueDetail)
 	r.Post("/api/pm/issues/{issueId}/transition", s.transitionIssue)
+	r.Get("/api/pm/workspaces/{workspaceId}/sprints", s.listWorkspaceSprints)
 }
 
 func writeErr(w http.ResponseWriter, status int, err error) {
@@ -97,6 +99,24 @@ func (s *Service) listTargetWorkspaces(w http.ResponseWriter, r *http.Request) {
 	items, err := s.ListTargetWorkspaces(r.Context(), requestUserID(r))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Service) listTargetWorkspaceStatuses(w http.ResponseWriter, r *http.Request) {
+	items, err := s.ListWorkspaceStatuses(r.Context(), requestUserID(r), chi.URLParam(r, "workspaceId"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, items)
+}
+
+func (s *Service) listWorkspaceSprints(w http.ResponseWriter, r *http.Request) {
+	items, err := s.ListWorkspaceSprints(r.Context(), requestUserID(r), chi.URLParam(r, "workspaceId"))
+	if err != nil {
+		writeErr(w, http.StatusBadRequest, err)
 		return
 	}
 	writeJSON(w, http.StatusOK, items)

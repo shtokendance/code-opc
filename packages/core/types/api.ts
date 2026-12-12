@@ -195,6 +195,8 @@ export interface ListIssuesParams {
   offset?: number;
   workspace_id?: string;
   include_closed?: boolean;
+  /** Filter tasks by synced PM sprint ID. */
+  sprint_id?: string;
   /** Flat-table quick search. Matches issue title words or an exact issue number. */
   q?: string;
   status?: IssueStatus;

@@ -14,7 +14,8 @@
     "apps": "應用程式",
     "settings": "設定",
     "views": "檢視",
-    "docs": "知識庫"
+    "docs": "知識庫",
+    "sprints": "迭代"
   },
   "tab": {
     "issue": "任務",
@@ -216,6 +217,10 @@
       "all": "全部自動化",
       "list": "自動化",
       "templates": "從範本開始"
+    },
+    "sprints": {
+      "task_count": "共 {{count}} 個任務",
+      "empty": "該迭代下暫無任務"
     }
   },
   "account": {

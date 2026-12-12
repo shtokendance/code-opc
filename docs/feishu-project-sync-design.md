@@ -602,3 +602,7 @@ packages/views/pm-sync/
   - 默认按状态语义推断（待处理/未开始 → `unstarted`；进行中/待回归/评审中 → `started`；已完成/已解决/已结束 → `done`；已取消/已终止 → `closed`）；
   - 若用户先从某个现有状态切换为「新建」，则默认沿用原选中状态的 `category`。
 - **适用边界**：自定义状态作用于任务（Issue）状态目录；项目（Project）状态仍为固定枚举（`planned / in_progress / paused / completed / cancelled`），不扩展自定义项目状态。
+
+### 10.8 补充：同步工作项类型标签（区分需求 / 缺陷 / 任务）
+- **需求**：每条同步进 CodeOPC 的任务（Issue，含需求根任务、缺陷、子任务），自动打上对应飞书工作项类型的**工作区标签**（如 `需求`、`缺陷`、`任务`，取飞书 `work_item/all-types` 的类型名）。
+- **标签落库**：复用 CodeOPC 原生 `issue_label`（`resource_type='issue'`）与 `issue_to_label`；目标工作区无同名标签时自动创建（需求默认蓝、缺陷默认橙红、任务默认灰），已存在则直接复用，重复同步幂等（`ON CONFLICT DO NOTHING`）。

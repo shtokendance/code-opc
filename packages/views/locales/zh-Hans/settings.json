@@ -2569,6 +2569,8 @@
     "app_dialog_desc": "填写飞书开放平台的 App ID 与 App Secret（cli_...），保存后可在下一步使用飞书登录绑定。",
     "step_identity_title": "3. 我的飞书项目身份",
     "open_space": "打开工作区",
-    "sync_link_types_wrap": "（{{types}}）"
+    "sync_link_types_wrap": "（{{types}}）",
+    "st_create_new": "新建 ({{name}})",
+    "st_create_hint": "同步时将在目标工作区自动创建该状态"
   }
 }

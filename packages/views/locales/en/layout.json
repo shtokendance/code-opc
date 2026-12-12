@@ -14,7 +14,8 @@
     "apps": "Apps",
     "settings": "Settings",
     "views": "Views",
-    "docs": "Docs"
+    "docs": "Docs",
+    "sprints": "Sprints"
   },
   "tab": {
     "issue": "Issue",
@@ -224,6 +225,10 @@
       "all": "All autopilots",
       "list": "Autopilots",
       "templates": "From a template"
+    },
+    "sprints": {
+      "task_count": "{{count}} tasks",
+      "empty": "No tasks in this sprint yet"
     }
   },
   "account": {

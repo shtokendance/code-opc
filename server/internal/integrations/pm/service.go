@@ -34,6 +34,8 @@ type Service struct {
 
 	mu        sync.RWMutex
 	providers map[string]PMProvider
+	labelMu   sync.Mutex
+	labelIDs  map[string]pgtype.UUID
 }
 
 // NewService creates a PM integration service.
@@ -44,6 +46,7 @@ func NewService(pool *pgxpool.Pool, queries *db.Queries, box *secretbox.Box, pub
 		box:       box,
 		publicURL: strings.TrimRight(strings.TrimSpace(publicURL), "/"),
 		providers: make(map[string]PMProvider),
+		labelIDs:  make(map[string]pgtype.UUID),
 	}
 }
 
@@ -712,6 +715,9 @@ func (s *Service) CreateProjectSync(ctx context.Context, userID string, in Creat
 	if err != nil {
 		return nil, err
 	}
+	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, in.ConnectionID, userID, &in); err != nil {
+		return nil, err
+	}
 
 	id := dbid.NewV7()
 	idStr := uuidString(id)
@@ -744,6 +750,13 @@ func (s *Service) CreateProjectSync(ctx context.Context, userID string, in Creat
 
 func (s *Service) UpdateProjectSync(ctx context.Context, userID, syncID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
 	if err := s.normalizeSyncInput(ctx, userID, &in); err != nil {
+		return nil, err
+	}
+	var connID, targetWSID string
+	if err := s.pool.QueryRow(ctx, `SELECT connection_id::text, target_workspace_id::text FROM pm_project_sync WHERE id = $1::uuid AND created_by = $2::uuid`, syncID, userID).Scan(&connID, &targetWSID); err != nil {
+		return nil, err
+	}
+	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, connID, userID, &in); err != nil {
 		return nil, err
 	}
 	_, err := s.pool.Exec(ctx, `
@@ -907,6 +920,9 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 		filter.SprintIDs = scope.SprintIDs
 	}
 
+	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
+		slog.Warn("pm: sync sprints failed", "sync_id", syncID, "error", err)
+	}
 	created, updated, _, syncErr := s.runPullLoop(ctx, wsID, connID, extProjectKey, actorID, providerID, filter, &cursor, statusMap, ownerMap, memberMap, nil)
 	if syncErr != nil {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_project_sync SET last_sync_error = $2, updated_at = NOW() WHERE id = $1::uuid`, syncID, syncErr.Error())
@@ -972,6 +988,7 @@ func (s *Service) runPullLoop(
 		}
 		*cursor = page.NextCursor
 	}
+	s.backfillParentIssues(ctx, connID, extProjectKey)
 	return created, updated, failed, nil
 }
 
@@ -1018,17 +1035,53 @@ func (s *Service) applyDelta(
 	delta CanonicalWorkItemDelta,
 ) (bool, error) {
 	if delta.ExternalIssueType == "story" {
-		return s.applyStoryDelta(ctx, wsID, connID, fallbackCreatorID, statusMap, ownerMap, memberMap, extProjectKey, delta)
+		return s.applyStoryDelta(ctx, wsID, connID, fallbackCreatorID, providerID, statusMap, ownerMap, memberMap, extProjectKey, delta)
 	}
 
 	parentStoryID := extractParentStoryID(delta)
 	issueProjectID := pgtype.UUID{}
+	defaultParentExtID := ""
 	if parentStoryID != "" {
+		var storyProjectID, rootIssueID string
 		_ = s.pool.QueryRow(ctx, `
-			SELECT project_id FROM pm_story_link
+			SELECT project_id::text, COALESCE(root_issue_id::text, '') FROM pm_story_link
 			WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_story_id = $3
-		`, connID, extProjectKey, parentStoryID).Scan(&issueProjectID)
+		`, connID, extProjectKey, parentStoryID).Scan(&storyProjectID, &rootIssueID)
+		if storyProjectID != "" {
+			issueProjectID, _ = parseUUID(storyProjectID)
+		}
+		if delta.ExternalIssueType == "issue" {
+			defaultParentExtID = parentStoryID
+		}
 	}
+	return s.applyIssueDelta(ctx, wsID, connID, fallbackCreatorID, providerID, extProjectKey, issueProjectID, parentStoryID, defaultParentExtID, statusMap, ownerMap, memberMap, delta)
+}
+
+func (s *Service) applyIssueDelta(
+	ctx context.Context,
+	wsID, connID, fallbackCreatorID, providerID, extProjectKey string,
+	issueProjectID pgtype.UUID,
+	parentStoryID, defaultParentExtID string,
+	statusMap map[string]TypeStatusMapping,
+	ownerMap map[string]OwnerRoleRule,
+	memberMap MemberMappingConfig,
+	delta CanonicalWorkItemDelta,
+) (bool, error) {
+	parentExtID := delta.ParentExternalIssueID
+	if parentExtID == "" {
+		parentExtID = defaultParentExtID
+	}
+	if parentExtID == delta.ExternalIssueID {
+		parentExtID = ""
+	}
+	parentIssueID := pgtype.UUID{}
+	if parentExtID != "" {
+		_ = s.pool.QueryRow(ctx, `
+			SELECT issue_id FROM pm_issue_link
+			WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_issue_id = $3
+		`, connID, extProjectKey, parentExtID).Scan(&parentIssueID)
+	}
+	sprintUUID, _ := s.resolveSprintUUID(ctx, connID, extProjectKey, delta.SprintExternalID)
 
 	var existingIssueID string
 	var existingUpdatedAt *time.Time
@@ -1075,30 +1128,34 @@ func (s *Service) applyDelta(
 		}
 		issueID := dbid.NewV7()
 		_, err = s.queries.CreateIssue(ctx, db.CreateIssueParams{
-			ID:           issueID,
-			WorkspaceID:  wsUUID,
-			Title:        delta.Title,
-			Description:  pgtype.Text{String: delta.Description, Valid: delta.Description != ""},
-			Status:       mappedStatus,
-			Priority:     priority,
-			AssigneeType: assigneeType,
-			AssigneeID:   assigneeUUID,
-			CreatorType:  "member",
-			CreatorID:    creatorUUID,
-			ProjectID:    issueProjectID,
-			Number:       num,
-			Position:     float64(num) * 1000,
-			Properties:   []byte("{}"),
+			ID:            issueID,
+			WorkspaceID:   wsUUID,
+			Title:         delta.Title,
+			Description:   pgtype.Text{String: delta.Description, Valid: delta.Description != ""},
+			Status:        mappedStatus,
+			Priority:      priority,
+			AssigneeType:  assigneeType,
+			AssigneeID:    assigneeUUID,
+			CreatorType:   "member",
+			CreatorID:     creatorUUID,
+			ProjectID:     issueProjectID,
+			ParentIssueID: parentIssueID,
+			Number:        num,
+			Position:      float64(num) * 1000,
+			Properties:    []byte("{}"),
 		})
 		if err != nil {
 			return false, err
 		}
 		existingIssueID = uuidString(issueID)
+		if sprintUUID.Valid {
+			_, _ = s.pool.Exec(ctx, `UPDATE issue SET sprint_id = $2 WHERE id = $1::uuid`, existingIssueID, sprintUUID)
+		}
 
 		_, err = s.pool.Exec(ctx, `
-			INSERT INTO pm_issue_link (id, workspace_id, issue_id, connection_id, external_project_key, external_issue_type, external_issue_id, external_url, external_parent_story_id, remote_updated_at, last_sync_origin, last_sync_hash, sync_status, remote_fields)
-			VALUES ($1, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, 'remote', $11, 'synced', $12::jsonb)
-		`, dbid.NewV7(), wsID, existingIssueID, connID, delta.ExternalProjectKey, delta.ExternalIssueType, delta.ExternalIssueID, delta.ExternalURL, parentStoryID, delta.RemoteUpdatedAt, newHash, marshalJSONString(delta.RemoteFields, "{}"))
+			INSERT INTO pm_issue_link (id, workspace_id, issue_id, connection_id, external_project_key, external_issue_type, external_issue_id, external_url, external_parent_story_id, external_parent_issue_id, sprint_id, remote_updated_at, last_sync_origin, last_sync_hash, sync_status, remote_fields)
+			VALUES ($1, $2::uuid, $3::uuid, $4::uuid, $5, $6, $7, $8, $9, $10, $11, $12, 'remote', $13, 'synced', $14::jsonb)
+		`, dbid.NewV7(), wsID, existingIssueID, connID, delta.ExternalProjectKey, delta.ExternalIssueType, delta.ExternalIssueID, delta.ExternalURL, parentStoryID, parentExtID, sprintUUID, delta.RemoteUpdatedAt, newHash, marshalJSONString(delta.RemoteFields, "{}"))
 		if err != nil {
 			return false, err
 		}
@@ -1110,21 +1167,27 @@ func (s *Service) applyDelta(
 		_, err = s.pool.Exec(ctx, `
 			UPDATE issue SET title = $2, description = $3, status = $4, priority = $5,
 				assignee_type = COALESCE($6, assignee_type), assignee_id = $7,
-				project_id = COALESCE($8, project_id), updated_at = NOW()
+				project_id = COALESCE($8, project_id),
+				parent_issue_id = COALESCE($9, parent_issue_id),
+				sprint_id = COALESCE($10, sprint_id), updated_at = NOW()
 			WHERE id = $1::uuid
-		`, existingIssueID, delta.Title, delta.Description, mappedStatus, priority, assigneeType, assigneeUUID, issueProjectID)
+		`, existingIssueID, delta.Title, delta.Description, mappedStatus, priority, assigneeType, assigneeUUID, issueProjectID, parentIssueID, sprintUUID)
 		if err != nil {
 			return false, err
 		}
 		_, err = s.pool.Exec(ctx, `
 			UPDATE pm_issue_link
 			SET remote_updated_at = $2, last_sync_origin = 'remote', last_sync_hash = $3, sync_status = 'synced', sync_error = '',
-			    external_parent_story_id = $4, remote_fields = $5::jsonb, updated_at = NOW()
+			    external_parent_story_id = $4, external_parent_issue_id = $5, sprint_id = COALESCE($6, sprint_id), remote_fields = $7::jsonb, updated_at = NOW()
 			WHERE issue_id = $1::uuid
-		`, existingIssueID, delta.RemoteUpdatedAt, newHash, parentStoryID, marshalJSONString(delta.RemoteFields, "{}"))
+		`, existingIssueID, delta.RemoteUpdatedAt, newHash, parentStoryID, parentExtID, sprintUUID, marshalJSONString(delta.RemoteFields, "{}"))
 		if err != nil {
 			return false, err
 		}
+	}
+
+	if err := s.ensureTypeLabel(ctx, wsID, existingIssueID, delta); err != nil {
+		slog.Warn("pm: attach work item type label failed", "issue_id", existingIssueID, "error", err)
 	}
 
 	if len(delta.Nodes) > 0 {
@@ -1135,37 +1198,102 @@ func (s *Service) applyDelta(
 	return isNew, nil
 }
 
+func (s *Service) ensureTypeLabel(ctx context.Context, wsID, issueID string, delta CanonicalWorkItemDelta) error {
+	typeName, _ := delta.RemoteFields["work_item_type_name"].(string)
+	if strings.TrimSpace(typeName) == "" {
+		typeName = delta.ExternalIssueType
+	}
+	if typeName == "" {
+		return nil
+	}
+	cacheKey := wsID + ":" + typeName
+	s.labelMu.Lock()
+	labelID, ok := s.labelIDs[cacheKey]
+	s.labelMu.Unlock()
+	if !ok {
+		err := s.pool.QueryRow(ctx, `
+			SELECT id FROM issue_label WHERE workspace_id = $1::uuid AND resource_type = 'issue' AND lower(name) = lower($2) LIMIT 1
+		`, wsID, typeName).Scan(&labelID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			wsUUID, parseErr := parseUUID(wsID)
+			if parseErr != nil {
+				return parseErr
+			}
+			lbl, createErr := s.queries.CreateLabel(ctx, db.CreateLabelParams{
+				WorkspaceID:  wsUUID,
+				ResourceType: "issue",
+				Name:         typeName,
+				Description:  "从飞书项目同步的工作项类型",
+				Color:        labelColorForType(delta.ExternalIssueType),
+			})
+			if createErr != nil {
+				return createErr
+			}
+			labelID = lbl.ID
+		} else if err != nil {
+			return err
+		}
+		s.labelMu.Lock()
+		s.labelIDs[cacheKey] = labelID
+		s.labelMu.Unlock()
+	}
+	issueUUID, err := parseUUID(issueID)
+	if err != nil {
+		return err
+	}
+	wsUUID, err := parseUUID(wsID)
+	if err != nil {
+		return err
+	}
+	return s.queries.AttachLabelToIssueOnCreate(ctx, db.AttachLabelToIssueOnCreateParams{
+		IssueID:     issueUUID,
+		LabelID:     labelID,
+		WorkspaceID: wsUUID,
+	})
+}
+
+func labelColorForType(typeKey string) string {
+	switch typeKey {
+	case "story":
+		return "#2563eb"
+	case "issue":
+		return "#ea580c"
+	default:
+		return "#64748b"
+	}
+}
+
 func (s *Service) applyStoryDelta(
 	ctx context.Context,
-	wsID, connID, fallbackCreatorID string,
+	wsID, connID, fallbackCreatorID, providerID string,
 	statusMap map[string]TypeStatusMapping,
 	ownerMap map[string]OwnerRoleRule,
 	memberMap MemberMappingConfig,
 	extProjectKey string,
 	delta CanonicalWorkItemDelta,
 ) (bool, error) {
-	var existingProjectID string
+	var existingProjectID, rootIssueID string
 	var existingUpdatedAt *time.Time
 	var existingHash string
 	err := s.pool.QueryRow(ctx, `
-		SELECT project_id::text, remote_updated_at, last_sync_hash
+		SELECT project_id::text, COALESCE(root_issue_id::text, ''), remote_updated_at, last_sync_hash
 		FROM pm_story_link
 		WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_story_id = $3
-	`, connID, extProjectKey, delta.ExternalIssueID).Scan(&existingProjectID, &existingUpdatedAt, &existingHash)
+	`, connID, extProjectKey, delta.ExternalIssueID).Scan(&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
 	isNew := existingProjectID == ""
-	if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) {
+	if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) && rootIssueID != "" {
 		return false, nil
 	}
 	newHash := hashDelta(delta)
-	if existingHash == newHash && !isNew {
+	if existingHash == newHash && !isNew && rootIssueID != "" {
 		return false, nil
 	}
 
 	projStatus := mapProjectStatus(statusMap["story"], delta)
-	assigneeUUID, _ := s.resolveAssignee(ctx, wsID, "feishu_project", delta, ownerMap["story"], memberMap, fallbackCreatorID)
+	assigneeUUID, _ := s.resolveAssignee(ctx, wsID, providerID, delta, ownerMap["story"], memberMap, fallbackCreatorID)
 	creatorUUID := pgtype.UUID{}
 	if fallbackCreatorID != "" {
 		creatorUUID, _ = parseUUID(fallbackCreatorID)
@@ -1198,26 +1326,47 @@ func (s *Service) applyStoryDelta(
 			INSERT INTO pm_story_link (id, workspace_id, connection_id, external_project_key, external_story_id, project_id, remote_updated_at, last_sync_hash, sync_status, created_at, updated_at)
 			VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6::uuid, $7, $8, 'synced', NOW(), NOW())
 		`, dbid.NewV7(), wsID, connID, extProjectKey, delta.ExternalIssueID, existingProjectID, delta.RemoteUpdatedAt, newHash)
-		return true, err
+		if err != nil {
+			return false, err
+		}
+	} else {
+		if delta.Deleted {
+			_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET sync_status = 'archived', updated_at = NOW() WHERE project_id = $1::uuid`, existingProjectID)
+			return false, nil
+		}
+		_, err = s.pool.Exec(ctx, `
+			UPDATE project SET title = $2, description = $3, status = $4, priority = $5,
+				lead_type = COALESCE($6, lead_type), lead_id = $7, updated_at = NOW()
+			WHERE id = $1::uuid
+		`, existingProjectID, delta.Title, delta.Description, projStatus, normalizePriority(delta.Priority), pgtype.Text{String: "member", Valid: assigneeUUID.Valid}, assigneeUUID)
+		if err != nil {
+			return false, err
+		}
+		_, err = s.pool.Exec(ctx, `
+			UPDATE pm_story_link SET remote_updated_at = $2, last_sync_hash = $3, sync_status = 'synced', sync_error = '', updated_at = NOW()
+			WHERE project_id = $1::uuid
+		`, existingProjectID, delta.RemoteUpdatedAt, newHash)
+		if err != nil {
+			return false, err
+		}
 	}
 
-	if delta.Deleted {
-		_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET sync_status = 'archived', updated_at = NOW() WHERE project_id = $1::uuid`, existingProjectID)
-		return false, nil
-	}
-	_, err = s.pool.Exec(ctx, `
-		UPDATE project SET title = $2, description = $3, status = $4, priority = $5,
-			lead_type = COALESCE($6, lead_type), lead_id = $7, updated_at = NOW()
-		WHERE id = $1::uuid
-	`, existingProjectID, delta.Title, delta.Description, projStatus, normalizePriority(delta.Priority), pgtype.Text{String: "member", Valid: assigneeUUID.Valid}, assigneeUUID)
+	// Every story also materializes a root task inside its project so sub-tasks and defects have a parent task.
+	projUUID, err := parseUUID(existingProjectID)
 	if err != nil {
 		return false, err
 	}
-	_, err = s.pool.Exec(ctx, `
-		UPDATE pm_story_link SET remote_updated_at = $2, last_sync_hash = $3, sync_status = 'synced', sync_error = '', updated_at = NOW()
-		WHERE project_id = $1::uuid
-	`, existingProjectID, delta.RemoteUpdatedAt, newHash)
-	return false, err
+	rootDelta := delta
+	rootDelta.ParentExternalIssueID = ""
+	rootDelta.SprintExternalID = ""
+	rootCreated, err := s.applyIssueDelta(ctx, wsID, connID, fallbackCreatorID, providerID, extProjectKey, projUUID, "", "", statusMap, ownerMap, memberMap, rootDelta)
+	if err != nil {
+		return false, err
+	}
+	if err := s.pool.QueryRow(ctx, `SELECT issue_id::text FROM pm_issue_link WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_issue_id = $3`, connID, extProjectKey, delta.ExternalIssueID).Scan(&rootIssueID); err == nil && rootIssueID != "" {
+		_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET root_issue_id = $2::uuid WHERE project_id = $1::uuid`, existingProjectID, rootIssueID)
+	}
+	return isNew || rootCreated, nil
 }
 
 func mapProjectStatus(tm TypeStatusMapping, delta CanonicalWorkItemDelta) string {

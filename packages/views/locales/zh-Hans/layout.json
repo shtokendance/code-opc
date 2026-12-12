@@ -14,7 +14,8 @@
     "apps": "应用",
     "settings": "设置",
     "views": "视图",
-    "docs": "知识库"
+    "docs": "知识库",
+    "sprints": "迭代"
   },
   "tab": {
     "issue": "任务",
@@ -216,6 +217,10 @@
       "all": "全部自动化",
       "list": "自动化",
       "templates": "从模板开始"
+    },
+    "sprints": {
+      "task_count": "共 {{count}} 个任务",
+      "empty": "该迭代下暂无任务"
     }
   },
   "account": {

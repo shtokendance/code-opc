@@ -106,6 +106,23 @@ const externalUserShape = {
   status: z.string().optional(),
 };
 
+export const pmWorkspaceStatusSchema = z.object({
+  key: z.string(),
+  name: z.string(),
+  category: z.string().catch("unstarted"),
+  color: z.string().catch(""),
+  is_system: z.boolean().catch(false),
+});
+
+export const pmSprintSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  status: z.string().catch("planned"),
+  start_at: z.string().optional(),
+  end_at: z.string().optional(),
+  issue_count: z.number().catch(0),
+});
+
 export const pmSpaceMembersResponseSchema = z.object({
   members: z
     .array(

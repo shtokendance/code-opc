@@ -2569,6 +2569,8 @@
     "app_dialog_desc": "Enter the App ID and App Secret (cli_...) from Feishu Open Platform to enable Feishu login binding.",
     "step_identity_title": "3. 내 飞서 프로젝트身份",
     "open_space": "Open workspace",
-    "sync_link_types_wrap": "({{types}})"
+    "sync_link_types_wrap": "({{types}})",
+    "st_create_new": "새로 만들기 ({{name}})",
+    "st_create_hint": "동기화 시 대상 워크스페이스에 상태를 생성합니다"
   }
 }

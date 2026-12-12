@@ -14,7 +14,8 @@
     "apps": "Apps",
     "settings": "Paramètres",
     "views": "Vues",
-    "docs": "Documents"
+    "docs": "Documents",
+    "sprints": "Sprints"
   },
   "tab": {
     "issue": "Tâche",
@@ -224,6 +225,10 @@
       "all": "Toutes les automatisations",
       "list": "Automatisations",
       "templates": "À partir d’un modèle"
+    },
+    "sprints": {
+      "task_count": "{{count}} tâches",
+      "empty": "Aucune tâche dans ce sprint"
     }
   },
   "account": {

@@ -214,6 +214,35 @@ CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_story_link_project
 	ON pm_story_link (project_id);
 `,
 	},
+	{
+		version: 4,
+		name:    "pm_v31_story_root_issue_subtask_parent_and_sprints",
+		sql: `
+ALTER TABLE pm_story_link ADD COLUMN IF NOT EXISTS root_issue_id UUID;
+ALTER TABLE pm_issue_link ADD COLUMN IF NOT EXISTS external_parent_issue_id TEXT NOT NULL DEFAULT '';
+ALTER TABLE pm_issue_link ADD COLUMN IF NOT EXISTS sprint_id UUID;
+
+CREATE TABLE IF NOT EXISTS pm_sprint (
+	id UUID PRIMARY KEY,
+	workspace_id UUID NOT NULL,
+	connection_id UUID NOT NULL,
+	external_project_key TEXT NOT NULL,
+	external_sprint_id TEXT NOT NULL,
+	name TEXT NOT NULL,
+	status TEXT NOT NULL DEFAULT 'planned',
+	start_date TIMESTAMPTZ,
+	end_date TIMESTAMPTZ,
+	issue_count INTEGER NOT NULL DEFAULT 0,
+	created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+	updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS uq_pm_sprint_ext
+	ON pm_sprint (connection_id, external_project_key, external_sprint_id);
+CREATE INDEX IF NOT EXISTS idx_pm_sprint_ws
+	ON pm_sprint (workspace_id, status);
+`,
+	},
 }
 
 // EnsureSchema initializes the independent PM tables idempotently using pm_schema_migrations.

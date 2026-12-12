@@ -133,6 +133,23 @@ export interface PMSpaceMember {
   match_source: string;
 }
 
+export interface PMWorkspaceStatus {
+  key: string;
+  name: string;
+  category: string;
+  color: string;
+  is_system: boolean;
+}
+
+export interface PMSprint {
+  id: string;
+  name: string;
+  status: string;
+  start_at?: string;
+  end_at?: string;
+  issue_count: number;
+}
+
 export interface PMSpaceMembersResponse {
   members: PMSpaceMember[];
   roles_by_type: Record<string, PMRoleDefinition[]>;

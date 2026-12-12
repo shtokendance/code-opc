@@ -10,7 +10,9 @@ import {
   pmPreviewCountSchema,
   pmProjectSyncSchema,
   pmProviderDescriptorSchema,
+  pmSprintSchema,
   pmTargetWorkspaceSchema,
+  pmWorkspaceStatusSchema,
   pmRemoteProjectSchema,
   pmSpaceMembersResponseSchema,
   pmSpaceSchemaSchema,
@@ -27,7 +29,9 @@ import type {
   PMProjectSyncPayload,
   PMProviderDescriptor,
   PMRemoteProject,
+  PMSprint,
   PMTargetWorkspace,
+  PMWorkspaceStatus,
   PMSpaceMembersResponse,
   PMSpaceSchema,
   PMUserBindingResponse,
@@ -50,6 +54,9 @@ export const pmKeys = {
   spaceMembers: (wsId: string, connectionId: string, projectKey: string) =>
     ["pm-sync", wsId, "members", connectionId, projectKey] as const,
   imports: (wsId: string) => ["pm-sync", wsId, "imports"] as const,
+  workspaceStatuses: (wsId: string, targetWorkspaceId: string) =>
+    ["pm-sync", wsId, "target-ws-statuses", targetWorkspaceId] as const,
+  sprints: (wsId: string) => ["pm-sync", wsId, "sprints"] as const,
   issueDetail: (wsId: string, issueId: string) =>
     ["pm-sync", wsId, "issue", issueId] as const,
 };
@@ -232,6 +239,35 @@ export function pmImportsOptions(wsId: string, poll = false) {
   });
 }
 
+export function pmWorkspaceStatusesOptions(wsId: string, targetWorkspaceId: string, enabled = true) {
+  return queryOptions({
+    queryKey: pmKeys.workspaceStatuses(wsId, targetWorkspaceId),
+    queryFn: async () =>
+      parseList(
+        await api.request(`/api/pm/target-workspaces/${encodeURIComponent(targetWorkspaceId)}/statuses`),
+        pmWorkspaceStatusSchema.array(),
+        [],
+        "/api/pm/target-workspaces/{id}/statuses",
+      ) as PMWorkspaceStatus[],
+    enabled: Boolean(wsId && targetWorkspaceId && enabled),
+  });
+}
+
+export function pmSprintsOptions(wsId: string) {
+  return queryOptions({
+    queryKey: pmKeys.sprints(wsId),
+    queryFn: async () =>
+      parseList(
+        await api.request(`/api/pm/workspaces/${encodeURIComponent(wsId)}/sprints`),
+        pmSprintSchema.array(),
+        [],
+        "/api/pm/workspaces/{id}/sprints",
+      ) as PMSprint[],
+    enabled: Boolean(wsId),
+    staleTime: 30_000,
+  });
+}
+
 export function pmIssueDetailOptions(wsId: string, issueId: string) {
   return queryOptions({
     queryKey: pmKeys.issueDetail(wsId, issueId),
@@ -367,7 +403,10 @@ export function useTriggerPMSync(wsId: string) {
         `/api/pm/project-syncs/${encodeURIComponent(syncId)}/sync${full ? "?full=true" : ""}`,
         { method: "POST" },
       ) as Promise<{ synced: number }>,
-    onSuccess: () => qc.invalidateQueries({ queryKey: pmKeys.all(wsId) }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
+      void qc.invalidateQueries({ queryKey: ["issues", wsId] });
+    },
   });
 }
 

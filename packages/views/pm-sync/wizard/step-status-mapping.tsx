@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Label } from "@multica/ui/components/ui/label";
 import {
   Select,
@@ -10,30 +11,43 @@ import {
   SelectValue,
 } from "@multica/ui/components/ui/select";
 import { Tabs, TabsList, TabsTrigger } from "@multica/ui/components/ui/tabs";
-import type { PMTypeStatusMapping } from "@multica/core/pm-sync";
+import { pmWorkspaceStatusesOptions, type PMTypeStatusMapping, type PMWorkspaceStatus } from "@multica/core/pm-sync";
 import { useT } from "../../i18n";
 import type { WizardDraft } from "../pm-sync-wizard";
 
+const BUILTIN_STATUSES: PMWorkspaceStatus[] = [
+  { key: "backlog", name: "Backlog", category: "unstarted", color: "", is_system: true },
+  { key: "todo", name: "Todo", category: "unstarted", color: "", is_system: true },
+  { key: "in_progress", name: "In Progress", category: "started", color: "", is_system: true },
+  { key: "in_review", name: "In Review", category: "started", color: "", is_system: true },
+  { key: "done", name: "Done", category: "done", color: "", is_system: true },
+  { key: "blocked", name: "Blocked", category: "started", color: "", is_system: true },
+  { key: "cancelled", name: "Cancelled", category: "closed", color: "", is_system: true },
+];
+
 export function StepStatusMapping({
+  wsId,
   draft,
   onChange,
 }: {
+  wsId: string;
   draft: WizardDraft;
   onChange: (patch: Partial<WizardDraft>) => void;
 }) {
   const { t } = useT("settings");
+  const wsStatusesQuery = useQuery(
+    pmWorkspaceStatusesOptions(
+      wsId,
+      draft.targetWorkspaceId,
+      draft.targetMode === "existing" && Boolean(draft.targetWorkspaceId),
+    ),
+  );
+  const wsStatuses = draft.targetMode === "existing" ? (wsStatusesQuery.data ?? []) : BUILTIN_STATUSES;
+
   const types = draft.availableTypes.filter((t) => draft.workItemTypes.includes(t.key));
   const [activeType, setActiveType] = useState(types[0]?.key ?? "issue");
   const current = types.find((t) => t.key === activeType) ?? types[0];
   if (!current) return null;
-
-  const CODEOPC_STATUSES = [
-    { value: "todo", label: t(($) => $.pm_sync.st_todo) },
-    { value: "in_progress", label: t(($) => $.pm_sync.st_in_progress) },
-    { value: "in_review", label: t(($) => $.pm_sync.st_in_review) },
-    { value: "done", label: t(($) => $.pm_sync.st_done) },
-    { value: "cancelled", label: t(($) => $.pm_sync.st_cancelled) },
-  ];
 
   const isDAG = current.workflow_mode === "dag_nodes";
   const statuses = isDAG
@@ -95,31 +109,45 @@ export function StepStatusMapping({
               </tr>
             </thead>
             <tbody className="divide-y">
-              {statuses.map((st) => (
-                <tr key={st.key}>
-                  <td className="px-3 py-2.5">
-                    {st.name} <span className="text-caption text-muted-foreground">({st.key})</span>
-                  </td>
-                  <td className="px-3 py-2">
-                    <Select
-                      items={CODEOPC_STATUSES}
-                      value={mapping.inbound[st.key] ?? guessLocalStatus(st.key, st.name)}
-                      onValueChange={(v) => setInbound(st.key, v ?? "todo")}
-                    >
-                      <SelectTrigger size="sm" className="w-full max-w-xs">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CODEOPC_STATUSES.map((s) => (
-                          <SelectItem key={s.value} value={s.value}>
-                            {s.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </td>
-                </tr>
-              ))}
+              {statuses.map((st) => {
+                const explicit = mapping.inbound[st.key];
+                const sameName = wsStatuses.find((s) => s.name === st.name)?.key;
+                const selected = explicit ?? sameName ?? `__create__:${st.name}`;
+                const options = [
+                  ...wsStatuses.map((s) => ({ value: s.key, label: s.name })),
+                  { value: `__create__:${st.name}`, label: t(($) => $.pm_sync.st_create_new, { name: st.name }) },
+                ];
+                return (
+                  <tr key={st.key}>
+                    <td className="px-3 py-2.5">
+                      {st.name} <span className="text-caption text-muted-foreground">({st.key})</span>
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="space-y-1">
+                        <Select
+                          items={options}
+                          value={selected}
+                          onValueChange={(v) => setInbound(st.key, v ?? selected)}
+                        >
+                          <SelectTrigger size="sm" className="w-full max-w-xs">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {options.map((s) => (
+                              <SelectItem key={s.value} value={s.value}>
+                                {s.label}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        {selected.startsWith("__create__:") ? (
+                          <p className="text-caption text-emerald-600">{t(($) => $.pm_sync.st_create_hint)}</p>
+                        ) : null}
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -131,13 +159,4 @@ export function StepStatusMapping({
       </div>
     </div>
   );
-}
-
-function guessLocalStatus(key: string, name: string) {
-  const s = `${key} ${name}`.toLowerCase();
-  if (/done|closed|complete|resolved|结束|完成|已解决|关闭/.test(s)) return "done";
-  if (/review|test|验收|评审|回归/.test(s)) return "in_review";
-  if (/doing|progress|fixing|进行|修复中|开发/.test(s)) return "in_progress";
-  if (/cancel|终止|取消/.test(s)) return "cancelled";
-  return "todo";
 }

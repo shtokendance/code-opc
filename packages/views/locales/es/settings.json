@@ -2592,6 +2592,8 @@
     "app_dialog_desc": "Enter the App ID and App Secret (cli_...) from Feishu Open Platform to enable Feishu login binding.",
     "step_identity_title": "3. Mi identidad de 飞书项目",
     "open_space": "Open workspace",
-    "sync_link_types_wrap": "({{types}})"
+    "sync_link_types_wrap": "({{types}})",
+    "st_create_new": "Crear ({{name}})",
+    "st_create_hint": "Este estado se creará en el espacio de trabajo de destino al sincronizar"
   }
 }

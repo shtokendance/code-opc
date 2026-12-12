@@ -164,18 +164,48 @@ type CanonicalWorkflowNode struct {
 
 // CanonicalWorkItemDelta is the provider-agnostic work item payload used by the sync engine.
 type CanonicalWorkItemDelta struct {
-	ExternalProjectKey string                  `json:"external_project_key"`
-	ExternalIssueType  string                  `json:"external_issue_type"`
-	ExternalIssueID    string                  `json:"external_issue_id"`
-	ExternalURL        string                  `json:"external_url"`
-	Title              string                  `json:"title"`
-	Description        string                  `json:"description"`
-	RemoteStatus       string                  `json:"remote_status"`
-	Priority           string                  `json:"priority"`
-	Deleted            bool                    `json:"deleted"`
-	RemoteUpdatedAt    time.Time               `json:"remote_updated_at"`
-	Nodes              []CanonicalWorkflowNode `json:"nodes"`
-	RemoteFields       map[string]any          `json:"remote_fields,omitempty"`
+	ExternalProjectKey    string                  `json:"external_project_key"`
+	ExternalIssueType     string                  `json:"external_issue_type"`
+	ExternalIssueID       string                  `json:"external_issue_id"`
+	ExternalURL           string                  `json:"external_url"`
+	Title                 string                  `json:"title"`
+	Description           string                  `json:"description"`
+	RemoteStatus          string                  `json:"remote_status"`
+	Priority              string                  `json:"priority"`
+	Deleted               bool                    `json:"deleted"`
+	RemoteUpdatedAt       time.Time               `json:"remote_updated_at"`
+	ParentExternalIssueID string                  `json:"parent_external_issue_id,omitempty"`
+	SprintExternalID      string                  `json:"sprint_external_id,omitempty"`
+	Nodes                 []CanonicalWorkflowNode `json:"nodes"`
+	RemoteFields          map[string]any          `json:"remote_fields,omitempty"`
+}
+
+// SprintDelta is a normalized external sprint/iteration.
+type SprintDelta struct {
+	ExternalSprintID string     `json:"external_sprint_id"`
+	Name             string     `json:"name"`
+	Status           string     `json:"status"` // planned | active | completed
+	StartAt          *time.Time `json:"start_at,omitempty"`
+	EndAt            *time.Time `json:"end_at,omitempty"`
+}
+
+// WorkspaceStatusView describes an issue status in the target CodeOPC workspace.
+type WorkspaceStatusView struct {
+	Key      string `json:"key"`
+	Name     string `json:"name"`
+	Category string `json:"category"`
+	Color    string `json:"color"`
+	IsSystem bool   `json:"is_system"`
+}
+
+// SprintView describes a synced sprint in a workspace sidebar.
+type SprintView struct {
+	ID         string     `json:"id"`
+	Name       string     `json:"name"`
+	Status     string     `json:"status"`
+	StartAt    *time.Time `json:"start_at,omitempty"`
+	EndAt      *time.Time `json:"end_at,omitempty"`
+	IssueCount int        `json:"issue_count"`
 }
 
 // TransitionRequest captures a user-initiated workflow node completion or state transition.
@@ -264,6 +294,7 @@ type PMProvider interface {
 	BatchGetUsers(ctx context.Context, conn ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]ExternalUser, error)
 	CountWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error)
 	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
+	PullSprints(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]SprintDelta, error)
 	ParseWebhook(ctx context.Context, conn ConnectionConfig, r *http.Request) ([]CanonicalWorkItemDelta, error)
 	PushTransition(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)
 	PushStatus(ctx context.Context, conn ConnectionConfig, actorExternalID string, req TransitionRequest) (*TransitionResult, error)

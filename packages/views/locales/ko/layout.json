@@ -14,7 +14,8 @@
     "apps": "앱",
     "settings": "설정",
     "views": "뷰",
-    "docs": "문서"
+    "docs": "문서",
+    "sprints": "스프린트"
   },
   "tab": {
     "issue": "태스크",
@@ -216,6 +217,10 @@
       "all": "전체 오토파일럿",
       "list": "오토파일럿",
       "templates": "템플릿으로 시작"
+    },
+    "sprints": {
+      "task_count": "태스크 {{count}}개",
+      "empty": "이 스프린트에는 태스크가 없습니다"
     }
   },
   "account": {

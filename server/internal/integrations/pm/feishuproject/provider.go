@@ -587,9 +587,15 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 	if err != nil {
 		return nil, err
 	}
+	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, filter.WorkItemTypes)
+	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
 	deltas := make([]pm.CanonicalWorkItemDelta, 0, len(items))
 	for _, it := range items {
-		deltas = append(deltas, normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it))
+		d := normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it, sprintField)
+		if name := typeNames[it.WorkItemTypeKey]; name != "" {
+			d.RemoteFields["work_item_type_name"] = name
+		}
+		deltas = append(deltas, d)
 	}
 	nextCursor := ""
 	total := int64(len(items))
@@ -602,6 +608,110 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 		nextCursor = strconv.Itoa(pageNum + 1)
 	}
 	return &pm.WorkItemPage{Items: deltas, NextCursor: nextCursor, Total: total}, nil
+}
+
+func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string) map[string]string {
+	var allTypes []struct {
+		TypeKey string `json:"type_key"`
+		Name    string `json:"name"`
+	}
+	out := map[string]string{}
+	if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/all-types", projectKey), userKey, "", nil, &allTypes); err == nil {
+		for _, t := range allTypes {
+			out[t.TypeKey] = t.Name
+		}
+	}
+	return out
+}
+
+func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, types []string) string {
+	for _, typeKey := range types {
+		if typeKey == "sprint" {
+			continue
+		}
+		var meta struct {
+			Fields []struct {
+				FieldKey  string `json:"field_key"`
+				FieldName string `json:"field_name"`
+			} `json:"fields"`
+		}
+		if err := p.client.doJSON(ctx, conn, http.MethodGet, fmt.Sprintf("/open_api/%s/work_item/%s/meta", projectKey, typeKey), userKey, "", nil, &meta); err != nil {
+			continue
+		}
+		for _, f := range meta.Fields {
+			if f.FieldKey == "sprint" || f.FieldName == "迭代" {
+				return f.FieldKey
+			}
+		}
+	}
+	return ""
+}
+
+func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.SprintDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	out := []pm.SprintDelta{}
+	for pageNum := 1; pageNum <= 20; pageNum++ {
+		var items []rawWorkItem
+		pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+			"work_item_type_keys": []string{"sprint"},
+			"page_num":            pageNum,
+			"page_size":           200,
+		}, &items)
+		if err != nil {
+			return out, err
+		}
+		for _, it := range items {
+			status := "planned"
+			switch strings.ToLower(it.WorkItemStatus.StateKey) {
+			case "doing", "in_progress", "active", "started", "进行中":
+				status = "active"
+			case "done", "completed", "closed", "finished", "已完成", "已结束":
+				status = "completed"
+			}
+			sp := pm.SprintDelta{
+				ExternalSprintID: strconv.FormatInt(it.ID, 10),
+				Name:             it.Name,
+				Status:           status,
+			}
+			for _, f := range it.Fields {
+				if ms := extractMillis(f.FieldValue); ms > 0 {
+					t := millisToTime(ms)
+					switch f.FieldKey {
+					case "start_date", "start_time", "field_start_date":
+						sp.StartAt = &t
+					case "end_date", "end_time", "field_end_date":
+						sp.EndAt = &t
+					}
+				}
+			}
+			out = append(out, sp)
+		}
+		if pg == nil || !pg.HasMore || len(items) < 200 {
+			break
+		}
+	}
+	return out, nil
+}
+
+func extractMillis(v any) int64 {
+	switch val := v.(type) {
+	case float64:
+		return int64(val)
+	case int64:
+		return val
+	case string:
+		n, _ := strconv.ParseInt(val, 10, 64)
+		return n
+	case map[string]any:
+		for _, k := range []string{"timestamp", "value", "start", "id"} {
+			if sub, ok := val[k]; ok {
+				if ms := extractMillis(sub); ms > 0 {
+					return ms
+				}
+			}
+		}
+	}
+	return 0
 }
 
 func buildFilterBody(filter pm.WorkItemFilter, pageNum, pageSize int) map[string]any {
@@ -652,10 +762,11 @@ func (p *Provider) ParseWebhook(_ context.Context, conn pm.ConnectionConfig, r *
 	if item.ID == 0 {
 		return nil, nil
 	}
-	delta := normalizeWorkItem(resolveBaseURL(conn.BaseURL), item.ProjectKey, item)
+	delta := normalizeWorkItem(resolveBaseURL(conn.BaseURL), item.ProjectKey, item, "")
 	if strings.Contains(strings.ToLower(payload.Header.EventType), "delete") {
 		delta.Deleted = true
 	}
+	delta.SprintExternalID = extractSprintID(delta.RemoteFields, "")
 	return []pm.CanonicalWorkItemDelta{delta}, nil
 }
 
@@ -782,7 +893,48 @@ func extractWorkItemUserKeys(it rawWorkItem) []string {
 	return out
 }
 
-func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalWorkItemDelta {
+func extractSprintID(fields map[string]any, sprintFieldKey string) string {
+	keys := []string{"sprint"}
+	if sprintFieldKey != "" {
+		keys = append([]string{sprintFieldKey}, keys...)
+	}
+	for _, k := range keys {
+		v, ok := fields[k]
+		if !ok || v == nil {
+			continue
+		}
+		switch val := v.(type) {
+		case float64:
+			if val > 0 {
+				return strconv.FormatInt(int64(val), 10)
+			}
+		case int64:
+			if val > 0 {
+				return strconv.FormatInt(val, 10)
+			}
+		case string:
+			if val != "" && val != "0" {
+				return val
+			}
+		case []any:
+			if len(val) > 0 {
+				if s := extractSprintID(map[string]any{"v": val[0]}, "v"); s != "" {
+					return s
+				}
+			}
+		case map[string]any:
+			if id, ok := val["id"]; ok {
+				return extractSprintID(map[string]any{"v": id}, "v")
+			}
+			if id, ok := val["value"]; ok {
+				return extractSprintID(map[string]any{"v": id}, "v")
+			}
+		}
+	}
+	return ""
+}
+
+func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem, sprintFieldKey string) pm.CanonicalWorkItemDelta {
 	pk := projectKey
 	if it.ProjectKey != "" {
 		pk = it.ProjectKey
@@ -821,18 +973,32 @@ func normalizeWorkItem(baseURL, projectKey string, it rawWorkItem) pm.CanonicalW
 		nodes = append(nodes, normalizeNode(i, n))
 	}
 
+	parentExtID := ""
+	if it.WorkItemTypeKey == "sub_task" {
+		for _, k := range []string{"parent_work_item_id", "parent_id", "sub_task_parent_info"} {
+			if v, ok := extraFields[k]; ok && v != nil {
+				parentExtID = extractSprintID(map[string]any{"v": v}, "v")
+				if parentExtID != "" {
+					break
+				}
+			}
+		}
+	}
+
 	return pm.CanonicalWorkItemDelta{
-		ExternalProjectKey: pk,
-		ExternalIssueType:  it.WorkItemTypeKey,
-		ExternalIssueID:    idStr,
-		ExternalURL:        fmt.Sprintf("%s/%s/story/detail/%s", strings.TrimRight(baseURL, "/"), pk, idStr),
-		Title:              it.Name,
-		Description:        desc,
-		RemoteStatus:       it.WorkItemStatus.StateKey,
-		Priority:           priority,
-		RemoteUpdatedAt:    updatedAt,
-		Nodes:              nodes,
-		RemoteFields:       extraFields,
+		ExternalProjectKey:    pk,
+		ExternalIssueType:     it.WorkItemTypeKey,
+		ExternalIssueID:       idStr,
+		ExternalURL:           fmt.Sprintf("%s/%s/story/detail/%s", strings.TrimRight(baseURL, "/"), pk, idStr),
+		Title:                 it.Name,
+		Description:           desc,
+		RemoteStatus:          it.WorkItemStatus.StateKey,
+		Priority:              priority,
+		RemoteUpdatedAt:       updatedAt,
+		ParentExternalIssueID: parentExtID,
+		SprintExternalID:      extractSprintID(extraFields, sprintFieldKey),
+		Nodes:                 nodes,
+		RemoteFields:          extraFields,
 	}
 }
 

@@ -297,7 +297,7 @@ export function PMSyncWizard({
               onChange={patchDraft}
             />
           ) : null}
-          {step === 2 ? <StepStatusMapping draft={draft} onChange={patchDraft} /> : null}
+          {step === 2 ? <StepStatusMapping wsId={wsId} draft={draft} onChange={patchDraft} /> : null}
           {step === 3 ? (
             <StepMemberMapping wsId={wsId} draft={draft} membersLoading={membersQuery.isLoading} onChange={patchDraft} />
           ) : null}
