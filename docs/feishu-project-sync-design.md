@@ -578,3 +578,15 @@ packages/views/pm-sync/
   1. `pm_issue_link` 除 `external_parent_story_id` 外，新增 **`external_parent_issue_id TEXT NOT NULL DEFAULT ''`**，记录飞书侧直接父级工作项 ID（story / issue / sub_task 统一按外部 ID 关联）。
   2. **乱序到达兜底**：子任务可能先于父任务被拉取。先落 `external_parent_issue_id`，待父任务创建/更新后通过二次回填（或下一轮同步）补齐 `issue.parent_issue_id`，避免丢层级。
   3. **改父级与防环**：飞书侧调整父任务时同步更新 `parent_issue_id`；不添加数据库外键，在应用层校验父子属于同一工作区且不成环。
+
+### 10.6 补充（第 2 点再细化）：需求同时同步为「项目 + 项目下的根任务」，并关联全部子任务
+- **需求的同步产物（1 → 2）**：每同步一条飞书需求（`story`），在目标 CodeOPC 工作区中同时产生：
+  1. **工作 → 项目下的一个项目（Project）**：承载该需求的标题、描述、状态、负责人；
+  2. **该项目下的一个根任务（Issue）**：代表需求本身，作为该项目内所有子任务/缺陷的父级任务锚点（`project_id = 该项目`）。
+- **缺陷与子任务的归属**：
+  - 飞书**缺陷（`issue`）**：按任务（Issue）同步，归入关联需求对应的项目（`project_id` 指向该项目），并关联到该项目下的根任务（或指定父任务）。
+  - 飞书**子任务（`sub_task`）**：按任务（Issue）同步，归入同一项目，并通过 `issue.parent_issue_id` 关联上一级任务（根任务或上级子任务）。
+- **项目的全量任务关联**：该项目下的根任务、所有子任务、关联缺陷统一写入 `issue.project_id = 该项目 ID`，确保在项目视图下能完整看到该需求关联的所有任务。
+- **数据库与幂等设计**：
+  - `pm_story_link` 同时记录 **`project_id`** 与 **`root_issue_id`**（需求对应的项目 ID 与根任务 Issue ID，保证重复同步/更新时不重复建项目或根任务）；
+  - 根任务的 `pm_issue_link.external_issue_id` 与项目的 `pm_story_link.external_story_id` 指向同一飞书需求 ID，更新时同步刷新项目字段与根任务字段。
