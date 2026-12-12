@@ -1179,9 +1179,12 @@ func (s *Service) applyIssueDelta(
 			return false, err
 		}
 		existingIssueID = uuidString(issueID)
-		if sprintUUID.Valid {
-			_, _ = s.pool.Exec(ctx, `UPDATE issue SET sprint_id = $2 WHERE id = $1::uuid`, existingIssueID, sprintUUID)
-		}
+		startDate, dueDate, remoteCreatedAt := extractScheduleDates(delta)
+		_, _ = s.pool.Exec(ctx, `
+			UPDATE issue SET sprint_id = $2, start_date = $3, due_date = $4,
+				created_at = COALESCE($5, created_at), updated_at = COALESCE($6, updated_at)
+			WHERE id = $1::uuid
+		`, existingIssueID, sprintUUID, startDate, dueDate, remoteCreatedAt, delta.RemoteUpdatedAt)
 
 		_, err = s.pool.Exec(ctx, `
 			INSERT INTO pm_issue_link (id, workspace_id, issue_id, connection_id, external_project_key, external_issue_type, external_issue_id, external_url, external_parent_story_id, external_parent_issue_id, sprint_id, remote_updated_at, last_sync_origin, last_sync_hash, sync_status, remote_fields)
@@ -1195,14 +1198,17 @@ func (s *Service) applyIssueDelta(
 			_, _ = s.pool.Exec(ctx, `UPDATE pm_issue_link SET sync_status = 'archived', updated_at = NOW() WHERE issue_id = $1::uuid`, existingIssueID)
 			return false, nil
 		}
+		startDate, dueDate, _ := extractScheduleDates(delta)
 		_, err = s.pool.Exec(ctx, `
 			UPDATE issue SET title = $2, description = $3, status = $4, priority = $5,
 				assignee_type = COALESCE($6, assignee_type), assignee_id = $7,
 				project_id = COALESCE($8, project_id),
 				parent_issue_id = COALESCE($9, parent_issue_id),
-				sprint_id = COALESCE($10, sprint_id), updated_at = NOW()
+				sprint_id = COALESCE($10, sprint_id),
+				start_date = COALESCE($11, start_date), due_date = COALESCE($12, due_date),
+				updated_at = NOW()
 			WHERE id = $1::uuid
-		`, existingIssueID, delta.Title, delta.Description, mappedStatus, priority, assigneeType, assigneeUUID, issueProjectID, parentIssueID, sprintUUID)
+		`, existingIssueID, delta.Title, delta.Description, mappedStatus, priority, assigneeType, assigneeUUID, issueProjectID, parentIssueID, sprintUUID, startDate, dueDate)
 		if err != nil {
 			return false, err
 		}
@@ -1338,6 +1344,7 @@ func (s *Service) applyStoryDelta(
 		if err != nil {
 			return false, err
 		}
+		projStart, projDue, _ := extractScheduleDates(delta)
 		proj, err := s.queries.CreateProject(ctx, db.CreateProjectParams{
 			WorkspaceID: wsUUID,
 			Title:       delta.Title,
@@ -1348,6 +1355,8 @@ func (s *Service) applyStoryDelta(
 			LeadID:      assigneeUUID,
 			CreatorType: pgtype.Text{String: "member", Valid: creatorUUID.Valid},
 			CreatorID:   creatorUUID,
+			StartDate:   projStart,
+			DueDate:     projDue,
 		})
 		if err != nil {
 			return false, err
@@ -1365,11 +1374,13 @@ func (s *Service) applyStoryDelta(
 			_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET sync_status = 'archived', updated_at = NOW() WHERE project_id = $1::uuid`, existingProjectID)
 			return false, nil
 		}
+		projStart, projDue, _ := extractScheduleDates(delta)
 		_, err = s.pool.Exec(ctx, `
 			UPDATE project SET title = $2, description = $3, status = $4, priority = $5,
-				lead_type = COALESCE($6, lead_type), lead_id = $7, updated_at = NOW()
+				lead_type = COALESCE($6, lead_type), lead_id = $7,
+				start_date = COALESCE($8, start_date), due_date = COALESCE($9, due_date), updated_at = NOW()
 			WHERE id = $1::uuid
-		`, existingProjectID, delta.Title, delta.Description, projStatus, normalizePriority(delta.Priority), pgtype.Text{String: "member", Valid: assigneeUUID.Valid}, assigneeUUID)
+		`, existingProjectID, delta.Title, delta.Description, projStatus, normalizePriority(delta.Priority), pgtype.Text{String: "member", Valid: assigneeUUID.Valid}, assigneeUUID, projStart, projDue)
 		if err != nil {
 			return false, err
 		}
@@ -1398,6 +1409,65 @@ func (s *Service) applyStoryDelta(
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET root_issue_id = $2::uuid WHERE project_id = $1::uuid`, existingProjectID, rootIssueID)
 	}
 	return isNew || rootCreated, nil
+}
+
+var cnZone = func() *time.Location {
+	if loc, err := time.LoadLocation("Asia/Shanghai"); err == nil {
+		return loc
+	}
+	return time.FixedZone("CST", 8*3600)
+}()
+
+func calendarDateFromMillis(ms int64) pgtype.Date {
+	if ms <= 0 {
+		return pgtype.Date{}
+	}
+	t := time.UnixMilli(ms).In(cnZone)
+	return pgtype.Date{Time: t, Valid: true}
+}
+
+// extractScheduleDates maps Feishu schedule (start_time/end_time ms), system start_time (created)
+// and finish_time into CodeOPC calendar dates and original creation timestamp.
+func extractScheduleDates(delta CanonicalWorkItemDelta) (startDate, dueDate pgtype.Date, createdAt *time.Time) {
+	var scheduleStart, scheduleEnd int64
+	if sc, ok := delta.RemoteFields["schedule"].(map[string]any); ok && sc != nil {
+		scheduleStart = int64(extractNumericMillis(sc["start_time"]))
+		scheduleEnd = int64(extractNumericMillis(sc["end_time"]))
+	}
+	startMs := scheduleStart
+	if startMs <= 0 {
+		startMs = int64(extractNumericMillis(delta.RemoteFields["start_time"]))
+	}
+	endMs := scheduleEnd
+	if endMs <= 0 {
+		endMs = int64(extractNumericMillis(delta.RemoteFields["finish_time"]))
+	}
+	if startMs > 0 {
+		t := time.UnixMilli(startMs).UTC()
+		createdAt = &t
+	}
+	return calendarDateFromMillis(startMs), calendarDateFromMillis(endMs), createdAt
+}
+
+func extractNumericMillis(v any) float64 {
+	switch val := v.(type) {
+	case float64:
+		return val
+	case int64:
+		return float64(val)
+	case string:
+		n, _ := strconv.ParseFloat(val, 64)
+		return n
+	case map[string]any:
+		for _, k := range []string{"timestamp", "value", "start_time"} {
+			if sub, ok := val[k]; ok {
+				if ms := extractNumericMillis(sub); ms > 0 {
+					return ms
+				}
+			}
+		}
+	}
+	return 0
 }
 
 func mapProjectStatus(tm TypeStatusMapping, delta CanonicalWorkItemDelta) string {
