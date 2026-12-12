@@ -50,9 +50,12 @@ export function StepStatusMapping({
   if (!current) return null;
 
   const isDAG = current.workflow_mode === "dag_nodes";
-  const statuses = isDAG
+  const rawStatuses = isDAG
     ? draft.stagesByType[current.key] ?? []
     : draft.statusesByType[current.key] ?? [];
+  const statuses = rawStatuses.length > 0
+    ? rawStatuses
+    : Object.keys(draft.transitionsByType[current.key] ?? {}).map((k) => ({ key: k, name: k }));
   const mapping: PMTypeStatusMapping = draft.statusMapping[current.key] ?? { inbound: {}, outbound: {} };
 
   const setInbound = (remoteKey: string, localStatus: string) => {

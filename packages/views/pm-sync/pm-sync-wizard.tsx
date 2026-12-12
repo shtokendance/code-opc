@@ -54,6 +54,7 @@ export interface WizardDraft {
   rolesByType: Record<string, PMRoleDefinition[]>;
   statusesByType: Record<string, PMRemoteStatus[]>;
   stagesByType: Record<string, PMRemoteStatus[]>;
+  transitionsByType: Record<string, Record<string, string>>;
   sprints: Array<{ id: string; name: string }>;
   importHistory: boolean;
   days: string;
@@ -119,6 +120,7 @@ export function PMSyncWizard({
     rolesByType: {},
     statusesByType: {},
     stagesByType: {},
+    transitionsByType: {},
     sprints: [],
     importHistory: false,
     days: "30",
@@ -163,6 +165,7 @@ export function PMSyncWizard({
         rolesByType: s.roles_by_type,
         statusesByType: s.statuses_by_type,
         stagesByType: s.stages_by_type,
+        transitionsByType: s.transitions_by_type,
         sprints: s.sprints,
         newWorkspaceName: prev.newWorkspaceName || resolvedName,
       };
@@ -209,9 +212,12 @@ export function PMSyncWizard({
   const effectiveStatusMapping: Record<string, PMTypeStatusMapping> = { ...draft.statusMapping };
   for (const wt of draft.availableTypes) {
     if (!draft.workItemTypes.includes(wt.key)) continue;
-    const remoteStatuses = wt.workflow_mode === "dag_nodes"
+    const rawRemote = wt.workflow_mode === "dag_nodes"
       ? draft.stagesByType[wt.key] ?? []
       : draft.statusesByType[wt.key] ?? [];
+    const remoteStatuses = rawRemote.length > 0
+      ? rawRemote
+      : Object.keys(draft.transitionsByType[wt.key] ?? {}).map((k) => ({ key: k, name: k }));
     if (remoteStatuses.length === 0) continue;
     const existing = effectiveStatusMapping[wt.key] ?? { inbound: {}, outbound: {} };
     const inbound = { ...existing.inbound };

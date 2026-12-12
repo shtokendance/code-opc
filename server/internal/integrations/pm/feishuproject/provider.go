@@ -215,10 +215,15 @@ func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig,
 			continue
 		}
 		schema.RolesByType[typeKey] = p.fetchFlowRoles(ctx, conn, userKey, projectKey, typeKey)
-		schema.StatusesByType[typeKey] = p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey)
-		stages, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey)
+		if opts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey); len(opts) > 0 {
+			schema.StatusesByType[typeKey] = opts
+		}
+		stages, stateNodes, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey)
 		if len(stages) > 0 {
 			schema.StagesByType[typeKey] = stages
+		}
+		if len(stateNodes) > 0 {
+			schema.StatusesByType[typeKey] = stateNodes
 		}
 		if len(transitions) > 0 {
 			schema.TransitionsByType[typeKey] = transitions
@@ -291,14 +296,14 @@ func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionCon
 	return nil
 }
 
-func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) ([]pm.RemoteStatus, map[string]string) {
+func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) ([]pm.RemoteStatus, []pm.RemoteStatus, map[string]string) {
 	var items []rawWorkItem
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
 		"work_item_type_keys": []string{typeKey},
 		"page_num":            1,
 		"page_size":           1,
 	}, &items); err != nil || len(items) == 0 {
-		return nil, nil
+		return nil, nil, nil
 	}
 	var wf struct {
 		StateFlowNodes []struct {
@@ -317,22 +322,32 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 	body := map[string]any{"flow_type": 0}
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/%d/workflow/query", projectKey, typeKey, items[0].ID)
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", body, &wf); err != nil {
-		return nil, nil
+		return nil, nil, nil
 	}
 	if len(wf.StateFlowNodes) > 0 {
 		transitions := map[string]string{}
+		states := make([]pm.RemoteStatus, 0, len(wf.StateFlowNodes))
+		seen := map[string]bool{}
 		for _, n := range wf.StateFlowNodes {
 			if n.TargetState.TransitionID > 0 {
 				transitions[n.StateKey] = strconv.FormatInt(n.TargetState.TransitionID, 10)
 			}
+			if !seen[n.StateKey] {
+				seen[n.StateKey] = true
+				states = append(states, pm.RemoteStatus{Key: n.StateKey, Name: n.Name})
+			}
+			if n.TargetState.StateKey != "" && !seen[n.TargetState.StateKey] {
+				seen[n.TargetState.StateKey] = true
+				states = append(states, pm.RemoteStatus{Key: n.TargetState.StateKey, Name: n.TargetState.StateKey})
+			}
 		}
-		return nil, transitions
+		return nil, states, transitions
 	}
 	stages := make([]pm.RemoteStatus, 0, len(wf.WorkflowNodes))
 	for _, n := range wf.WorkflowNodes {
 		stages = append(stages, pm.RemoteStatus{Key: n.StateKey, Name: n.Name})
 	}
-	return stages, nil
+	return stages, nil, nil
 }
 
 func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.ExternalUser, error) {
