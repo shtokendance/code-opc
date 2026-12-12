@@ -2594,6 +2594,7 @@
     "open_space": "Open workspace",
     "sync_link_types_wrap": "({{types}})",
     "st_create_new": "Créer ({{name}})",
-    "st_create_hint": "Ce statut sera créé dans l'espace de travail cible lors de la synchro"
+    "st_create_hint": "Ce statut sera créé dans l'espace de travail cible lors de la synchro",
+    "cfg_no_existing_ws": "Aucun espace de travail disponible (rôle admin/propriétaire requis, sans plugin PM). Créez un nouvel espace."
   }
 }

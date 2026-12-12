@@ -2571,6 +2571,7 @@
     "open_space": "Open workspace",
     "sync_link_types_wrap": "({{types}})",
     "st_create_new": "새로 만들기 ({{name}})",
-    "st_create_hint": "동기화 시 대상 워크스페이스에 상태를 생성합니다"
+    "st_create_hint": "동기화 시 대상 워크스페이스에 상태를 생성합니다",
+    "cfg_no_existing_ws": "선택 가능한 워크스페이스가 없습니다(관리자/소유자 권한 및 PM 플러그인 미설정 필요). 새 워크스페이스를 만드세요."
   }
 }

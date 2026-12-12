@@ -2571,6 +2571,7 @@
     "open_space": "開啟工作區",
     "sync_link_types_wrap": "（{{types}}）",
     "st_create_new": "新建 ({{name}})",
-    "st_create_hint": "同步時將在目標工作區自動建立該狀態"
+    "st_create_hint": "同步時將在目標工作區自動建立該狀態",
+    "cfg_no_existing_ws": "暫無可選工作區（需工作區管理員或所有者權限，且未綁定專案管理外掛），請選擇「新建 CodeOPC 工作區」。"
   }
 }

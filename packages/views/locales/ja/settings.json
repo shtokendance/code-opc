@@ -2571,6 +2571,7 @@
     "open_space": "Open workspace",
     "sync_link_types_wrap": "({{types}})",
     "st_create_new": "新規作成 ({{name}})",
-    "st_create_hint": "同期時に対象ワークスペースへステータスを作成します"
+    "st_create_hint": "同期時に対象ワークスペースへステータスを作成します",
+    "cfg_no_existing_ws": "選択可能なワークスペースがありません（管理者/オーナー権限かつ PM プラグイン未設定が必要です）。新規作成してください。"
   }
 }

@@ -2594,6 +2594,7 @@
     "open_space": "Open workspace",
     "sync_link_types_wrap": "({{types}})",
     "st_create_new": "Create ({{name}})",
-    "st_create_hint": "This status will be created in the target workspace during sync"
+    "st_create_hint": "This status will be created in the target workspace during sync",
+    "cfg_no_existing_ws": "No available workspaces (requires workspace admin/owner role and no PM plugin). Please create a new workspace."
   }
 }

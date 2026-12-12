@@ -115,18 +115,19 @@ export function StepConfigure({
       <div className="space-y-2">
         <Label>{t(($) => $.pm_sync.cfg_target)}</Label>
         <p className="text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_target_hint)}</p>
-        <div className="space-y-3 rounded-lg border p-4">
-          <label className="flex items-start gap-2.5">
+        <div className="space-y-4 rounded-lg border p-4">
+          <div className="flex items-start gap-2.5">
             <input
+              id="pm-target-new"
               type="radio"
               name="target-mode"
               className="mt-1"
               checked={draft.targetMode === "new"}
               onChange={() => onChange({ targetMode: "new" })}
             />
-            <span className="flex-1 space-y-2">
-              <span className="block text-body font-medium">{t(($) => $.pm_sync.cfg_new_space)}</span>
-              <span className="block text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_new_space_hint)}</span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label htmlFor="pm-target-new" className="text-body font-medium">{t(($) => $.pm_sync.cfg_new_space)}</Label>
+              <p className="text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_new_space_hint)}</p>
               {draft.targetMode === "new" ? (
                 <Input
                   value={draft.newWorkspaceName}
@@ -134,39 +135,46 @@ export function StepConfigure({
                   placeholder={t(($) => $.pm_sync.cfg_space_name_ph)}
                 />
               ) : null}
-            </span>
-          </label>
-          <label className="flex items-start gap-2.5">
+            </div>
+          </div>
+          <div className="flex items-start gap-2.5">
             <input
+              id="pm-target-existing"
               type="radio"
               name="target-mode"
               className="mt-1"
               checked={draft.targetMode === "existing"}
               onChange={() => onChange({ targetMode: "existing" })}
             />
-            <span className="flex-1 space-y-2">
-              <span className="block text-body font-medium">{t(($) => $.pm_sync.cfg_existing_space)}</span>
-              <span className="block text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_existing_space_hint)}</span>
+            <div className="min-w-0 flex-1 space-y-1.5">
+              <Label htmlFor="pm-target-existing" className="text-body font-medium">{t(($) => $.pm_sync.cfg_existing_space)}</Label>
+              <p className="text-caption text-muted-foreground">{t(($) => $.pm_sync.cfg_existing_space_hint)}</p>
               {draft.targetMode === "existing" ? (
-                <Select
-                  items={availableWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
-                  value={draft.targetWorkspaceId}
-                  onValueChange={(v) => onChange({ targetWorkspaceId: v ?? "" })}
-                >
-                  <SelectTrigger className="w-full">
-                    <SelectValue placeholder={t(($) => $.pm_sync.cfg_existing_space)} />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {availableWorkspaces.map((w) => (
-                      <SelectItem key={w.id} value={w.id}>
-                        {w.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                availableWorkspaces.length > 0 ? (
+                  <Select
+                    items={availableWorkspaces.map((w) => ({ value: w.id, label: w.name }))}
+                    value={draft.targetWorkspaceId}
+                    onValueChange={(v) => onChange({ targetWorkspaceId: v ?? "" })}
+                  >
+                    <SelectTrigger className="mt-1 w-full">
+                      <SelectValue placeholder={t(($) => $.pm_sync.cfg_existing_space)} />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {availableWorkspaces.map((w) => (
+                        <SelectItem key={w.id} value={w.id}>
+                          {w.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <p className="rounded-md border border-dashed px-3 py-2 text-caption text-muted-foreground">
+                    {t(($) => $.pm_sync.cfg_no_existing_ws)}
+                  </p>
+                )
               ) : null}
-            </span>
-          </label>
+            </div>
+          </div>
         </div>
       </div>
 
