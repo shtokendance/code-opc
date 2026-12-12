@@ -569,3 +569,12 @@ packages/views/pm-sync/
 ### 10.4 待后续评审补充确认的点
 1. 迭代的归属层级：属于**工作区级**（跨项目），还是挂在**项目级**下（项目 → 迭代 → 任务）？
 2. 需求/缺陷统一改为 Issue 后，飞书空间与工作区/项目的对应关系如何收口（空间 → 工作区，需求/缺陷 → 工作区默认项目或无项目下的任务？）。
+
+### 10.5 补充（第 2 点）：飞书子任务需关联上一级任务 & 数据库字段设计要点
+- **父子关联规则**：在飞书项目 Provider 中，`sub_task` 同步为 CodeOPC Issue 时，必须关联其上一级工作项（父需求 / 父任务 / 父缺陷）对应的 CodeOPC Issue；多级子任务保留多级嵌套。
+  - 飞书侧父级 ID 来源：`POST /open_api/work_item/subtask/search` 返回的 `work_item_id`（父工作项 ID），或 `work_item/filter` 中子任务的父级字段 / `sub_task_parent_info`。
+  - CodeOPC 落点：写入 `issue.parent_issue_id`（原生支持子任务树，防环校验上限 10 层）。
+- **数据库字段设计注意事项**：
+  1. `pm_issue_link` 除 `external_parent_story_id` 外，新增 **`external_parent_issue_id TEXT NOT NULL DEFAULT ''`**，记录飞书侧直接父级工作项 ID（story / issue / sub_task 统一按外部 ID 关联）。
+  2. **乱序到达兜底**：子任务可能先于父任务被拉取。先落 `external_parent_issue_id`，待父任务创建/更新后通过二次回填（或下一轮同步）补齐 `issue.parent_issue_id`，避免丢层级。
+  3. **改父级与防环**：飞书侧调整父任务时同步更新 `parent_issue_id`；不添加数据库外键，在应用层校验父子属于同一工作区且不成环。
