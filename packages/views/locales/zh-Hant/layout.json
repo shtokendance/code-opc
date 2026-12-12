@@ -244,7 +244,14 @@
       "tasks_heading": "迭代任務",
       "prop_section": "迭代屬性",
       "field_status": "狀態",
-      "field_workspace": "所屬工作區"
+      "field_workspace": "所屬工作區",
+      "tab_overview": "概覽",
+      "tab_tasks": "任務",
+      "toggle_sidebar": "切換屬性欄",
+      "progress_section": "進度",
+      "progress_summary": "{{total}} 個任務中已完成 {{done}} 個",
+      "view_list": "列表視圖",
+      "view_board": "看板視圖"
     }
   },
   "account": {

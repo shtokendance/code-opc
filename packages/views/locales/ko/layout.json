@@ -244,7 +244,14 @@
       "tasks_heading": "Sprint tasks",
       "prop_section": "Sprint properties",
       "field_status": "Status",
-      "field_workspace": "Workspace"
+      "field_workspace": "Workspace",
+      "tab_overview": "Overview",
+      "tab_tasks": "Tasks",
+      "toggle_sidebar": "Toggle sidebar",
+      "progress_section": "Progress",
+      "progress_summary": "{{done}} of {{total}} tasks completed",
+      "view_list": "List view",
+      "view_board": "Board view"
     }
   },
   "account": {
