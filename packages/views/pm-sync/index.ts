@@ -4,5 +4,6 @@ export { PMSyncWizard } from "./pm-sync-wizard";
 export { PMConnectionDialog } from "./pm-connection-dialog";
 export { PMImportDialog } from "./pm-import-dialog";
 export { PMBackfillDialog } from "./pm-backfill-dialog";
+export { SprintDetailPage } from "./sprint-detail-page";
 export { PMWorkflowPanel } from "./pm-workflow-panel";
 export { PMTransitionFieldsDialog } from "./pm-transition-fields-dialog";

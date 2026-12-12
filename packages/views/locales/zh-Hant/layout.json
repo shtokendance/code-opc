@@ -220,7 +220,17 @@
     },
     "sprints": {
       "task_count": "共 {{count}} 個任務",
-      "empty": "該迭代下暫無任務"
+      "empty": "該迭代下暫無任務",
+      "back_to_projects": "返回專案",
+      "loading": "載入迭代...",
+      "col_id": "編號",
+      "col_title": "標題",
+      "col_labels": "標籤",
+      "col_status": "狀態",
+      "col_due": "截止日期",
+      "status_planned": "未開始",
+      "status_active": "進行中",
+      "status_completed": "已完成"
     }
   },
   "account": {

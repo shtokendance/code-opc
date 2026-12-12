@@ -220,7 +220,17 @@
     },
     "sprints": {
       "task_count": "태스크 {{count}}개",
-      "empty": "이 스프린트에는 태스크가 없습니다"
+      "empty": "이 스프린트에는 태스크가 없습니다",
+      "back_to_projects": "Back to Projects",
+      "loading": "Loading sprint...",
+      "col_id": "ID",
+      "col_title": "Title",
+      "col_labels": "Labels",
+      "col_status": "Status",
+      "col_due": "Due date",
+      "status_planned": "Planned",
+      "status_active": "Active",
+      "status_completed": "Completed"
     }
   },
   "account": {
