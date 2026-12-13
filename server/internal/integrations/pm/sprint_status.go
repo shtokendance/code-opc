@@ -4,13 +4,20 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
+	"log/slog"
+	"sort"
 	"strings"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/multica-ai/multica/server/internal/events"
+	"github.com/multica-ai/multica/server/internal/issueworkflow"
 	db "github.com/multica-ai/multica/server/pkg/db/generated"
 	"github.com/multica-ai/multica/server/pkg/dbid"
+	"github.com/multica-ai/multica/server/pkg/protocol"
 )
 
 // CreateStatusPrefix marks a wizard status-mapping value as "create a new workspace status".
@@ -337,6 +344,7 @@ func (s *Service) ensureWorkspaceStatuses(ctx context.Context, targetWSID, connI
 	if err != nil {
 		return err
 	}
+	anyCreated := false
 	for typeKey, tm := range in.StatusMapping {
 		changed := false
 		for remoteKey, localVal := range tm.Inbound {
@@ -347,29 +355,12 @@ func (s *Service) ensureWorkspaceStatuses(ctx context.Context, targetWSID, connI
 			if name == "" {
 				continue
 			}
-			var existingKey, category string
-			err := s.pool.QueryRow(ctx, `
-				SELECT key, category FROM issue_status
-				WHERE workspace_id = $1::uuid AND lower(name) = lower($2) AND archived_at IS NULL
-				LIMIT 1
-			`, targetWSID, name).Scan(&existingKey, &category)
-			if err == nil {
-				tm.Inbound[remoteKey] = existingKey
-				changed = true
-				continue
-			}
-			category = inferStatusCategory(name)
-			sum := sha256.Sum256([]byte(targetWSID + ":" + remoteKey + ":" + name))
-			key := "fs_" + hex.EncodeToString(sum[:])[:10]
-			_, err = s.queries.CreateIssueStatusEntry(ctx, db.CreateIssueStatusEntryParams{
-				WorkspaceID: wsUUID,
-				Key:         key,
-				Name:        name,
-				Category:    category,
-				Color:       "#64748b",
-			})
+			key, created, err := s.ensureWorkspaceStatusEntry(ctx, targetWSID, wsUUID, remoteKey, name, "")
 			if err != nil {
-				return fmt.Errorf("创建工作区状态 %q 失败: %w", name, err)
+				return err
+			}
+			if created {
+				anyCreated = true
 			}
 			tm.Inbound[remoteKey] = key
 			changed = true
@@ -378,21 +369,394 @@ func (s *Service) ensureWorkspaceStatuses(ctx context.Context, targetWSID, connI
 			in.StatusMapping[typeKey] = tm
 		}
 	}
+	if anyCreated {
+		s.publishWorkspaceStatusCatalogChanged(targetWSID, userID)
+	}
 	return nil
 }
 
+func (s *Service) ensureWorkspaceStatusEntry(
+	ctx context.Context,
+	targetWSID string,
+	wsUUID pgtype.UUID,
+	remoteKey, name, colorHint string,
+) (string, bool, error) {
+	name = truncateStatusName(strings.TrimSpace(name), 64)
+	if name == "" {
+		return "", false, fmt.Errorf("empty status name")
+	}
+	var existingKey string
+	err := s.pool.QueryRow(ctx, `
+		SELECT key FROM issue_status
+		WHERE workspace_id = $1::uuid AND lower(name) = lower($2) AND archived_at IS NULL
+		LIMIT 1
+	`, targetWSID, name).Scan(&existingKey)
+	if err == nil {
+		return existingKey, false, nil
+	}
+
+	sum := sha256.Sum256([]byte(targetWSID + ":" + remoteKey + ":" + name))
+	baseKey := "fs_" + hex.EncodeToString(sum[:])[:10]
+	candidate := ""
+	for attempt := 0; attempt < 20; attempt++ {
+		c := baseKey
+		if attempt > 0 {
+			c = fmt.Sprintf("%s_%d", baseKey, attempt+1)
+		}
+		var isArchived bool
+		checkErr := s.pool.QueryRow(ctx, `
+			SELECT archived_at IS NOT NULL
+			FROM issue_status
+			WHERE workspace_id = $1::uuid AND key = $2
+			LIMIT 1
+		`, targetWSID, c).Scan(&isArchived)
+		if errors.Is(checkErr, pgx.ErrNoRows) {
+			candidate = c
+			break
+		}
+		if checkErr == nil && !isArchived {
+			return c, false, nil
+		}
+		if checkErr != nil && !errors.Is(checkErr, pgx.ErrNoRows) {
+			return "", false, checkErr
+		}
+	}
+	if candidate == "" {
+		return "", false, fmt.Errorf("无法为状态 %q 分配唯一 key", name)
+	}
+
+	category := inferStatusCategory(name)
+	color := resolveStatusColor(colorHint, category)
+	_, err = s.queries.CreateIssueStatusEntry(ctx, db.CreateIssueStatusEntryParams{
+		WorkspaceID: wsUUID,
+		Key:         candidate,
+		Name:        name,
+		Category:    category,
+		Color:       color,
+	})
+	if err != nil {
+		return "", false, fmt.Errorf("创建工作区状态 %q 失败: %w", name, err)
+	}
+	if wfErr := issueworkflow.AddToDefault(ctx, s.queries, wsUUID, candidate); wfErr != nil {
+		slog.Warn("pm: add status to default workflow failed", "workspace_id", targetWSID, "key", candidate, "error", wfErr)
+	}
+	return candidate, true, nil
+}
+
+func (s *Service) publishWorkspaceStatusCatalogChanged(wsID, actorUserID string) {
+	if s.bus == nil || wsID == "" {
+		return
+	}
+	actorType := "system"
+	actorID := ""
+	if actorUserID != "" {
+		actorType = "member"
+		actorID = actorUserID
+	}
+	s.bus.Publish(events.Event{
+		Type:        protocol.EventIssueStatusChanged,
+		WorkspaceID: wsID,
+		ActorType:   actorType,
+		ActorID:     actorID,
+		Payload:     map[string]any{"action": "created"},
+	})
+	s.bus.Publish(events.Event{
+		Type:        protocol.EventIssueWorkflowChanged,
+		WorkspaceID: wsID,
+		ActorType:   actorType,
+		ActorID:     actorID,
+		Payload:     map[string]any{"action": "updated"},
+	})
+}
+
+func hasMissingStatusMapping(types []string, statusMap map[string]TypeStatusMapping) bool {
+	if len(types) == 0 {
+		return len(statusMap) == 0
+	}
+	for _, typeKey := range types {
+		typeKey = strings.TrimSpace(typeKey)
+		if typeKey == "" {
+			continue
+		}
+		if len(statusMap[typeKey].Inbound) == 0 {
+			return true
+		}
+	}
+	return false
+}
+
+func cloneStatusMapping(src map[string]TypeStatusMapping) map[string]TypeStatusMapping {
+	if src == nil {
+		return map[string]TypeStatusMapping{}
+	}
+	out := make(map[string]TypeStatusMapping, len(src))
+	for k, tm := range src {
+		inbound := make(map[string]string, len(tm.Inbound))
+		for rk, lv := range tm.Inbound {
+			inbound[rk] = lv
+		}
+		outbound := make(map[string]string, len(tm.Outbound))
+		for lk, rk := range tm.Outbound {
+			outbound[lk] = rk
+		}
+		out[k] = TypeStatusMapping{Inbound: inbound, Outbound: outbound}
+	}
+	return out
+}
+
+func (s *Service) syncProjectStatuses(
+	ctx context.Context,
+	syncID, wsID, connID, actorID, providerID, extProjectKey, syncDirection string,
+	types []string,
+	statusMap map[string]TypeStatusMapping,
+) (map[string]TypeStatusMapping, bool, error) {
+	if s.pool == nil || wsID == "" || connID == "" || extProjectKey == "" {
+		return statusMap, false, nil
+	}
+	wsUUID, err := parseUUID(wsID)
+	if err != nil {
+		return statusMap, false, err
+	}
+	cfg, prov, err := s.loadConnectionAndProvider(ctx, "", connID)
+	if err != nil {
+		return statusMap, false, err
+	}
+	uk, err := s.requireActorUserKey(ctx, actorID, providerID)
+	if err != nil {
+		return statusMap, false, err
+	}
+	schema, err := prov.GetSpaceSchema(ctx, cfg, uk, extProjectKey, types)
+	if err != nil || schema == nil {
+		return statusMap, false, err
+	}
+
+	activeKeys := map[string]bool{}
+	rows, err := s.pool.Query(ctx, `SELECT key FROM issue_status WHERE workspace_id = $1::uuid AND archived_at IS NULL`, wsID)
+	if err != nil {
+		return statusMap, false, err
+	}
+	for rows.Next() {
+		var k string
+		if rows.Scan(&k) == nil && k != "" {
+			activeKeys[k] = true
+		}
+	}
+	rows.Close()
+
+	if statusMap == nil {
+		statusMap = map[string]TypeStatusMapping{}
+	}
+	changed := false
+	anyCreated := false
+	for _, typeKey := range types {
+		typeKey = strings.TrimSpace(typeKey)
+		if typeKey == "" {
+			continue
+		}
+		remoteStatuses := schema.StatusesByType[typeKey]
+		if len(remoteStatuses) == 0 {
+			remoteStatuses = schema.StagesByType[typeKey]
+		}
+		if len(remoteStatuses) == 0 && len(schema.TransitionsByType[typeKey]) > 0 {
+			keys := make([]string, 0, len(schema.TransitionsByType[typeKey]))
+			for k := range schema.TransitionsByType[typeKey] {
+				keys = append(keys, k)
+			}
+			sort.Strings(keys)
+			for _, k := range keys {
+				remoteStatuses = append(remoteStatuses, RemoteStatus{Key: k, Name: k})
+			}
+		}
+		if len(remoteStatuses) == 0 {
+			continue
+		}
+
+		tm := statusMap[typeKey]
+		if tm.Inbound == nil {
+			tm.Inbound = map[string]string{}
+		}
+		for _, st := range remoteStatuses {
+			cur := tm.Inbound[st.Key]
+			if cur != "" && !strings.HasPrefix(cur, CreateStatusPrefix) && activeKeys[cur] {
+				continue
+			}
+			name := strings.TrimSpace(st.Name)
+			if strings.HasPrefix(cur, CreateStatusPrefix) {
+				if customName := strings.TrimSpace(strings.TrimPrefix(cur, CreateStatusPrefix)); customName != "" {
+					name = customName
+				}
+			}
+			if name == "" {
+				name = st.Key
+			}
+			key, created, entryErr := s.ensureWorkspaceStatusEntry(ctx, wsID, wsUUID, st.Key, name, st.Color)
+			if entryErr != nil {
+				slog.Warn("pm: ensure workspace status failed", "workspace_id", wsID, "type", typeKey, "remote_key", st.Key, "error", entryErr)
+				continue
+			}
+			activeKeys[key] = true
+			if created {
+				anyCreated = true
+			}
+			if tm.Inbound[st.Key] != key {
+				tm.Inbound[st.Key] = key
+				changed = true
+			}
+		}
+		statusMap[typeKey] = tm
+	}
+
+	if syncDirection == "bidirectional" && populateDefaultOutboundMappings(statusMap) {
+		changed = true
+	}
+
+	if changed && syncID != "" {
+		if _, err = s.pool.Exec(ctx, `UPDATE pm_project_sync SET status_mapping = $2::jsonb, updated_at = NOW() WHERE id = $1::uuid`, syncID, marshalJSONString(statusMap, "{}")); err != nil {
+			return statusMap, changed, err
+		}
+	}
+	if anyCreated {
+		s.publishWorkspaceStatusCatalogChanged(wsID, actorID)
+	}
+	return statusMap, changed, nil
+}
+
+func (s *Service) refreshLinkedStatuses(
+	ctx context.Context,
+	wsID, connID, extProjectKey, actorID, providerID string,
+	statusMap map[string]TypeStatusMapping,
+) {
+	if s.pool == nil || wsID == "" || connID == "" || extProjectKey == "" {
+		return
+	}
+	cfg, prov, err := s.loadConnectionAndProvider(ctx, "", connID)
+	if err != nil {
+		slog.Warn("pm: refresh linked statuses load provider failed", "workspace_id", wsID, "error", err)
+		return
+	}
+	uk, err := s.requireActorUserKey(ctx, actorID, providerID)
+	if err != nil {
+		slog.Warn("pm: refresh linked statuses missing actor key", "workspace_id", wsID, "error", err)
+		return
+	}
+
+	type linkedIssueMeta struct {
+		issueID string
+		origin  string
+	}
+	rows, err := s.pool.Query(ctx, `
+		SELECT external_issue_type, external_issue_id, issue_id::text, COALESCE(last_sync_origin, 'remote')
+		FROM pm_issue_link
+		WHERE connection_id = $1::uuid
+		  AND external_project_key = $2
+		  AND sync_status = 'synced'
+		  AND external_issue_type <> 'sprint'
+		ORDER BY external_issue_type, external_issue_id
+	`, connID, extProjectKey)
+	if err != nil {
+		slog.Warn("pm: refresh linked statuses query links failed", "workspace_id", wsID, "error", err)
+		return
+	}
+	idsByType := map[string][]string{}
+	metaByKey := map[string]linkedIssueMeta{}
+	for rows.Next() {
+		var issueType, extID, issueID, origin string
+		if rows.Scan(&issueType, &extID, &issueID, &origin) == nil && issueType != "" && extID != "" {
+			idsByType[issueType] = append(idsByType[issueType], extID)
+			metaByKey[issueType+":"+extID] = linkedIssueMeta{issueID: issueID, origin: origin}
+		}
+	}
+	rows.Close()
+
+	var updatedIssues, updatedProjects int64
+	for issueType, extIDs := range idsByType {
+		deltas, pullErr := prov.PullWorkItemsByIDs(ctx, cfg, uk, extProjectKey, issueType, extIDs)
+		if pullErr != nil {
+			slog.Warn("pm: refresh linked statuses pull failed", "workspace_id", wsID, "type", issueType, "error", pullErr)
+		}
+		for _, delta := range deltas {
+			meta, ok := metaByKey[issueType+":"+delta.ExternalIssueID]
+			if !ok || meta.origin == "local" {
+				continue
+			}
+			mappedStatus := mapStatusTyped(statusMap, delta)
+			if res, updErr := s.pool.Exec(ctx, `
+				UPDATE issue SET status = $2, updated_at = NOW()
+				WHERE id = $1::uuid AND status IS DISTINCT FROM $2
+			`, meta.issueID, mappedStatus); updErr == nil {
+				updatedIssues += res.RowsAffected()
+			}
+			if issueType == "story" {
+				projStatus := s.mapProjectStatusWithCatalog(ctx, wsID, statusMap["story"], delta)
+				if res, projErr := s.pool.Exec(ctx, `
+					UPDATE project p SET status = $4, updated_at = NOW()
+					FROM pm_story_link sl
+					WHERE sl.project_id = p.id
+					  AND sl.connection_id = $1::uuid
+					  AND sl.external_project_key = $2
+					  AND sl.external_story_id = $3
+					  AND COALESCE(sl.last_sync_origin, 'remote') <> 'local'
+					  AND p.status IS DISTINCT FROM $4
+				`, connID, extProjectKey, delta.ExternalIssueID, projStatus); projErr == nil {
+					updatedProjects += res.RowsAffected()
+				}
+			}
+		}
+	}
+	slog.Info("pm: refreshed linked issue statuses", "workspace_id", wsID, "updated_issues", updatedIssues, "updated_projects", updatedProjects)
+}
+
 func inferStatusCategory(name string) string {
-	s := strings.ToLower(name)
+	s := strings.ToLower(strings.TrimSpace(name))
 	switch {
-	case containsAny(s, "取消", "终止", "关闭", "cancel", "closed", "abort"):
+	case containsAny(s, "未完成", "待完成", "unfinished", "incomplete", "未开始", "待开始", "开启", "新建"):
+		return "unstarted"
+	case containsAny(s, "取消", "终止", "关闭", "拒绝", "cancel", "closed", "abort", "reject"):
 		return "closed"
-	case containsAny(s, "完成", "结束", "已解决", "已上线", "已发布", "done", "resolved", "finished", "complete"):
-		return "done"
-	case containsAny(s, "进行", "开发", "评审", "回归", "测试", "验收", "处理中", "doing", "progress", "review", "testing"):
+	case containsAny(s, "测试", "回归", "验收", "merge", "代码合并", "待发布", "进行", "开发", "设计", "评审", "联调", "处理中", "当前", "doing", "progress", "review", "testing"):
 		return "started"
+	case containsAny(s, "已完成", "已上线", "已发布", "已解决", "已结束", "结束", "完成", "done", "resolved", "finished", "complete"):
+		return "done"
 	default:
 		return "unstarted"
 	}
+}
+
+func resolveStatusColor(remoteColor, category string) string {
+	c := strings.ToLower(strings.TrimSpace(remoteColor))
+	switch {
+	case strings.Contains(c, "green") || strings.Contains(c, "lime"):
+		return "#22c55e"
+	case strings.Contains(c, "blue") || strings.Contains(c, "cyan"):
+		return "#3b82f6"
+	case strings.Contains(c, "purple") || strings.Contains(c, "violet") || strings.Contains(c, "indigo"):
+		return "#8b5cf6"
+	case strings.Contains(c, "amber") || strings.Contains(c, "yellow") || strings.Contains(c, "orange"):
+		return "#f59e0b"
+	case strings.Contains(c, "red") || strings.Contains(c, "pink") || strings.Contains(c, "rose"):
+		return "#ef4444"
+	case strings.Contains(c, "grey") || strings.Contains(c, "gray"):
+		return "#6b7280"
+	}
+	switch category {
+	case "done":
+		return "#22c55e"
+	case "started":
+		return "#f59e0b"
+	default:
+		return "#6b7280"
+	}
+}
+
+func truncateStatusName(s string, max int) string {
+	if max <= 0 {
+		return ""
+	}
+	runes := []rune(s)
+	if len(runes) <= max {
+		return s
+	}
+	return string(runes[:max])
 }
 
 func containsAny(s string, subs ...string) bool {

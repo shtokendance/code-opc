@@ -706,17 +706,32 @@ func (s *Service) normalizeSyncInput(ctx context.Context, userID, excludeSyncID 
 	return nil
 }
 
-func populateDefaultOutboundMappings(statusMapping map[string]TypeStatusMapping) {
+func populateDefaultOutboundMappings(statusMapping map[string]TypeStatusMapping) bool {
+	changed := false
 	for typeKey, tm := range statusMapping {
 		if len(tm.Inbound) == 0 {
 			continue
 		}
-		if len(tm.Outbound) > 0 {
+		derived := deriveOutboundMapFromInbound(tm.Inbound)
+		if len(derived) == 0 {
 			continue
 		}
-		tm.Outbound = deriveOutboundMapFromInbound(tm.Inbound)
-		statusMapping[typeKey] = tm
+		if tm.Outbound == nil {
+			tm.Outbound = map[string]string{}
+		}
+		typeChanged := false
+		for localKey, remoteKey := range derived {
+			if _, exists := tm.Outbound[localKey]; !exists {
+				tm.Outbound[localKey] = remoteKey
+				typeChanged = true
+			}
+		}
+		if typeChanged {
+			statusMapping[typeKey] = tm
+			changed = true
+		}
 	}
+	return changed
 }
 
 func (s *Service) CreateProjectSync(ctx context.Context, userID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
@@ -729,6 +744,13 @@ func (s *Service) CreateProjectSync(ctx context.Context, userID string, in Creat
 	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, in.ConnectionID, userID, &in); err != nil {
 		return nil, err
+	}
+	if hasMissingStatusMapping(in.WorkItemTypes, in.StatusMapping) {
+		if updatedMap, _, stErr := s.syncProjectStatuses(ctx, "", targetWSID, in.ConnectionID, in.SyncActorUserID, in.Provider, in.ExternalProjectKey, in.SyncDirection, in.WorkItemTypes, in.StatusMapping); stErr != nil {
+			slog.Warn("pm: sync statuses during create failed", "workspace_id", targetWSID, "error", stErr)
+		} else {
+			in.StatusMapping = updatedMap
+		}
 	}
 	if in.SyncDirection == "bidirectional" {
 		populateDefaultOutboundMappings(in.StatusMapping)
@@ -767,16 +789,25 @@ func (s *Service) UpdateProjectSync(ctx context.Context, userID, syncID string, 
 	if err := s.normalizeSyncInput(ctx, userID, syncID, &in); err != nil {
 		return nil, err
 	}
-	var connID, targetWSID string
-	if err := s.pool.QueryRow(ctx, `SELECT connection_id::text, target_workspace_id::text FROM pm_project_sync WHERE id = $1::uuid AND created_by = $2::uuid`, syncID, userID).Scan(&connID, &targetWSID); err != nil {
+	var connID, targetWSID, extProjectKey string
+	var prevStatusRaw []byte
+	if err := s.pool.QueryRow(ctx, `SELECT connection_id::text, target_workspace_id::text, external_project_key, COALESCE(status_mapping, '{}'::jsonb) FROM pm_project_sync WHERE id = $1::uuid AND created_by = $2::uuid`, syncID, userID).Scan(&connID, &targetWSID, &extProjectKey, &prevStatusRaw); err != nil {
 		return nil, err
 	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, connID, userID, &in); err != nil {
 		return nil, err
 	}
+	if hasMissingStatusMapping(in.WorkItemTypes, in.StatusMapping) {
+		if updatedMap, _, stErr := s.syncProjectStatuses(ctx, "", targetWSID, connID, in.SyncActorUserID, in.Provider, extProjectKey, in.SyncDirection, in.WorkItemTypes, in.StatusMapping); stErr != nil {
+			slog.Warn("pm: sync statuses during update failed", "sync_id", syncID, "error", stErr)
+		} else {
+			in.StatusMapping = updatedMap
+		}
+	}
 	if in.SyncDirection == "bidirectional" {
 		populateDefaultOutboundMappings(in.StatusMapping)
 	}
+	newStatusJSON := marshalJSONString(in.StatusMapping, "{}")
 	_, err := s.pool.Exec(ctx, `
 		UPDATE pm_project_sync SET
 			sync_direction = $3,
@@ -794,11 +825,16 @@ func (s *Service) UpdateProjectSync(ctx context.Context, userID, syncID string, 
 		WHERE id = $1::uuid AND created_by = $2::uuid
 	`, syncID, userID, in.SyncDirection, marshalJSONString(in.WorkItemTypes, "[]"),
 		marshalJSONString(in.WorkflowModeByType, "{}"),
-		marshalJSONString(in.StatusMapping, "{}"), marshalJSONString(in.OwnerRoleMapping, "{}"),
+		newStatusJSON, marshalJSONString(in.OwnerRoleMapping, "{}"),
 		marshalJSONString(in.MemberMapping, "{}"), marshalJSONString(in.ScopeFilter, "{}"),
 		marshalJSONString(in.SyncOptions, "{}"), marshalJSONString(in.FieldMapping, "{}"), in.SyncActorUserID)
 	if err != nil {
 		return nil, err
+	}
+	prevStatusMap := map[string]TypeStatusMapping{}
+	_ = json.Unmarshal(prevStatusRaw, &prevStatusMap)
+	if len(in.StatusMapping) > 0 && marshalJSONString(prevStatusMap, "{}") != newStatusJSON {
+		go s.refreshLinkedStatuses(context.Background(), targetWSID, connID, extProjectKey, in.SyncActorUserID, in.Provider, cloneStatusMapping(in.StatusMapping))
 	}
 	if in.ImportHistory {
 		var connID, wsID, extKey string
@@ -885,17 +921,17 @@ func (s *Service) DeleteProjectSync(ctx context.Context, userID, syncID string) 
 
 // SyncProject pulls incremental work items inline, or queues an async job for full / first-time syncs.
 func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, full bool) (int, string, error) {
-	var connID, wsID, extProjectKey, cursor, actorID, providerID string
+	var connID, wsID, extProjectKey, cursor, actorID, providerID, syncDir string
 	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw []byte
 	var lastSyncedAt *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT ps.connection_id::text, ps.target_workspace_id::text, ps.external_project_key,
 		       ps.work_item_types, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping, ps.scope_filter,
-		       ps.sync_cursor, ps.last_synced_at, COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, '')
+		       ps.sync_cursor, ps.last_synced_at, COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, ''), ps.sync_direction
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.id = $1::uuid AND ps.sync_enabled = TRUE
-	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &cursor, &lastSyncedAt, &actorID, &providerID)
+	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &cursor, &lastSyncedAt, &actorID, &providerID, &syncDir)
 	if err != nil {
 		return 0, "", err
 	}
@@ -916,8 +952,23 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 
 	var types []string
 	var scope ScopeFilterConfig
+	var statusMap map[string]TypeStatusMapping
 	_ = json.Unmarshal(typesRaw, &types)
 	_ = json.Unmarshal(scopeRaw, &scope)
+	_ = json.Unmarshal(stRaw, &statusMap)
+	hadEmptyMapping := len(statusMap) == 0
+
+	if full || isManual || hasMissingStatusMapping(types, statusMap) {
+		updatedMap, statusChanged, stErr := s.syncProjectStatuses(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, syncDir, types, statusMap)
+		if stErr != nil {
+			slog.Warn("pm: sync project statuses failed", "sync_id", syncID, "error", stErr)
+		} else {
+			statusMap = updatedMap
+			if !isManual && hadEmptyMapping && statusChanged {
+				go s.refreshLinkedStatuses(context.Background(), wsID, connID, extProjectKey, actorID, providerID, cloneStatusMapping(statusMap))
+			}
+		}
+	}
 
 	// Full sync or a first-time manual sync with no linked rows can be huge (tens of thousands of items):
 	// run it in the background import worker instead of blocking the HTTP request past proxy timeouts.
@@ -935,10 +986,8 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 		}
 	}
 
-	var statusMap map[string]TypeStatusMapping
 	var ownerMap map[string]OwnerRoleRule
 	var memberMap MemberMappingConfig
-	_ = json.Unmarshal(stRaw, &statusMap)
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
 
@@ -1240,31 +1289,35 @@ func (s *Service) applyIssueDelta(
 	}
 	sprintUUID, _ := s.resolveSprintUUID(ctx, connID, extProjectKey, delta.SprintExternalID)
 
-	var existingIssueID string
+	var existingIssueID, existingLocalStatus string
 	var existingUpdatedAt, existingPushedAt *time.Time
 	var existingHash, existingOrigin string
 	err := s.pool.QueryRow(ctx, `
-		SELECT issue_id::text, remote_updated_at, last_sync_hash, last_sync_origin, last_local_pushed_at
-		FROM pm_issue_link
-		WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_issue_id = $3
-	`, connID, delta.ExternalProjectKey, delta.ExternalIssueID).Scan(&existingIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt)
+		SELECT l.issue_id::text, l.remote_updated_at, l.last_sync_hash, l.last_sync_origin, l.last_local_pushed_at, COALESCE(i.status, '')
+		FROM pm_issue_link l
+		LEFT JOIN issue i ON i.id = l.issue_id
+		WHERE l.connection_id = $1::uuid AND l.external_project_key = $2 AND l.external_issue_id = $3
+	`, connID, delta.ExternalProjectKey, delta.ExternalIssueID).Scan(&existingIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt, &existingLocalStatus)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
 	isNew := existingIssueID == ""
-	if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) {
-		return false, nil
-	}
 	newHash := hashDelta(delta)
-	if existingHash == newHash && !isNew {
-		return false, nil
-	}
 	if !isNew && shouldSkipEchoDelta(existingOrigin, existingPushedAt, delta.RemoteUpdatedAt) {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_issue_link SET remote_updated_at = $2, last_sync_hash = $3, updated_at = NOW() WHERE issue_id = $1::uuid`, existingIssueID, delta.RemoteUpdatedAt, newHash)
 		return false, nil
 	}
 
 	mappedStatus := mapStatusTyped(statusMap, delta)
+	statusMismatch := !isNew && existingOrigin != "local" && existingLocalStatus != "" && existingLocalStatus != mappedStatus
+	if !statusMismatch {
+		if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) {
+			return false, nil
+		}
+		if existingHash == newHash && !isNew {
+			return false, nil
+		}
+	}
 	priority := normalizePriority(delta.Priority)
 	assigneeUUID, assigneeType := s.resolveAssignee(ctx, wsID, providerID, delta, ownerMap[delta.ExternalIssueType], memberMap, fallbackCreatorID)
 
@@ -1442,31 +1495,35 @@ func (s *Service) applyStoryDelta(
 	extProjectKey string,
 	delta CanonicalWorkItemDelta,
 ) (bool, error) {
-	var existingProjectID, rootIssueID string
+	var existingProjectID, rootIssueID, existingProjectStatus string
 	var existingUpdatedAt, existingPushedAt *time.Time
 	var existingHash, existingOrigin string
 	err := s.pool.QueryRow(ctx, `
-		SELECT project_id::text, COALESCE(root_issue_id::text, ''), remote_updated_at, last_sync_hash, COALESCE(last_sync_origin, 'remote'), last_local_pushed_at
-		FROM pm_story_link
-		WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_story_id = $3
-	`, connID, extProjectKey, delta.ExternalIssueID).Scan(&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt)
+		SELECT sl.project_id::text, COALESCE(sl.root_issue_id::text, ''), sl.remote_updated_at, sl.last_sync_hash, COALESCE(sl.last_sync_origin, 'remote'), sl.last_local_pushed_at, COALESCE(p.status, '')
+		FROM pm_story_link sl
+		LEFT JOIN project p ON p.id = sl.project_id
+		WHERE sl.connection_id = $1::uuid AND sl.external_project_key = $2 AND sl.external_story_id = $3
+	`, connID, extProjectKey, delta.ExternalIssueID).Scan(&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt, &existingProjectStatus)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
 	isNew := existingProjectID == ""
-	if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) && rootIssueID != "" {
-		return false, nil
-	}
 	newHash := hashDelta(delta)
-	if existingHash == newHash && !isNew && rootIssueID != "" {
-		return false, nil
-	}
 	if !isNew && shouldSkipEchoDelta(existingOrigin, existingPushedAt, delta.RemoteUpdatedAt) {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET remote_updated_at = $2, last_sync_hash = $3, updated_at = NOW() WHERE project_id = $1::uuid`, existingProjectID, delta.RemoteUpdatedAt, newHash)
 		return false, nil
 	}
 
-	projStatus := mapProjectStatus(statusMap["story"], delta)
+	projStatus := s.mapProjectStatusWithCatalog(ctx, wsID, statusMap["story"], delta)
+	statusMismatch := !isNew && existingOrigin != "local" && existingProjectStatus != "" && existingProjectStatus != projStatus
+	if !statusMismatch {
+		if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) && rootIssueID != "" {
+			return false, nil
+		}
+		if existingHash == newHash && !isNew && rootIssueID != "" {
+			return false, nil
+		}
+	}
 	assigneeUUID, _ := s.resolveAssignee(ctx, wsID, providerID, delta, ownerMap["story"], memberMap, fallbackCreatorID)
 	creatorUUID := pgtype.UUID{}
 	if fallbackCreatorID != "" {
@@ -1605,6 +1662,30 @@ func extractNumericMillis(v any) float64 {
 		}
 	}
 	return 0
+}
+
+func (s *Service) mapProjectStatusWithCatalog(ctx context.Context, wsID string, tm TypeStatusMapping, delta CanonicalWorkItemDelta) string {
+	if m, ok := tm.Inbound[delta.RemoteStatus]; ok && m != "" {
+		switch m {
+		case "done", "completed":
+			return "completed"
+		case "cancelled":
+			return "cancelled"
+		case "in_progress", "paused", "planned":
+			return m
+		}
+		switch s.issueStatusCategory(ctx, wsID, m) {
+		case "done":
+			return "completed"
+		case "closed":
+			return "cancelled"
+		case "started":
+			return "in_progress"
+		case "unstarted":
+			return "planned"
+		}
+	}
+	return mapProjectStatus(tm, delta)
 }
 
 func mapProjectStatus(tm TypeStatusMapping, delta CanonicalWorkItemDelta) string {

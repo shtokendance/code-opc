@@ -358,12 +358,16 @@ func (s *Service) markStoryLinkSync(ctx context.Context, projectID string, syncE
 	`, projectID)
 }
 
-func (s *Service) issueStatusCategory(ctx context.Context, wsID, statusKey string) string {
-	if statusKey == "" {
-		return ""
+func (s *Service) issueStatusInfo(ctx context.Context, wsID, statusKey string) (category, name string) {
+	if s.pool == nil || wsID == "" || statusKey == "" {
+		return "", ""
 	}
-	var cat string
-	_ = s.pool.QueryRow(ctx, `SELECT COALESCE(category, '') FROM issue_status WHERE workspace_id = $1::uuid AND key = $2 LIMIT 1`, wsID, statusKey).Scan(&cat)
+	_ = s.pool.QueryRow(ctx, `SELECT COALESCE(category, ''), COALESCE(name, '') FROM issue_status WHERE workspace_id = $1::uuid AND key = $2 LIMIT 1`, wsID, statusKey).Scan(&category, &name)
+	return category, name
+}
+
+func (s *Service) issueStatusCategory(ctx context.Context, wsID, statusKey string) string {
+	cat, _ := s.issueStatusInfo(ctx, wsID, statusKey)
 	return cat
 }
 
@@ -376,7 +380,7 @@ func (s *Service) pushIssueStatusOutbound(
 	statusMap map[string]TypeStatusMapping,
 	extraFields map[string]any,
 ) (bool, error) {
-	cat := s.issueStatusCategory(ctx, wsID, status)
+	cat, statusName := s.issueStatusInfo(ctx, wsID, status)
 	prevCat := s.issueStatusCategory(ctx, wsID, prevStatus)
 
 	if nodeID != "" {
@@ -447,7 +451,7 @@ func (s *Service) pushIssueStatusOutbound(
 			if n.Status == "in_progress" && activeIdx < 0 {
 				activeIdx = idx
 			}
-			if targetRemote != "" && n.NodeKey == targetRemote {
+			if targetRemote != "" && (n.NodeKey == targetRemote || (statusName != "" && strings.EqualFold(strings.TrimSpace(n.Name), strings.TrimSpace(statusName)))) {
 				targetNodeIdx = idx
 			}
 		}

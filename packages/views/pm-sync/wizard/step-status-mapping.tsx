@@ -15,7 +15,7 @@ import { pmWorkspaceStatusesOptions, type PMTypeStatusMapping, type PMWorkspaceS
 import { useT } from "../../i18n";
 import type { WizardDraft } from "../pm-sync-wizard";
 
-const BUILTIN_STATUSES: PMWorkspaceStatus[] = [
+export const BUILTIN_STATUSES: PMWorkspaceStatus[] = [
   { key: "backlog", name: "Backlog", category: "unstarted", color: "", is_system: true },
   { key: "todo", name: "Todo", category: "unstarted", color: "", is_system: true },
   { key: "in_progress", name: "In Progress", category: "started", color: "", is_system: true },
@@ -50,9 +50,9 @@ export function StepStatusMapping({
   if (!current) return null;
 
   const isDAG = current.workflow_mode === "dag_nodes";
-  const rawStatuses = isDAG
-    ? draft.stagesByType[current.key] ?? []
-    : draft.statusesByType[current.key] ?? [];
+  const statusList = draft.statusesByType[current.key] ?? [];
+  const stageList = draft.stagesByType[current.key] ?? [];
+  const rawStatuses = statusList.length > 0 ? statusList : stageList;
   const statuses = rawStatuses.length > 0
     ? rawStatuses
     : Object.keys(draft.transitionsByType[current.key] ?? {}).map((k) => ({ key: k, name: k }));

@@ -87,8 +87,9 @@ type RemoteWorkItemType struct {
 
 // RemoteStatus represents a remote status/stage value.
 type RemoteStatus struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Color string `json:"color,omitempty"`
 }
 
 // RemoteSchema summarizes metadata fetched from a remote connection/space.

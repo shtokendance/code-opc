@@ -976,3 +976,126 @@ func TestProvider_PullWorkItemsByIDs(t *testing.T) {
 		t.Fatalf("unexpected items: %+v", items)
 	}
 }
+
+func TestProvider_GetSpaceSchemaPrefersFieldAllStatusesAndMergesWorkflowStates(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"type_key": "story", "name": "需求", "is_disable": 2},
+				{"type_key": "issue", "name": "缺陷", "is_disable": 2},
+				{"type_key": "sub_task", "name": "子任务", "is_disable": 2},
+			}})
+		case "/open_api/proj_a/work_item/type/story":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"flow_mode": "workflow"}})
+		case "/open_api/proj_a/work_item/type/issue":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"flow_mode": "stateflow"}})
+		case "/open_api/proj_a/work_item/type/sub_task":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"flow_mode": "workflow"}})
+		case "/open_api/proj_a/flow_roles/story", "/open_api/proj_a/flow_roles/issue", "/open_api/proj_a/flow_roles/sub_task":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+		case "/open_api/proj_a/field/all":
+			var body struct {
+				TypeKey string `json:"work_item_type_key"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			switch body.TypeKey {
+			case "story":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"field_key": "work_item_status", "options": []map[string]any{
+						{"value": "started", "label": "新建", "color": "green-1", "is_disabled": 2},
+						{"value": "eehg0xobv", "label": "开发", "color": "purple-1", "is_disabled": 2},
+					}},
+				}})
+			case "issue":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"field_key": "work_item_status", "options": []map[string]any{
+						{"value": "OPEN", "label": "新建", "color": "grey-1", "is_disabled": 2},
+						{"value": "systemEnded", "label": "已终止", "color": "light-blue-1", "is_disabled": 2},
+						{"value": "to_be_started", "label": "未开始", "color": "light-blue-1", "is_disabled": 2},
+						{"value": "ARCHIVED", "label": "已停用", "color": "grey-1", "is_disabled": 1},
+					}},
+				}})
+			case "sub_task":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"field_key": "work_item_status", "options": []map[string]any{
+						{"value": "unfinished", "label": "未完成", "color": "grey-1", "is_disabled": 2},
+						{"value": "done", "label": "已完成", "color": "green-1", "is_disabled": 2},
+					}},
+				}})
+			}
+		case "/open_api/proj_a/work_item/filter":
+			var body struct {
+				Types []string `json:"work_item_type_keys"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			wt := ""
+			if len(body.Types) > 0 {
+				wt = body.Types[0]
+			}
+			switch wt {
+			case "story":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"id": 1001, "name": "Story"}}})
+			case "issue":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"id": 2001, "name": "Issue"}}})
+			case "sub_task":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"id": 3001, "name": "SubTask"}}})
+			default:
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+			}
+		case "/open_api/proj_a/work_item/story/1001/workflow/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"workflow_nodes": []map[string]any{{"state_key": "start", "name": "新建"}},
+			}})
+		case "/open_api/proj_a/work_item/issue/2001/workflow/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"state_flow_nodes": []map[string]any{
+					{"state_key": "OPEN", "name": "新建"},
+					{"state_key": "IN PROGRESS", "name": "提测", "target_state": map[string]any{"state_key": "IN PROGRESS", "transition_id": 99}},
+				},
+			}})
+		case "/open_api/proj_a/work_item/sub_task/3001/workflow/query":
+			http.Error(w, "internal error", http.StatusInternalServerError)
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	schema, err := prov.GetSpaceSchema(context.Background(), pm.ConnectionConfig{
+		Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+	}, "uk_1", "proj_a", []string{"story", "issue", "sub_task"})
+	if err != nil {
+		t.Fatalf("GetSpaceSchema error: %v", err)
+	}
+
+	storyStatuses := schema.StatusesByType["story"]
+	if len(storyStatuses) != 2 || storyStatuses[0].Key != "started" || storyStatuses[1].Key != "eehg0xobv" {
+		t.Fatalf("unexpected story statuses: %+v", storyStatuses)
+	}
+	if len(schema.StagesByType["story"]) != 1 || schema.StagesByType["story"][0].Key != "start" {
+		t.Fatalf("unexpected story stages: %+v", schema.StagesByType["story"])
+	}
+
+	issueStatuses := schema.StatusesByType["issue"]
+	gotIssueKeys := make([]string, 0, len(issueStatuses))
+	for _, st := range issueStatuses {
+		gotIssueKeys = append(gotIssueKeys, st.Key)
+	}
+	// Disabled option ARCHIVED must be excluded; field/all + workflow-only IN PROGRESS must all be present.
+	if len(gotIssueKeys) != 4 || gotIssueKeys[0] != "OPEN" || gotIssueKeys[1] != "systemEnded" || gotIssueKeys[2] != "to_be_started" || gotIssueKeys[3] != "IN PROGRESS" {
+		t.Fatalf("unexpected merged issue statuses: %+v", issueStatuses)
+	}
+	if issueStatuses[0].Color != "grey-1" {
+		t.Fatalf("expected OPEN color grey-1, got %q", issueStatuses[0].Color)
+	}
+
+	subTaskStatuses := schema.StatusesByType["sub_task"]
+	if len(subTaskStatuses) != 2 || subTaskStatuses[0].Key != "unfinished" || subTaskStatuses[1].Key != "done" {
+		t.Fatalf("sub_task should load field/all statuses even when workflow/query fails: %+v", subTaskStatuses)
+	}
+}

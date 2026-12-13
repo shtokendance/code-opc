@@ -1,6 +1,7 @@
 "use client";
 
 import { toast } from "sonner";
+import type { PMTypeStatusMapping } from "@multica/core/pm-sync";
 import { Button } from "@multica/ui/components/ui/button";
 import { Copy } from "@multica/ui/icons";
 import { useT } from "../../i18n";
@@ -8,11 +9,13 @@ import type { WizardDraft } from "../pm-sync-wizard";
 
 export function StepConfirm({
   draft,
+  effectiveStatusMapping,
   webhookURL,
   targetWorkspaceName,
   onJump,
 }: {
   draft: WizardDraft;
+  effectiveStatusMapping?: Record<string, PMTypeStatusMapping>;
   webhookURL?: string;
   targetWorkspaceName: string;
   onJump: (step: number) => void;
@@ -38,7 +41,7 @@ export function StepConfirm({
     },
     {
       label: t(($) => $.pm_sync.cf_status),
-      value: t(($) => $.pm_sync.cf_status_val, { count: Object.keys(draft.statusMapping).length }),
+      value: t(($) => $.pm_sync.cf_status_val, { count: Object.keys(effectiveStatusMapping ?? draft.statusMapping).length }),
       step: 2,
     },
     {

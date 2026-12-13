@@ -214,6 +214,7 @@ describe("PMSyncWizard", () => {
     expect(screen.getByText("Sync agent completion and failure summaries back to Feishu")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Next" }));
     expect(await screen.findByText("Confirm Sync Configuration")).toBeInTheDocument();
+    expect(screen.getByText("2 work item types configured")).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: "Create" }));
     await waitFor(() => {
@@ -227,6 +228,53 @@ describe("PMSyncWizard", () => {
       expect(body.sync_options.sync_agent_runs).toBe(true);
       expect(body.sync_options.sync_create_remote).toBe(true);
       expect(body.sync_options.sync_delete_remote).toBe(true);
+    });
+  });
+
+  it("prefers statuses_by_type over stages_by_type for dag_nodes types and submits effective mappings", async () => {
+    const user = userEvent.setup();
+    render(<PMSyncWizard wsId="ws-1" descriptor={descriptor} mode="create" onExit={vi.fn()} />, { wrapper: Wrapper });
+
+    await user.click(screen.getAllByRole("combobox")[0]!);
+    await user.click(await screen.findByRole("option", { name: "Benlai Tech" }));
+
+    await waitFor(() => expect(schemaDeferred.resolve).not.toBeNull());
+    schemaDeferred.resolve?.({
+      work_item_types: [
+        { key: "story", name: "Story", workflow_mode: "dag_nodes" },
+        { key: "issue", name: "Issue", workflow_mode: "state_machine" },
+      ],
+      statuses_by_type: {
+        story: [{ key: "started", name: "新建" }],
+        issue: [{ key: "OPEN", name: "新建" }],
+      },
+      stages_by_type: { story: [{ key: "start_node", name: "节点阶段" }] },
+      transitions_by_type: {},
+      sprints: [],
+      roles_by_type: {},
+    });
+
+    const nextBtn = screen.getByRole("button", { name: "Next" });
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+    await user.click(nextBtn);
+
+    expect(await screen.findByText("(started)")).toBeInTheDocument();
+    expect(screen.queryByText("(start_node)")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Confirm Sync Configuration")).toBeInTheDocument();
+    expect(screen.getByText("2 work item types configured")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      const post = mockRequest.mock.calls.find(([, init]) => init?.method === "POST");
+      expect(post).toBeTruthy();
+      const body = JSON.parse(post![1].body as string);
+      expect(body.status_mapping.story.inbound).toEqual({ started: "__create__:新建" });
+      expect(body.status_mapping.issue.inbound).toEqual({ OPEN: "__create__:新建" });
     });
   });
 });

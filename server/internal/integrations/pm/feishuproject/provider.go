@@ -228,15 +228,13 @@ func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig,
 			continue
 		}
 		schema.RolesByType[typeKey] = p.fetchFlowRoles(ctx, conn, userKey, projectKey, typeKey)
-		if opts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey); len(opts) > 0 {
-			schema.StatusesByType[typeKey] = opts
-		}
+		statusOpts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey)
 		stages, stateNodes, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey, workflowModeByType[typeKey])
 		if len(stages) > 0 {
 			schema.StagesByType[typeKey] = stages
 		}
-		if len(stateNodes) > 0 {
-			schema.StatusesByType[typeKey] = stateNodes
+		if merged := mergeRemoteStatuses(statusOpts, stateNodes); len(merged) > 0 {
+			schema.StatusesByType[typeKey] = merged
 		}
 		if len(transitions) > 0 {
 			schema.TransitionsByType[typeKey] = transitions
@@ -284,7 +282,63 @@ func (p *Provider) fetchFlowRoles(ctx context.Context, conn pm.ConnectionConfig,
 	return out
 }
 
+type fieldAllOption struct {
+	Label      string `json:"label"`
+	Value      string `json:"value"`
+	Color      string `json:"color"`
+	IsDisabled int    `json:"is_disabled"`
+}
+
+type fieldAllEntry struct {
+	FieldKey string           `json:"field_key"`
+	Options  []fieldAllOption `json:"options"`
+}
+
 func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
+	var rawData json.RawMessage
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/field/all", projectKey), userKey, "", map[string]any{
+		"work_item_type_key": typeKey,
+	}, &rawData); err == nil && len(rawData) > 0 {
+		var entries []fieldAllEntry
+		if json.Unmarshal(rawData, &entries) != nil || entries == nil {
+			var wrapper struct {
+				Fields []fieldAllEntry `json:"fields"`
+			}
+			if json.Unmarshal(rawData, &wrapper) == nil {
+				entries = wrapper.Fields
+			}
+		}
+		for _, f := range entries {
+			if f.FieldKey != "work_item_status" {
+				continue
+			}
+			out := make([]pm.RemoteStatus, 0, len(f.Options))
+			seen := make(map[string]bool, len(f.Options))
+			for _, o := range f.Options {
+				if o.IsDisabled == 1 {
+					continue
+				}
+				val := strings.TrimSpace(o.Value)
+				if val == "" || seen[val] {
+					continue
+				}
+				seen[val] = true
+				name := strings.TrimSpace(o.Label)
+				if name == "" {
+					name = val
+				}
+				out = append(out, pm.RemoteStatus{
+					Key:   val,
+					Name:  name,
+					Color: strings.TrimSpace(o.Color),
+				})
+			}
+			if len(out) > 0 {
+				return out
+			}
+		}
+	}
+
 	fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
 	if err != nil {
 		return nil
@@ -293,12 +347,56 @@ func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionCon
 		if f.FieldKey == "work_item_status" {
 			out := make([]pm.RemoteStatus, 0, len(f.Options))
 			for _, o := range f.Options {
-				out = append(out, pm.RemoteStatus{Key: o.Value, Name: o.Label})
+				val := strings.TrimSpace(o.Value)
+				if val == "" {
+					continue
+				}
+				name := strings.TrimSpace(o.Label)
+				if name == "" {
+					name = val
+				}
+				out = append(out, pm.RemoteStatus{Key: val, Name: name})
 			}
 			return out
 		}
 	}
 	return nil
+}
+
+func mergeRemoteStatuses(primary, extra []pm.RemoteStatus) []pm.RemoteStatus {
+	out := make([]pm.RemoteStatus, 0, len(primary)+len(extra))
+	indexByKey := make(map[string]int, len(primary)+len(extra))
+	for _, st := range primary {
+		key := strings.TrimSpace(st.Key)
+		if key == "" {
+			continue
+		}
+		if _, exists := indexByKey[key]; exists {
+			continue
+		}
+		st.Key = key
+		indexByKey[key] = len(out)
+		out = append(out, st)
+	}
+	for _, st := range extra {
+		key := strings.TrimSpace(st.Key)
+		if key == "" {
+			continue
+		}
+		st.Key = key
+		if idx, exists := indexByKey[key]; exists {
+			if (out[idx].Name == "" || out[idx].Name == out[idx].Key) && st.Name != "" {
+				out[idx].Name = st.Name
+			}
+			if out[idx].Color == "" && st.Color != "" {
+				out[idx].Color = st.Color
+			}
+			continue
+		}
+		indexByKey[key] = len(out)
+		out = append(out, st)
+	}
+	return out
 }
 
 func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey, flowMode string) ([]pm.RemoteStatus, []pm.RemoteStatus, map[string]string) {
@@ -316,7 +414,12 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 	}
 	var wf rawWorkflowQueryResp
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/%d/workflow/query", projectKey, typeKey, items[0].ID)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": flowType}, &wf); err != nil {
+	err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": flowType}, &wf)
+	if flowType == 1 && (err != nil || (len(wf.StateFlowNodes) == 0 && len(wf.WorkflowNodes) == 0 && len(wf.Connections) == 0)) {
+		wf = rawWorkflowQueryResp{}
+		err = p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": 0}, &wf)
+	}
+	if err != nil {
 		return nil, nil, nil
 	}
 	if len(wf.StateFlowNodes) > 0 {

@@ -31,7 +31,7 @@ import {
   SettingsTab,
 } from "../settings/components/settings-layout";
 import { StepConfigure } from "./wizard/step-configure";
-import { StepStatusMapping } from "./wizard/step-status-mapping";
+import { BUILTIN_STATUSES, StepStatusMapping } from "./wizard/step-status-mapping";
 import { StepMemberMapping } from "./wizard/step-member-mapping";
 import { StepImportOptions } from "./wizard/step-import-options";
 import { StepConfirm } from "./wizard/step-confirm";
@@ -141,7 +141,7 @@ export function PMSyncWizard({
   const wsStatusCatalogQuery = useQuery(
     pmWorkspaceStatusesOptions(wsId, draft.targetWorkspaceId, draft.targetMode === "existing" && Boolean(draft.targetWorkspaceId)),
   );
-  const wsStatusCatalog = draft.targetMode === "existing" ? (wsStatusCatalogQuery.data ?? []) : [];
+  const wsStatusCatalog = draft.targetMode === "existing" ? (wsStatusCatalogQuery.data ?? []) : BUILTIN_STATUSES;
 
   useEffect(() => {
     if (!draft.connectionId && connections[0]?.id) {
@@ -218,9 +218,9 @@ export function PMSyncWizard({
   const effectiveStatusMapping: Record<string, PMTypeStatusMapping> = { ...draft.statusMapping };
   for (const wt of draft.availableTypes) {
     if (!draft.workItemTypes.includes(wt.key)) continue;
-    const rawRemote = wt.workflow_mode === "dag_nodes"
-      ? draft.stagesByType[wt.key] ?? []
-      : draft.statusesByType[wt.key] ?? [];
+    const statusList = draft.statusesByType[wt.key] ?? [];
+    const stageList = draft.stagesByType[wt.key] ?? [];
+    const rawRemote = statusList.length > 0 ? statusList : stageList;
     const remoteStatuses = rawRemote.length > 0
       ? rawRemote
       : Object.keys(draft.transitionsByType[wt.key] ?? {}).map((k) => ({ key: k, name: k }));
@@ -358,7 +358,13 @@ export function PMSyncWizard({
             />
           ) : null}
           {step === 5 ? (
-            <StepConfirm draft={draft} webhookURL={webhookURL} targetWorkspaceName={targetWorkspaceName} onJump={setStep} />
+            <StepConfirm
+              draft={draft}
+              effectiveStatusMapping={effectiveStatusMapping}
+              webhookURL={webhookURL}
+              targetWorkspaceName={targetWorkspaceName}
+              onJump={setStep}
+            />
           ) : null}
 
           <div className="mt-6 flex items-center justify-between border-t pt-4">

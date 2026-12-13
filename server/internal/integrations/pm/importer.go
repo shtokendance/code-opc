@@ -117,14 +117,14 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	}
 	_ = json.Unmarshal(filterRaw, &filterCfg)
 
-	var extProjectKey, providerID string
+	var extProjectKey, providerID, syncDir string
 	var stRaw, ownerRaw, memRaw []byte
 	if syncID != "" {
 		_ = s.pool.QueryRow(ctx, `
-			SELECT ps.external_project_key, c.provider, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping
+			SELECT ps.external_project_key, c.provider, ps.sync_direction, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping
 			FROM pm_project_sync ps JOIN pm_connection c ON c.id = ps.connection_id
 			WHERE ps.id = $1::uuid
-		`, syncID).Scan(&extProjectKey, &providerID, &stRaw, &ownerRaw, &memRaw)
+		`, syncID).Scan(&extProjectKey, &providerID, &syncDir, &stRaw, &ownerRaw, &memRaw)
 	} else {
 		_ = s.pool.QueryRow(ctx, `SELECT provider FROM pm_connection WHERE id = $1::uuid`, connID).Scan(&providerID)
 	}
@@ -142,6 +142,9 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
 
+	if updatedMap, _, stErr := s.syncProjectStatuses(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, syncDir, filterCfg.WorkItemTypes, statusMap); stErr == nil {
+		statusMap = updatedMap
+	}
 	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
 		// Continue even if sprint metadata fails; work items can still be imported.
 		_ = err
