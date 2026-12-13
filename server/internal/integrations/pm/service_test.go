@@ -44,6 +44,7 @@ func TestInferStatusCategory(t *testing.T) {
 		want string
 	}{
 		{"测试完成", "started"},
+		{"提测", "started"},
 		{"Merge完成", "started"},
 		{"待发布", "started"},
 		{"开发", "started"},

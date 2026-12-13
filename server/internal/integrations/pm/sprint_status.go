@@ -713,7 +713,7 @@ func inferStatusCategory(name string) string {
 		return "unstarted"
 	case containsAny(s, "取消", "终止", "关闭", "拒绝", "cancel", "closed", "abort", "reject"):
 		return "closed"
-	case containsAny(s, "测试", "回归", "验收", "merge", "代码合并", "待发布", "进行", "开发", "设计", "评审", "联调", "处理中", "当前", "doing", "progress", "review", "testing"):
+	case containsAny(s, "提测", "测试", "回归", "验收", "merge", "代码合并", "待发布", "进行", "开发", "设计", "评审", "联调", "处理中", "当前", "doing", "progress", "review", "testing"):
 		return "started"
 	case containsAny(s, "已完成", "已上线", "已发布", "已解决", "已结束", "结束", "完成", "done", "resolved", "finished", "complete"):
 		return "done"
