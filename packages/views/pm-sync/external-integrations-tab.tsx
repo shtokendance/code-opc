@@ -1,8 +1,10 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { useAuthStore } from "@multica/core/auth";
 import { useCurrentWorkspace } from "@multica/core/paths";
 import { pmProvidersOptions } from "@multica/core/pm-sync";
+import { memberListOptions } from "@multica/core/workspace/queries";
 import { ChevronRight } from "@multica/ui/icons";
 import { useT } from "../i18n";
 import { useNavigation } from "../navigation";
@@ -33,6 +35,13 @@ export function ExternalIntegrationsTab() {
   const { t } = useT("settings");
   const providersQuery = useQuery(pmProvidersOptions(wsId));
   const providers = providersQuery.data ?? [];
+  const currentUser = useAuthStore((s) => s.user);
+  const { data: members = [] } = useQuery({
+    ...memberListOptions(wsId),
+    enabled: !!wsId,
+  });
+  const myRole = members.find((m) => m.user_id === currentUser?.id)?.role ?? null;
+  const isAdmin = myRole === "owner" || myRole === "admin";
 
   const providerId = navigation.searchParams.get("provider");
   const view = navigation.searchParams.get("view");
@@ -51,7 +60,7 @@ export function ExternalIntegrationsTab() {
   };
 
   if (providerId && descriptor?.status === "available") {
-    if (view === "new-sync" || view === "edit-sync") {
+    if (isAdmin && (view === "new-sync" || view === "edit-sync")) {
       return (
         <PMSyncWizard
           key={`${view}:${syncId ?? ""}:${initialSpace}`}
