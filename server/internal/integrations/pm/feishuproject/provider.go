@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -821,10 +822,13 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 			end = len(ids)
 		}
 		var items []rawWorkItem
-		if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+		reqBody := map[string]any{
 			"work_item_ids": ids[i:end],
-			"expand":        map[string]any{"need_workflow": true},
-		}, &items); err != nil {
+		}
+		if wt != "sub_task" {
+			reqBody["expand"] = map[string]any{"need_workflow": true}
+		}
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", reqBody, &items); err != nil {
 			return out, err
 		}
 		for _, it := range items {
@@ -841,79 +845,132 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 	return out, nil
 }
 
-// PullSubTasksForStories fetches child sub_task work items referencing the given parent story IDs,
-// bypassing updated_after filters so older sub-tasks are not missed.
+// PullSubTasksForStories discovers child sub_task IDs from each parent story's workflow/query
+// and batch-fetches their full work items via sub_task/query so older subtasks bypassed by updated_after are backfilled.
 func (p *Provider) PullSubTasksForStories(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, storyIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
 	ids := parseUniquePositiveIDs(storyIDs)
 	if len(ids) == 0 {
 		return nil, nil
 	}
 	userKey := strings.TrimSpace(actorExternalID)
-	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
-	sprintField := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, "sub_task")
-	baseURL := resolveBaseURL(conn.BaseURL)
-	path := fmt.Sprintf("/open_api/%s/work_item/sub_task/search/params", projectKey)
 
-	const (
-		chunkSize = 20
-		pageSize  = 50
-		maxPages  = 20
+	type discoveredSubTask struct {
+		id            string
+		parentStoryID string
+		nodeKey       string
+	}
+
+	const maxConcurrency = 4
+	perStory := make([][]discoveredSubTask, len(ids))
+	jobs := make(chan int, len(ids))
+	for i := range ids {
+		jobs <- i
+	}
+	close(jobs)
+
+	workers := maxConcurrency
+	if len(ids) < workers {
+		workers = len(ids)
+	}
+
+	var (
+		wg           sync.WaitGroup
+		mu           sync.Mutex
+		successCount int
+		failCount    int
+		firstErr     error
 	)
-	out := make([]pm.CanonicalWorkItemDelta, 0)
-	seen := make(map[string]bool)
-	for i := 0; i < len(ids); i += chunkSize {
-		end := i + chunkSize
-		if end > len(ids) {
-			end = len(ids)
-		}
-		chunk := ids[i:end]
-		for pageNum := 1; pageNum <= maxPages; pageNum++ {
-			var items []rawWorkItem
-			pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
-				"search_group": map[string]any{
-					"conjunction": "AND",
-					"search_params": []map[string]any{
-						{
-							"param_key": "linked_work_item",
-							"operator":  "HAS ANY OF",
-							"value":     chunk,
-						},
-					},
-				},
-				"page_num":  pageNum,
-				"page_size": pageSize,
-			}, &items)
-			if err != nil {
-				return out, err
-			}
-			for _, it := range items {
-				if it.WorkItemTypeKey == "" {
-					it.WorkItemTypeKey = "sub_task"
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				if ctx.Err() != nil {
+					return
 				}
-				d := normalizeWorkItem(baseURL, projectKey, it, sprintField)
-				if name := typeNames[it.WorkItemTypeKey]; name != "" {
-					d.RemoteFields["work_item_type_name"] = name
-				}
-				if d.ExternalIssueID != "" {
-					if seen[d.ExternalIssueID] {
-						continue
+				storyID := ids[idx]
+				path := fmt.Sprintf("/open_api/%s/work_item/story/%d/workflow/query", projectKey, storyID)
+				var wf rawWorkflowQueryResp
+				err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": 0}, &wf)
+				if err != nil {
+					mu.Lock()
+					failCount++
+					if firstErr == nil {
+						firstErr = err
 					}
-					seen[d.ExternalIssueID] = true
+					mu.Unlock()
+					continue
 				}
-				out = append(out, d)
+				storyStr := strconv.FormatInt(storyID, 10)
+				var found []discoveredSubTask
+				for _, n := range wf.WorkflowNodes {
+					nodeKey := strings.TrimSpace(n.StateKey)
+					if nodeKey == "" {
+						nodeKey = strings.TrimSpace(n.ID)
+					}
+					for _, st := range n.SubTasks {
+						sid := parseAnyID(st.ID)
+						if sid == "" {
+							continue
+						}
+						found = append(found, discoveredSubTask{
+							id:            sid,
+							parentStoryID: storyStr,
+							nodeKey:       nodeKey,
+						})
+					}
+				}
+				perStory[idx] = found
+				mu.Lock()
+				successCount++
+				mu.Unlock()
 			}
-			if pg == nil {
-				if len(items) < pageSize {
-					break
-				}
+		}()
+	}
+	wg.Wait()
+
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if successCount == 0 && firstErr != nil {
+		return nil, firstErr
+	}
+	if failCount > 0 {
+		slog.Warn("pm: feishu story workflow/query partial failures", "project_key", projectKey, "failed", failCount, "total", len(ids), "first_error", firstErr)
+	}
+
+	seen := make(map[string]bool)
+	subTaskIDs := make([]string, 0)
+	metaBySubID := make(map[string]discoveredSubTask)
+	for _, list := range perStory {
+		for _, st := range list {
+			if st.id == "" || seen[st.id] {
 				continue
 			}
-			if len(items) == 0 || (!pg.HasMore && (pg.Total <= 0 || int64(pageNum*pageSize) >= pg.Total)) {
-				break
+			seen[st.id] = true
+			subTaskIDs = append(subTaskIDs, st.id)
+			metaBySubID[st.id] = st
+		}
+	}
+	if len(subTaskIDs) == 0 {
+		return nil, nil
+	}
+
+	items, err := p.PullWorkItemsByIDs(ctx, conn, actorExternalID, projectKey, "sub_task", subTaskIDs)
+	for i := range items {
+		if meta, ok := metaBySubID[items[i].ExternalIssueID]; ok {
+			if items[i].ParentExternalIssueID == "" {
+				items[i].ParentExternalIssueID = meta.parentStoryID
+			}
+			if items[i].ExternalNodeID == "" && meta.nodeKey != "" {
+				items[i].ExternalNodeID = meta.nodeKey
+			}
+			if items[i].ExternalParentType == "" && items[i].ParentExternalIssueID != "" {
+				items[i].ExternalParentType = "story"
 			}
 		}
 	}
-	return out, nil
+	return items, err
 }
 
 func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string) map[string]string {
@@ -1288,16 +1345,21 @@ type rawWorkItem struct {
 	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
 }
 
+type rawWorkflowSubTask struct {
+	ID any `json:"id"`
+}
+
 type rawWorkflowNode struct {
-	ID               string   `json:"id"`
-	StateKey         string   `json:"state_key"`
-	Name             string   `json:"name"`
-	Status           int      `json:"status"`
-	Owners           []string `json:"owners"`
-	DependsOn        []string `json:"depends_on"`
-	EstimateStartAt  int64    `json:"node_schedule_start"`
-	EstimateEndAt    int64    `json:"node_schedule_end"`
-	ActualFinishedAt int64    `json:"actual_finish_time"`
+	ID               string               `json:"id"`
+	StateKey         string               `json:"state_key"`
+	Name             string               `json:"name"`
+	Status           int                  `json:"status"`
+	Owners           []string             `json:"owners"`
+	DependsOn        []string             `json:"depends_on"`
+	EstimateStartAt  int64                `json:"node_schedule_start"`
+	EstimateEndAt    int64                `json:"node_schedule_end"`
+	ActualFinishedAt int64                `json:"actual_finish_time"`
+	SubTasks         []rawWorkflowSubTask `json:"sub_tasks,omitempty"`
 }
 
 func extractRoleOwners(it rawWorkItem) []pm.RoleOwner {

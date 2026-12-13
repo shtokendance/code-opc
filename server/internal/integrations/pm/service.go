@@ -1427,6 +1427,10 @@ func (s *Service) pullMissingParentStories(
 	if len(toFetch) == 0 {
 		return 0, 0
 	}
+	const maxStoriesPerPass = 120
+	if len(toFetch) > maxStoriesPerPass {
+		toFetch = toFetch[:maxStoriesPerPass]
+	}
 
 	deltas, pullErr := prov.PullWorkItemsByIDs(ctx, cfg, actorExtID, extProjectKey, "story", toFetch)
 	if pullErr != nil {
@@ -1495,15 +1499,16 @@ func (s *Service) pullMissingChildSubTasks(
 		WHERE sl.connection_id = $1::uuid
 		  AND sl.external_project_key = $2
 		  AND sl.external_story_id <> ''
-		  AND NOT EXISTS (
+		ORDER BY
+		  EXISTS (
 			SELECT 1 FROM pm_issue_link cl
 			WHERE cl.connection_id = sl.connection_id
 			  AND cl.external_project_key = sl.external_project_key
 			  AND cl.external_issue_type = 'sub_task'
 			  AND COALESCE(NULLIF(cl.external_parent_story_id, ''), cl.external_parent_issue_id) = sl.external_story_id
-		  )
-		ORDER BY sl.updated_at DESC
-		LIMIT 500
+		  ) ASC,
+		  sl.updated_at DESC
+		LIMIT 2000
 	`, connID, extProjectKey)
 	if err != nil {
 		return 0, 0
@@ -1535,6 +1540,10 @@ func (s *Service) pullMissingChildSubTasks(
 	s.parentCacheMu.Unlock()
 	if len(toFetch) == 0 {
 		return 0, 0
+	}
+	const maxStoriesPerPass = 120
+	if len(toFetch) > maxStoriesPerPass {
+		toFetch = toFetch[:maxStoriesPerPass]
 	}
 
 	deltas, pullErr := subTaskPuller.PullSubTasksForStories(ctx, cfg, actorExtID, extProjectKey, toFetch)

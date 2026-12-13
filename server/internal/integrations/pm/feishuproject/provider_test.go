@@ -1265,7 +1265,7 @@ func TestProvider_PullSprintsParsesCustomDateFieldsAndStatus(t *testing.T) {
 }
 
 func TestProvider_PullSubTasksForStories(t *testing.T) {
-	var seenReq []map[string]any
+	var seenSubTaskQueryReqs []map[string]any
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.URL.Path {
@@ -1277,48 +1277,48 @@ func TestProvider_PullSubTasksForStories(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
 		case "/open_api/proj_a/field/all":
 			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
-		case "/open_api/proj_a/work_item/sub_task/search/params":
+		case "/open_api/proj_a/work_item/story/7114030152/workflow/query":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": map[string]any{
+					"workflow_nodes": []map[string]any{
+						{
+							"state_key": "dev",
+							"sub_tasks": []map[string]any{{"id": "9001"}},
+						},
+						{
+							"state_key": "qa",
+							"sub_tasks": []map[string]any{{"id": "9001"}, {"id": "9002"}},
+						},
+					},
+				},
+			})
+		case "/open_api/proj_a/work_item/story/7114030153/workflow/query":
+			http.Error(w, "upstream workflow error", http.StatusInternalServerError)
+		case "/open_api/proj_a/work_item/sub_task/query":
 			var body map[string]any
 			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
 				t.Fatal(err)
 			}
-			seenReq = append(seenReq, body)
-			pageNum := int(body["page_num"].(float64))
-			if pageNum == 1 {
-				_ = json.NewEncoder(w).Encode(map[string]any{
-					"err_code":   0,
-					"pagination": map[string]any{"total": 2, "page_num": 1, "page_size": 50, "has_more": true},
-					"data": []map[string]any{
-						{
-							"id":                 9001,
-							"name":               "老子任务1",
-							"work_item_type_key": "sub_task",
-							"work_item_status":   map[string]any{"state_key": "done"},
-							"fields": []map[string]any{
-								{"field_key": "linked_work_item", "field_value": 7114030152},
-								{"field_key": "related_node", "field_value": "node_dev_7114030152"},
-							},
-						},
-					},
-				})
-				return
-			}
+			seenSubTaskQueryReqs = append(seenSubTaskQueryReqs, body)
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"err_code":   0,
-				"pagination": map[string]any{"total": 2, "page_num": 2, "page_size": 50, "has_more": false},
+				"err_code": 0,
 				"data": []map[string]any{
 					{
-						"id":                 9001, // duplicate should be deduped
+						"id":                 9001,
 						"name":               "老子任务1",
 						"work_item_type_key": "sub_task",
+						"work_item_status":   map[string]any{"state_key": "done"},
+						"fields": []map[string]any{
+							{"field_key": "linked_work_item", "field_value": 7114030152},
+							{"field_key": "related_node", "field_value": "node_dev_7114030152"},
+						},
 					},
 					{
 						"id":               9002,
 						"name":             "老子任务2",
 						"work_item_status": map[string]any{"state_key": "unfinished"},
-						"fields": []map[string]any{
-							{"field_key": "linked_work_item", "field_value": 7114030153},
-						},
+						"fields":           []map[string]any{},
 					},
 				},
 			})
@@ -1334,26 +1334,28 @@ func TestProvider_PullSubTasksForStories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PullSubTasksForStories error: %v", err)
 	}
-	if len(seenReq) != 2 {
-		t.Fatalf("search/params calls = %d, want 2 pages", len(seenReq))
+	if len(seenSubTaskQueryReqs) != 1 {
+		t.Fatalf("sub_task/query calls = %d, want 1", len(seenSubTaskQueryReqs))
 	}
-	sg := seenReq[0]["search_group"].(map[string]any)
-	params := sg["search_params"].([]any)[0].(map[string]any)
-	if params["param_key"] != "linked_work_item" || params["operator"] != "HAS ANY OF" {
-		t.Fatalf("unexpected search param: %+v", params)
+	if _, hasExpand := seenSubTaskQueryReqs[0]["expand"]; hasExpand {
+		t.Fatalf("sub_task/query must not send expand key, got %+v", seenSubTaskQueryReqs[0])
 	}
-	vals := params["value"].([]any)
-	if len(vals) != 2 {
-		t.Fatalf("expected 2 unique story IDs in batch, got %+v", vals)
+	vals := seenSubTaskQueryReqs[0]["work_item_ids"].([]any)
+	if len(vals) != 2 || vals[0] != float64(9001) || vals[1] != float64(9002) {
+		t.Fatalf("expected [9001 9002] deduped work_item_ids, got %+v", vals)
 	}
 	if len(items) != 2 {
-		t.Fatalf("items len = %d, want 2 deduped subtasks", len(items))
+		t.Fatalf("items len = %d, want 2 subtasks", len(items))
 	}
 	if items[0].ParentExternalIssueID != "7114030152" || items[0].ExternalNodeID != "dev" || items[0].RemoteFields["work_item_type_name"] != "任务" {
 		t.Fatalf("unexpected item[0]: %+v", items[0])
 	}
-	if items[1].ExternalIssueType != "sub_task" || items[1].ParentExternalIssueID != "7114030153" {
-		t.Fatalf("unexpected item[1]: %+v", items[1])
+	if items[1].ExternalIssueType != "sub_task" || items[1].ParentExternalIssueID != "7114030152" || items[1].ExternalNodeID != "qa" || items[1].ExternalParentType != "story" {
+		t.Fatalf("expected item[1] fallback parent/node from workflow/query, got %+v", items[1])
+	}
+
+	if _, allFailErr := prov.PullSubTasksForStories(context.Background(), conn, "uk_1", "proj_a", []string{"7114030153"}); allFailErr == nil {
+		t.Fatalf("expected error when all workflow/query calls fail")
 	}
 }
 
