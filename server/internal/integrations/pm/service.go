@@ -34,8 +34,7 @@ type Service struct {
 
 	mu                  sync.RWMutex
 	providers           map[string]PMProvider
-	labelMu             sync.Mutex
-	labelIDs            map[string]pgtype.UUID
+	typePropMu          sync.Mutex
 	parentCacheMu       sync.Mutex
 	unresolvableParents map[string]time.Time
 	roleLookupFn        func(ctx context.Context, wsID, userID string) (string, bool)
@@ -50,7 +49,6 @@ func NewService(pool *pgxpool.Pool, queries *db.Queries, box *secretbox.Box, pub
 		box:                 box,
 		publicURL:           strings.TrimRight(strings.TrimSpace(publicURL), "/"),
 		providers:           make(map[string]PMProvider),
-		labelIDs:            make(map[string]pgtype.UUID),
 		unresolvableParents: make(map[string]time.Time),
 	}
 }
@@ -157,6 +155,9 @@ func (s *Service) SubscribeEvents(bus *events.Bus) {
 	bus.Subscribe("issue_labels:changed", func(e events.Event) {
 		go s.handleIssueLabelsChangedOutbound(context.Background(), e)
 	})
+	bus.Subscribe("issue_properties:changed", func(e events.Event) {
+		go s.handleIssuePropertiesChangedOutbound(context.Background(), e)
+	})
 	bus.Subscribe("project:created", func(e events.Event) {
 		go s.handleProjectCreatedOutbound(context.Background(), e)
 	})
@@ -177,6 +178,9 @@ func (s *Service) StartReconciler(ctx context.Context, interval time.Duration) {
 		interval = 5 * time.Minute
 	}
 	go func() {
+		if err := s.MigrateWorkItemTypeLabelsToProperty(ctx); err != nil {
+			slog.Warn("pm: work item type property migration failed", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -847,6 +851,9 @@ func (s *Service) CreateProjectSync(ctx context.Context, wsID, userID string, in
 	targetWSID, err := s.resolveTargetWorkspace(ctx, userID, &in)
 	if err != nil {
 		return nil, err
+	}
+	if _, _, err := s.ensureWorkItemTypeProperty(ctx, targetWSID); err != nil {
+		slog.Warn("pm: ensure work item type property failed", "workspace_id", targetWSID, "error", err)
 	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, in.ConnectionID, userID, &in); err != nil {
 		return nil, err
@@ -1561,8 +1568,8 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 
-	if err := s.ensureTypeLabel(ctx, wsID, existingIssueID, delta); err != nil {
-		slog.Warn("pm: attach work item type label failed", "issue_id", existingIssueID, "error", err)
+	if err := s.ensureWorkItemTypeValue(ctx, wsID, existingIssueID, delta); err != nil {
+		slog.Warn("pm: attach work item type property failed", "issue_id", existingIssueID, "error", err)
 	}
 
 	if len(delta.Nodes) > 0 {
@@ -1571,71 +1578,6 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 	return isNew, nil
-}
-
-func (s *Service) ensureTypeLabel(ctx context.Context, wsID, issueID string, delta CanonicalWorkItemDelta) error {
-	typeName, _ := delta.RemoteFields["work_item_type_name"].(string)
-	if strings.TrimSpace(typeName) == "" {
-		typeName = delta.ExternalIssueType
-	}
-	if typeName == "" {
-		return nil
-	}
-	cacheKey := wsID + ":" + typeName
-	s.labelMu.Lock()
-	labelID, ok := s.labelIDs[cacheKey]
-	s.labelMu.Unlock()
-	if !ok {
-		err := s.pool.QueryRow(ctx, `
-			SELECT id FROM issue_label WHERE workspace_id = $1::uuid AND resource_type = 'issue' AND lower(name) = lower($2) LIMIT 1
-		`, wsID, typeName).Scan(&labelID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			wsUUID, parseErr := parseUUID(wsID)
-			if parseErr != nil {
-				return parseErr
-			}
-			lbl, createErr := s.queries.CreateLabel(ctx, db.CreateLabelParams{
-				WorkspaceID:  wsUUID,
-				ResourceType: "issue",
-				Name:         typeName,
-				Description:  "从飞书项目同步的工作项类型",
-				Color:        labelColorForType(delta.ExternalIssueType),
-			})
-			if createErr != nil {
-				return createErr
-			}
-			labelID = lbl.ID
-		} else if err != nil {
-			return err
-		}
-		s.labelMu.Lock()
-		s.labelIDs[cacheKey] = labelID
-		s.labelMu.Unlock()
-	}
-	issueUUID, err := parseUUID(issueID)
-	if err != nil {
-		return err
-	}
-	wsUUID, err := parseUUID(wsID)
-	if err != nil {
-		return err
-	}
-	return s.queries.AttachLabelToIssueOnCreate(ctx, db.AttachLabelToIssueOnCreateParams{
-		IssueID:     issueUUID,
-		LabelID:     labelID,
-		WorkspaceID: wsUUID,
-	})
-}
-
-func labelColorForType(typeKey string) string {
-	switch typeKey {
-	case "story":
-		return "#2563eb"
-	case "issue":
-		return "#ea580c"
-	default:
-		return "#64748b"
-	}
 }
 
 func (s *Service) applyStoryDelta(

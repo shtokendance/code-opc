@@ -196,6 +196,19 @@ func hasSliceValue(items []string, target string) bool {
 	return false
 }
 
+func findSliceValueFold(items []string, target string) (string, bool) {
+	trimmed := strings.TrimSpace(target)
+	if trimmed == "" {
+		return "", false
+	}
+	for _, item := range items {
+		if strings.EqualFold(strings.TrimSpace(item), trimmed) {
+			return item, true
+		}
+	}
+	return "", false
+}
+
 // resolveOutboundIssueType classifies a local CodeOPC issue into either a workflow subtask
 // (created under a parent story's active DAG node) or a standalone Feishu work item type.
 func resolveOutboundIssueType(wsSync *activeWorkspaceSync, labels []string, hasParentStory bool) (mode string, workItemType string) {
@@ -217,6 +230,9 @@ func resolveOutboundIssueType(wsSync *activeWorkspaceSync, labels []string, hasP
 			if hasSliceValue(wsSync.WorkItemTypes, "sub_task") {
 				return "work_item", "sub_task"
 			}
+		}
+		if wt, ok := findSliceValueFold(wsSync.WorkItemTypes, l); ok {
+			return "work_item", wt
 		}
 	}
 	if hasParentStory {
@@ -1010,6 +1026,14 @@ func (s *Service) handleIssueCreatedOutbound(ctx context.Context, e events.Event
 }
 
 func (s *Service) handleIssueLabelsChangedOutbound(ctx context.Context, e events.Event) {
+	s.handleUnlinkedIssueMetadataChangedOutbound(ctx, e)
+}
+
+func (s *Service) handleIssuePropertiesChangedOutbound(ctx context.Context, e events.Event) {
+	s.handleUnlinkedIssueMetadataChangedOutbound(ctx, e)
+}
+
+func (s *Service) handleUnlinkedIssueMetadataChangedOutbound(ctx context.Context, e events.Event) {
 	if s.pool == nil || e.ActorID == "" || (e.ActorType != "member" && e.ActorType != "agent") {
 		return
 	}
@@ -1142,7 +1166,13 @@ func (s *Service) syncCreateIssueToRemote(ctx context.Context, wsID, issueID, ac
 		}
 	}
 
-	mode, workItemType := resolveOutboundIssueType(wsSync, labels, parentExtID != "")
+	typeName := s.resolveIssueWorkItemTypeName(ctx, wsID, issueID)
+	var typeHints []string
+	if typeName != "" {
+		typeHints = append(typeHints, typeName)
+	}
+	typeHints = append(typeHints, labels...)
+	mode, workItemType := resolveOutboundIssueType(wsSync, typeHints, parentExtID != "")
 
 	// Workflow-node subtask creation when parent is a linked Feishu work item (usually story).
 	if mode == "workflow_subtask" || mode == "subtask_or_work_item" {

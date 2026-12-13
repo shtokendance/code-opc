@@ -11,6 +11,12 @@ import { useWorkspaceId } from "@multica/core/hooks";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { useModalStore } from "@multica/core/modals";
 import { propertyListOptions } from "@multica/core/properties";
+import {
+  isCardPropertyVisible,
+  isWorkItemTypeProperty,
+  resolveWorkItemTypeOption,
+} from "@multica/core/properties/work-item-type";
+import { PALETTE_PRESETS } from "@multica/core/appearance";
 import { CustomPropertyValueDisplay } from "./pickers/custom-property-picker";
 import { descriptionPreview } from "./description-preview";
 import { formatDateOnly, isPastDateOnly } from "@multica/core/issues/date";
@@ -50,6 +56,7 @@ function formatDate(date: string, locale: string): string {
 }
 
 const MAX_BOARD_CARD_LABELS = 3;
+const EMPTY_STRING_ARRAY: readonly string[] = [];
 
 export const BoardCardContent = memo(function BoardCardContent({
   issue,
@@ -67,6 +74,9 @@ export const BoardCardContent = memo(function BoardCardContent({
   const timeAgo = useTimeAgo();
   const storeProperties = useViewStore((s) => s.cardProperties);
   const cardPropertyIds = useViewStore((s) => s.cardPropertyIds);
+  const hiddenCardPropertyIds = useViewStore(
+    (s) => s.hiddenCardPropertyIds ?? EMPTY_STRING_ARRAY,
+  );
   const viewMode = useViewStore((s) => s.viewMode);
   const grouping = useViewStore((s) => s.grouping);
   const swimlaneGrouping = useViewStore((s) => s.swimlaneGrouping);
@@ -81,10 +91,25 @@ export const BoardCardContent = memo(function BoardCardContent({
     : null;
   const cardWsId = useWorkspaceId();
   const { data: workspaceProperties = [] } = useQuery(propertyListOptions(cardWsId));
+  const workItemTypeProperty = workspaceProperties.find((p) => isWorkItemTypeProperty(p));
+  const workItemTypeValue = workItemTypeProperty
+    ? issue.properties?.[workItemTypeProperty.id]
+    : undefined;
+  const workItemTypeOption =
+    workItemTypeProperty &&
+    workItemTypeProperty.id !== groupedPropertyId &&
+    isCardPropertyVisible(
+      workItemTypeProperty,
+      cardPropertyIds,
+      hiddenCardPropertyIds,
+    )
+      ? resolveWorkItemTypeOption(workItemTypeProperty, workItemTypeValue)
+      : null;
   // Custom properties toggled on in Display options, in toggle order, only
-  // when this issue actually carries a value.
+  // when this issue actually carries a value. Work item type ("任务类型")
+  // renders at the card bottom-left instead of the middle chip row.
   const cardCustomProperties = cardPropertyIds
-    .filter((id) => id !== groupedPropertyId)
+    .filter((id) => id !== groupedPropertyId && id !== workItemTypeProperty?.id)
     .map((id) => workspaceProperties.find((p) => p.id === id))
     .filter((p): p is IssueProperty => !!p && issue.properties?.[p.id] !== undefined);
   const labels = issue.labels ?? [];
@@ -204,6 +229,26 @@ export const BoardCardContent = memo(function BoardCardContent({
 
   const showRightMeta = !!showStartDate || !!showDueDate || !!showChildProgress || showUpdatedHint;
 
+  const workItemTypeNode =
+    workItemTypeProperty && workItemTypeOption ? (
+      <div
+        data-slot="board-card-work-item-type"
+        className="flex shrink-0 items-center"
+      >
+        <LabelChip
+          label={{
+            id: workItemTypeOption.id,
+            workspace_id: workItemTypeProperty.workspace_id,
+            name: workItemTypeOption.name,
+            color: workItemTypeOption.color ?? PALETTE_PRESETS.gray,
+            created_at: workItemTypeProperty.created_at,
+            updated_at: workItemTypeProperty.updated_at,
+          }}
+          size="sm"
+        />
+      </div>
+    ) : null;
+
   const labelsNode = showLabels ? (
     <div
       data-slot="board-card-labels"
@@ -219,6 +264,17 @@ export const BoardCardContent = memo(function BoardCardContent({
       )}
     </div>
   ) : null;
+
+  const bottomLeftNode =
+    workItemTypeNode || labelsNode ? (
+      <div
+        data-slot="board-card-bottom-left"
+        className="flex min-w-0 flex-wrap items-center justify-start gap-1"
+      >
+        {workItemTypeNode}
+        {labelsNode}
+      </div>
+    ) : null;
 
   const rightMetaNode = showRightMeta ? (
     <div className="ml-auto flex shrink-0 items-center gap-2">
@@ -366,7 +422,7 @@ export const BoardCardContent = memo(function BoardCardContent({
         </div>
       )}
 
-      {/* Bottom area: assignee + right meta, with labels anchored at bottom-left */}
+      {/* Bottom area: assignee + right meta, with labels and work item type anchored at bottom-left */}
       {showAssigneeSection ? (
         <>
           <div className="mt-2 flex items-center justify-between gap-2">
@@ -375,13 +431,13 @@ export const BoardCardContent = memo(function BoardCardContent({
             </div>
             {rightMetaNode}
           </div>
-          {labelsNode && <div className="mt-2">{labelsNode}</div>}
+          {bottomLeftNode && <div className="mt-2">{bottomLeftNode}</div>}
         </>
-      ) : (labelsNode || rightMetaNode) ? (
+      ) : (bottomLeftNode || rightMetaNode) ? (
         <div className="mt-2 flex items-center justify-between gap-2">
-          {labelsNode && (
+          {bottomLeftNode && (
             <div className="min-w-0 flex-1">
-              {labelsNode}
+              {bottomLeftNode}
             </div>
           )}
           {rightMetaNode}

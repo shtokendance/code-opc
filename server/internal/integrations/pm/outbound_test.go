@@ -89,6 +89,21 @@ func TestResolveOutboundIssueType_DefectStorySubtaskRouting(t *testing.T) {
 	if mode, wt := resolveOutboundIssueType(wsSync, nil, false); mode != "work_item" || wt != "issue" {
 		t.Fatalf("standalone default got mode=%q wt=%q", mode, wt)
 	}
+	if mode, wt := resolveOutboundIssueType(wsSync, []string{"任务"}, true); mode != "subtask_or_work_item" || wt != "sub_task" {
+		t.Fatalf("任务 with parent story got mode=%q wt=%q, want subtask_or_work_item/sub_task", mode, wt)
+	}
+	if mode, wt := resolveOutboundIssueType(wsSync, []string{"任务"}, false); mode != "work_item" || wt != "sub_task" {
+		t.Fatalf("任务 standalone with sub_task in WorkItemTypes got mode=%q wt=%q", mode, wt)
+	}
+	taskOnlySync := &activeWorkspaceSync{
+		WorkItemTypes: []string{"story", "issue", "task"},
+	}
+	if mode, wt := resolveOutboundIssueType(taskOnlySync, []string{"task"}, false); mode != "work_item" || wt != "task" {
+		t.Fatalf("direct WorkItemTypes match got mode=%q wt=%q, want work_item/task", mode, wt)
+	}
+	if mode, wt := resolveOutboundIssueType(taskOnlySync, []string{"任务"}, false); mode != "work_item" || wt != "issue" {
+		t.Fatalf("任务 without sub_task configured should fall back to default issue, got mode=%q wt=%q", mode, wt)
+	}
 }
 
 func TestSyncOptionsDefaults(t *testing.T) {

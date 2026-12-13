@@ -54,6 +54,7 @@ export function issueViewDefinitionFromState(state: IssueViewState): IssueViewDe
       sortDirection: state.sortDirection,
       cardProperties: state.cardProperties,
       cardPropertyIds: state.cardPropertyIds,
+      hiddenCardPropertyIds: state.hiddenCardPropertyIds,
       tableColumns: state.tableColumns,
       tableGrouping: state.tableGrouping,
       tableHierarchy: state.tableHierarchy,

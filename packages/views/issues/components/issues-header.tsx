@@ -87,6 +87,10 @@ import { projectListOptions } from "@multica/core/projects/queries";
 import { PROJECT_STATUS_CONFIG, PROJECT_STATUS_ORDER } from "@multica/core/projects/config";
 import { labelListOptions } from "@multica/core/labels/queries";
 import { propertyListOptions } from "@multica/core/properties";
+import {
+  isCardPropertyVisible,
+  isWorkItemTypeProperty,
+} from "@multica/core/properties/work-item-type";
 import { propertyIdFromViewKey } from "@multica/core/issues/stores/view-store";
 import type {
   Issue,
@@ -161,6 +165,7 @@ type LocalDateRange = {
 // Helpers
 
 const ASSIGNEE_TYPE_OPTIONS: WorkspaceIssueActorKind[] = ["all", "members", "agents"];
+const EMPTY_STRING_ARRAY: readonly string[] = [];
 
 function getActiveFilterCount(
   state: {
@@ -1975,6 +1980,9 @@ export function IssueDisplayControls({
   const agentIdleFilter = useViewStore((s) => s.agentIdleFilter);
   const unreadFilter = useViewStore((s) => s.unreadFilter);
   const cardPropertyIds = useViewStore((s) => s.cardPropertyIds);
+  const hiddenCardPropertyIds = useViewStore(
+    (s) => s.hiddenCardPropertyIds ?? EMPTY_STRING_ARRAY,
+  );
   const sortBy = useViewStore((s) => s.sortBy);
   const sortDirection = useViewStore((s) => s.sortDirection);
   const grouping = useViewStore((s) => s.grouping);
@@ -2502,8 +2510,17 @@ export function IssueDisplayControls({
                     {workspaceProperties.map((property) => (
                       <DisplayChip
                         key={property.id}
-                        pressed={cardPropertyIds.includes(property.id)}
-                        onPressedChange={() => act.toggleCardPropertyId(property.id)}
+                        pressed={isCardPropertyVisible(
+                          property,
+                          cardPropertyIds,
+                          hiddenCardPropertyIds,
+                        )}
+                        onPressedChange={() =>
+                          act.toggleCardPropertyId(
+                            property.id,
+                            isWorkItemTypeProperty(property),
+                          )
+                        }
                       >
                         <span className="truncate">{property.name}</span>
                       </DisplayChip>

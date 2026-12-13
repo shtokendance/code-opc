@@ -24,6 +24,10 @@ import { useQuery } from "@tanstack/react-query";
 import { useViewStore } from "@multica/core/issues/stores/view-store-context";
 import { useWorkspaceId } from "@multica/core/hooks";
 import { propertyListOptions } from "@multica/core/properties";
+import {
+  isCardPropertyVisible,
+  isWorkItemTypeProperty,
+} from "@multica/core/properties/work-item-type";
 import { CustomPropertyValueDisplay } from "./pickers/custom-property-picker";
 import {
   PriorityPicker,
@@ -75,6 +79,8 @@ export function rowParity(index: number): RowParity {
   return index % 2 === 0 ? "even" : "odd";
 }
 
+const EMPTY_STRING_ARRAY: readonly string[] = [];
+
 const ROW_ICON_TRIGGER_CLASS =
   "relative z-10 inline-flex size-[22px] shrink-0 cursor-pointer items-center justify-center rounded-sm transition-[background-color,color,opacity] duration-100 motion-reduce:transition-none outline-none hover:bg-surface-selected focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring data-popup-open:bg-surface-selected";
 
@@ -124,6 +130,9 @@ function ListRowContent({
   const p = useWorkspacePaths();
   const storeProperties = useViewStore((s) => s.cardProperties);
   const cardPropertyIds = useViewStore((s) => s.cardPropertyIds);
+  const hiddenCardPropertyIds = useViewStore(
+    (s) => s.hiddenCardPropertyIds ?? EMPTY_STRING_ARRAY,
+  );
   const rowWsId = useWorkspaceId();
   const { data: workspaceProperties = [] } = useQuery(propertyListOptions(rowWsId));
   const surfaceActions = useIssueSurfaceActionsOptional();
@@ -146,9 +155,20 @@ function ListRowContent({
   );
   const canEdit = !!surfaceActions;
 
-  const cardCustomProperties = cardPropertyIds
-    .map((id) => workspaceProperties.find((p) => p.id === id))
-    .filter((p): p is IssueProperty => !!p && issue.properties?.[p.id] !== undefined);
+  const defaultVisibleProperties = workspaceProperties.filter(
+    (p) =>
+      isWorkItemTypeProperty(p) &&
+      isCardPropertyVisible(p, cardPropertyIds, hiddenCardPropertyIds) &&
+      issue.properties?.[p.id] !== undefined,
+  );
+  const defaultVisibleIds = new Set(defaultVisibleProperties.map((p) => p.id));
+  const cardCustomProperties = [
+    ...defaultVisibleProperties,
+    ...cardPropertyIds
+      .filter((id) => !defaultVisibleIds.has(id))
+      .map((id) => workspaceProperties.find((p) => p.id === id))
+      .filter((p): p is IssueProperty => !!p && issue.properties?.[p.id] !== undefined),
+  ];
   const labels = issue.labels ?? [];
 
   const isDone = issueBehavesAsAny(issue, ["done", "closed"]);

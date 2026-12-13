@@ -181,6 +181,7 @@ import { projectDetailOptions } from "@multica/core/projects/queries";
 import { ProjectIcon } from "../../projects/components/project-icon";
 import { issueLabelsOptions } from "@multica/core/labels";
 import { propertyListOptions } from "@multica/core/properties";
+import { isWorkItemTypeProperty } from "@multica/core/properties/work-item-type";
 import { PMWorkflowPanel } from "../../pm-sync";
 import { memberListOptions, agentListOptions } from "@multica/core/workspace/queries";
 import {
@@ -3429,7 +3430,11 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
   const canAddProperty = OPTIONAL_PROP_KEYS.some(
     (key) => !visibleOptionalProps.has(key) && (key !== "stage" || issue.parent_issue_id != null),
   ) || workspaceProperties.some(
-    (property) => !property.archived && !visibleCustomProps.has(property.id) && issue.properties?.[property.id] === undefined,
+    (property) =>
+      !property.archived &&
+      !isWorkItemTypeProperty(property) &&
+      !visibleCustomProps.has(property.id) &&
+      issue.properties?.[property.id] === undefined,
   );
   // "+ Add property" — an inline row at the bottom of the Properties grid
   // that opens a Popover listing optional fields not yet displayed. Hidden
@@ -3493,6 +3498,7 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
             const addable = workspaceProperties.filter(
               (p) =>
                 !p.archived &&
+                !isWorkItemTypeProperty(p) &&
                 !visibleCustomProps.has(p.id) &&
                 issue.properties?.[p.id] === undefined,
             );
@@ -3671,6 +3677,7 @@ export function IssueDetail({ issueId, onDelete, inbox, defaultSidebarOpen = tru
             .filter(
               (p) =>
                 issue.properties?.[p.id] !== undefined ||
+                isWorkItemTypeProperty(p) ||
                 (!p.archived && visibleCustomProps.has(p.id)),
             )
             .map((p) => (

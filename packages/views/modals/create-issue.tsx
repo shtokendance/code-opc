@@ -82,6 +82,7 @@ import {
 } from "@multica/core/issues/mutations";
 import { useAttachLabelToIssue } from "@multica/core/labels";
 import { propertyListOptions } from "@multica/core/properties";
+import { isWorkItemTypeProperty } from "@multica/core/properties/work-item-type";
 import {
   ApiError,
   DuplicateIssueErrorBodySchema,
@@ -1219,6 +1220,7 @@ export function ManualCreatePanel({
               {workspaceProperties
                 .filter(
                   (property) =>
+                    isWorkItemTypeProperty(property) ||
                     Object.prototype.hasOwnProperty.call(propertyValues, property.id) ||
                     customPropertyPickerId === property.id,
                 )

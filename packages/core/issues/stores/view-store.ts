@@ -369,6 +369,8 @@ export interface IssueViewState {
   cardProperties: CardProperties;
   /** Custom property definition ids whose values render on board/list cards. */
   cardPropertyIds: string[];
+  /** Default-on custom property definition ids explicitly hidden on board/list cards. */
+  hiddenCardPropertyIds: string[];
   // When false, issues that have a parent (sub-issues) are hidden from the
   // board / list / swimlane so users can focus on top-level parent issues.
   // Purely a display filter — it never touches the parent/child relationship.
@@ -449,7 +451,7 @@ export interface IssueViewState {
   setSortBy: (field: SortField) => void;
   setSortDirection: (dir: SortDirection) => void;
   toggleCardProperty: (key: keyof CardProperties) => void;
-  toggleCardPropertyId: (propertyId: string) => void;
+  toggleCardPropertyId: (propertyId: string, defaultOn?: boolean) => void;
   toggleShowSubIssues: () => void;
   toggleListCollapsed: (status: IssueStatus) => void;
   setSwimlaneGrouping: (grouping: SwimlaneGrouping) => void;
@@ -494,6 +496,7 @@ export const viewStoreSlice = (set: StoreApi<IssueViewState>["setState"]): Issue
   sortDirections: { updated_at: "desc" },
   cardProperties: { ...DEFAULT_CARD_PROPERTIES },
   cardPropertyIds: [],
+  hiddenCardPropertyIds: [],
   showSubIssues: true,
   listCollapsedStatuses: [],
   hiddenStatuses: [...DEFAULT_HIDDEN_STATUSES],
@@ -744,12 +747,23 @@ export const viewStoreSlice = (set: StoreApi<IssueViewState>["setState"]): Issue
         [key]: !state.cardProperties[key],
       },
     })),
-  toggleCardPropertyId: (propertyId) =>
-    set((state) => ({
-      cardPropertyIds: state.cardPropertyIds.includes(propertyId)
-        ? state.cardPropertyIds.filter((id) => id !== propertyId)
-        : [...state.cardPropertyIds, propertyId],
-    })),
+  toggleCardPropertyId: (propertyId, defaultOn = false) =>
+    set((state) => {
+      if (defaultOn) {
+        const hidden = state.hiddenCardPropertyIds.includes(propertyId)
+          ? state.hiddenCardPropertyIds.filter((id) => id !== propertyId)
+          : [...state.hiddenCardPropertyIds, propertyId];
+        return {
+          hiddenCardPropertyIds: hidden,
+          cardPropertyIds: state.cardPropertyIds.filter((id) => id !== propertyId),
+        };
+      }
+      return {
+        cardPropertyIds: state.cardPropertyIds.includes(propertyId)
+          ? state.cardPropertyIds.filter((id) => id !== propertyId)
+          : [...state.cardPropertyIds, propertyId],
+      };
+    }),
   toggleShowSubIssues: () =>
     set((state) => ({ showSubIssues: !state.showSubIssues })),
   toggleListCollapsed: (status) =>
@@ -852,6 +866,7 @@ export const viewStorePersistOptions = (name: string) => ({
     sortDirections: state.sortDirections,
     cardProperties: state.cardProperties,
     cardPropertyIds: state.cardPropertyIds,
+    hiddenCardPropertyIds: state.hiddenCardPropertyIds,
     showSubIssues: state.showSubIssues,
     listCollapsedStatuses: state.listCollapsedStatuses,
     hiddenStatuses: state.hiddenStatuses,
@@ -944,6 +959,12 @@ export function mergeViewStatePersisted<T extends IssueViewState>(
       ...current.cardProperties,
       ...(p.cardProperties ?? {}),
     },
+    cardPropertyIds: Array.isArray(p.cardPropertyIds)
+      ? p.cardPropertyIds
+      : current.cardPropertyIds,
+    hiddenCardPropertyIds: Array.isArray(p.hiddenCardPropertyIds)
+      ? p.hiddenCardPropertyIds
+      : current.hiddenCardPropertyIds,
     sortDirections: {
       ...current.sortDirections,
       ...persistedSortDirections,

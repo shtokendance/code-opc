@@ -1,12 +1,14 @@
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { Issue, Label } from "@multica/core/types";
+import type { Issue, IssueProperty, Label } from "@multica/core/types";
 import { NavigationProvider, type NavigationAdapter } from "../../navigation";
 import { BoardCardContent } from "./board-card";
 
+const mockProperties = vi.hoisted(() => ({ current: [] as IssueProperty[] }));
+
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
-  useQuery: () => ({ data: [] }),
+  useQuery: () => ({ data: mockProperties.current }),
 }));
 
 vi.mock("@multica/core/hooks", () => ({
@@ -52,6 +54,7 @@ const viewState = vi.hoisted(() => ({
     pullRequests: false,
   },
   cardPropertyIds: [] as string[],
+  hiddenCardPropertyIds: [] as string[],
 }));
 
 vi.mock("@multica/core/issues/stores/view-store-context", () => ({
@@ -153,7 +156,11 @@ function renderCard(issue: Issue) {
 describe("BoardCardContent labels", () => {
   afterEach(() => {
     cleanup();
+    mockProperties.current = [];
+    viewState.viewMode = "board";
     viewState.grouping = "status";
+    viewState.cardPropertyIds = [];
+    viewState.hiddenCardPropertyIds = [];
     viewState.cardProperties = {
       priority: false,
       description: false,
@@ -255,5 +262,98 @@ describe("BoardCardContent labels", () => {
     expect(card.children).toHaveLength(3);
     expect(card.children[1]?.textContent).toBe("Render labels at bottom-left");
     expect(card.children[2]?.contains(labelsSlot)).toBe(true);
+  });
+
+  it("renders 任务类型 property chip at bottom-left by default before business labels", () => {
+    const workItemTypeProp: IssueProperty = {
+      id: "prop-work-item-type",
+      workspace_id: "ws-1",
+      name: "任务类型",
+      type: "select",
+      config: {
+        options: [
+          { id: "opt-story", name: "需求", color: "#2563eb" },
+          { id: "opt-bug", name: "缺陷", color: "#ea580c" },
+        ],
+      },
+      position: 0,
+      archived: false,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    mockProperties.current = [workItemTypeProp];
+    viewState.cardProperties.labels = true;
+    viewState.cardPropertyIds = [];
+    viewState.hiddenCardPropertyIds = [];
+
+    const issue = makeIssue({
+      title: "Show work item type at bottom-left",
+      labels: [makeLabel("l-1", "前端")],
+      properties: { "prop-work-item-type": "opt-story" },
+    });
+
+    const { container } = renderCard(issue);
+    const card = container.querySelector<HTMLElement>('[data-mc="board-card"]')!;
+    const bottomLeft = container.querySelector<HTMLElement>('[data-slot="board-card-bottom-left"]')!;
+    const typeSlot = container.querySelector<HTMLElement>('[data-slot="board-card-work-item-type"]')!;
+    const labelsSlot = container.querySelector<HTMLElement>('[data-slot="board-card-labels"]')!;
+
+    expect(bottomLeft).toBeTruthy();
+    expect(card.lastElementChild?.contains(bottomLeft)).toBe(true);
+    expect(bottomLeft.children[0]).toBe(typeSlot);
+    expect(bottomLeft.children[1]).toBe(labelsSlot);
+    expect(typeSlot.textContent).toBe("需求");
+  });
+
+  it("does not duplicate 任务类型 in the middle custom-property row even if present in cardPropertyIds", () => {
+    const workItemTypeProp: IssueProperty = {
+      id: "prop-work-item-type",
+      workspace_id: "ws-1",
+      name: "任务类型",
+      type: "select",
+      config: { options: [{ id: "opt-story", name: "需求", color: "#2563eb" }] },
+      position: 0,
+      archived: false,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    mockProperties.current = [workItemTypeProp];
+    viewState.cardPropertyIds = ["prop-work-item-type"];
+
+    renderCard(
+      makeIssue({
+        properties: { "prop-work-item-type": "opt-story" },
+      }),
+    );
+
+    expect(screen.getAllByText("需求")).toHaveLength(1);
+  });
+
+  it("hides 任务类型 at bottom-left when included in hiddenCardPropertyIds or when grouped by 任务类型", () => {
+    const workItemTypeProp: IssueProperty = {
+      id: "prop-work-item-type",
+      workspace_id: "ws-1",
+      name: "任务类型",
+      type: "select",
+      config: { options: [{ id: "opt-bug", name: "缺陷", color: "#ea580c" }] },
+      position: 0,
+      archived: false,
+      created_at: "2026-01-01T00:00:00Z",
+      updated_at: "2026-01-01T00:00:00Z",
+    };
+    mockProperties.current = [workItemTypeProp];
+    viewState.hiddenCardPropertyIds = ["prop-work-item-type"];
+
+    const issue = makeIssue({
+      properties: { "prop-work-item-type": "opt-bug" },
+    });
+    const first = renderCard(issue);
+    expect(first.container.querySelector('[data-slot="board-card-work-item-type"]')).toBeNull();
+
+    cleanup();
+    viewState.hiddenCardPropertyIds = [];
+    viewState.grouping = "property:prop-work-item-type";
+    const second = renderCard(issue);
+    expect(second.container.querySelector('[data-slot="board-card-work-item-type"]')).toBeNull();
   });
 });

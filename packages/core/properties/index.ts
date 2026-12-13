@@ -5,3 +5,9 @@ export {
   useSetIssueProperty,
   useUnsetIssueProperty,
 } from "./mutations";
+export {
+  WORK_ITEM_TYPE_PROPERTY_NAME,
+  isWorkItemTypeProperty,
+  resolveWorkItemTypeOption,
+  isCardPropertyVisible,
+} from "./work-item-type";
