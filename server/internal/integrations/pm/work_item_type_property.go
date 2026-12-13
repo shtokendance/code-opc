@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"sort"
 	"strings"
 	"time"
 
@@ -18,10 +19,12 @@ const (
 	// WorkItemTypePropertyName is the workspace select property used to classify issues.
 	WorkItemTypePropertyName = "任务类型"
 	// WorkItemTypePropertyIcon matches an icon key in handler.validPropertyIcons.
-	WorkItemTypePropertyIcon = "layers-3"
-	WorkItemTypePropertyDesc = "任务的工作项类型（需求、缺陷、任务等）"
-	legacyPMTypeLabelDesc    = "从飞书项目同步的工作项类型"
-	maxWorkItemTypeOptions   = 200
+	WorkItemTypePropertyIcon         = "layers-3"
+	WorkItemTypePropertyDesc         = "任务的工作项类型（由同步配置自动维护）"
+	legacyPMTypeLabelDesc            = "从飞书项目同步的工作项类型"
+	maxWorkItemTypeOptions           = 200
+	fieldMapWorkItemTypePropertyID   = "work_item_type.property_id"
+	fieldMapWorkItemTypeOptionPrefix = "work_item_type.option."
 )
 
 type workItemTypeOption struct {
@@ -39,12 +42,9 @@ type workItemTypeSpec struct {
 	Name string
 }
 
-func defaultWorkItemTypeSpecs() []workItemTypeSpec {
-	return []workItemTypeSpec{
-		{Key: "story", Name: "需求"},
-		{Key: "issue", Name: "缺陷"},
-		{Key: "sub_task", Name: "任务"},
-	}
+func isTaskWorkItemTypeKey(typeKey string) bool {
+	trimmed := strings.TrimSpace(typeKey)
+	return trimmed != "" && !strings.EqualFold(trimmed, "sprint")
 }
 
 func canonicalWorkItemTypeName(externalIssueType, remoteTypeName string) string {
@@ -65,6 +65,21 @@ func canonicalWorkItemTypeName(externalIssueType, remoteTypeName string) string 
 	}
 }
 
+func inferWorkItemTypeKeyFromLegacyLabel(name string) string {
+	switch strings.ToLower(strings.TrimSpace(name)) {
+	case "需求", "story", "requirement":
+		return "story"
+	case "缺陷", "issue", "bug", "defect":
+		return "issue"
+	case "任务", "sub_task", "subtask", "task":
+		return "sub_task"
+	case "迭代", "sprint":
+		return "sprint"
+	default:
+		return ""
+	}
+}
+
 func workItemTypeColor(typeKey, typeName string) string {
 	key := strings.ToLower(strings.TrimSpace(typeKey))
 	name := strings.ToLower(strings.TrimSpace(typeName))
@@ -82,37 +97,264 @@ func workItemTypeColor(typeKey, typeName string) string {
 	}
 }
 
-func mergeWorkItemTypeOptions(existing []workItemTypeOption, specs []workItemTypeSpec) ([]workItemTypeOption, bool) {
-	out := make([]workItemTypeOption, len(existing))
-	copy(out, existing)
-	seen := make(map[string]struct{}, len(out))
-	for _, opt := range out {
-		if key := strings.ToLower(strings.TrimSpace(opt.Name)); key != "" {
-			seen[key] = struct{}{}
+func buildWorkItemTypeSpecsFromSchema(selectedTypes []string, schema *SpaceSchema) []workItemTypeSpec {
+	schemaByKey := make(map[string]string)
+	if schema != nil {
+		for _, t := range schema.WorkItemTypes {
+			key := strings.ToLower(strings.TrimSpace(t.Key))
+			name := strings.TrimSpace(t.Name)
+			if key != "" && name != "" {
+				schemaByKey[key] = name
+			}
 		}
 	}
+	seen := make(map[string]struct{}, len(selectedTypes))
+	specs := make([]workItemTypeSpec, 0, len(selectedTypes))
+	for _, rawKey := range selectedTypes {
+		key := strings.TrimSpace(rawKey)
+		if !isTaskWorkItemTypeKey(key) {
+			continue
+		}
+		lowerKey := strings.ToLower(key)
+		if _, dup := seen[lowerKey]; dup {
+			continue
+		}
+		seen[lowerKey] = struct{}{}
+		name := schemaByKey[lowerKey]
+		if name == "" {
+			name = canonicalWorkItemTypeName(key, "")
+		}
+		if name == "" {
+			continue
+		}
+		specs = append(specs, workItemTypeSpec{Key: key, Name: name})
+	}
+	return specs
+}
+
+func extractWorkItemTypeOptionMap(fieldMap map[string]string) map[string]string {
+	out := make(map[string]string)
+	for k, v := range fieldMap {
+		if !strings.HasPrefix(k, fieldMapWorkItemTypeOptionPrefix) {
+			continue
+		}
+		typeKey := strings.TrimSpace(strings.TrimPrefix(k, fieldMapWorkItemTypeOptionPrefix))
+		optID := strings.TrimSpace(v)
+		if typeKey != "" && optID != "" {
+			out[typeKey] = optID
+		}
+	}
+	return out
+}
+
+func workItemTypePropertyIDFromFieldMap(fieldMap map[string]string) string {
+	if fieldMap == nil {
+		return ""
+	}
+	return strings.TrimSpace(fieldMap[fieldMapWorkItemTypePropertyID])
+}
+
+func workItemTypeOptionIDFromFieldMap(fieldMap map[string]string, typeKey string) string {
+	trimmed := strings.TrimSpace(typeKey)
+	if trimmed == "" || fieldMap == nil {
+		return ""
+	}
+	if v := strings.TrimSpace(fieldMap[fieldMapWorkItemTypeOptionPrefix+trimmed]); v != "" {
+		return v
+	}
+	for k, v := range fieldMap {
+		if !strings.HasPrefix(k, fieldMapWorkItemTypeOptionPrefix) {
+			continue
+		}
+		suffix := strings.TrimSpace(strings.TrimPrefix(k, fieldMapWorkItemTypeOptionPrefix))
+		if strings.EqualFold(suffix, trimmed) {
+			return strings.TrimSpace(v)
+		}
+	}
+	return ""
+}
+
+func workItemTypeKeyForOptionID(fieldMap map[string]string, optionID string) string {
+	target := strings.TrimSpace(optionID)
+	if target == "" || len(fieldMap) == 0 {
+		return ""
+	}
+	keys := make([]string, 0, len(fieldMap))
+	for k := range fieldMap {
+		if strings.HasPrefix(k, fieldMapWorkItemTypeOptionPrefix) {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		if strings.TrimSpace(fieldMap[k]) == target {
+			return strings.TrimSpace(strings.TrimPrefix(k, fieldMapWorkItemTypeOptionPrefix))
+		}
+	}
+	return ""
+}
+
+func applyWorkItemTypeFieldMapping(fieldMap map[string]string, propID string, typeToOptionID map[string]string) (map[string]string, bool) {
+	out := make(map[string]string, len(fieldMap)+len(typeToOptionID)+1)
+	for k, v := range fieldMap {
+		out[k] = v
+	}
+	changed := false
+	trimmedProp := strings.TrimSpace(propID)
+	if trimmedProp != "" && out[fieldMapWorkItemTypePropertyID] != trimmedProp {
+		out[fieldMapWorkItemTypePropertyID] = trimmedProp
+		changed = true
+	}
+
+	keys := make([]string, 0, len(typeToOptionID))
+	for k := range typeToOptionID {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, rawKey := range keys {
+		typeKey := strings.TrimSpace(rawKey)
+		optID := strings.TrimSpace(typeToOptionID[rawKey])
+		if !isTaskWorkItemTypeKey(typeKey) || optID == "" {
+			continue
+		}
+		mapKey := fieldMapWorkItemTypeOptionPrefix + typeKey
+		for existingKey := range out {
+			if strings.HasPrefix(existingKey, fieldMapWorkItemTypeOptionPrefix) && existingKey != mapKey {
+				suffix := strings.TrimSpace(strings.TrimPrefix(existingKey, fieldMapWorkItemTypeOptionPrefix))
+				if strings.EqualFold(suffix, typeKey) {
+					delete(out, existingKey)
+					changed = true
+				}
+			}
+		}
+		if out[mapKey] != optID {
+			out[mapKey] = optID
+			changed = true
+		}
+	}
+	return out, changed
+}
+
+func hasMissingWorkItemTypeMapping(selectedTypes []string, fieldMap map[string]string) bool {
+	hasTaskType := false
+	for _, tk := range selectedTypes {
+		if isTaskWorkItemTypeKey(tk) {
+			hasTaskType = true
+			break
+		}
+	}
+	if !hasTaskType {
+		return false
+	}
+	if workItemTypePropertyIDFromFieldMap(fieldMap) == "" {
+		return true
+	}
+	for _, tk := range selectedTypes {
+		if !isTaskWorkItemTypeKey(tk) {
+			continue
+		}
+		if workItemTypeOptionIDFromFieldMap(fieldMap, tk) == "" {
+			return true
+		}
+	}
+	return false
+}
+
+func mergePreservedFieldMapping(prev, incoming map[string]string) map[string]string {
+	out := make(map[string]string, len(prev)+len(incoming))
+	for k, v := range prev {
+		out[k] = v
+	}
+	for k, v := range incoming {
+		out[k] = v
+	}
+	return out
+}
+
+func mergeWorkItemTypeOptions(
+	existing []workItemTypeOption,
+	specs []workItemTypeSpec,
+	mappedOptionIDs map[string]string,
+) ([]workItemTypeOption, map[string]string, bool) {
+	out := make([]workItemTypeOption, len(existing))
+	copy(out, existing)
+
+	indexByID := make(map[string]int, len(out))
+	indexByLowerName := make(map[string]int, len(out))
+	for i, opt := range out {
+		if id := strings.TrimSpace(opt.ID); id != "" {
+			indexByID[id] = i
+		}
+		if lowerName := strings.ToLower(strings.TrimSpace(opt.Name)); lowerName != "" {
+			if _, exists := indexByLowerName[lowerName]; !exists {
+				indexByLowerName[lowerName] = i
+			}
+		}
+	}
+
+	mappedByLowerKey := make(map[string]string, len(mappedOptionIDs))
+	for k, v := range mappedOptionIDs {
+		lowerKey := strings.ToLower(strings.TrimSpace(k))
+		if lowerKey != "" && strings.TrimSpace(v) != "" {
+			mappedByLowerKey[lowerKey] = strings.TrimSpace(v)
+		}
+	}
+
+	resolved := make(map[string]string, len(specs))
 	changed := false
 	for _, spec := range specs {
+		key := strings.TrimSpace(spec.Key)
 		name := strings.TrimSpace(spec.Name)
 		if name == "" {
 			continue
 		}
-		key := strings.ToLower(name)
-		if _, ok := seen[key]; ok {
+		if strings.EqualFold(key, "sprint") || (key == "" && (strings.EqualFold(name, "迭代") || strings.EqualFold(name, "sprint"))) {
+			continue
+		}
+		lowerKey := strings.ToLower(key)
+		if lowerKey != "" {
+			if mappedID := mappedByLowerKey[lowerKey]; mappedID != "" {
+				if idx, ok := indexByID[mappedID]; ok {
+					oldLowerName := strings.ToLower(strings.TrimSpace(out[idx].Name))
+					if strings.TrimSpace(out[idx].Name) != name {
+						out[idx].Name = name
+						if oldLowerName != "" && indexByLowerName[oldLowerName] == idx {
+							delete(indexByLowerName, oldLowerName)
+						}
+						indexByLowerName[strings.ToLower(name)] = idx
+						changed = true
+					}
+					resolved[key] = out[idx].ID
+					continue
+				}
+			}
+		}
+
+		lowerName := strings.ToLower(name)
+		if idx, ok := indexByLowerName[lowerName]; ok {
+			if key != "" {
+				resolved[key] = out[idx].ID
+			}
 			continue
 		}
 		if len(out) >= maxWorkItemTypeOptions {
-			break
+			continue
 		}
-		out = append(out, workItemTypeOption{
+		opt := workItemTypeOption{
 			ID:    uuidString(dbid.NewV7()),
 			Name:  name,
-			Color: workItemTypeColor(spec.Key, name),
-		})
-		seen[key] = struct{}{}
+			Color: workItemTypeColor(key, name),
+		}
+		out = append(out, opt)
+		idx := len(out) - 1
+		indexByID[opt.ID] = idx
+		indexByLowerName[lowerName] = idx
+		if key != "" {
+			resolved[key] = opt.ID
+		}
 		changed = true
 	}
-	return out, changed
+	return out, resolved, changed
 }
 
 func findWorkItemTypeOptionID(options []workItemTypeOption, typeName string) string {
@@ -128,24 +370,56 @@ func findWorkItemTypeOptionID(options []workItemTypeOption, typeName string) str
 	return ""
 }
 
-func (s *Service) ensureWorkItemTypeProperty(ctx context.Context, wsID string, extraTypes ...workItemTypeSpec) (string, []workItemTypeOption, error) {
+func (s *Service) ensureWorkItemTypeProperty(
+	ctx context.Context,
+	wsID, preferredPropID string,
+	mappedOptionIDs map[string]string,
+	specs ...workItemTypeSpec,
+) (string, []workItemTypeOption, map[string]string, error) {
 	if s.pool == nil {
-		return "", nil, fmt.Errorf("pm: database pool not initialized")
+		return "", nil, nil, fmt.Errorf("pm: database pool not initialized")
 	}
 	wsUUID, err := parseUUID(wsID)
 	if err != nil || !wsUUID.Valid {
-		return "", nil, fmt.Errorf("invalid workspace id: %q", wsID)
+		return "", nil, nil, fmt.Errorf("invalid workspace id: %q", wsID)
+	}
+
+	validSpecs := make([]workItemTypeSpec, 0, len(specs))
+	for _, spec := range specs {
+		name := strings.TrimSpace(spec.Name)
+		key := strings.TrimSpace(spec.Key)
+		if name == "" {
+			continue
+		}
+		if strings.EqualFold(key, "sprint") || (key == "" && (strings.EqualFold(name, "迭代") || strings.EqualFold(name, "sprint"))) {
+			continue
+		}
+		validSpecs = append(validSpecs, workItemTypeSpec{Key: key, Name: name})
+	}
+	if len(validSpecs) == 0 {
+		return "", nil, nil, nil
 	}
 
 	s.typePropMu.Lock()
 	defer s.typePropMu.Unlock()
 
-	specs := append(defaultWorkItemTypeSpecs(), extraTypes...)
-
 	loadExisting := func() (string, string, []byte, *time.Time, error) {
 		var id, propType string
 		var cfgRaw []byte
 		var archivedAt *time.Time
+		if pref := strings.TrimSpace(preferredPropID); pref != "" {
+			if prefUUID, pErr := parseUUID(pref); pErr == nil && prefUUID.Valid {
+				qErr := s.pool.QueryRow(ctx, `
+					SELECT id::text, type, config, archived_at
+					FROM issue_property
+					WHERE id = $1::uuid AND workspace_id = $2::uuid
+					LIMIT 1
+				`, pref, wsID).Scan(&id, &propType, &cfgRaw, &archivedAt)
+				if qErr == nil || !errors.Is(qErr, pgx.ErrNoRows) {
+					return id, propType, cfgRaw, archivedAt, qErr
+				}
+			}
+		}
 		qErr := s.pool.QueryRow(ctx, `
 			SELECT id::text, type, config, archived_at
 			FROM issue_property
@@ -157,10 +431,10 @@ func (s *Service) ensureWorkItemTypeProperty(ctx context.Context, wsID string, e
 
 	propID, propType, cfgRaw, archivedAt, err := loadExisting()
 	if errors.Is(err, pgx.ErrNoRows) {
-		options, _ := mergeWorkItemTypeOptions(nil, specs)
+		options, resolved, _ := mergeWorkItemTypeOptions(nil, validSpecs, mappedOptionIDs)
 		cfgBytes, mErr := json.Marshal(workItemTypeConfig{Options: options})
 		if mErr != nil {
-			return "", nil, mErr
+			return "", nil, nil, mErr
 		}
 		newID := dbid.NewV7()
 		_, insErr := s.pool.Exec(ctx, `
@@ -170,57 +444,166 @@ func (s *Service) ensureWorkItemTypeProperty(ctx context.Context, wsID string, e
 			ON CONFLICT (workspace_id, LOWER(name)) DO NOTHING
 		`, newID, wsID, WorkItemTypePropertyName, WorkItemTypePropertyDesc, WorkItemTypePropertyIcon, cfgBytes)
 		if insErr != nil {
-			return "", nil, insErr
+			return "", nil, nil, insErr
 		}
 		propID, propType, cfgRaw, archivedAt, err = loadExisting()
 		if err != nil {
-			return "", nil, err
+			return "", nil, nil, err
+		}
+		if propType == "select" && len(cfgRaw) > 0 && propID == uuidString(newID) {
+			return propID, options, resolved, nil
 		}
 	} else if err != nil {
-		return "", nil, err
+		return "", nil, nil, err
 	}
 
 	if propType != "select" {
-		return "", nil, fmt.Errorf("property %q has type %q, expected select", WorkItemTypePropertyName, propType)
+		return "", nil, nil, fmt.Errorf("property %q has type %q, expected select", WorkItemTypePropertyName, propType)
 	}
 
 	var cfg workItemTypeConfig
 	_ = json.Unmarshal(cfgRaw, &cfg)
-	merged, changed := mergeWorkItemTypeOptions(cfg.Options, specs)
+	merged, resolved, changed := mergeWorkItemTypeOptions(cfg.Options, validSpecs, mappedOptionIDs)
 	if archivedAt != nil || changed {
 		cfgBytes, mErr := json.Marshal(workItemTypeConfig{Options: merged})
 		if mErr != nil {
-			return "", nil, mErr
+			return "", nil, nil, mErr
 		}
 		if _, upErr := s.pool.Exec(ctx, `
 			UPDATE issue_property
 			SET config = $2::jsonb, archived_at = NULL, updated_at = NOW()
 			WHERE id = $1::uuid
 		`, propID, cfgBytes); upErr != nil {
-			return "", nil, upErr
+			return "", nil, nil, upErr
 		}
 	}
-	return propID, merged, nil
+	return propID, merged, resolved, nil
 }
 
-func (s *Service) ensureWorkItemTypeValue(ctx context.Context, wsID, issueID string, delta CanonicalWorkItemDelta) error {
-	remoteTypeName, _ := delta.RemoteFields["work_item_type_name"].(string)
-	typeName := canonicalWorkItemTypeName(delta.ExternalIssueType, remoteTypeName)
-	if typeName == "" {
+func (s *Service) syncWorkItemTypePropertyFromSchema(
+	ctx context.Context,
+	syncID, wsID, connID, actorID, providerID, extProjectKey string,
+	selectedTypes []string,
+	fieldMap map[string]string,
+) (map[string]string, bool, error) {
+	hasTaskType := false
+	for _, tk := range selectedTypes {
+		if isTaskWorkItemTypeKey(tk) {
+			hasTaskType = true
+			break
+		}
+	}
+	if !hasTaskType || s.pool == nil || wsID == "" {
+		return fieldMap, false, nil
+	}
+
+	var schema *SpaceSchema
+	if connID != "" && extProjectKey != "" {
+		cfg, prov, err := s.loadConnectionAndProvider(ctx, "", connID)
+		if err != nil {
+			slog.Warn("pm: load provider for work item types failed", "sync_id", syncID, "error", err)
+		} else if uk, ukErr := s.requireActorUserKey(ctx, actorID, providerID); ukErr != nil {
+			slog.Warn("pm: require actor key for work item types failed", "sync_id", syncID, "error", ukErr)
+		} else if fetched, sErr := prov.GetSpaceSchema(ctx, cfg, uk, extProjectKey, selectedTypes); sErr != nil {
+			slog.Warn("pm: fetch space schema for work item types failed", "sync_id", syncID, "error", sErr)
+		} else {
+			schema = fetched
+		}
+	}
+
+	specs := buildWorkItemTypeSpecsFromSchema(selectedTypes, schema)
+	if len(specs) == 0 {
+		return fieldMap, false, nil
+	}
+
+	propID, _, resolvedOpts, err := s.ensureWorkItemTypeProperty(
+		ctx,
+		wsID,
+		workItemTypePropertyIDFromFieldMap(fieldMap),
+		extractWorkItemTypeOptionMap(fieldMap),
+		specs...,
+	)
+	if err != nil || propID == "" {
+		return fieldMap, false, err
+	}
+
+	updatedFM, changed := applyWorkItemTypeFieldMapping(fieldMap, propID, resolvedOpts)
+	if syncID != "" && changed {
+		if _, upErr := s.pool.Exec(ctx, `
+			UPDATE pm_project_sync SET field_mapping = $2::jsonb, updated_at = NOW() WHERE id = $1::uuid
+		`, syncID, marshalJSONString(updatedFM, "{}")); upErr != nil {
+			return updatedFM, changed, upErr
+		}
+	}
+	return updatedFM, changed, nil
+}
+
+func (s *Service) ensureWorkItemTypeValue(
+	ctx context.Context,
+	wsID, connID, extProjectKey, issueID string,
+	delta CanonicalWorkItemDelta,
+) error {
+	if !isTaskWorkItemTypeKey(delta.ExternalIssueType) {
 		return nil
 	}
-	propID, options, err := s.ensureWorkItemTypeProperty(ctx, wsID, workItemTypeSpec{
-		Key:  delta.ExternalIssueType,
-		Name: typeName,
-	})
-	if err != nil {
-		return err
+
+	var syncID string
+	var fieldMap map[string]string
+	if connID != "" && extProjectKey != "" {
+		var fdRaw []byte
+		if err := s.pool.QueryRow(ctx, `
+			SELECT id::text, COALESCE(field_mapping, '{}'::jsonb)
+			FROM pm_project_sync
+			WHERE target_workspace_id = $1::uuid AND connection_id = $2::uuid AND external_project_key = $3
+			LIMIT 1
+		`, wsID, connID, extProjectKey).Scan(&syncID, &fdRaw); err == nil {
+			_ = json.Unmarshal(fdRaw, &fieldMap)
+		}
 	}
-	optID := findWorkItemTypeOptionID(options, typeName)
-	if optID == "" {
-		return nil
+
+	propID := workItemTypePropertyIDFromFieldMap(fieldMap)
+	optID := workItemTypeOptionIDFromFieldMap(fieldMap, delta.ExternalIssueType)
+	if propID == "" || optID == "" {
+		remoteTypeName, _ := delta.RemoteFields["work_item_type_name"].(string)
+		typeName := canonicalWorkItemTypeName(delta.ExternalIssueType, remoteTypeName)
+		if typeName == "" {
+			return nil
+		}
+		var options []workItemTypeOption
+		var resolvedOpts map[string]string
+		var err error
+		propID, options, resolvedOpts, err = s.ensureWorkItemTypeProperty(
+			ctx,
+			wsID,
+			propID,
+			extractWorkItemTypeOptionMap(fieldMap),
+			workItemTypeSpec{
+				Key:  delta.ExternalIssueType,
+				Name: typeName,
+			},
+		)
+		if err != nil || propID == "" {
+			return err
+		}
+		if mapped := resolvedOpts[strings.TrimSpace(delta.ExternalIssueType)]; mapped != "" {
+			optID = mapped
+		} else {
+			optID = findWorkItemTypeOptionID(options, typeName)
+		}
+		if optID == "" {
+			return nil
+		}
+		if syncID != "" {
+			updatedFM, fmChanged := applyWorkItemTypeFieldMapping(fieldMap, propID, resolvedOpts)
+			if fmChanged {
+				_, _ = s.pool.Exec(ctx, `
+					UPDATE pm_project_sync SET field_mapping = $2::jsonb, updated_at = NOW() WHERE id = $1::uuid
+				`, syncID, marshalJSONString(updatedFM, "{}"))
+			}
+		}
 	}
-	_, err = s.pool.Exec(ctx, `
+
+	_, err := s.pool.Exec(ctx, `
 		UPDATE issue
 		SET properties = jsonb_set(properties, ARRAY[$2::text], to_jsonb($3::text), true),
 		    updated_at = NOW()
@@ -230,22 +613,40 @@ func (s *Service) ensureWorkItemTypeValue(ctx context.Context, wsID, issueID str
 	return err
 }
 
-func (s *Service) resolveIssueWorkItemTypeName(ctx context.Context, wsID, issueID string) string {
+func (s *Service) resolveIssueWorkItemTypeSelection(ctx context.Context, wsID, issueID string, fieldMap map[string]string) (optionID, optionName string) {
 	if s.pool == nil || wsID == "" || issueID == "" {
-		return ""
+		return "", ""
 	}
 	var propID string
 	var cfgRaw []byte
-	if err := s.pool.QueryRow(ctx, `
-		SELECT id::text, config
-		FROM issue_property
-		WHERE workspace_id = $1::uuid
-		  AND LOWER(name) = LOWER($2)
-		  AND type = 'select'
-		  AND archived_at IS NULL
-		LIMIT 1
-	`, wsID, WorkItemTypePropertyName).Scan(&propID, &cfgRaw); err != nil {
-		return ""
+	found := false
+	if prefID := workItemTypePropertyIDFromFieldMap(fieldMap); prefID != "" {
+		if prefUUID, pErr := parseUUID(prefID); pErr == nil && prefUUID.Valid {
+			if err := s.pool.QueryRow(ctx, `
+				SELECT id::text, config
+				FROM issue_property
+				WHERE id = $1::uuid
+				  AND workspace_id = $2::uuid
+				  AND type = 'select'
+				  AND archived_at IS NULL
+				LIMIT 1
+			`, prefID, wsID).Scan(&propID, &cfgRaw); err == nil {
+				found = true
+			}
+		}
+	}
+	if !found {
+		if err := s.pool.QueryRow(ctx, `
+			SELECT id::text, config
+			FROM issue_property
+			WHERE workspace_id = $1::uuid
+			  AND LOWER(name) = LOWER($2)
+			  AND type = 'select'
+			  AND archived_at IS NULL
+			LIMIT 1
+		`, wsID, WorkItemTypePropertyName).Scan(&propID, &cfgRaw); err != nil {
+			return "", ""
+		}
 	}
 	var optID string
 	if err := s.pool.QueryRow(ctx, `
@@ -253,21 +654,21 @@ func (s *Service) resolveIssueWorkItemTypeName(ctx context.Context, wsID, issueI
 		FROM issue
 		WHERE id = $1::uuid AND workspace_id = $3::uuid
 	`, issueID, propID, wsID).Scan(&optID); err != nil || optID == "" {
-		return ""
+		return "", ""
 	}
 	var cfg workItemTypeConfig
 	if err := json.Unmarshal(cfgRaw, &cfg); err != nil {
-		return ""
+		return optID, ""
 	}
 	for _, opt := range cfg.Options {
 		if opt.ID == optID {
-			return strings.TrimSpace(opt.Name)
+			return optID, strings.TrimSpace(opt.Name)
 		}
 	}
-	return ""
+	return optID, ""
 }
 
-// MigrateWorkItemTypeLabelsToProperty ensures the "任务类型" select property exists for all PM-synced
+// MigrateWorkItemTypeLabelsToProperty ensures the "任务类型" select property exists for active PM-synced
 // workspaces, backfills missing values from existing links/labels, and deletes legacy PM type labels.
 func (s *Service) MigrateWorkItemTypeLabelsToProperty(ctx context.Context) error {
 	if s.pool == nil {
@@ -277,7 +678,6 @@ func (s *Service) MigrateWorkItemTypeLabelsToProperty(ctx context.Context) error
 		SELECT DISTINCT w.id::text
 		FROM workspace w
 		WHERE EXISTS (SELECT 1 FROM pm_project_sync ps WHERE ps.target_workspace_id = w.id)
-		   OR EXISTS (SELECT 1 FROM pm_issue_link l WHERE l.workspace_id = w.id)
 		   OR EXISTS (
 			SELECT 1 FROM issue_label lb
 			WHERE lb.workspace_id = w.id
@@ -309,7 +709,30 @@ func (s *Service) MigrateWorkItemTypeLabelsToProperty(ctx context.Context) error
 }
 
 func (s *Service) migrateWorkspaceWorkItemTypeLabels(ctx context.Context, wsID string) error {
-	var specs []workItemTypeSpec
+	var syncID string
+	var syncTypesRaw, syncFieldRaw []byte
+	var syncTypes []string
+	var syncFieldMap map[string]string
+	if err := s.pool.QueryRow(ctx, `
+		SELECT id::text, COALESCE(work_item_types, '[]'::jsonb), COALESCE(field_mapping, '{}'::jsonb)
+		FROM pm_project_sync
+		WHERE target_workspace_id = $1::uuid
+		ORDER BY created_at ASC
+		LIMIT 1
+	`, wsID).Scan(&syncID, &syncTypesRaw, &syncFieldRaw); err == nil {
+		_ = json.Unmarshal(syncTypesRaw, &syncTypes)
+		_ = json.Unmarshal(syncFieldRaw, &syncFieldMap)
+	}
+
+	specs := make([]workItemTypeSpec, 0)
+	for _, tk := range syncTypes {
+		if !isTaskWorkItemTypeKey(tk) {
+			continue
+		}
+		if name := canonicalWorkItemTypeName(tk, ""); name != "" {
+			specs = append(specs, workItemTypeSpec{Key: strings.TrimSpace(tk), Name: name})
+		}
+	}
 
 	linkSpecRows, err := s.pool.Query(ctx, `
 		SELECT DISTINCT external_issue_type, COALESCE(remote_fields->>'work_item_type_name', '')
@@ -322,6 +745,9 @@ func (s *Service) migrateWorkspaceWorkItemTypeLabels(ctx context.Context, wsID s
 	for linkSpecRows.Next() {
 		var extType, remoteName string
 		if linkSpecRows.Scan(&extType, &remoteName) == nil {
+			if !isTaskWorkItemTypeKey(extType) {
+				continue
+			}
 			if name := canonicalWorkItemTypeName(extType, remoteName); name != "" {
 				specs = append(specs, workItemTypeSpec{Key: extType, Name: name})
 			}
@@ -352,7 +778,11 @@ func (s *Service) migrateWorkspaceWorkItemTypeLabels(ctx context.Context, wsID s
 		var name string
 		if labelSpecRows.Scan(&name) == nil {
 			if trimmed := strings.TrimSpace(name); trimmed != "" {
-				specs = append(specs, workItemTypeSpec{Name: trimmed})
+				key := inferWorkItemTypeKeyFromLegacyLabel(trimmed)
+				if strings.EqualFold(key, "sprint") {
+					continue
+				}
+				specs = append(specs, workItemTypeSpec{Key: key, Name: trimmed})
 			}
 		}
 	}
@@ -361,10 +791,28 @@ func (s *Service) migrateWorkspaceWorkItemTypeLabels(ctx context.Context, wsID s
 		return err
 	}
 
-	propID, options, err := s.ensureWorkItemTypeProperty(ctx, wsID, specs...)
-	if err != nil {
+	if len(specs) == 0 {
+		return nil
+	}
+
+	propID, options, resolvedOpts, err := s.ensureWorkItemTypeProperty(
+		ctx,
+		wsID,
+		workItemTypePropertyIDFromFieldMap(syncFieldMap),
+		extractWorkItemTypeOptionMap(syncFieldMap),
+		specs...,
+	)
+	if err != nil || propID == "" {
 		return err
 	}
+	if syncID != "" {
+		if updatedFM, fmChanged := applyWorkItemTypeFieldMapping(syncFieldMap, propID, resolvedOpts); fmChanged {
+			_, _ = s.pool.Exec(ctx, `
+				UPDATE pm_project_sync SET field_mapping = $2::jsonb, updated_at = NOW() WHERE id = $1::uuid
+			`, syncID, marshalJSONString(updatedFM, "{}"))
+		}
+	}
+
 	optionByName := make(map[string]string, len(options))
 	for _, opt := range options {
 		if key := strings.ToLower(strings.TrimSpace(opt.Name)); key != "" {
@@ -390,8 +838,15 @@ func (s *Service) migrateWorkspaceWorkItemTypeLabels(ctx context.Context, wsID s
 	for linkRows.Next() {
 		var issueID, extType, remoteName string
 		if linkRows.Scan(&issueID, &extType, &remoteName) == nil {
-			typeName := canonicalWorkItemTypeName(extType, remoteName)
-			if optID := optionByName[strings.ToLower(strings.TrimSpace(typeName))]; optID != "" {
+			if !isTaskWorkItemTypeKey(extType) {
+				continue
+			}
+			optID := resolvedOpts[strings.TrimSpace(extType)]
+			if optID == "" {
+				typeName := canonicalWorkItemTypeName(extType, remoteName)
+				optID = optionByName[strings.ToLower(strings.TrimSpace(typeName))]
+			}
+			if optID != "" {
 				linkUpdates = append(linkUpdates, issueBackfill{issueID: issueID, optionID: optID})
 			}
 		}
@@ -441,6 +896,9 @@ func (s *Service) migrateWorkspaceWorkItemTypeLabels(ctx context.Context, wsID s
 	for labeledRows.Next() {
 		var issueID, labelName string
 		if labeledRows.Scan(&issueID, &labelName) == nil {
+			if strings.EqualFold(inferWorkItemTypeKeyFromLegacyLabel(labelName), "sprint") {
+				continue
+			}
 			if optID := optionByName[strings.ToLower(strings.TrimSpace(labelName))]; optID != "" {
 				labelUpdates = append(labelUpdates, issueBackfill{issueID: issueID, optionID: optID})
 			}

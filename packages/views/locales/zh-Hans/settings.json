@@ -2457,7 +2457,7 @@
     "identity_title": "我的飞书项目身份",
     "identity_bound": "已绑定：{{identity}}（{{source}}）",
     "identity_unbound_oauth": "拉取你有权限的飞书空间、双向回写与推进节点均需本人身份。",
-    "identity_unbound_manual": "服务端未配置飞书 OAuth 应用，请手动填写 19 位 user_key。",
+    "identity_unbound_manual": "未配置飞书应用（App ID / App Secret），暂不可使用飞书登录绑定，请先配置飞书应用或手动填写 19 位 user_key。",
     "identity_refresh": "刷新",
     "oauth_bind": "飞书登录绑定",
     "oauth_waiting": "等待授权...",

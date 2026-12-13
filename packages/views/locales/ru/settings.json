@@ -2523,7 +2523,7 @@
     "identity_title": "Моя учётная запись 飞书项目",
     "identity_bound": "Привязана: {{identity}} ({{source}})",
     "identity_unbound_oauth": "Для загрузки пространств и обратной записи требуется ваша учётная запись.",
-    "identity_unbound_manual": "OAuth-приложение 飞书 не настроено на сервере. Введите 19-значный user_key вручную.",
+    "identity_unbound_manual": "Приложение Feishu (App ID / App Secret) еще не настроено. Настройте его выше для входа через Feishu или введите 19-значный user_key вручную.",
     "identity_refresh": "Обновить",
     "oauth_bind": "Войти через 飞书",
     "oauth_waiting": "Ожидание авторизации...",

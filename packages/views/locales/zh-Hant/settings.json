@@ -2457,7 +2457,7 @@
     "identity_title": "我的飛書專案身分",
     "identity_bound": "已綁定：{{identity}}（{{source}}）",
     "identity_unbound_oauth": "拉取你有权限的飛書空間、双向回寫與推進節點均需本人身分。",
-    "identity_unbound_manual": "伺服器端未設定飛書 OAuth 應用，请手動填寫 19 位 user_key。",
+    "identity_unbound_manual": "尚未設定飛書應用（App ID / App Secret），暫不可使用飛書登入綁定，請先設定飛書應用或手動填寫 19 位 user_key。",
     "identity_refresh": "重新整理",
     "oauth_bind": "飛書登录綁定",
     "oauth_waiting": "等待授權...",

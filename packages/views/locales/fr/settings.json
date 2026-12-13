@@ -2479,7 +2479,7 @@
     "identity_title": "My Feishu Project Identity",
     "identity_bound": "Bound: {{identity}} ({{source}})",
     "identity_unbound_oauth": "Pulling spaces, bidirectional write-back, and node transitions require your own identity.",
-    "identity_unbound_manual": "Feishu OAuth is not configured on the server. Enter your 19-digit user_key manually.",
+    "identity_unbound_manual": "L'application Feishu (App ID / App Secret) n'est pas encore configurée. Configurez-la ci-dessus pour utiliser la connexion Feishu ou saisissez votre user_key à 19 chiffres manuellement.",
     "identity_refresh": "Refresh",
     "oauth_bind": "Bind with Feishu",
     "oauth_waiting": "Waiting for authorization...",

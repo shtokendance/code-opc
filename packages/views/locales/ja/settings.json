@@ -2457,7 +2457,7 @@
     "identity_title": "自分の飞書プロジェクト身分",
     "identity_bound": "連携済み: {{identity}} ({{source}})",
     "identity_unbound_oauth": "スペースの取得、双方向書き戻し、ノード遷移には本人の身分連携が必要です。",
-    "identity_unbound_manual": "サーバーに飞書 OAuth アプリが設定されていません。19 桁の user_key を手動入力してください。",
+    "identity_unbound_manual": "飛書アプリ（App ID / App Secret）が未設定のため飛書ログイン連携は利用できません。上で設定するか、19 桁の user_key を手動入力してください。",
     "identity_refresh": "更新",
     "oauth_bind": "飞書でログインして連携",
     "oauth_waiting": "認証待ち...",

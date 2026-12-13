@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"time"
 
 	"github.com/jackc/pgx/v5"
@@ -129,13 +130,13 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	_ = json.Unmarshal(filterRaw, &filterCfg)
 
 	var extProjectKey, providerID, syncDir string
-	var stRaw, ownerRaw, memRaw []byte
+	var stRaw, ownerRaw, memRaw, fdRaw []byte
 	if syncID != "" {
 		_ = s.pool.QueryRow(ctx, `
-			SELECT ps.external_project_key, c.provider, ps.sync_direction, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping
+			SELECT ps.external_project_key, c.provider, ps.sync_direction, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping, COALESCE(ps.field_mapping, '{}'::jsonb)
 			FROM pm_project_sync ps JOIN pm_connection c ON c.id = ps.connection_id
 			WHERE ps.id = $1::uuid
-		`, syncID).Scan(&extProjectKey, &providerID, &syncDir, &stRaw, &ownerRaw, &memRaw)
+		`, syncID).Scan(&extProjectKey, &providerID, &syncDir, &stRaw, &ownerRaw, &memRaw, &fdRaw)
 	} else {
 		_ = s.pool.QueryRow(ctx, `SELECT provider FROM pm_connection WHERE id = $1::uuid`, connID).Scan(&providerID)
 	}
@@ -149,12 +150,17 @@ func (s *Service) runImportJob(ctx context.Context, jobID string) {
 	statusMap := map[string]TypeStatusMapping{}
 	ownerMap := map[string]OwnerRoleRule{}
 	memberMap := MemberMappingConfig{}
+	fieldMap := map[string]string{}
 	_ = json.Unmarshal(stRaw, &statusMap)
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
+	_ = json.Unmarshal(fdRaw, &fieldMap)
 
 	if updatedMap, _, stErr := s.syncProjectStatuses(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, syncDir, filterCfg.WorkItemTypes, statusMap); stErr == nil {
 		statusMap = updatedMap
+	}
+	if _, _, wtErr := s.syncWorkItemTypePropertyFromSchema(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, filterCfg.WorkItemTypes, fieldMap); wtErr != nil {
+		slog.Warn("pm: sync work item type property during import failed", "job_id", jobID, "error", wtErr)
 	}
 	if err := s.syncSprints(ctx, wsID, connID, actorID, providerID, extProjectKey); err != nil {
 		// Continue even if sprint metadata fails; work items can still be imported.

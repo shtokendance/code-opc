@@ -2457,7 +2457,7 @@
     "identity_title": "내 飞서 프로젝트身份",
     "identity_bound": "연결됨: {{identity}} ({{source}})",
     "identity_unbound_oauth": "스페이스 조회, 양방향 쓰기 및 노드 전환에는 본인身份 연결이 필요합니다.",
-    "identity_unbound_manual": "서버에 飞서 OAuth 앱이 설정되지 않았습니다. 19자리 user_key를 직접 입력하세요.",
+    "identity_unbound_manual": "Feishu 앱(App ID / App Secret)이 아직 설정되지 않아 Feishu 로그인 연동을 사용할 수 없습니다. 위에서 설정하거나 19자리 user_key를 직접 입력하세요.",
     "identity_refresh": "새로고침",
     "oauth_bind": "飞서 로그인 연결",
     "oauth_waiting": "인증 대기 중...",

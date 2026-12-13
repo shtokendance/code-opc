@@ -29,6 +29,7 @@ type activeWorkspaceSync struct {
 	StatusMapping      map[string]TypeStatusMapping
 	OwnerRoleMapping   map[string]OwnerRoleRule
 	SyncOptions        SyncOptionsConfig
+	FieldMapping       map[string]string
 }
 
 type outboundIssuePayload struct {
@@ -260,19 +261,19 @@ func (s *Service) loadWorkspaceBidirectionalSync(ctx context.Context, wsID strin
 		return nil, pgx.ErrNoRows
 	}
 	var out activeWorkspaceSync
-	var typesRaw, wfRaw, stRaw, ownerRaw, optsRaw []byte
+	var typesRaw, wfRaw, stRaw, ownerRaw, optsRaw, fdRaw []byte
 	err := s.pool.QueryRow(ctx, `
 		SELECT ps.id::text, ps.connection_id::text, c.provider, ps.external_project_key, ps.sync_direction,
 		       COALESCE(ps.work_item_types, '[]'::jsonb), COALESCE(ps.workflow_mode_by_type, '{}'::jsonb),
 		       COALESCE(ps.status_mapping, '{}'::jsonb), COALESCE(ps.owner_role_mapping, '{}'::jsonb),
-		       COALESCE(ps.sync_options, '{}'::jsonb)
+		       COALESCE(ps.sync_options, '{}'::jsonb), COALESCE(ps.field_mapping, '{}'::jsonb)
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.target_workspace_id = $1::uuid AND ps.sync_enabled = TRUE AND ps.sync_direction = 'bidirectional'
 		ORDER BY ps.created_at ASC
 		LIMIT 1
 	`, wsID).Scan(&out.SyncID, &out.ConnectionID, &out.Provider, &out.ExternalProjectKey, &out.SyncDirection,
-		&typesRaw, &wfRaw, &stRaw, &ownerRaw, &optsRaw)
+		&typesRaw, &wfRaw, &stRaw, &ownerRaw, &optsRaw, &fdRaw)
 	if err != nil {
 		return nil, err
 	}
@@ -281,6 +282,7 @@ func (s *Service) loadWorkspaceBidirectionalSync(ctx context.Context, wsID strin
 	_ = json.Unmarshal(stRaw, &out.StatusMapping)
 	_ = json.Unmarshal(ownerRaw, &out.OwnerRoleMapping)
 	_ = json.Unmarshal(optsRaw, &out.SyncOptions)
+	_ = json.Unmarshal(fdRaw, &out.FieldMapping)
 	if out.WorkflowModeByType == nil {
 		out.WorkflowModeByType = map[string]string{}
 	}
@@ -289,6 +291,9 @@ func (s *Service) loadWorkspaceBidirectionalSync(ctx context.Context, wsID strin
 	}
 	if out.OwnerRoleMapping == nil {
 		out.OwnerRoleMapping = map[string]OwnerRoleRule{}
+	}
+	if out.FieldMapping == nil {
+		out.FieldMapping = map[string]string{}
 	}
 	return &out, nil
 }
@@ -1166,8 +1171,11 @@ func (s *Service) syncCreateIssueToRemote(ctx context.Context, wsID, issueID, ac
 		}
 	}
 
-	typeName := s.resolveIssueWorkItemTypeName(ctx, wsID, issueID)
+	optID, typeName := s.resolveIssueWorkItemTypeSelection(ctx, wsID, issueID, wsSync.FieldMapping)
 	var typeHints []string
+	if mappedKey := workItemTypeKeyForOptionID(wsSync.FieldMapping, optID); mappedKey != "" {
+		typeHints = append(typeHints, mappedKey)
+	}
 	if typeName != "" {
 		typeHints = append(typeHints, typeName)
 	}

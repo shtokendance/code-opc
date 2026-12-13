@@ -269,6 +269,88 @@ func (s *Service) validateConnectionConfig(prov PMProvider, cfg *ConnectionConfi
 	return nil
 }
 
+func hasDuplicateConnectionPluginID(existing []ConnectionConfig, provider, pluginID, excludeID string) (string, bool) {
+	target := strings.TrimSpace(pluginID)
+	if target == "" {
+		return "", false
+	}
+	targetProvider := strings.TrimSpace(provider)
+	for _, c := range existing {
+		if excludeID != "" && c.ID == excludeID {
+			continue
+		}
+		if targetProvider != "" && strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Provider) != targetProvider {
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(c.PluginID), target) {
+			return strings.TrimSpace(c.Name), true
+		}
+	}
+	return "", false
+}
+
+func (s *Service) checkDuplicatePluginID(ctx context.Context, wsID, userID, provider, pluginID, excludeConnID string) error {
+	target := strings.TrimSpace(pluginID)
+	if target == "" || s.pool == nil {
+		return nil
+	}
+	var rows pgx.Rows
+	var err error
+	if wsID != "" {
+		rows, err = s.pool.Query(ctx, `
+			SELECT c.id::text, c.provider, c.name, c.config_encrypted
+			FROM pm_connection c
+			WHERE c.provider = $1
+			  AND (
+				c.workspace_id IS NULL
+				OR c.workspace_id = $2::uuid
+				OR c.created_by = $3::uuid
+				OR EXISTS(SELECT 1 FROM pm_project_sync ps WHERE ps.connection_id = c.id AND ps.target_workspace_id = $2::uuid)
+			  )
+		`, provider, wsID, userID)
+	} else {
+		rows, err = s.pool.Query(ctx, `
+			SELECT c.id::text, c.provider, c.name, c.config_encrypted
+			FROM pm_connection c
+			WHERE c.provider = $1
+			  AND (c.workspace_id IS NULL OR c.created_by = $2::uuid)
+		`, provider, userID)
+	}
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	var existing []ConnectionConfig
+	for rows.Next() {
+		var id, prov, name string
+		var enc []byte
+		if rows.Scan(&id, &prov, &name, &enc) != nil {
+			continue
+		}
+		cfg, openErr := s.openConfig(enc)
+		if openErr != nil {
+			continue
+		}
+		cfg.ID = id
+		cfg.Provider = prov
+		if strings.TrimSpace(cfg.Name) == "" {
+			cfg.Name = name
+		}
+		existing = append(existing, cfg)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if dupName, ok := hasDuplicateConnectionPluginID(existing, provider, target, excludeConnID); ok {
+		if dupName != "" {
+			return fmt.Errorf("Plugin ID「%s」已绑定（%s），请直接编辑已有连接，无需重复添加", target, dupName)
+		}
+		return fmt.Errorf("Plugin ID「%s」已绑定，请直接编辑已有连接，无需重复添加", target)
+	}
+	return nil
+}
+
 func (s *Service) CreateConnection(ctx context.Context, wsID, userID string, in ConnectionConfig) (*ConnectionView, error) {
 	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
 	if err != nil {
@@ -279,6 +361,10 @@ func (s *Service) CreateConnection(ctx context.Context, wsID, userID string, in 
 		return nil, err
 	}
 	if err := s.validateConnectionConfig(prov, &in, false); err != nil {
+		return nil, err
+	}
+	in.PluginID = strings.TrimSpace(in.PluginID)
+	if err := s.checkDuplicatePluginID(ctx, wsID, userID, in.Provider, in.PluginID, ""); err != nil {
 		return nil, err
 	}
 	if err := prov.TestConnection(ctx, in); err != nil {
@@ -364,6 +450,10 @@ func (s *Service) UpdateConnection(ctx context.Context, wsID, userID, connID str
 	in.Provider = provider
 	in.ID = connID
 	if err := s.validateConnectionConfig(prov, &in, true); err != nil {
+		return nil, err
+	}
+	in.PluginID = strings.TrimSpace(in.PluginID)
+	if err := s.checkDuplicatePluginID(ctx, wsID, userID, provider, in.PluginID, connID); err != nil {
 		return nil, err
 	}
 	if err := prov.TestConnection(ctx, in); err != nil {
@@ -852,8 +942,12 @@ func (s *Service) CreateProjectSync(ctx context.Context, wsID, userID string, in
 	if err != nil {
 		return nil, err
 	}
-	if _, _, err := s.ensureWorkItemTypeProperty(ctx, targetWSID); err != nil {
-		slog.Warn("pm: ensure work item type property failed", "workspace_id", targetWSID, "error", err)
+	if updatedFM, _, wtErr := s.syncWorkItemTypePropertyFromSchema(
+		ctx, "", targetWSID, in.ConnectionID, in.SyncActorUserID, in.Provider, in.ExternalProjectKey, in.WorkItemTypes, in.FieldMapping,
+	); wtErr != nil {
+		slog.Warn("pm: sync work item type property failed", "workspace_id", targetWSID, "error", wtErr)
+	} else if updatedFM != nil {
+		in.FieldMapping = updatedFM
 	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, in.ConnectionID, userID, &in); err != nil {
 		return nil, err
@@ -904,11 +998,11 @@ func (s *Service) UpdateProjectSync(ctx context.Context, wsID, userID, syncID st
 		return nil, err
 	}
 	var connID, targetWSID, extProjectKey, createdBy string
-	var prevStatusRaw []byte
+	var prevStatusRaw, prevFieldRaw []byte
 	if err := s.pool.QueryRow(ctx, `
-		SELECT connection_id::text, COALESCE(target_workspace_id::text, ''), external_project_key, COALESCE(created_by::text, ''), COALESCE(status_mapping, '{}'::jsonb)
+		SELECT connection_id::text, COALESCE(target_workspace_id::text, ''), external_project_key, COALESCE(created_by::text, ''), COALESCE(status_mapping, '{}'::jsonb), COALESCE(field_mapping, '{}'::jsonb)
 		FROM pm_project_sync WHERE id = $1::uuid
-	`, syncID).Scan(&connID, &targetWSID, &extProjectKey, &createdBy, &prevStatusRaw); err != nil {
+	`, syncID).Scan(&connID, &targetWSID, &extProjectKey, &createdBy, &prevStatusRaw, &prevFieldRaw); err != nil {
 		return nil, err
 	}
 	if !s.isWorkspaceAdmin(ctx, targetWSID, userID) && createdBy != userID {
@@ -922,6 +1016,16 @@ func (s *Service) UpdateProjectSync(ctx context.Context, wsID, userID, syncID st
 	}
 	if err := s.normalizeSyncInput(ctx, wsID, userID, syncID, &in); err != nil {
 		return nil, err
+	}
+	prevFieldMap := map[string]string{}
+	_ = json.Unmarshal(prevFieldRaw, &prevFieldMap)
+	in.FieldMapping = mergePreservedFieldMapping(prevFieldMap, in.FieldMapping)
+	if updatedFM, _, wtErr := s.syncWorkItemTypePropertyFromSchema(
+		ctx, "", targetWSID, connID, in.SyncActorUserID, in.Provider, extProjectKey, in.WorkItemTypes, in.FieldMapping,
+	); wtErr != nil {
+		slog.Warn("pm: sync work item type property during update failed", "sync_id", syncID, "error", wtErr)
+	} else if updatedFM != nil {
+		in.FieldMapping = updatedFM
 	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, connID, userID, &in); err != nil {
 		return nil, err
@@ -1078,16 +1182,17 @@ func (s *Service) DeleteProjectSync(ctx context.Context, wsID, userID, syncID st
 // SyncProject pulls incremental work items inline, or queues an async job for full / first-time syncs.
 func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, full bool) (int, string, error) {
 	var connID, wsID, extProjectKey, cursor, actorID, providerID, syncDir string
-	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw []byte
+	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw, fdRaw []byte
 	var lastSyncedAt *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT ps.connection_id::text, ps.target_workspace_id::text, ps.external_project_key,
 		       ps.work_item_types, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping, ps.scope_filter,
-		       ps.sync_cursor, ps.last_synced_at, COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, ''), ps.sync_direction
+		       COALESCE(ps.field_mapping, '{}'::jsonb), ps.sync_cursor, ps.last_synced_at,
+		       COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, ''), ps.sync_direction
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.id = $1::uuid AND ps.sync_enabled = TRUE
-	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &cursor, &lastSyncedAt, &actorID, &providerID, &syncDir)
+	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &fdRaw, &cursor, &lastSyncedAt, &actorID, &providerID, &syncDir)
 	if err != nil {
 		return 0, "", err
 	}
@@ -1112,10 +1217,18 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 	var types []string
 	var scope ScopeFilterConfig
 	var statusMap map[string]TypeStatusMapping
+	var fieldMap map[string]string
 	_ = json.Unmarshal(typesRaw, &types)
 	_ = json.Unmarshal(scopeRaw, &scope)
 	_ = json.Unmarshal(stRaw, &statusMap)
+	_ = json.Unmarshal(fdRaw, &fieldMap)
 	hadEmptyMapping := len(statusMap) == 0
+
+	if full || isManual || hasMissingWorkItemTypeMapping(types, fieldMap) {
+		if _, _, wtErr := s.syncWorkItemTypePropertyFromSchema(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, types, fieldMap); wtErr != nil {
+			slog.Warn("pm: sync work item type property failed", "sync_id", syncID, "error", wtErr)
+		}
+	}
 
 	if full || isManual || hasMissingStatusMapping(types, statusMap) {
 		updatedMap, statusChanged, stErr := s.syncProjectStatuses(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, syncDir, types, statusMap)
@@ -1568,7 +1681,7 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 
-	if err := s.ensureWorkItemTypeValue(ctx, wsID, existingIssueID, delta); err != nil {
+	if err := s.ensureWorkItemTypeValue(ctx, wsID, connID, extProjectKey, existingIssueID, delta); err != nil {
 		slog.Warn("pm: attach work item type property failed", "issue_id", existingIssueID, "error", err)
 	}
 

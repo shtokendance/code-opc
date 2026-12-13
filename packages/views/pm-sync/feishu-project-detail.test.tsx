@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   userId: "user-1",
   role: "admin" as "owner" | "admin" | "member" | "guest",
   userBound: false,
+  oauthConfigured: true,
   apiRequest: vi.fn(),
   listMembers: vi.fn(),
   openExternal: vi.fn(),
@@ -115,7 +116,7 @@ function setupDefaultResponses() {
     if (url.startsWith("/api/pm/overview")) {
       return {
         provider: "feishu_project",
-        oauth_configured: true,
+        oauth_configured: mocks.oauthConfigured,
         has_connection: true,
         default_connection_id: "conn-1",
         user_bound: mocks.userBound,
@@ -283,6 +284,7 @@ describe("FeishuProjectDetail", () => {
     mocks.userId = "user-1";
     mocks.role = "admin";
     mocks.userBound = false;
+    mocks.oauthConfigured = true;
     setupDefaultResponses();
   });
 
@@ -403,5 +405,39 @@ describe("FeishuProjectDetail", () => {
 
     expect(await screen.findByRole("button", { name: "下一步" })).toBeInTheDocument();
     expect(screen.queryByText("你只能查看此页")).not.toBeInTheDocument();
+  });
+
+  it("disables OAuth bind button with guidance when App ID/Secret is unconfigured while keeping manual user_key bind enabled", async () => {
+    mocks.oauthConfigured = false;
+    mocks.userBound = false;
+    const user = userEvent.setup();
+    renderDetail();
+
+    const identityTitle = await screen.findByText("3. 我的飞书项目身份");
+    const identityCard = identityTitle.closest("div")?.parentElement as HTMLElement;
+
+    const oauthBtn = await within(identityCard).findByRole("button", { name: "飞书登录绑定" });
+    expect(oauthBtn).toBeDisabled();
+    expect(
+      within(identityCard).getByText(
+        "未配置飞书应用（App ID / App Secret），暂不可使用飞书登录绑定，请先配置飞书应用或手动填写 19 位 user_key。",
+      ),
+    ).toBeInTheDocument();
+
+    await user.click(oauthBtn);
+    expect(mocks.apiRequest).not.toHaveBeenCalledWith("/api/pm/feishu-oauth/start");
+
+    const manualBtn = within(identityCard).getByRole("button", { name: "手动填写" });
+    expect(manualBtn).toBeEnabled();
+    await user.click(manualBtn);
+    await user.type(within(identityCard).getByRole("textbox"), "7403191982325088259");
+    await user.click(within(identityCard).getByRole("button", { name: "验证并绑定" }));
+
+    await waitFor(() =>
+      expect(mocks.apiRequest).toHaveBeenCalledWith(
+        "/api/pm/user-binding",
+        expect.objectContaining({ method: "PUT" }),
+      ),
+    );
   });
 });
