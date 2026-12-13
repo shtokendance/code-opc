@@ -1283,12 +1283,18 @@ func TestProvider_PullSubTasksForStories(t *testing.T) {
 				"data": map[string]any{
 					"workflow_nodes": []map[string]any{
 						{
-							"state_key": "dev",
+							"state_key":          "dev",
+							"actual_finish_time": "2026-09-16T07:53:26.665Z",
+							"node_schedule": map[string]any{
+								"estimate_start_date": 1789315200000,
+								"estimate_end_date":   1789574399999,
+							},
 							"sub_tasks": []map[string]any{{"id": "9001"}},
 						},
 						{
-							"state_key": "qa",
-							"sub_tasks": []map[string]any{{"id": "9001"}, {"id": "9002"}},
+							"state_key":          "qa",
+							"actual_finish_time": "",
+							"sub_tasks":          []map[string]any{{"id": "9001"}, {"id": "9002"}},
 						},
 					},
 				},
@@ -1352,6 +1358,26 @@ func TestProvider_PullSubTasksForStories(t *testing.T) {
 	}
 	if items[1].ExternalIssueType != "sub_task" || items[1].ParentExternalIssueID != "7114030152" || items[1].ExternalNodeID != "qa" || items[1].ExternalParentType != "story" {
 		t.Fatalf("expected item[1] fallback parent/node from workflow/query, got %+v", items[1])
+	}
+
+	snap, qErr := prov.QueryWorkflow(context.Background(), conn, "uk_1", "proj_a", "story", "7114030152", "dag_nodes")
+	if qErr != nil {
+		t.Fatalf("QueryWorkflow error: %v", qErr)
+	}
+	if len(snap.Nodes) != 2 {
+		t.Fatalf("QueryWorkflow nodes len = %d, want 2", len(snap.Nodes))
+	}
+	if snap.Nodes[0].ActualFinishedAt == nil || snap.Nodes[0].ActualFinishedAt.UTC().Format(time.RFC3339Nano) != "2026-09-16T07:53:26.665Z" {
+		t.Fatalf("unexpected node[0] ActualFinishedAt: %v", snap.Nodes[0].ActualFinishedAt)
+	}
+	if snap.Nodes[0].EstimateStartAt == nil || snap.Nodes[0].EstimateStartAt.UnixMilli() != 1789315200000 {
+		t.Fatalf("unexpected node[0] EstimateStartAt: %v", snap.Nodes[0].EstimateStartAt)
+	}
+	if snap.Nodes[0].EstimateEndAt == nil || snap.Nodes[0].EstimateEndAt.UnixMilli() != 1789574399999 {
+		t.Fatalf("unexpected node[0] EstimateEndAt: %v", snap.Nodes[0].EstimateEndAt)
+	}
+	if snap.Nodes[1].ActualFinishedAt != nil {
+		t.Fatalf("expected nil node[1] ActualFinishedAt for empty string, got %v", snap.Nodes[1].ActualFinishedAt)
 	}
 
 	if _, allFailErr := prov.PullSubTasksForStories(context.Background(), conn, "uk_1", "proj_a", []string{"7114030153"}); allFailErr == nil {

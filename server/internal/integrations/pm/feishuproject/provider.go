@@ -1345,6 +1345,49 @@ type rawWorkItem struct {
 	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
 }
 
+type flexTimeMillis int64
+
+func (f *flexTimeMillis) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "" || s == "null" || s == `""` {
+		*f = 0
+		return nil
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		*f = flexTimeMillis(n)
+		return nil
+	}
+	if flt, err := strconv.ParseFloat(s, 64); err == nil {
+		*f = flexTimeMillis(int64(flt))
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(b, &str); err == nil {
+		str = strings.TrimSpace(str)
+		if str == "" {
+			*f = 0
+			return nil
+		}
+		if n, err := strconv.ParseInt(str, 10, 64); err == nil {
+			*f = flexTimeMillis(n)
+			return nil
+		}
+		for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05", "2006-01-02"} {
+			if t, err := time.Parse(layout, str); err == nil {
+				*f = flexTimeMillis(t.UnixMilli())
+				return nil
+			}
+		}
+	}
+	*f = 0
+	return nil
+}
+
+type rawNodeSchedule struct {
+	EstimateStartDate flexTimeMillis `json:"estimate_start_date"`
+	EstimateEndDate   flexTimeMillis `json:"estimate_end_date"`
+}
+
 type rawWorkflowSubTask struct {
 	ID any `json:"id"`
 }
@@ -1356,9 +1399,10 @@ type rawWorkflowNode struct {
 	Status           int                  `json:"status"`
 	Owners           []string             `json:"owners"`
 	DependsOn        []string             `json:"depends_on"`
-	EstimateStartAt  int64                `json:"node_schedule_start"`
-	EstimateEndAt    int64                `json:"node_schedule_end"`
-	ActualFinishedAt int64                `json:"actual_finish_time"`
+	EstimateStartAt  flexTimeMillis       `json:"node_schedule_start"`
+	EstimateEndAt    flexTimeMillis       `json:"node_schedule_end"`
+	ActualFinishedAt flexTimeMillis       `json:"actual_finish_time"`
+	NodeSchedule     *rawNodeSchedule     `json:"node_schedule,omitempty"`
 	SubTasks         []rawWorkflowSubTask `json:"sub_tasks,omitempty"`
 }
 
@@ -1576,16 +1620,26 @@ func normalizeNode(idx int, n rawWorkflowNode) pm.CanonicalWorkflowNode {
 	if status == "in_progress" {
 		node.AvailableActions = []string{"complete_node"}
 	}
-	if n.EstimateStartAt > 0 {
-		t := millisToTime(n.EstimateStartAt)
+	estStart := int64(n.EstimateStartAt)
+	estEnd := int64(n.EstimateEndAt)
+	if n.NodeSchedule != nil {
+		if estStart <= 0 {
+			estStart = int64(n.NodeSchedule.EstimateStartDate)
+		}
+		if estEnd <= 0 {
+			estEnd = int64(n.NodeSchedule.EstimateEndDate)
+		}
+	}
+	if estStart > 0 {
+		t := millisToTime(estStart)
 		node.EstimateStartAt = &t
 	}
-	if n.EstimateEndAt > 0 {
-		t := millisToTime(n.EstimateEndAt)
+	if estEnd > 0 {
+		t := millisToTime(estEnd)
 		node.EstimateEndAt = &t
 	}
-	if n.ActualFinishedAt > 0 {
-		t := millisToTime(n.ActualFinishedAt)
+	if actual := int64(n.ActualFinishedAt); actual > 0 {
+		t := millisToTime(actual)
 		node.ActualFinishedAt = &t
 	}
 	return node
