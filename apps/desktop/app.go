@@ -580,7 +580,7 @@ func (s *AppService) BrowserResumeControl(sessionKey string) {
 }
 
 var (
-	appVersion     = "0.15.0"
+	appVersion     = "0.15.1"
 	appProductName = "CodeOPC"
 )
 
