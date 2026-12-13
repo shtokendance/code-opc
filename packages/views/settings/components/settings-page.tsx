@@ -608,16 +608,19 @@ export function SettingsPage({ extraDeviceTabs = [] }: SettingsPageProps = {}) {
           <div className={SETTINGS_HEADER_RAIL}>
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <h2 className="flex min-w-0 items-center gap-2 px-2 text-body font-medium">
-                <ActiveIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 {detailOpen ? (
                   <AppLink
                     href={href(active.value)}
-                    className="shrink-0 text-muted-foreground transition-colors hover:text-foreground"
+                    className="inline-flex shrink-0 items-center gap-2 text-muted-foreground transition-colors hover:text-foreground"
                   >
-                    {active.label}
+                    <ActiveIcon className="size-4 shrink-0" aria-hidden="true" />
+                    <span>{active.label}</span>
                   </AppLink>
                 ) : (
-                  <span className="truncate">{active.label}</span>
+                  <>
+                    <ActiveIcon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{active.label}</span>
+                  </>
                 )}
                 <span ref={setHeaderTrail} className="contents" />
               </h2>
