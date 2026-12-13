@@ -500,15 +500,15 @@ func TestPrepareDirectoryMode(t *testing.T) {
 			t.Fatalf("expected %s to exist", path)
 		}
 	}
-	if env.MulticaConfigRoot != filepath.Join(env.RootDir, "multica-config") {
-		t.Fatalf("MulticaConfigRoot = %q, want task-local config directory", env.MulticaConfigRoot)
+	if env.CodeOPCConfigRoot != filepath.Join(env.RootDir, "multica-config") {
+		t.Fatalf("CodeOPCConfigRoot = %q, want task-local config directory", env.CodeOPCConfigRoot)
 	}
-	info, err := os.Stat(env.MulticaConfigRoot)
+	info, err := os.Stat(env.CodeOPCConfigRoot)
 	if err != nil {
-		t.Fatalf("stat MulticaConfigRoot: %v", err)
+		t.Fatalf("stat CodeOPCConfigRoot: %v", err)
 	}
 	if got := info.Mode().Perm(); got != 0o700 {
-		t.Fatalf("MulticaConfigRoot mode = %o, want 700", got)
+		t.Fatalf("CodeOPCConfigRoot mode = %o, want 700", got)
 	}
 
 	// No Markdown sidecar: the issue id, trigger and handoff facts reach the
@@ -4455,13 +4455,13 @@ func TestReuseRestoresCodexHome(t *testing.T) {
 	if reused.CodexHome == "" {
 		t.Fatal("expected CodexHome to be restored after Reuse")
 	}
-	if reused.MulticaConfigRoot != filepath.Join(reused.RootDir, "multica-config") {
-		t.Fatalf("MulticaConfigRoot = %q, want restored task-local config directory", reused.MulticaConfigRoot)
+	if reused.CodeOPCConfigRoot != filepath.Join(reused.RootDir, "multica-config") {
+		t.Fatalf("CodeOPCConfigRoot = %q, want restored task-local config directory", reused.CodeOPCConfigRoot)
 	}
-	if info, err := os.Stat(reused.MulticaConfigRoot); err != nil {
-		t.Fatalf("stat restored MulticaConfigRoot: %v", err)
+	if info, err := os.Stat(reused.CodeOPCConfigRoot); err != nil {
+		t.Fatalf("stat restored CodeOPCConfigRoot: %v", err)
 	} else if got := info.Mode().Perm(); got != 0o700 {
-		t.Fatalf("restored MulticaConfigRoot mode = %o, want 700", got)
+		t.Fatalf("restored CodeOPCConfigRoot mode = %o, want 700", got)
 	}
 
 	// Verify config.toml has a managed block (exact mode depends on host

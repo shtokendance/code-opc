@@ -789,8 +789,8 @@ func codexStaticModels() []Model {
 func discoverTraecliModels(ctx context.Context, runtimeCmd Command) ([]Model, error) {
 	return discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "traecli",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-traecli-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-traecli-discovery-",
 		acpArgs:      []string{"acp", "serve", "--yolo"},
 	})
 }
@@ -802,8 +802,8 @@ func discoverTraecliModels(ctx context.Context, runtimeCmd Command) ([]Model, er
 func discoverMcodeModels(ctx context.Context, runtimeCmd Command) ([]Model, error) {
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:          "mcode",
-		clientName:          "multica-model-discovery",
-		tmpdirPrefix:        "multica-mcode-discovery-",
+		clientName:          "codeopc-model-discovery",
+		tmpdirPrefix:        "codeopc-mcode-discovery-",
 		annotate:            annotateACPThinkingForSessionModel,
 		probeModelEffort:    true,
 		pruneRejectedModels: true,
@@ -1295,8 +1295,8 @@ func discoverPiModelsRPC(ctx context.Context, runtimeCmd Command, lookedUp strin
 
 	encoder := json.NewEncoder(stdin)
 	requests := []map[string]string{
-		{"id": "multica-state", "type": "get_state"},
-		{"id": "multica-models", "type": "get_available_models"},
+		{"id": "codeopc-state", "type": "get_state"},
+		{"id": "codeopc-models", "type": "get_available_models"},
 	}
 	for _, request := range requests {
 		if err := encoder.Encode(request); err != nil {
@@ -1319,12 +1319,12 @@ func discoverPiModelsRPC(ctx context.Context, runtimeCmd Command, lookedUp strin
 			continue
 		}
 		switch {
-		case response.ID == "multica-state" || response.Command == "get_state":
+		case response.ID == "codeopc-state" || response.Command == "get_state":
 			stateDone = true
 			if response.Success {
 				_ = json.Unmarshal(response.Data, &state)
 			}
-		case response.ID == "multica-models" || response.Command == "get_available_models":
+		case response.ID == "codeopc-models" || response.Command == "get_available_models":
 			modelsDone = true
 			if response.Success {
 				var payload struct {
@@ -1747,9 +1747,9 @@ func parseOmpEfforts(raw json.RawMessage) []string {
 func discoverHermesModels(ctx context.Context, runtimeCmd Command) ([]Model, error) {
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "hermes",
-		clientName:   "multica-model-discovery",
+		clientName:   "codeopc-model-discovery",
 		extraEnv:     []string{"HERMES_YOLO_MODE=1"},
-		tmpdirPrefix: "multica-hermes-discovery-",
+		tmpdirPrefix: "codeopc-hermes-discovery-",
 		strictErrors: true,
 		timeout:      hermesDiscoveryTimeout,
 		// Session options describe only the current model; probe other models
@@ -1847,8 +1847,8 @@ func discoverKimiModels(ctx context.Context, runtimeCmd Command) ([]Model, error
 	var acpVersion string
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "kimi",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-kimi-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-kimi-discovery-",
 		inspectInit: func(initResult json.RawMessage) {
 			acpVersion = acpAgentInfoVersion(initResult)
 		},
@@ -2080,9 +2080,9 @@ func acpConfigOptionCurrentValue(raw json.RawMessage, configID string) (string, 
 func discoverReasonixModels(ctx context.Context, runtimeCmd Command) ([]Model, error) {
 	return discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:       "reasonix",
-		clientName:       "multica-model-discovery",
+		clientName:       "codeopc-model-discovery",
 		acpArgs:          reasonixACPLaunchArgs(),
-		tmpdirPrefix:     "multica-reasonix-discovery-",
+		tmpdirPrefix:     "codeopc-reasonix-discovery-",
 		isolatedStateEnv: "REASONIX_STATE_HOME",
 		annotate:         annotateACPThinkingForSessionModel,
 	})
@@ -2093,8 +2093,8 @@ func discoverReasonixModels(ctx context.Context, runtimeCmd Command) ([]Model, e
 func discoverKiroModels(ctx context.Context, runtimeCmd Command) ([]Model, error) {
 	return discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "kiro-cli",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-kiro-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-kiro-discovery-",
 		enrich:       enrichKiroModelThinking,
 	})
 }
@@ -2121,8 +2121,8 @@ func discoverKiroModels(ctx context.Context, runtimeCmd Command) ([]Model, error
 func discoverCopilotModels(ctx context.Context, runtimeCmd Command) (Catalog, error) {
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "copilot",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-copilot-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-copilot-discovery-",
 		acpArgs:      []string{"--acp"},
 	})
 	if err != nil || len(models) == 0 {
@@ -2141,9 +2141,9 @@ func discoverCopilotModels(ctx context.Context, runtimeCmd Command) (Catalog, er
 func discoverQoderModels(ctx context.Context, runtimeCmd Command, defaultBin string) ([]Model, error) {
 	return discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   defaultBin,
-		clientName:   "multica-model-discovery",
+		clientName:   "codeopc-model-discovery",
 		acpArgs:      []string{"--yolo", "--acp"},
-		tmpdirPrefix: "multica-qoder-discovery-",
+		tmpdirPrefix: "codeopc-qoder-discovery-",
 	})
 }
 
@@ -2801,8 +2801,8 @@ func discoverGrokModels(ctx context.Context, runtimeCmd Command) (Catalog, error
 	// after initialize returns the methods this installed CLI actually offers.
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "grok",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-grok-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-grok-discovery-",
 		acpArgs:      []string{"--no-auto-update", "agent", "--always-approve", "stdio"},
 		annotate:     annotateGrokThinkingFromACP,
 		selectAuthMethod: func(initResult json.RawMessage, childEnv []string) (string, error) {
@@ -3236,8 +3236,8 @@ func isOpenclawIdentifier(s string) bool {
 func discoverCodebuddyModels(ctx context.Context, runtimeCmd Command) (Catalog, error) {
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "codebuddy",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-codebuddy-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-codebuddy-discovery-",
 		acpArgs:      []string{"--acp"},
 		strictErrors: true,
 		annotate:     annotateCodebuddyThinkingFromACP,
@@ -3322,8 +3322,8 @@ func codebuddyStaticModels() []Model {
 func discoverDimModels(ctx context.Context, runtimeCmd Command) (Catalog, error) {
 	models, err := discoverACPModels(ctx, runtimeCmd, acpDiscoveryProvider{
 		defaultBin:   "dim",
-		clientName:   "multica-model-discovery",
-		tmpdirPrefix: "multica-dim-discovery-",
+		clientName:   "codeopc-model-discovery",
+		tmpdirPrefix: "codeopc-dim-discovery-",
 		acpArgs:      []string{"acp"},
 	})
 	if err != nil || len(models) == 0 {

@@ -13,7 +13,7 @@ const (
 	defaultCLIConfigPath = ".codeopc/config.json"
 
 	// TaskConfigRootEnv points daemon-managed CLI invocations at a private,
-	// per-task CodeOPC config directory. It is deliberately Multica-specific:
+	// per-task CodeOPC config directory. It is deliberately CodeOPC-specific:
 	// phase-one hardening keeps the real HOME/XDG environment available to
 	// provider tooling while preventing implicit Owner-profile discovery.
 	TaskConfigRootEnv = "CODEOPC_TASK_CONFIG_ROOT"

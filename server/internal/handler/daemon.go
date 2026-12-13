@@ -1432,7 +1432,7 @@ func (h *Handler) DaemonDeregister(w http.ResponseWriter, r *http.Request) {
 
 	// Batch the runtime lookups instead of one GetAgentRuntime per id (N+1),
 	// while keeping the MUL-6884 per-source attribution: getAgentRuntimes
-	// records one multica_agent_runtime_lookup_total result per requested id.
+	// records one codeopc_agent_runtime_lookup_total result per requested id.
 	// A read error is NOT "the rows don't exist": fail closed with 500 (like
 	// ListRuntimesForClaim) so a transient blip can't report a successful
 	// deregister while every runtime silently stays online until the liveness
@@ -2351,7 +2351,7 @@ func (h *Handler) ClaimTasksByRuntime(w http.ResponseWriter, r *http.Request) {
 	//
 	// This read goes through RuntimeLookup like every other agent_runtime read
 	// by id (MUL-6884), so the claim path is attributed on
-	// multica_agent_runtime_lookup_total instead of being invisible on it. That
+	// codeopc_agent_runtime_lookup_total instead of being invisible on it. That
 	// matters more here than on any other caller: both /tasks/claim and /claim
 	// route to this handler and the WebSocket claim RPC replays through it, so
 	// an unattributed read here would make the busiest reader in the system

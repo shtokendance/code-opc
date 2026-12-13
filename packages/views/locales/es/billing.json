@@ -391,7 +391,7 @@
   },
   "launch": {
     "eyebrow": "Free · Pro · Business",
-    "headline": "Presentamos los planes de Multica",
+    "headline": "Presentamos los planes de CodeOPC",
     "subtitle": "Tu espacio de trabajo está en Free; los agentes y los runtimes siguen siendo ilimitados.",
     "trial_title_one": "Prueba Business gratis durante {{count}} día",
     "trial_title_other": "Prueba Business gratis durante {{count}} días",

@@ -232,7 +232,7 @@ var issueListCmd = &cobra.Command{
 	Long: "List issues in the workspace.\n\n" +
 		"Cancelled issues (and custom statuses in the closed category) are hidden\n" +
 		"unless you pass --include-closed or name them with --status. Done issues\n" +
-		"are listed. To find issues about a topic, use `multica issue search`.\n\n" +
+		"are listed. To find issues about a topic, use `codeopc issue search`.\n\n" +
 		"--property filters by a custom property, one member per flag. \"Name=Value\" is\n" +
 		"equality; the value is an option name or id (select, multi_select), true or\n" +
 		"false (checkbox), a member name, email or id (actor types), one list entry\n" +
@@ -314,7 +314,7 @@ var issueEditDescriptionCmd = &cobra.Command{
 	Use:   "edit-description <id>",
 	Short: "Replace exact text in an issue's description",
 	Long: "Replace text in an issue's description without rewriting the rest of it.\n\n" +
-		"--old (or --old-file) must match the current description exactly once (copy it from `multica issue get`, " +
+		"--old (or --old-file) must match the current description exactly once (copy it from `codeopc issue get`, " +
 		"with enough surrounding text to be unique), or at least once with --replace-all. " +
 		"The edit lands wherever that text is, even while people are editing the description live; " +
 		"it fails only if someone changed that very text. Prefer this over `issue update --description*` " +

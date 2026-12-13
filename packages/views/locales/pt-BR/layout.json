@@ -68,9 +68,9 @@
   "star_prompt": {
     "title_one": "{{agent}} concluiu {{count}} tarefa",
     "title_other": "{{agent}} concluiu {{count}} tarefas",
-    "body": "Se o Multica tem sido útil, uma estrela no GitHub ajuda outras equipes a encontrá-lo.",
+    "body": "Se o CodeOPC tem sido útil, uma estrela no GitHub ajuda outras equipes a encontrá-lo.",
     "star": "Dar estrela",
-    "star_label": "Dar estrela ao Multica no GitHub",
+    "star_label": "Dar estrela ao CodeOPC no GitHub",
     "later": "Agora não",
     "close": "Fechar"
   },

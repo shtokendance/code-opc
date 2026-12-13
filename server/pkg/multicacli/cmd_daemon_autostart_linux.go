@@ -320,7 +320,7 @@ func removeSystemdWantsLinks(unitPath string) {
 }
 
 // removeXdgAutostartFile deletes the fallback entry if present, reporting
-// whether anything was actually removed. Only a marked (Multica-created)
+// whether anything was actually removed. Only a marked (CodeOPC-created)
 // file is removed: an unmarked .desktop at our name — reachable from the
 // systemd sweep on every enable/refresh and from disable — is the user's,
 // and is left in place. A missing file is not an error — removal is

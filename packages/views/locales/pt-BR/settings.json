@@ -435,7 +435,7 @@
         "description": "Abrir ou fechar a janela de chat flutuante. Ao abrir, o foco vai para o campo de mensagem."
       },
       "newChat": {
-        "label": "Perguntar ao Multica",
+        "label": "Perguntar ao CodeOPC",
         "description": "Iniciar um novo chat na janela de chat flutuante."
       },
       "findInIssue": {
@@ -628,7 +628,7 @@
   "chat": {
     "floating_label": "Janela de chat flutuante",
     "floating_hint": "Mostrar o botão de chat flutuante em todas as páginas.",
-    "ask_agent_label": "Agente do Perguntar ao Multica",
+    "ask_agent_label": "Agente do Perguntar ao CodeOPC",
     "ask_agent_hint": "O agente usado ao iniciar um novo chat pela barra inferior neste espaço de trabalho.",
     "ask_agent_last_used": "Último usado"
   },
@@ -706,7 +706,7 @@
       "channels": "Mensageria",
       "workflows": "Fluxos de trabalho",
       "voice_input": "Entrada de voz",
-      "multica_mcp": "Multica MCP"
+      "multica_mcp": "CodeOPC MCP"
     },
     "groups": {
       "personal": "Pessoal",
@@ -961,10 +961,10 @@
         "blocker": {
           "sole_owner": "Você é o único proprietário de {{workspace}}, que tem outros membros. Torne outro membro proprietário ou exclua o espaço de trabalho.",
           "billing_payer": "Você paga a assinatura de {{workspace}}, que ainda é renovada. Cancele-a primeiro.",
-          "billing_payer_unavailable": "Você paga a assinatura de um espaço de trabalho que não consegue mais abrir. Envie o ID dele para support@multica.ai para cancelar a assinatura.",
+          "billing_payer_unavailable": "Você paga a assinatura de um espaço de trabalho que não consegue mais abrir. Envie o ID dele para support@codeopc.ai para cancelar a assinatura.",
           "workspace_id": "ID do espaço de trabalho",
           "subscription_active": "{{workspace}} seria excluído com sua conta, mas a assinatura dele ainda é renovada. Cancele a assinatura primeiro.",
-          "billing_check_failed": "Não foi possível verificar se alguma das suas assinaturas de espaço de trabalho ainda é renovada, e sua conta não pode ser excluída enquanto alguma for. Cancele as que ainda são renovadas em Configurações → Faturamento do espaço de trabalho (as que já têm o cancelamento agendado podem ficar como estão) e verifique novamente. Se a verificação continuar falhando, envie um e-mail para support@multica.ai.",
+          "billing_check_failed": "Não foi possível verificar se alguma das suas assinaturas de espaço de trabalho ainda é renovada, e sua conta não pode ser excluída enquanto alguma for. Cancele as que ainda são renovadas em Configurações → Faturamento do espaço de trabalho (as que já têm o cancelamento agendado podem ficar como estão) e verifique novamente. Se a verificação continuar falhando, envie um e-mail para support@codeopc.ai.",
           "check_again": "Verificar novamente",
           "unknown": "Algo está impedindo a exclusão. Tente novamente mais tarde.",
           "open_members": "Membros",
@@ -1020,7 +1020,7 @@
       "git_name_hint": "Nome exibido na linha Co-authored-by.",
       "git_name_placeholder": "Seu nome",
       "git_email_label": "E-mail de commit Git",
-      "git_email_hint": "Use um e-mail vinculado ao seu provedor Git. Seu e-mail de login na Multica nunca é usado automaticamente.",
+      "git_email_hint": "Use um e-mail vinculado ao seu provedor Git. Seu e-mail de login na CodeOPC nunca é usado automaticamente.",
       "git_email_placeholder": "you@example.com",
       "preview_label": "Prévia da assinatura",
       "toast_connected": "Identidade do GitHub vinculada",
@@ -1125,7 +1125,7 @@
     },
     "system": {
       "title": "Notificações do sistema",
-      "label": "Mostrar notificações do sistema quando o Multica estiver em segundo plano"
+      "label": "Mostrar notificações do sistema quando o CodeOPC estiver em segundo plano"
     },
     "browser": {
       "label": "Notificações do navegador",
@@ -1138,7 +1138,7 @@
   },
   "tokens": {
     "title": "Tokens de API",
-    "description": "Os tokens de acesso pessoal permitem que a CLI e integrações externas se autentiquem na sua conta. Use um via multica login --token ou como token Bearer ao chamar a API.",
+    "description": "Os tokens de acesso pessoal permitem que a CLI e integrações externas se autentiquem na sua conta. Use um via codeopc login --token ou como token Bearer ao chamar a API.",
     "security_note": "Um token concede acesso total à sua conta — trate-o como uma senha.",
     "empty": "Nenhum token de API ainda.",
     "load_failed": "Não foi possível carregar seus tokens de API. Recarregue a página para tentar novamente.",
@@ -1273,13 +1273,13 @@
     "add_account": "Adicionar conta ou organização",
     "disconnect_account": "Desconectar {{login}}",
     "errors": {
-      "missing_authorization": "O GitHub não retornou autorização do usuário. Tente conectar novamente e conclua a autorização. Se o problema se repetir em uma instalação existente, peça ajuda ao operador do Multica.",
+      "missing_authorization": "O GitHub não retornou autorização do usuário. Tente conectar novamente e conclua a autorização. Se o problema se repetir em uma instalação existente, peça ajuda ao operador do CodeOPC.",
       "installation_not_authorized": "Use a conta proprietária do GitHub para uma instalação pessoal ou uma conta com acesso de administrador a todos os repositórios autorizados para uma organização. Selecione pelo menos um repositório.",
       "invalid_state": "Esta solicitação de conexão do GitHub expirou ou é inválida. Inicie a conexão novamente em Configurações → Código.",
       "incomplete_callback": "O GitHub retornou uma resposta de conexão incompleta. Inicie a conexão novamente em Configurações → Código.",
       "bad_workspace": "Não foi possível encontrar o espaço de trabalho desta conexão. Abra o espaço de trabalho desejado e tente novamente em Configurações → Código.",
-      "verification_failed": "Não foi possível verificar o acesso à sua instalação do GitHub. Tente conectar novamente; se o erro se repetir, peça ao operador do Multica para verificar a configuração do GitHub App.",
-      "persist_failed": "Não foi possível salvar a conexão do GitHub. Tente novamente em Configurações → Código; se o erro se repetir, entre em contato com o operador do Multica."
+      "verification_failed": "Não foi possível verificar o acesso à sua instalação do GitHub. Tente conectar novamente; se o erro se repetir, peça ao operador do CodeOPC para verificar a configuração do GitHub App.",
+      "persist_failed": "Não foi possível salvar a conexão do GitHub. Tente novamente em Configurações → Código; se o erro se repetir, entre em contato com o operador do CodeOPC."
     },
     "feature_co_author_bot_description": "No modo Bot gerenciado, o agente é o autor principal do commit e adiciona quem acionou em Co-authored-by (omitido sem vínculo ou em execuções autônomas)."
   },
@@ -1353,7 +1353,7 @@
     "install_error_expired": "O código QR expirou antes da autorização. Escaneie novamente.",
     "install_error_access_denied": "Instalação cancelada no Lark.",
     "install_error_protocol": "O Lark recusou a instalação — tente novamente.",
-    "install_error_bot_info": "Autorizado, mas o Multica não conseguiu obter a identidade do bot. Tente novamente.",
+    "install_error_bot_info": "Autorizado, mas o CodeOPC não conseguiu obter a identidade do bot. Tente novamente.",
     "install_error_conflict": "Não foi possível salvar a instalação. Outro bot já pode estar vinculado a este agente.",
     "install_error_installer_bind": "O bot foi instalado, mas não foi possível vincular sua identidade do Lark. Tente novamente ou entre em contato com o suporte.",
     "install_error_session_lost": "A sessão de instalação expirou ou foi perdida. Escaneie novamente para recomeçar.",
@@ -1398,7 +1398,7 @@
     "group_mentions_other": "{{count}} menções",
     "group_forget": "Esquecer",
     "group_forget_title": "Esquecer este grupo?",
-    "group_forget_description": "Remove este grupo da lista do Multica sem excluir nenhuma mensagem no DingTalk.",
+    "group_forget_description": "Remove este grupo da lista do CodeOPC sem excluir nenhuma mensagem no DingTalk.",
     "group_forget_cancel": "Cancelar",
     "group_forget_confirm": "Esquecer grupo",
     "group_forget_success": "Grupo removido da lista",
@@ -1455,7 +1455,7 @@
     "byo_secret_label": "Segredo de conexão persistente",
     "byo_secret_placeholder": "Cole o segredo exibido uma única vez no console",
     "byo_bot_name_label": "Nome do bot no chat (opcional)",
-    "byo_bot_name_placeholder": "ex.: Multica Bot",
+    "byo_bot_name_placeholder": "ex.: CodeOPC Bot",
     "byo_bot_name_hint": "Necessário apenas se o nome tiver espaço, para que o bot diferencie a própria @menção do comando digitado após ela. Para alterá-lo depois — inclusive após renomear o bot no console do WeCom — desconecte este bot e conecte-o novamente.",
     "byo_submit": "Conectar",
     "byo_submitting": "Conectando...",
@@ -1463,7 +1463,7 @@
     "byo_success_toast": "Bot do WeCom conectado",
     "byo_conflict_same_workspace": "Este bot já está conectado a outro agente neste espaço de trabalho. Desconecte-o lá primeiro e depois conecte-o aqui.",
     "byo_conflict_archived_agent": "Este bot está conectado a um agente arquivado neste espaço de trabalho. Restaure esse agente ou desconecte o bot antes de conectá-lo aqui.",
-    "byo_conflict_other_workspace": "Este bot já está conectado a outro espaço de trabalho do Multica. Desconecte-o lá antes de conectá-lo aqui.",
+    "byo_conflict_other_workspace": "Este bot já está conectado a outro espaço de trabalho do CodeOPC. Desconecte-o lá antes de conectá-lo aqui.",
     "byo_rejected": "Não foi possível conectar o bot. Verifique o ID do bot e o segredo no console administrativo do WeCom e confirme que é um bot inteligente com conexão persistente ativada.",
     "byo_credentials_rejected": "O WeCom recusou este ID do bot e segredo. Verifique ambos no console administrativo do WeCom e confirme que é um bot inteligente com conexão persistente ativada.",
     "byo_credentials_unverifiable": "Não foi possível acessar o WeCom para verificar este bot. Suas credenciais não foram alteradas — tente novamente em instantes.",
@@ -1502,7 +1502,7 @@
     "disconnect": "Desconectar",
     "disconnecting": "Desconectando...",
     "disconnect_confirm_title": "Desconectar este bot do Telegram?",
-    "disconnect_confirm_description": "O bot deixará de receber mensagens do Telegram neste espaço de trabalho. O histórico de chat no Multica é mantido; você poderá reconectar depois pelo mesmo agente.",
+    "disconnect_confirm_description": "O bot deixará de receber mensagens do Telegram neste espaço de trabalho. O histórico de chat no CodeOPC é mantido; você poderá reconectar depois pelo mesmo agente.",
     "disconnect_confirm_cancel": "Cancelar",
     "toast_disconnected": "Bot do Telegram desconectado",
     "toast_disconnect_failed": "Falha ao desconectar",
@@ -1689,8 +1689,8 @@
     },
     "storage": {
       "title": "Armazenamento",
-      "description": "Multica automatically clears completed task caches and idle workspaces.",
-      "description_with_quota": "Multica automatically clears completed task caches and frees idle workspaces above {{quota}}.",
+      "description": "CodeOPC automatically clears completed task caches and idle workspaces.",
+      "description_with_quota": "CodeOPC automatically clears completed task caches and frees idle workspaces above {{quota}}.",
       "refresh": "Atualizar",
       "used_label": "used",
       "reclaimable_summary": "{{size}} can be safely freed without affecting active tasks or uncommitted changes.",
@@ -1897,14 +1897,14 @@
     "agent_git_identity": {
       "section_title": "Identidade Git dos agentes",
       "section_description": "Escolha qual identidade os agentes usam ao fazer push e abrir PRs. Workspaces existentes mantêm o modo de compatibilidade até a troca.",
-      "bot_label": "Identidade Bot gerenciada (multica[bot])",
+      "bot_label": "Identidade Bot gerenciada (codeopc[bot])",
       "bot_badge": "Recomendado",
-      "bot_description": "Repositórios conectados usam multica[bot] no ambiente local e na nuvem. O agente assina como autor do commit e adiciona quem acionou via Co-authored-by.",
+      "bot_description": "Repositórios conectados usam codeopc[bot] no ambiente local e na nuvem. O agente assina como autor do commit e adiciona quem acionou via Co-authored-by.",
       "host_label": "Identidade Git da máquina local",
       "host_badge": "Compatibilidade",
       "host_description": "Mantém o comportamento anterior usando a configuração e credenciais Git locais. Útil enquanto ajusta regras de CLA ou revisão.",
       "upgrade_title": "Mudar para identidade Bot gerenciada",
-      "upgrade_description": "Unifique local e nuvem sob multica[bot] para evitar atribuição incorreta em nós compartilhados. Você pode voltar quando quiser.",
+      "upgrade_description": "Unifique local e nuvem sob codeopc[bot] para evitar atribuição incorreta em nós compartilhados. Você pode voltar quando quiser.",
       "upgrade_action": "Mudar agora",
       "toast_updated": "Modo de identidade Git atualizado",
       "toast_failed": "Falha ao atualizar o modo de identidade Git"
@@ -1954,7 +1954,7 @@
     "title": "Formas de fornecer ferramentas aos agentes",
     "current": "Esta página",
     "mcp": "Adicionados por administradores e compartilhados no espaço de trabalho, depois atribuídos por agente.",
-    "apps": "Contas da equipe ou pessoais conectadas pelo Multica e adicionadas a cada agente.",
+    "apps": "Contas da equipe ou pessoais conectadas pelo CodeOPC e adicionadas a cada agente.",
     "plugins": "Pacotes instalados que podem adicionar ferramentas, hooks agendados e armazenamento, cada um com suas próprias permissões."
   },
   "weixin": {
@@ -2451,7 +2451,7 @@
     "copy_url": "Copiar URL",
     "copied": "Copiado",
     "add_to_cursor": "Adicionar ao Cursor",
-    "cli_note": "Usa sua sessão local do multica login — nenhuma chave necessária.",
+    "cli_note": "Usa sua sessão local do codeopc login — nenhuma chave necessária.",
     "shown_once_note": "Exibido uma vez — copie agora ou desconecte abaixo quando quiser.",
     "empty": "Nenhum cliente externo conectado ainda.",
     "load_failed": "Não foi possível carregar os clientes conectados. Recarregue a página para tentar novamente.",
@@ -2461,7 +2461,7 @@
     "disconnect": "Desconectar",
     "disconnect_dialog": {
       "title": "Desconectar cliente?",
-      "description": "{{name}} perderá imediatamente o acesso ao Multica MCP.",
+      "description": "{{name}} perderá imediatamente o acesso ao CodeOPC MCP.",
       "cancel": "Cancelar",
       "confirm": "Desconectar"
     },
@@ -2472,7 +2472,7 @@
     "connect_description": "Conecte via MCP OAuth 2.1 padrão — autorize no navegador no primeiro uso, sem copiar chaves estáticas.",
     "oauth_badge": "OAuth 2.1 · Sem chave",
     "oauth_hint": {
-      "claude": "Execute /mcp após adicionar — seu navegador abrirá o Multica para autorizar.",
+      "claude": "Execute /mcp após adicionar — seu navegador abrirá o CodeOPC para autorizar.",
       "codex": "Cole em ~/.codex/config.toml e autorize no navegador quando solicitado.",
       "cursor": "Clique em Adicionar ao Cursor ou cole em mcp.json e autorize no navegador.",
       "claude_ai": "Cole esta URL em Claude.ai → Settings → Connectors → Add custom connector.",

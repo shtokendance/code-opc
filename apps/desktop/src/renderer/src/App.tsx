@@ -11,7 +11,7 @@ import { useHasOnboarded } from "@multica/core/paths";
 import { setCurrentWorkspace } from "@multica/core/platform";
 import { ThemeProvider, useTheme } from "@multica/ui/components/common/theme-provider";
 import { parseThemeMode } from "../../shared/window-chrome";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import { Toaster } from "@multica/ui/components/ui/sonner";
 import { useT } from "@multica/views/i18n";
 import { DesktopLoginPage } from "./pages/login";
@@ -119,7 +119,7 @@ function IssueWindowContent() {
   if (isLoading) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <MulticaIcon mode="think" size={40} />
+        <CodeOPCIcon mode="think" size={40} />
       </div>
     );
   }
@@ -482,7 +482,7 @@ function AppContent() {
   if (isLoading || bootstrapping) {
     return (
       <div className="flex h-screen items-center justify-center">
-        <MulticaIcon mode="think" size={40} />
+        <CodeOPCIcon mode="think" size={40} />
       </div>
     );
   }

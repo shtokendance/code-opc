@@ -1279,7 +1279,7 @@ func warnAgentEnvMaskedInput(w io.Writer, agentID string, ce map[string]string) 
 	}
 	sort.Strings(keys)
 	fmt.Fprintf(w, "Note: %s set to %s keep agent %s's existing value; keys that agent does not already have are dropped.\n", strings.Join(keys, ", "), agentEnvMaskedValue, agentID)
-	fmt.Fprintln(w, "To copy env from another agent, read it with 'multica agent env get <source-agent-id> --show-values'.")
+	fmt.Fprintln(w, "To copy env from another agent, read it with 'codeopc agent env get <source-agent-id> --show-values'.")
 }
 
 // Helpers

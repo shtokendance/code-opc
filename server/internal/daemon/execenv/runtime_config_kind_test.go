@@ -296,7 +296,7 @@ func TestQuickCreateBriefOwnsRunAndOutputRules(t *testing.T) {
 
 	for _, want := range []string{
 		// exactly one create, no retry — a retry would duplicate the issue
-		"Run exactly one `" + multicaCLICommand() + " issue create --output json` invocation",
+		"Run exactly one `" + codeopcCLICommand() + " issue create --output json` invocation",
 		"Do not retry for any reason",
 		// no issue to query, transition, or comment on
 		"Do NOT call `codeopc issue get`, `codeopc issue status`, or `codeopc issue comment add`",

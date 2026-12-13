@@ -158,7 +158,7 @@
       "doc_title": "Checklist de incorporación",
       "doc_meta": "Mia · editado hace 2 horas",
       "heading": "Primera semana",
-      "task_accounts": "Crear cuentas de GitHub y Multica",
+      "task_accounts": "Crear cuentas de GitHub y CodeOPC",
       "task_guide": "Leer la guía de ingeniería",
       "task_issue": "Tomar una primera tarea",
       "quote": "Antes de revertir, detén los workers y luego ejecuta migrate down.",

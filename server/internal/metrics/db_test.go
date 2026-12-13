@@ -28,18 +28,18 @@ func TestDBCollectorExposesPoolStats(t *testing.T) {
 	body := rec.Body.String()
 
 	for _, want := range []string{
-		"multica_db_pool_acquired_conns",
-		"multica_db_pool_idle_conns",
-		"multica_db_pool_max_conns",
-		"multica_db_pool_acquire_duration_seconds_total",
+		"codeopc_db_pool_acquired_conns",
+		"codeopc_db_pool_idle_conns",
+		"codeopc_db_pool_max_conns",
+		"codeopc_db_pool_acquire_duration_seconds_total",
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)
 		}
 	}
 	for _, want := range []string{
-		`multica_db_pool_max_conns{role="primary"} 13`,
-		`multica_db_pool_max_conns{role="replica"} 7`,
+		`codeopc_db_pool_max_conns{role="primary"} 13`,
+		`codeopc_db_pool_max_conns{role="replica"} 7`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)
@@ -54,16 +54,16 @@ func TestDBRoutingMetricsExposeOnlyReadRoutes(t *testing.T) {
 	rec := httptest.NewRecorder()
 	NewHandler(registry.Gatherer).ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := rec.Body.String()
-	if want := `multica_db_read_routes_total{business="dashboard",reason="connection_failed",role="primary"} 1`; !strings.Contains(body, want) {
+	if want := `codeopc_db_read_routes_total{business="dashboard",reason="connection_failed",role="primary"} 1`; !strings.Contains(body, want) {
 		t.Fatalf("metrics body missing %q\n%s", want, body)
 	}
 	for _, removed := range []string{
-		"multica_db_replica_configured",
-		"multica_db_replica_healthy",
-		"multica_db_replica_lag_bytes",
-		"multica_db_replica_replay_lag_seconds",
-		"multica_db_replica_probes_total",
-		"multica_db_replica_fallbacks_total",
+		"codeopc_db_replica_configured",
+		"codeopc_db_replica_healthy",
+		"codeopc_db_replica_lag_bytes",
+		"codeopc_db_replica_replay_lag_seconds",
+		"codeopc_db_replica_probes_total",
+		"codeopc_db_replica_fallbacks_total",
 	} {
 		if strings.Contains(body, removed) {
 			t.Fatalf("metrics body contains removed metric %q\n%s", removed, body)

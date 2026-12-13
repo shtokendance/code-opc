@@ -71,7 +71,7 @@ func resolveLogTokenName(cc *callContext) string {
 }
 
 // extractClientFromTokenName extracts the client prefix from PATs created in
-// Settings → Multica MCP (formatted as "<Client> · <Workspace>").
+// Settings → CodeOPC MCP (formatted as "<Client> · <Workspace>").
 func extractClientFromTokenName(tokenName string) string {
 	trimmed := sanitizeLabel(tokenName)
 	if trimmed == "" {
@@ -113,7 +113,7 @@ func normalizeClientHeader(raw string) string {
 	case "cursor", "cursor-ide", "cursor-agent":
 		return "Cursor"
 	case "multica-cli-mcp":
-		return "Multica CLI"
+		return "CodeOPC CLI"
 	default:
 		return sanitizeLabel(s)
 	}

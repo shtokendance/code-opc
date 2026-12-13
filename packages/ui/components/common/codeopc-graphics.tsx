@@ -47,7 +47,7 @@ export function MulticaStarRow({
         <g key={i} transform={`translate(${step * i} 0)`}>
           <path
             d={THIN_STAR}
-            className={cn(join && "multica-star-enter", i === count - 1 && lastClassName)}
+            className={cn(join && "codeopc-star-enter", i === count - 1 && lastClassName)}
             style={join ? { animationDelay: `${delayOf(i)}s` } : undefined}
           />
         </g>
@@ -71,7 +71,7 @@ export function MulticaBleedMark({ enterDelay, className, ...props }: MulticaBle
     <svg viewBox="0 0 100 100" fill="currentColor" aria-hidden="true" className={cn("block", className)} {...props}>
       <path
         d={THIN_STAR}
-        className={enterDelay != null ? "multica-star-enter" : undefined}
+        className={enterDelay != null ? "codeopc-star-enter" : undefined}
         style={enterDelay != null ? { animationDelay: `${enterDelay}s` } : undefined}
       />
     </svg>

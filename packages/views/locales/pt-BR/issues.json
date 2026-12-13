@@ -3,7 +3,7 @@
     "open_in_desktop": "Abrir no desktop"
   },
   "desktop": {
-    "link_other_instance": "O aplicativo para desktop está conectado a uma instância diferente do Multica.",
+    "link_other_instance": "O aplicativo para desktop está conectado a uma instância diferente do CodeOPC.",
     "link_workspace_unavailable": "Este espaço de trabalho não está disponível no aplicativo para desktop."
   },
   "inline_run": {
@@ -1271,7 +1271,7 @@
       "remove_item": "Remover {{value}}",
       "archived_hint": "Propriedade arquivada — o valor é somente leitura",
       "unknown_value": "Indisponível",
-      "unknown_value_hint": "Este valor foi definido por uma versão mais recente do Multica e não pode ser editado aqui — atualize o aplicativo ou limpe-o"
+      "unknown_value_hint": "Este valor foi definido por uma versão mais recente do CodeOPC e não pode ser editado aqui — atualize o aplicativo ou limpe-o"
     },
     "filter_options_aria": "Opções de filtro",
     "no_results": "Nenhum resultado",
@@ -1710,7 +1710,7 @@
     "link_placeholder": "Cole a URL de um pull request",
     "link_hint": "PRs com {{identifier}} no título ou no nome da branch são vinculados automaticamente.",
     "link_submit": "Vincular",
-    "link_not_found": "O Multica ainda não recebeu este PR. Verifique se o repositório está conectado.",
+    "link_not_found": "O CodeOPC ainda não recebeu este PR. Verifique se o repositório está conectado.",
     "link_failed": "Não foi possível vincular o pull request.",
     "row_menu": "Ações do pull request",
     "section_menu": "Automação de pull requests",
@@ -2181,7 +2181,7 @@
     "detected_label": "Serviço detectado · {{name}}",
     "detected_no_logs": "Este serviço não foi iniciado a partir da configuração de ambiente, portanto não tem logs e não pode ser reiniciado.",
     "offline_hint": "Disponível assim que esta máquina voltar a ficar online.",
-    "outdated_hint": "Atualize o Multica nesta máquina para gerenciá-lo por aqui.",
+    "outdated_hint": "Atualize o CodeOPC nesta máquina para gerenciá-lo por aqui.",
     "no_permission_hint": "Apenas membros que podem usar esta máquina podem pará-lo ou reiniciá-lo.",
     "waiting_machine": "Aguardando a máquina",
     "waiting_ready": "Aguardando ficar pronto",
@@ -2232,12 +2232,12 @@
       "exit_divider_code": "Encerrado às {{time}} · código de saída {{code}}",
       "stopped_divider": "Parado às {{time}}"
     },
-    "app_desktop_hint": "Um aplicativo para desktop. Alterne para a janela dele a partir do Multica Desktop na máquina que o está executando.",
-    "app_remote_hint": "Executa em {{machine}}. Alterne para a janela dele a partir do Multica Desktop nessa máquina.",
+    "app_desktop_hint": "Um aplicativo para desktop. Alterne para a janela dele a partir do CodeOPC Desktop na máquina que o está executando.",
+    "app_remote_hint": "Executa em {{machine}}. Alterne para a janela dele a partir do CodeOPC Desktop nessa máquina.",
     "focus": "Alternar para a janela",
     "focus_gone": "{{name}} não está mais em execução",
-    "focus_unsupported": "O Multica nesta máquina ainda não consegue alternar para janelas de aplicativos. Atualize o Multica e tente novamente.",
-    "focus_unavailable": "O serviço local do Multica não está em execução",
+    "focus_unsupported": "O CodeOPC nesta máquina ainda não consegue alternar para janelas de aplicativos. Atualize o CodeOPC e tente novamente.",
+    "focus_unavailable": "O serviço local do CodeOPC não está em execução",
     "focus_failed": "Não foi possível alternar para {{name}}",
     "retry": "Tentar novamente",
     "dismiss": "Dispensar"

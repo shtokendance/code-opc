@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "motion/react";
 import { useReducedMotion } from "@multica/core/appearance";
 import { ShimmerText } from "@multica/ui/components/common/shimmer-text";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import { UI_EASE_IN, UI_EASE_OUT, UI_MOTION_DURATION } from "@multica/ui/lib/motion";
 import type { AgentAvailability } from "@multica/core/agents";
 import type { ChatPendingTask, TaskMessagePayload } from "@multica/core/types";
@@ -217,7 +217,7 @@ export function TaskStatusPill({
       aria-live="polite"
     >
       {!stage.static && (
-        <MulticaIcon mode="think" size={16} />
+        <CodeOPCIcon mode="think" size={16} />
       )}
       <span className="inline-flex min-w-0 items-center truncate">
         <AnimatePresence mode="wait" initial={false}>

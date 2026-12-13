@@ -552,7 +552,7 @@ func TestTaskCodeOPCEnvironmentIncludesPrivateConfigRoot(t *testing.T) {
 		AgentID:     "agent-test",
 		WorkspaceID: "workspace-test",
 	}
-	env := taskMulticaEnvironment(task, "codex", "agent-name", fakeToken, taskRoot, workspacesRoot, "https://task.example", 19514, 3, "/task/tmp")
+	env := taskCodeOPCEnvironment(task, "codex", "agent-name", fakeToken, taskRoot, workspacesRoot, "https://task.example", 19514, 3, "/task/tmp")
 
 	want := map[string]string{
 		"CODEOPC_TOKEN":                fakeToken,
@@ -575,7 +575,7 @@ func TestTaskCodeOPCEnvironmentIncludesPrivateConfigRoot(t *testing.T) {
 		delete(want, "TEMP")
 	}
 	if !maps.Equal(env, want) {
-		t.Fatalf("taskMulticaEnvironment() = %#v, want %#v", env, want)
+		t.Fatalf("taskCodeOPCEnvironment() = %#v, want %#v", env, want)
 	}
 
 	layerCustomEnvAndHermesHome(env, map[string]string{
@@ -604,7 +604,7 @@ func TestHermesTaskEnvPassthroughCoversTaskEnvironment(t *testing.T) {
 		}
 		seen[name] = true
 	}
-	env := taskMulticaEnvironment(Task{ID: "task-test", AgentID: "agent-test", WorkspaceID: "workspace-test", QuickCreatePrompt: "create work"},
+	env := taskCodeOPCEnvironment(Task{ID: "task-test", AgentID: "agent-test", WorkspaceID: "workspace-test", QuickCreatePrompt: "create work"},
 		"hermes", "agent-name", "mat_fixture", "/task/config", "/task/workspaces", "https://task.example", 19514, 3, "/task/tmp")
 	for name := range env {
 		if strings.HasPrefix(name, "CODEOPC_") && !seen[name] {
@@ -616,7 +616,7 @@ func TestHermesTaskEnvPassthroughCoversTaskEnvironment(t *testing.T) {
 func TestTaskCodeOPCEnvironmentForwardsCABundle(t *testing.T) {
 	t.Setenv("CODEOPC_CA_BUNDLE", "/etc/codeopc/ca.pem")
 	for _, provider := range []string{"claude", "codex", "hermes"} {
-		env := taskMulticaEnvironment(Task{}, provider, "", "", "", "", "", 0, 0, "/task/tmp")
+		env := taskCodeOPCEnvironment(Task{}, provider, "", "", "", "", "", 0, 0, "/task/tmp")
 		if got := env["CODEOPC_CA_BUNDLE"]; got != "/etc/codeopc/ca.pem" {
 			t.Errorf("%s: CODEOPC_CA_BUNDLE = %q, want the daemon's bundle", provider, got)
 		}
@@ -626,7 +626,7 @@ func TestTaskCodeOPCEnvironmentForwardsCABundle(t *testing.T) {
 	}
 
 	t.Setenv("CODEOPC_CA_BUNDLE", "")
-	env := taskMulticaEnvironment(Task{}, "claude", "", "", "", "", "", 0, 0, "/task/tmp")
+	env := taskCodeOPCEnvironment(Task{}, "claude", "", "", "", "", "", 0, 0, "/task/tmp")
 	if _, ok := env["CODEOPC_CA_BUNDLE"]; ok {
 		t.Error("CODEOPC_CA_BUNDLE injected although the daemon has none")
 	}
@@ -636,7 +636,7 @@ func TestTaskCodeOPCEnvironmentTempPolicy(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_TMPDIR", "")
 	for _, provider := range []string{"claude", "codex", "pi", "opencode", "cursor"} {
 		t.Run(provider, func(t *testing.T) {
-			env := taskMulticaEnvironment(Task{}, provider, "", "", "", "", "", 0, 0, "/task/tmp")
+			env := taskCodeOPCEnvironment(Task{}, provider, "", "", "", "", "", 0, 0, "/task/tmp")
 			if env["TMPDIR"] != "/task/tmp" {
 				t.Fatalf("TMPDIR = %q, want private task temp", env["TMPDIR"])
 			}
@@ -666,7 +666,7 @@ func TestTaskCodeOPCEnvironmentTempPolicy(t *testing.T) {
 
 func TestTaskCodeOPCEnvironmentRespectsClaudeTempOverride(t *testing.T) {
 	t.Setenv("CLAUDE_CODE_TMPDIR", "/user/claude-temp")
-	env := taskMulticaEnvironment(Task{}, "claude", "", "", "", "", "", 0, 0, "/task/tmp")
+	env := taskCodeOPCEnvironment(Task{}, "claude", "", "", "", "", "", 0, 0, "/task/tmp")
 	if _, overridden := env["CLAUDE_CODE_TMPDIR"]; overridden {
 		t.Fatal("inherited user CLAUDE_CODE_TMPDIR must remain authoritative")
 	}
@@ -674,7 +674,7 @@ func TestTaskCodeOPCEnvironmentRespectsClaudeTempOverride(t *testing.T) {
 	for _, key := range []string{"CLAUDE_CODE_TMPDIR", "claude_code_tmpdir"} {
 		for _, value := range []string{"/custom/claude-temp", ""} {
 			custom := map[string]string{key: value}
-			env = taskMulticaEnvironment(Task{Agent: &AgentData{CustomEnv: custom}}, "claude", "", "", "", "", "", 0, 0, "/task/tmp")
+			env = taskCodeOPCEnvironment(Task{Agent: &AgentData{CustomEnv: custom}}, "claude", "", "", "", "", "", 0, 0, "/task/tmp")
 			layerCustomEnvAndHermesHome(env, custom, "", nil)
 			if env[key] != value {
 				t.Fatalf("custom %s = %q, want user's %q", key, env[key], value)

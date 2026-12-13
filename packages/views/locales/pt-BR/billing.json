@@ -295,7 +295,7 @@
     "workspace_missing_title": "Não foi possível encontrar esse espaço de trabalho",
     "workspace_missing_description": "Você retornou do Stripe, mas este espaço de trabalho não está mais disponível para você — ele pode ter sido removido ou seu acesso pode ter mudado. Abra Faturamento no espaço de trabalho esperado para verificar o status atual.",
     "retry": "Tentar novamente",
-    "go_to_app": "Ir para o Multica"
+    "go_to_app": "Ir para o CodeOPC"
   },
   "paid_feature": {
     "read_only": "Somente leitura. Faça upgrade para editar.",
@@ -391,7 +391,7 @@
   },
   "launch": {
     "eyebrow": "Free · Pro · Business",
-    "headline": "Conheça os planos do Multica",
+    "headline": "Conheça os planos do CodeOPC",
     "subtitle": "Seu espaço de trabalho está no Free; agentes e runtimes continuam ilimitados.",
     "trial_title_one": "Teste o Business grátis por {{count}} dia",
     "trial_title_other": "Teste o Business grátis por {{count}} dias",

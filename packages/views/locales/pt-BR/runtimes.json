@@ -248,7 +248,7 @@
   "connect": {
     "title": "Adicionar uma máquina",
     "description": "Execute estes dois comandos na máquina que você quer adicionar. Nós a detectaremos assim que o daemon ficar online.",
-    "step1_label": "Instale a CLI do Multica",
+    "step1_label": "Instale a CLI do CodeOPC",
     "platform_group": "Escolha sua plataforma",
     "platform_macos_linux": "macOS / Linux",
     "platform_windows": "Windows",
@@ -273,11 +273,11 @@
     "cli_version_label": "Versão da CLI:",
     "version_unknown": "desconhecida",
     "managed_by_desktop": "Gerenciado pelo Desktop",
-    "managed_by_desktop_title": "O binário da CLI é gerenciado pelo Multica Desktop — atualize o Desktop para atualizar a CLI.",
+    "managed_by_desktop_title": "O binário da CLI é gerenciado pelo CodeOPC Desktop — atualize o Desktop para atualizar a CLI.",
     "read_only": "Somente leitura",
     "read_only_title": "Somente proprietários do runtime e administradores do espaço de trabalho podem atualizar a CLI.",
     "local_build": "Build local",
-    "local_build_title": "Este runtime informa uma versão fora de release, então o Multica não consegue saber se há atualização disponível. Atualize-o na própria máquina.",
+    "local_build_title": "Este runtime informa uma versão fora de release, então o CodeOPC não consegue saber se há atualização disponível. Atualize-o na própria máquina.",
     "latest": "Mais recente",
     "available": "disponível",
     "action": "Atualizar",
@@ -357,7 +357,7 @@
     "builtin_section_aria": "Famílias de protocolo integradas compatíveis",
     "builtin_reference": "Referência",
     "empty_title": "Crie seu primeiro runtime personalizado",
-    "empty_description": "Escolha um runtime base compatível e aponte o Multica para o comando a ser executado.",
+    "empty_description": "Escolha um runtime base compatível e aponte o CodeOPC para o comando a ser executado.",
     "badge_builtin": "Integrado",
     "badge_custom": "Personalizado",
     "badge_disabled": "Desativado",
@@ -485,9 +485,9 @@
   },
   "qoder": {
     "title": "Runtime do Qoder Cloud Agents",
-    "description": "Conecte o Qoder Cloud Agents. O Multica gerencia a execução e armazena as credenciais criptografadas. Administradores do espaço de trabalho podem alterar esta configuração.",
+    "description": "Conecte o Qoder Cloud Agents. O CodeOPC gerencia a execução e armazena as credenciais criptografadas. Administradores do espaço de trabalho podem alterar esta configuração.",
     "loading": "Carregando...",
-    "unavailable": "O Qoder Cloud Agents ainda não está ativado neste servidor. Um administrador do servidor precisa configurar a criptografia de credenciais (MULTICA_VCS_SECRET_KEY).",
+    "unavailable": "O Qoder Cloud Agents ainda não está ativado neste servidor. Um administrador do servidor precisa configurar a criptografia de credenciais (CODEOPC_VCS_SECRET_KEY).",
     "online": "Online",
     "error": "Erro de conexão",
     "starting": "Iniciando",
@@ -528,7 +528,7 @@
     "cloud_description": "Execute agentes no Qoder Cloud usando uma conexão compartilhada, sem manter um host local.",
     "configure_credentials": "Configurar credenciais",
     "add_agent": "Adicionar agente",
-    "add_agent_description": "Crie um agente do Multica vinculado a um agente existente no Qoder Cloud Agents. Ele usará o ambiente e as credenciais configurados para o Qoder Cloud.",
+    "add_agent_description": "Crie um agente do CodeOPC vinculado a um agente existente no Qoder Cloud Agents. Ele usará o ambiente e as credenciais configurados para o Qoder Cloud.",
     "agent_name": "Nome do agente",
     "cancel": "Cancelar",
     "shared_credentials_hint": "As credenciais são compartilhadas neste espaço de trabalho. Os PATs são criptografados e nunca mais são exibidos após salvos.",
@@ -541,7 +541,7 @@
     "concurrency_hint": "Execuções acima deste limite aguardam na fila.",
     "run_timeout": "Tempo limite da execução (minutos)",
     "run_timeout_hint": "Uma execução que continuar após esse tempo será cancelada e marcada como falha.",
-    "data_disclosure_title": "O que o Multica envia ao Qoder",
+    "data_disclosure_title": "O que o CodeOPC envia ao Qoder",
     "data_disclosure": "O título e a descrição da tarefa, comentários relevantes, contexto do projeto e instruções do agente. Tokens do GitHub são usados apenas para montar o repositório em uma execução.",
     "usage": "{{active}} de {{limit}} em execução · {{queued}} na fila",
     "open_settings": "Abrir configurações",
@@ -573,7 +573,7 @@
       "description_agents_other": "Estes {{count}} agentes mantêm suas instruções e histórico, mas não podem receber novas execuções até que o Qoder seja retomado ou eles mudem para outro runtime."
     },
     "connect_title": "Conectar Qoder Cloud Agents",
-    "connect_description": "O Multica faz as execuções nos sandboxes do Qoder.",
+    "connect_description": "O CodeOPC faz as execuções nos sandboxes do Qoder.",
     "page": {
       "configuration": "Configuração",
       "agents_title": "Agentes",
@@ -638,7 +638,7 @@
       "this_computer": "Este computador · Desktop",
       "detected": "Runtimes detectados",
       "run_there": "Executar nessa máquina",
-      "connected": "{{name}} conectado ao Multica"
+      "connected": "{{name}} conectado ao CodeOPC"
     }
   },
   "rate_limits": {

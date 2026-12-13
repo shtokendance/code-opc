@@ -207,7 +207,7 @@ func (m dshProfileMismatch) forcesEveryTick() bool {
 // was not looking — is caught on the very next tick rather than never.
 func (d *Daemon) dshRuntimeProfileMismatch() dshProfileMismatch {
 	registered := d.dshRuntimeRegistered()
-	if registered == dshMulticaProfilePresent() {
+	if registered == dshCodeOPCProfilePresent() {
 		return dshMismatchNone
 	}
 	if registered {

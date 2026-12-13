@@ -252,9 +252,9 @@ func TestBuiltinImageRead_AttachmentID(t *testing.T) {
 	defer srv.Close()
 
 	dataURI, label, byteLen, err := readBuiltinImageDataURI(context.Background(), ExecOptions{
-		MulticaServerURL:   srv.URL,
+		CodeOPCServerURL:   srv.URL,
 		TaskToken:          "mat_secret",
-		MulticaWorkspaceID: "ws-1",
+		CodeOPCWorkspaceID: "ws-1",
 	}, map[string]any{"attachment_id": "att-123"})
 	if err != nil {
 		t.Fatalf("readBuiltinImageDataURI failed: %v", err)

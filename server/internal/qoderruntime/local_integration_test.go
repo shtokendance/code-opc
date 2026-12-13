@@ -34,7 +34,7 @@ func TestLocalMultica(t *testing.T) {
 	if err = json.Unmarshal(raw, &cfg); err != nil {
 		t.Fatal("invalid integration config")
 	}
-	u, err := url.Parse(cfg.MulticaURL)
+	u, err := url.Parse(cfg.CodeOPCURL)
 	if err != nil || (u.Hostname() != "localhost" && u.Hostname() != "127.0.0.1") {
 		t.Fatal("integration test requires a loopback CodeOPC server")
 	}

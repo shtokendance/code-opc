@@ -289,8 +289,8 @@ func (b *museappBackend) Execute(ctx context.Context, prompt string, opts ExecOp
 		TimeoutS:        timeoutS,
 		WorkDir:         opts.Cwd,
 		TaskToken:       opts.TaskToken,
-		ServerURL:       opts.MulticaServerURL,
-		WorkspaceID:     opts.MulticaWorkspaceID,
+		ServerURL:       opts.CodeOPCServerURL,
+		WorkspaceID:     opts.CodeOPCWorkspaceID,
 		ProtocolVersion: museappProtocolVersion,
 	}, &execResp); err != nil {
 		cancel()

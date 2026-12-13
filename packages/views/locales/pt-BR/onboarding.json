@@ -1,6 +1,6 @@
 {
   "step_nav": {
-    "wordmark": "Multica",
+    "wordmark": "CodeOPC",
     "label": "Etapas iniciais",
     "about_you": {
       "label": "Sobre você"
@@ -13,7 +13,7 @@
     }
   },
   "welcome": {
-    "wordmark": "Bem-vindo ao Multica",
+    "wordmark": "Bem-vindo ao CodeOPC",
     "headline_line1": "Seus colegas de equipe com IA,",
     "headline_line2": "em",
     "headline_emphasis": "um único espaço de trabalho.",
@@ -54,7 +54,7 @@
   },
   "source_backfill": {
     "eyebrow": "Pergunta rápida",
-    "lede": "Ajude-nos a entender como você encontrou o Multica.",
+    "lede": "Ajude-nos a entender como você encontrou o CodeOPC.",
     "submit": "Enviar",
     "save_failed_toast": "Falha ao salvar"
   },
@@ -63,7 +63,7 @@
       "question": "Conte um pouco sobre você."
     },
     "source": {
-      "question": "Como você conheceu o Multica?",
+      "question": "Como você conheceu o CodeOPC?",
       "friends_colleagues": "Amigos ou colegas",
       "search": "Google / busca",
       "social_x": "X / Twitter",
@@ -94,7 +94,7 @@
       "other_placeholder": "ex.: professor, líder de suporte"
     },
     "use_case": {
-      "question": "Para que você quer usar o Multica?",
+      "question": "Para que você quer usar o CodeOPC?",
       "ship_code": "Entregar código com agentes de IA",
       "manage_team": "Gerenciar tarefas da minha equipe",
       "personal_tasks": "Organizar minhas próprias tarefas",
@@ -112,7 +112,7 @@
   "cli_install": {
     "copy_aria": "Copiar",
     "intro": "Você vai precisar de um runtime de agente neste computador (Claude Code, Codex, Cursor, ...) para executar seu agente. Também funciona em servidores e ambientes remotos de desenvolvimento.",
-    "step1_label": "Instale a CLI do Multica",
+    "step1_label": "Instale a CLI do CodeOPC",
     "platform_group": "Escolha sua plataforma",
     "platform_macos_linux": "macOS / Linux",
     "platform_windows": "Windows",
@@ -162,7 +162,7 @@
     "slug_conflict_toast": "Escolha uma URL diferente para o espaço de trabalho",
     "create_failed_toast": "Falha ao criar o espaço de trabalho",
     "creation_disabled_headline": "Peça um convite ao seu administrador.",
-    "creation_disabled_lede": "Esta instância do Multica não permite criar novos espaços de trabalho. Assim que um administrador convidar você para um espaço de trabalho, aceite o convite e recarregue a página para continuar.",
+    "creation_disabled_lede": "Esta instância do CodeOPC não permite criar novos espaços de trabalho. Assim que um administrador convidar você para um espaço de trabalho, aceite o convite e recarregue a página para continuar.",
     "creation_disabled_logout": "Sair",
     "creation_disabled_headline_resume": "Continue com {{name}}.",
     "creation_disabled_lede_resume": "A criação de espaços de trabalho está desativada nesta instância, então você continuará no seu espaço de trabalho existente."

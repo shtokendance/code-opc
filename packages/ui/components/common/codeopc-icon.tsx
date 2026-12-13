@@ -1,7 +1,7 @@
 import { cn } from "../../lib/utils";
 import { ICON_SQUIRCLE, ICON_CIRCLE } from "../../lib/codeopc-brand";
 
-export type MulticaIconMode =
+export type CodeOPCIconMode =
   /** The mark at rest. */
   | "static"
   /** The centre opens and the arms light up in turn: an agent at work, loading, waiting. */
@@ -13,8 +13,8 @@ export type MulticaIconMode =
    */
   | "intro";
 
-export interface MulticaIconProps extends Omit<React.ComponentProps<"svg">, "mode"> {
-  mode?: MulticaIconMode;
+export interface CodeOPCIconProps extends Omit<React.ComponentProps<"svg">, "mode"> {
+  mode?: CodeOPCIconMode;
   /** `circle` is the avatar form. */
   shape?: "square" | "circle";
   /**
@@ -30,7 +30,7 @@ export interface MulticaIconProps extends Omit<React.ComponentProps<"svg">, "mod
 /**
  * The CodeOPC app icon.
  */
-export function MulticaIcon({
+export function CodeOPCIcon({
   mode = "static",
   shape = "square",
   size,
@@ -38,7 +38,7 @@ export function MulticaIcon({
   className,
   style,
   ...props
-}: MulticaIconProps) {
+}: CodeOPCIconProps) {
   const intro = mode === "intro";
   const think = mode === "think";
   const iconSrc = shape === "circle" ? ICON_CIRCLE : ICON_SQUIRCLE;
@@ -52,7 +52,7 @@ export function MulticaIcon({
       className={cn(
         "inline-block shrink-0",
         size == null && "size-[1em]",
-        intro && "multica-pop",
+        intro && "codeopc-pop",
         think && "animate-pulse",
         className,
       )}

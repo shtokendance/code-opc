@@ -367,7 +367,7 @@ logs a warning at startup.
 
 To store them encrypted (AES-256-GCM), the backend needs AWS KMS: data keys
 live in the `data_encryption_key` table wrapped by a KMS key, and the backend
-unwraps them with `kms:Decrypt`. Set `MULTICA_DATA_KEY_KMS_KEY_ID` to the KMS
+unwraps them with `kms:Decrypt`. Set `CODEOPC_DATA_KEY_KMS_KEY_ID` to the KMS
 key ARN, add a data key to the table, then encrypt the settings that already
 exist:
 

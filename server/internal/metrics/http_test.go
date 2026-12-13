@@ -35,8 +35,8 @@ func TestHTTPMiddlewareUsesRoutePatternLabels(t *testing.T) {
 	body := metricsRec.Body.String()
 
 	for _, want := range []string{
-		`multica_http_requests_total{method="GET",route="/api/issues/{id}",status="201"} 1`,
-		`multica_build_info{commit="abc123",version="v-test"} 1`,
+		`codeopc_http_requests_total{method="GET",route="/api/issues/{id}",status="201"} 1`,
+		`codeopc_build_info{commit="abc123",version="v-test"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)
@@ -72,10 +72,10 @@ func TestHTTPMiddlewareRecordsDaemonWorkspaceResponseSizeByStatus(t *testing.T) 
 	NewHandler(registry.Gatherer).ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := metricsRec.Body.String()
 	for _, want := range []string{
-		`multica_http_daemon_workspace_response_size_bytes_count{status="200"} 1`,
-		`multica_http_daemon_workspace_response_size_bytes_sum{status="200"} 2`,
-		`multica_http_daemon_workspace_response_size_bytes_count{status="304"} 1`,
-		`multica_http_daemon_workspace_response_size_bytes_sum{status="304"} 0`,
+		`codeopc_http_daemon_workspace_response_size_bytes_count{status="200"} 1`,
+		`codeopc_http_daemon_workspace_response_size_bytes_sum{status="200"} 2`,
+		`codeopc_http_daemon_workspace_response_size_bytes_count{status="304"} 1`,
+		`codeopc_http_daemon_workspace_response_size_bytes_sum{status="304"} 0`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)
@@ -92,7 +92,7 @@ func TestMetricsHandlerOnlyServesMetricsPath(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/metrics status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if body, _ := io.ReadAll(rec.Body); !strings.Contains(string(body), "multica_build_info") {
+	if body, _ := io.ReadAll(rec.Body); !strings.Contains(string(body), "codeopc_build_info") {
 		t.Fatalf("/metrics body missing build info: %s", body)
 	}
 
@@ -165,15 +165,15 @@ func TestHTTPMiddlewareCountsAllowListedRoutesByClient(t *testing.T) {
 	NewHandler(registry.Gatherer).ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := metricsRec.Body.String()
 	for _, want := range []string{
-		`multica_http_requests_by_client_total{method="GET",platform="web",route="/api/issues/{id}"} 1`,
-		`multica_http_requests_by_client_total{method="GET",platform="desktop",route="/api/issues/{id}"} 1`,
-		`multica_http_requests_by_client_total{method="GET",platform="cli",route="/api/issues/{id}"} 1`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="web",route="/api/issues/{id}"} 1`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="desktop",route="/api/issues/{id}"} 1`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="cli",route="/api/issues/{id}"} 1`,
 		// Missing and unrecognized headers share one bucket.
-		`multica_http_requests_by_client_total{method="GET",platform="unknown",route="/api/issues/{id}"} 2`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="unknown",route="/api/issues/{id}"} 2`,
 		// A route outside the allow list is folded into "other".
-		`multica_http_requests_by_client_total{method="GET",platform="daemon",route="other"} 1`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="daemon",route="other"} 1`,
 		// An unknown method token is bounded too.
-		`multica_http_requests_by_client_total{method="other",platform="web",route="other"} 1`,
+		`codeopc_http_requests_by_client_total{method="other",platform="web",route="other"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)

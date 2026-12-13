@@ -329,10 +329,10 @@ type Environment struct {
 	// scratch that the GC should reclaim on the normal schedule, and the
 	// sidecar rollback that protects a user's directory is unnecessary.
 	LocalDirectory bool
-	// MulticaConfigRoot is the private per-task config directory exported to
+	// CodeOPCConfigRoot is the private per-task config directory exported to
 	// child CLI invocations. It prevents implicit discovery of the daemon
 	// owner's ~/.codeopc profile without changing the provider-facing HOME.
-	MulticaConfigRoot string
+	CodeOPCConfigRoot string
 	// LocalWorktree is set when the task runs in worktree mode against a
 	// local_directory resource. The daemon calls Finalize on it after the
 	// agent exits to commit leftovers, drop the worktree, and learn the
@@ -613,7 +613,7 @@ func Prepare(params PrepareParams, logger *slog.Logger) (*Environment, error) {
 		WorkDir:           workDir,
 		LocalDirectory:    params.LocalWorkDir != "",
 		LocalWorktree:     localWorktree,
-		MulticaConfigRoot: multicaConfigRoot,
+		CodeOPCConfigRoot: multicaConfigRoot,
 		logger:            logger,
 		lockFile:          lockFile,
 	}
@@ -910,12 +910,12 @@ func Reuse(params ReuseParams, logger *slog.Logger) *Environment {
 		logger:           logger,
 	}
 	if env.RootDir != "" {
-		env.MulticaConfigRoot = filepath.Join(env.RootDir, "multica-config")
-		if err := os.MkdirAll(env.MulticaConfigRoot, 0o700); err != nil {
+		env.CodeOPCConfigRoot = filepath.Join(env.RootDir, "multica-config")
+		if err := os.MkdirAll(env.CodeOPCConfigRoot, 0o700); err != nil {
 			logger.Warn("execenv: restore task-local CodeOPC config directory failed; forcing fresh prepare", "error", err)
 			return nil
 		}
-		if err := os.Chmod(env.MulticaConfigRoot, 0o700); err != nil {
+		if err := os.Chmod(env.CodeOPCConfigRoot, 0o700); err != nil {
 			logger.Warn("execenv: restrict task-local CodeOPC config directory failed; forcing fresh prepare", "error", err)
 			return nil
 		}

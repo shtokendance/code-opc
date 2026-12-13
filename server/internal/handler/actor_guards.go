@@ -6,7 +6,7 @@ import (
 
 // humanActorOnlyMessage is what an agent relays to its user when it hits a
 // human-only route, so it names who has to act.
-const humanActorOnlyMessage = "only a person signed in to Multica can do this, not an agent run or machine token; ask the user to do it themselves in Multica"
+const humanActorOnlyMessage = "only a person signed in to CodeOPC can do this, not an agent run or machine token; ask the user to do it themselves in CodeOPC"
 
 // RequireHumanActor rejects machine credentials on human-only route groups.
 // Auth strips client-supplied X-Actor-Source and stamps task_token;

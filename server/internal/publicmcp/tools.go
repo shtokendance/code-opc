@@ -84,7 +84,7 @@ func init() {
 			write: false,
 			definition: map[string]any{
 				"name":        toolListWorkspaces,
-				"description": "List the Multica workspaces accessible with the current token.",
+				"description": "List the CodeOPC workspaces accessible with the current token.",
 				"annotations": readAnnotations,
 				"inputSchema": map[string]any{
 					"type":       "object",
@@ -97,7 +97,7 @@ func init() {
 			write: false,
 			definition: map[string]any{
 				"name":        toolSearch,
-				"description": "Search across Multica issues, docs, and projects in one call. Returns compact matches with web deep links.",
+				"description": "Search across CodeOPC issues, docs, and projects in one call. Returns compact matches with web deep links.",
 				"annotations": readAnnotations,
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -117,7 +117,7 @@ func init() {
 			write: false,
 			definition: map[string]any{
 				"name":        toolGetProjectContext,
-				"description": "Fetch an aggregated snapshot of a Multica project: project details, resources, linked docs, and active issues summary.",
+				"description": "Fetch an aggregated snapshot of a CodeOPC project: project details, resources, linked docs, and active issues summary.",
 				"annotations": readAnnotations,
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -158,7 +158,7 @@ func init() {
 			write: false,
 			definition: map[string]any{
 				"name":        toolGetIssue,
-				"description": "Read a Multica issue by identifier (e.g. MUL-123) or UUID, including pinned comments and bounded comment thread summaries or an expanded thread.",
+				"description": "Read a CodeOPC issue by identifier (e.g. MUL-123) or UUID, including pinned comments and bounded comment thread summaries or an expanded thread.",
 				"annotations": readAnnotations,
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -194,7 +194,7 @@ func init() {
 			write: false,
 			definition: map[string]any{
 				"name":        toolGetDoc,
-				"description": "Read a Multica doc's full Markdown content, metadata, and current revision.",
+				"description": "Read a CodeOPC doc's full Markdown content, metadata, and current revision.",
 				"annotations": readAnnotations,
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -226,7 +226,7 @@ func init() {
 			write: true,
 			definition: map[string]any{
 				"name":        toolCreateIssue,
-				"description": "Create a new Multica issue. Assigning an agent or squad (with an active status such as todo) dispatches work to Multica.",
+				"description": "Create a new CodeOPC issue. Assigning an agent or squad (with an active status such as todo) dispatches work to CodeOPC.",
 				"annotations": writeAnnotations(false),
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -279,7 +279,7 @@ func init() {
 			write: true,
 			definition: map[string]any{
 				"name":        toolAddComment,
-				"description": "Post a comment to a Multica issue (top-level or replying in a thread via parent_comment_id). Mentions like [@Name](mention://agent/<id>) can trigger agents.",
+				"description": "Post a comment to a CodeOPC issue (top-level or replying in a thread via parent_comment_id). Mentions like [@Name](mention://agent/<id>) can trigger agents.",
 				"annotations": writeAnnotations(false),
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -299,7 +299,7 @@ func init() {
 			write: true,
 			definition: map[string]any{
 				"name":        toolCreateDoc,
-				"description": "Create a new Multica doc in the workspace knowledge base.",
+				"description": "Create a new CodeOPC doc in the workspace knowledge base.",
 				"annotations": writeAnnotations(false),
 				"inputSchema": map[string]any{
 					"type": "object",
@@ -320,7 +320,7 @@ func init() {
 			write: true,
 			definition: map[string]any{
 				"name":        toolEditDoc,
-				"description": "Safely edit an existing Multica doc using either find-and-replace edits (preferred during live collaboration) or a base_revision-checked full update.",
+				"description": "Safely edit an existing CodeOPC doc using either find-and-replace edits (preferred during live collaboration) or a base_revision-checked full update.",
 				"annotations": writeAnnotations(true),
 				"inputSchema": map[string]any{
 					"type": "object",

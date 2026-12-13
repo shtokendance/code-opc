@@ -270,7 +270,7 @@
     "type_webhook": "Webhook",
     "label_field": "Rótulo (opcional)",
     "label_placeholder": "ex.: Manhã de dia útil",
-    "webhook_help": "O Multica gerará uma URL de webhook depois que você salvar. Envie um POST com qualquer JSON para disparar esta automação.",
+    "webhook_help": "O CodeOPC gerará uma URL de webhook depois que você salvar. Envie um POST com qualquer JSON para disparar esta automação.",
     "submit": "Adicionar acionador",
     "submitting": "Adicionando...",
     "toast_added_schedule": "Acionador de agendamento adicionado",
@@ -337,7 +337,7 @@
     "trigger_kind_schedule": "Agendamento",
     "trigger_kind_webhook": "Webhook",
     "section_webhook": "Webhook",
-    "webhook_help_create": "O Multica gerará uma URL de webhook depois que esta automação for criada. Envie um POST com qualquer JSON para essa URL para dispará-la.",
+    "webhook_help_create": "O CodeOPC gerará uma URL de webhook depois que esta automação for criada. Envie um POST com qualquer JSON para essa URL para dispará-la.",
     "webhook_help_edit": "Esta automação é disparada por webhook. Gerencie a URL (copiar / rotacionar) na página de detalhes da automação.",
     "webhook_created_title": "Automação por webhook pronta",
     "webhook_created_description": "Envie um POST com qualquer JSON para a URL abaixo e a automação será disparada. Copie agora — você também pode encontrá-la e rotacioná-la na página de detalhes da automação.",
@@ -576,7 +576,7 @@
       "slides": {
         "event": {
           "title": "Aguarde algo acontecer",
-          "description": "Não precisa manter um agente ocupado enquanto espera. Quando a condição é atendida, o Multica o retoma."
+          "description": "Não precisa manter um agente ocupado enquanto espera. Quando a condição é atendida, o CodeOPC o retoma."
         },
         "time": {
           "title": "Ou escolha um horário",
@@ -620,7 +620,7 @@
   "intro": {
     "label": "Automações",
     "title": "Deixe agentes iniciarem o trabalho por conta própria",
-    "description": "Defina um agendamento ou um webhook. A cada disparo, o Multica cria uma tarefa para um agente ou executa o agente diretamente. Escolha um modelo e ajuste.",
+    "description": "Defina um agendamento ou um webhook. A cada disparo, o CodeOPC cria uma tarefa para um agente ou executa o agente diretamente. Escolha um modelo e ajuste.",
     "templates": "Começar a partir de um modelo"
   }
 }

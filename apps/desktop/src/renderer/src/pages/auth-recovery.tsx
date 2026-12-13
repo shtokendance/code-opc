@@ -1,6 +1,6 @@
 import { useAuthStore } from "@multica/core/auth";
 import { Button } from "@multica/ui/components/ui/button";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import { useT } from "@multica/views/i18n";
 import { DragStrip } from "@multica/views/platform";
 
@@ -21,7 +21,7 @@ export function DesktopAuthRecoveryPage({
       <DragStrip />
       <div className="flex flex-1 items-center justify-center p-8">
         <div className="flex max-w-sm flex-col items-center text-center">
-          <MulticaIcon size={48} />
+          <CodeOPCIcon size={48} />
           <h1 className="mt-6 text-title font-semibold">
             {t(($) => $.desktop.recovery.title)}
           </h1>

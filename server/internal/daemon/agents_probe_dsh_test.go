@@ -28,7 +28,7 @@ func dshProbeFixture(t *testing.T, body string, manifest bool) string {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)
 	if manifest {
-		dir := filepath.Join(home, "profiles", dshMulticaProfileName)
+		dir := filepath.Join(home, "profiles", dshCodeOPCProfileName)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -140,8 +140,8 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 		path := dshProbeFixture(t, `exec sleep 30`, false)
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel()
-		if got := probeDshMulticaProfile(ctx, path).verdict; got != dshProbeUnavailable {
-			t.Fatalf("probeDshMulticaProfile() = %v, want %v", got, dshProbeUnavailable)
+		if got := probeDshCodeOPCProfile(ctx, path).verdict; got != dshProbeUnavailable {
+			t.Fatalf("probeDshCodeOPCProfile() = %v, want %v", got, dshProbeUnavailable)
 		}
 	})
 
@@ -151,8 +151,8 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 				shortenDshProbeTimeoutForHang(t)
 			}
 			path := dshProbeFixture(t, tc.body, tc.manifest)
-			if got := probeDshMulticaProfile(context.Background(), path).verdict; got != tc.want {
-				t.Fatalf("probeDshMulticaProfile() = %v, want %v", got, tc.want)
+			if got := probeDshCodeOPCProfile(context.Background(), path).verdict; got != tc.want {
+				t.Fatalf("probeDshCodeOPCProfile() = %v, want %v", got, tc.want)
 			}
 		})
 	}
@@ -164,7 +164,7 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 		for _, manifest := range manifests {
 			home := t.TempDir()
 			t.Setenv("DSH_HOME", home)
-			dir := filepath.Join(home, "profiles", dshMulticaProfileName)
+			dir := filepath.Join(home, "profiles", dshCodeOPCProfileName)
 			if err := os.MkdirAll(dir, 0o755); err != nil {
 				t.Fatal(err)
 			}
@@ -179,8 +179,8 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 				t.Fatal(err)
 			}
 			start := time.Now()
-			if got := probeDshMulticaProfile(context.Background(), path).verdict; got != dshProbeMissingProfile {
-				t.Fatalf("probeDshMulticaProfile() = %v, want missing", got)
+			if got := probeDshCodeOPCProfile(context.Background(), path).verdict; got != dshProbeMissingProfile {
+				t.Fatalf("probeDshCodeOPCProfile() = %v, want missing", got)
 			}
 			if time.Since(start) > time.Second {
 				t.Fatal("an unreferenced manifest still ran the probe")
@@ -196,7 +196,7 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 	t.Run("unparseable manifest still probes", func(t *testing.T) {
 		home := t.TempDir()
 		t.Setenv("DSH_HOME", home)
-		dir := filepath.Join(home, "profiles", dshMulticaProfileName)
+		dir := filepath.Join(home, "profiles", dshCodeOPCProfileName)
 		if err := os.MkdirAll(dir, 0o755); err != nil {
 			t.Fatal(err)
 		}
@@ -210,8 +210,8 @@ func TestProbeDshMulticaProfile(t *testing.T) {
 		if err := os.WriteFile(path, []byte(script), 0o755); err != nil {
 			t.Fatal(err)
 		}
-		if got := probeDshMulticaProfile(context.Background(), path).verdict; got != dshProbeUnavailable {
-			t.Fatalf("probeDshMulticaProfile() = %v, want unavailable", got)
+		if got := probeDshCodeOPCProfile(context.Background(), path).verdict; got != dshProbeUnavailable {
+			t.Fatalf("probeDshCodeOPCProfile() = %v, want unavailable", got)
 		}
 		if _, err := os.Stat(marker); err != nil {
 			t.Fatal("dsh --probe did not run for an unparseable manifest")
@@ -593,16 +593,16 @@ func TestProbeBuiltinRuntime_DshLegacyProfile(t *testing.T) {
 			if !strings.Contains(reason, "dsh.profile.bundles") {
 				t.Fatalf("missing migration guidance: %s", reason)
 			}
-			if err := provisionDshMulticaProfile(context.Background(), path, d.logger); err == nil {
+			if err := provisionDshCodeOPCProfile(context.Background(), path, d.logger); err == nil {
 				t.Fatal("explicit provisioning did not refuse the existing bridge")
 			}
 			if d.dshInstallInFlight.Load() {
 				t.Fatal("migration started automatic provisioning")
 			}
-			if dshMulticaProfilePresent() {
+			if dshCodeOPCProfilePresent() {
 				t.Fatal("invalid profile will not force a discovery round")
 			}
-			data, err := os.ReadFile(filepath.Join(home, "profiles", dshMulticaProfileName, "package.json"))
+			data, err := os.ReadFile(filepath.Join(home, "profiles", dshCodeOPCProfileName, "package.json"))
 			if err != nil || string(data) != manifest {
 				t.Fatalf("profile changed: %s, %v", data, err)
 			}

@@ -33,8 +33,8 @@ type Config struct {
 	// ErrGitHubAppNotCovered when no bound installation authorizes the
 	// repository. The token stays in the transient request copy only.
 	GitHubAppToken    func(ctx context.Context, owner, repo string) (string, int64, error) `json:"-"`
-	MulticaURL        string                                                               `json:"multica_url"`
-	MulticaToken      string                                                               `json:"multica_token"`
+	CodeOPCURL        string                                                               `json:"multica_url"`
+	CodeOPCToken      string                                                               `json:"multica_token"`
 	WorkspaceID       string                                                               `json:"workspace_id"`
 	QoderURL          string                                                               `json:"qoder_url"`
 	QoderToken        string                                                               `json:"qoder_token"`
@@ -101,7 +101,7 @@ func New(cfg Config, log *slog.Logger) (*Bridge, error) {
 	if cfg.Name == "" {
 		cfg.Name = "Qoder Cloud Agents"
 	}
-	m, err := newAPI(cfg.MulticaURL, cfg.MulticaToken, cfg.WorkspaceID)
+	m, err := newAPI(cfg.CodeOPCURL, cfg.CodeOPCToken, cfg.WorkspaceID)
 	if err != nil {
 		return nil, fmt.Errorf("CodeOPC: %w", err)
 	}
@@ -924,7 +924,7 @@ func (b *Bridge) Check(ctx context.Context) error {
 		{b.qoder, "/environments/" + url.PathEscape(b.cfg.EnvironmentID), b.cfg.EnvironmentID, "Qoder environment"},
 	}
 	for _, resource := range resources {
-		if resource.api == b.codeopc && strings.HasPrefix(b.cfg.MulticaToken, "mdt_") {
+		if resource.api == b.codeopc && strings.HasPrefix(b.cfg.CodeOPCToken, "mdt_") {
 			continue
 		}
 		var response struct {

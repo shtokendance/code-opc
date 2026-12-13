@@ -887,8 +887,8 @@ func resolveAgentExecutablePath(cmd string) (string, error) {
 	if strings.ContainsAny(cmd, "/\\") {
 		return canonicalConfiguredExecutablePath(resolved), nil
 	}
-	if isInMulticaHooksDir(resolved) {
-		if unshadowed, err := lookPathExcludingMulticaHooks(cmd); err == nil {
+	if isInCodeOPCHooksDir(resolved) {
+		if unshadowed, err := lookPathExcludingCodeOPCHooks(cmd); err == nil {
 			return unshadowed, nil
 		}
 	}
@@ -936,12 +936,12 @@ func reresolveAgentCommand(cmd string) (string, bool) {
 	return "", false
 }
 
-func lookPathExcludingMulticaHooks(cmd string) (string, error) {
+func lookPathExcludingCodeOPCHooks(cmd string) (string, error) {
 	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
 		if dir == "" {
 			dir = "."
 		}
-		if isMulticaHooksDir(dir) {
+		if isCodeOPCHooksDir(dir) {
 			continue
 		}
 		candidate := filepath.Join(dir, cmd)
@@ -952,14 +952,14 @@ func lookPathExcludingMulticaHooks(cmd string) (string, error) {
 	return "", exec.ErrNotFound
 }
 
-func isInMulticaHooksDir(path string) bool {
+func isInCodeOPCHooksDir(path string) bool {
 	if path == "" {
 		return false
 	}
-	return isMulticaHooksDir(filepath.Dir(path))
+	return isCodeOPCHooksDir(filepath.Dir(path))
 }
 
-func isMulticaHooksDir(dir string) bool {
+func isCodeOPCHooksDir(dir string) bool {
 	home, err := os.UserHomeDir()
 	if err != nil || home == "" {
 		return false

@@ -160,7 +160,7 @@
       "doc_title": "Чек-лист для новичков",
       "doc_meta": "Mia · изменено 2 часа назад",
       "heading": "Первая неделя",
-      "task_accounts": "Завести аккаунты GitHub и Multica",
+      "task_accounts": "Завести аккаунты GitHub и CodeOPC",
       "task_guide": "Прочитать инженерный гайд",
       "task_issue": "Взять первую задачу",
       "quote": "Перед откатом остановите worker'ы, затем выполните migrate down.",

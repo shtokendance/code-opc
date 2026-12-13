@@ -72,7 +72,7 @@ var docCreateCmd = &cobra.Command{
 		"task-scoped research reports, analyses, drafts, or checklists; deliver those where your " +
 		"task delivers its result (your issue comment, chat reply, doc discussion reply, or final output) instead.\n\n" +
 		"Only create a doc when the user or task instructions (issue, comment, or autopilot prompt) " +
-		"explicitly ask for one. Check `multica doc list` or `multica doc search` " +
+		"explicitly ask for one. Check `codeopc doc list` or `codeopc doc search` " +
 		"first so you do not duplicate an existing doc, and pass --folder when an appropriate folder " +
 		"exists rather than leaving it at the top level.",
 	RunE: runDocCreate,
@@ -179,7 +179,7 @@ var docFolderCreateCmd = &cobra.Command{
 	Use:   "create",
 	Short: "Create a doc folder",
 	Long: "Create a folder in the workspace knowledge base.\n\n" +
-		"Check `multica doc folder list` first, and only create a new folder when the user or task instructions explicitly ask for one.",
+		"Check `codeopc doc folder list` first, and only create a new folder when the user or task instructions explicitly ask for one.",
 	RunE: runDocFolderCreate,
 }
 

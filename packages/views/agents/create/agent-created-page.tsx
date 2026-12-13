@@ -13,7 +13,7 @@ import {
   agentListOptions,
   squadListOptions,
 } from "@multica/core/workspace/queries";
-import { MulticaStarRow } from "@multica/ui/components/common/multica-graphics";
+import { MulticaStarRow } from "@multica/ui/components/common/codeopc-graphics";
 import { Button } from "@multica/ui/components/ui/button";
 import { Skeleton } from "@multica/ui/components/ui/skeleton";
 import { cn } from "@multica/ui/lib/utils";

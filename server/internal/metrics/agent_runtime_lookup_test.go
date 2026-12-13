@@ -9,7 +9,7 @@ import (
 	dto "github.com/prometheus/client_model/go"
 )
 
-const runtimeLookupMetric = "multica_agent_runtime_lookup_total"
+const runtimeLookupMetric = "codeopc_agent_runtime_lookup_total"
 
 // TestAgentRuntimeLookupPrewarmsEverySeries asserts the counter ships every
 // source x result combination at zero. An absent series and a zero series look

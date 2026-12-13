@@ -1,6 +1,6 @@
 ---
 name: codeopc-platform
-description: "Use for CodeOPC actions the runtime brief does not fully cover: issue and PR contracts, sub-issues, batch changes, saved views, comment charts and files, mentions, inbox, docs, agents, squads, autopilots, projects, runtimes, local environments, skill import, themes. Not for product code you are working on."
+description: "Use for CodeOPC actions the runtime brief does not fully cover: issue and PR contracts, sub-issues, batch changes, saved views, comment charts and files, mentions, inbox, docs, agents, squads, autopilots, projects, runtimes, local environments, skill import, themes. Not for product code you edit."
 user-invocable: false
 allowed-tools: Bash(codeopc *), Bash(git *), Bash(gh *)
 ---
@@ -28,9 +28,9 @@ Read the invariants below, then open the reference(s) your task actually needs
 | `references/agents.md` | Creating, copying or debugging an agent definition: fields, secrets, MCP config, skill binding |
 | `references/squads.md` | Squads: leader routing, roster, member briefs and handoff mode (`leader` / `direct`), recording leader activity, why a squad did or did not run |
 | `references/autopilots.md` | Autopilots: schedule / webhook / manual triggers, `create_issue` vs `run_only`, why one did not fire |
-| `references/projects.md` | Projects and their durable resources (`github_repo`, `local_directory`, worktree mode); project workflows — status columns, handoffs, a `[Project workflow]` block in your prompt, reading or changing a workflow (`codeopc workflow`, `codeopc project workflow`) |
+| `references/projects.md` | Projects and their durable resources (`github_repo`, `local_directory`, worktree mode); project workflows — status columns, handoffs, a `[Project workflow]` block in your prompt, reading or changing a workflow (`codeopc workflow`, `codeopc project workflow`); progress, activity and overview (`codeopc project progress` / `activity` / `overview`) |
 | `references/runtimes.md` | Runtimes, daemons, `repo checkout`, and the task CLI boundary |
-| `references/environments.md` | Local environments in the issue sidebar: writing `.codeopc/environments.toml`, `codeopc env start` / `stop` / `list`, detected servers |
+| `references/environments.md` | Local environments in the issue sidebar: writing `.multica/environments.toml`, `multica env start` / `stop` / `list`, detected servers |
 | `references/skill-import.md` | Importing a skill into this workspace from a URL or a local archive; editing a workspace skill's content without overwriting someone else's save (`--base-revision`) |
 | `references/themes.md` | Building or changing a CodeOPC app theme: the format, the checker, delivering to Desktop's themes folder or as a `.zip` |
 | `references/inbox.md` | Going through the runtime owner's inbox for them: listing unread notifications, marking read or unread, archiving, snoozing, bulk clean-up (`codeopc inbox`) |
@@ -52,7 +52,7 @@ These hold across every reference and are not repeated there.
 **Read before you write.** Start with the read-only commands the reference you
 opened names — most domains have a `list` and a `get` that take `--output json`
 and have no side effects. Run those before any mutation. When a command's shape
-is unclear, `codeopc <command> --help` beats guessing at flags.
+is unclear, `multica <command> --help` beats guessing at flags.
 
 **A name is not an id.** Mention links, assignment, and every `--*-id` flag take
 a real UUID from the matching `list --output json`. Never type a display name

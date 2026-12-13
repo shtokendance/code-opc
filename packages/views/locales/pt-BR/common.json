@@ -61,7 +61,7 @@
   "lark_bind": {
     "page_title": "Vincule sua conta do Feishu / Lark",
     "redeeming": "Vinculando sua conta...",
-    "needs_auth_description": "Entre para conectar sua conta do Feishu / Lark à sua conta do Multica.",
+    "needs_auth_description": "Entre para conectar sua conta do Feishu / Lark à sua conta do CodeOPC.",
     "sign_in": "Entrar",
     "done_title": "Conta vinculada",
     "done_description": "Sua próxima mensagem para o bot no Feishu / Lark irá direto para o agente. Você pode fechar esta aba.",
@@ -69,14 +69,14 @@
     "error_admin_hint": "Se isso continuar acontecendo, peça ao administrador do espaço de trabalho para reenviar o link de vinculação pelo Lark.",
     "error_missing_token": "O link está sem o token de vinculação. Peça ao bot para enviar um novo no Lark.",
     "error_expired": "Este link de vinculação é inválido ou expirou (os links valem por 15 minutos). Peça ao bot para enviar um novo.",
-    "error_already_bound": "Esta conta do Feishu / Lark já está vinculada a outra conta do Multica. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
-    "error_not_member": "Você entrou com uma conta do Multica que não é membro deste espaço de trabalho.",
+    "error_already_bound": "Esta conta do Feishu / Lark já está vinculada a outra conta do CodeOPC. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
+    "error_not_member": "Você entrou com uma conta do CodeOPC que não é membro deste espaço de trabalho.",
     "error_unknown": "Algo deu errado. Tente novamente e, se o problema persistir, fale com o administrador do espaço de trabalho."
   },
   "slack_bind": {
     "page_title": "Vincule sua conta do Slack",
     "redeeming": "Vinculando sua conta...",
-    "needs_auth_description": "Entre para conectar sua conta do Slack à sua conta do Multica.",
+    "needs_auth_description": "Entre para conectar sua conta do Slack à sua conta do CodeOPC.",
     "sign_in": "Entrar",
     "done_title": "Conta vinculada",
     "done_description": "Sua próxima mensagem para o bot no Slack irá direto para o agente. Você pode fechar esta aba.",
@@ -84,14 +84,14 @@
     "error_admin_hint": "Se isso continuar acontecendo, envie outra mensagem para o bot no Slack para obter um novo link.",
     "error_missing_token": "O link está sem o token. Envie outra mensagem para o bot no Slack para obter um novo.",
     "error_expired": "Este link é inválido ou expirou (os links valem por 15 minutos). Envie outra mensagem para o bot para obter um novo.",
-    "error_already_bound": "Esta conta do Slack já está vinculada a outra conta do Multica. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
-    "error_not_member": "Você entrou com uma conta do Multica que não é membro deste espaço de trabalho.",
+    "error_already_bound": "Esta conta do Slack já está vinculada a outra conta do CodeOPC. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
+    "error_not_member": "Você entrou com uma conta do CodeOPC que não é membro deste espaço de trabalho.",
     "error_unknown": "Algo deu errado. Tente novamente e, se o problema persistir, fale com o administrador do espaço de trabalho."
   },
   "dingtalk_bind": {
     "page_title": "Vincule sua conta do DingTalk",
     "redeeming": "Vinculando sua conta...",
-    "needs_auth_description": "Entre para conectar sua conta do DingTalk à sua conta do Multica.",
+    "needs_auth_description": "Entre para conectar sua conta do DingTalk à sua conta do CodeOPC.",
     "sign_in": "Entrar",
     "done_title": "Conta vinculada",
     "done_description": "Sua próxima mensagem para o bot no DingTalk irá direto para o agente. Você pode fechar esta aba.",
@@ -99,14 +99,14 @@
     "error_admin_hint": "Se isso continuar acontecendo, envie outra mensagem para o bot no DingTalk para obter um novo link.",
     "error_missing_token": "O link está sem o token. Envie outra mensagem para o bot no DingTalk para obter um novo.",
     "error_expired": "Este link é inválido ou expirou (os links valem por 15 minutos). Envie outra mensagem para o bot para obter um novo.",
-    "error_already_bound": "Esta conta do DingTalk já está vinculada a outra conta do Multica. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
-    "error_not_member": "Você entrou com uma conta do Multica que não é membro deste espaço de trabalho.",
+    "error_already_bound": "Esta conta do DingTalk já está vinculada a outra conta do CodeOPC. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
+    "error_not_member": "Você entrou com uma conta do CodeOPC que não é membro deste espaço de trabalho.",
     "error_unknown": "Algo deu errado. Tente novamente e, se o problema persistir, fale com o administrador do espaço de trabalho."
   },
   "telegram_bind": {
     "page_title": "Vincule sua conta do Telegram",
     "redeeming": "Vinculando sua conta...",
-    "needs_auth_description": "Entre para conectar sua conta do Telegram à sua conta do Multica.",
+    "needs_auth_description": "Entre para conectar sua conta do Telegram à sua conta do CodeOPC.",
     "sign_in": "Entrar",
     "done_title": "Conta vinculada",
     "done_description": "Sua próxima mensagem para o bot no Telegram irá direto para o agente. Você pode fechar esta aba.",
@@ -114,8 +114,8 @@
     "error_admin_hint": "Se isso continuar acontecendo, envie outra mensagem para o bot no Telegram para obter um novo link.",
     "error_missing_token": "O link está sem o token. Envie outra mensagem para o bot no Telegram para obter um novo.",
     "error_expired": "Este link é inválido ou expirou (os links valem por 15 minutos). Envie outra mensagem para o bot para obter um novo.",
-    "error_already_bound": "Esta conta do Telegram já está vinculada a outra conta do Multica. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
-    "error_not_member": "Você entrou com uma conta do Multica que não é membro deste espaço de trabalho.",
+    "error_already_bound": "Esta conta do Telegram já está vinculada a outra conta do CodeOPC. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
+    "error_not_member": "Você entrou com uma conta do CodeOPC que não é membro deste espaço de trabalho.",
     "error_unknown": "Algo deu errado. Tente novamente e, se o problema persistir, fale com o administrador do espaço de trabalho."
   },
   "expandable_description": {
@@ -125,7 +125,7 @@
   "wecom_bind": {
     "page_title": "Vincule sua conta do WeCom",
     "redeeming": "Vinculando sua conta...",
-    "needs_auth_description": "Entre para conectar sua conta do WeCom à sua conta do Multica.",
+    "needs_auth_description": "Entre para conectar sua conta do WeCom à sua conta do CodeOPC.",
     "sign_in": "Entrar",
     "done_title": "Conta vinculada",
     "done_description": "Sua próxima mensagem para o bot no WeCom irá direto para o agente. Você pode fechar esta aba.",
@@ -133,14 +133,14 @@
     "error_admin_hint": "Se isso continuar acontecendo, envie outra mensagem para o bot no WeCom para obter um novo link.",
     "error_missing_token": "O link está sem o token. Envie outra mensagem para o bot no WeCom para obter um novo.",
     "error_expired": "Este link é inválido ou expirou (os links valem por 15 minutos). Envie outra mensagem para o bot para obter um novo.",
-    "error_already_bound": "Esta conta do WeCom já está vinculada a outra conta do Multica. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
-    "error_not_member": "Você entrou com uma conta do Multica que não é membro deste espaço de trabalho.",
+    "error_already_bound": "Esta conta do WeCom já está vinculada a outra conta do CodeOPC. Desvincule-a dessa conta primeiro antes de vinculá-la aqui.",
+    "error_not_member": "Você entrou com uma conta do CodeOPC que não é membro deste espaço de trabalho.",
     "error_unknown": "Algo deu errado. Tente novamente e, se o problema persistir, fale com o administrador do espaço de trabalho."
   },
   "not_found": {
     "title": "Página não encontrada",
     "description": "A página que você procura não existe ou foi movida.",
-    "back_to_multica": "Voltar ao Multica"
+    "back_to_multica": "Voltar ao CodeOPC"
   },
   "navigation": {
     "open_in_new_tab": "Abrir em nova aba"

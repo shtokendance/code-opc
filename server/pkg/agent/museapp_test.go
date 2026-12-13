@@ -268,8 +268,8 @@ func TestMuseAppExecuteForwardsTaskToken(t *testing.T) {
 	session, err := b.Execute(context.Background(), "do the thing", ExecOptions{
 		Cwd:                "/tmp/work-1",
 		TaskToken:          "mat_abc123",
-		MulticaServerURL:   "https://codeopc.example.com",
-		MulticaWorkspaceID: "ws-123",
+		CodeOPCServerURL:   "https://codeopc.example.com",
+		CodeOPCWorkspaceID: "ws-123",
 	})
 	if err != nil {
 		t.Fatalf("Execute = %v", err)

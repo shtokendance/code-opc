@@ -9,7 +9,7 @@ import {
   Lock,
   Shield,
 } from "@multica/ui/icons";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import {
   Card,
   CardContent,
@@ -232,7 +232,7 @@ export function McpOAuthAuthorizePage({
         <Card className="w-full max-w-md shadow-floating">
           <CardHeader className="text-center">
             <div className="mx-auto mb-3">
-              <MulticaIcon size={36} />
+              <CodeOPCIcon size={36} />
             </div>
             <CardTitle className="text-title-lg">
               {t(($) => $.mcp_oauth.errors.title)}
@@ -265,7 +265,7 @@ export function McpOAuthAuthorizePage({
               className="size-4 text-faint-foreground"
               aria-hidden="true"
             />
-            <MulticaIcon size={40} />
+            <CodeOPCIcon size={40} />
           </div>
           <CardTitle className="text-title-lg">
             {t(($) => $.mcp_oauth.title, { client: clientInfo.client_name })}

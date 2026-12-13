@@ -186,7 +186,7 @@ func taskScopedAuthToken(task Task) (string, error) {
 // to the server. First visible output still flushes immediately via firstVisible.
 var taskMessageFlushInterval = 150 * time.Millisecond
 
-func taskMulticaEnvironment(task Task, provider, agentName, token, configRoot, workspacesRoot, serverURL string, healthPort, slot int, tempDir string) map[string]string {
+func taskCodeOPCEnvironment(task Task, provider, agentName, token, configRoot, workspacesRoot, serverURL string, healthPort, slot int, tempDir string) map[string]string {
 	env := map[string]string{
 		"CODEOPC_TOKEN":        token,
 		cli.TaskConfigRootEnv:  configRoot,
@@ -2621,7 +2621,7 @@ func builtinProbeNeedsConfirmation(verdict builtinProbeVerdict) bool {
 	return verdict != builtinProbeBelowMinimum
 }
 
-const dshProfileMigrationReason = "the codeopc DSH profile needs manual migration; back up the profile, build a compatible " + dshMulticaRuntimePackage + " bundle from https://github.com/multica-ai/dsh-multica-runtime following its README, install the directory or tarball with dsh plugin, and update dsh.profile.bundles to load " + dshMulticaRuntimePackage + " instead of " + dshLegacyRuntimePackage + "; a dependencies entry alone does not load the runtime"
+const dshProfileMigrationReason = "the codeopc DSH profile needs manual migration; back up the profile, build a compatible " + dshCodeOPCRuntimePackage + " bundle from https://github.com/multica-ai/dsh-multica-runtime following its README, install the directory or tarball with dsh plugin, and update dsh.profile.bundles to load " + dshCodeOPCRuntimePackage + " instead of " + dshLegacyRuntimePackage + "; a dependencies entry alone does not load the runtime"
 
 // dshMissingProfileReason is the user-facing explanation for a
 // builtinProbeMissingProfile drop. It names the repair because nothing else in
@@ -2858,7 +2858,7 @@ probeLoop:
 		// "CodeOPC cannot see my dsh at all".
 		//
 		// LAST, after version detection has succeeded, and that order is the
-		// point. probeDshMulticaProfile cannot tell "the profile refused" from
+		// point. probeDshCodeOPCProfile cannot tell "the profile refused" from
 		// "the thing I ran is not a working CLI", and exec.LookPath is far too
 		// weak a proxy for the second: on Windows the CLI is a .cmd shim that
 		// LookPath happily resolves and that exits 9009 — cmd.exe's "command
@@ -2879,7 +2879,7 @@ probeLoop:
 			// daemon may be the stale side of the skew. A probe that merely
 			// failed is transient, on the same rule every other provider's
 			// version probe gets.
-			profileProbe := probeDshMulticaProfile(ctx, resolved.Path)
+			profileProbe := probeDshCodeOPCProfile(ctx, resolved.Path)
 			switch profileProbe.verdict {
 			case dshProbeOK:
 			case dshProbeNeedsMigration:
@@ -2910,7 +2910,7 @@ probeLoop:
 				// is. The labelled break matters: a bare one would leave only
 				// the switch and fall through to registering a runtime whose
 				// profile answered nothing.
-				transientReason = fmt.Sprintf("%s (DSH %s; profile %q)", dshProbeFailedReason, dshDiagnosticOutput([]byte(version)), dshMulticaProfileManifestPath())
+				transientReason = fmt.Sprintf("%s (DSH %s; profile %q)", dshProbeFailedReason, dshDiagnosticOutput([]byte(version)), dshCodeOPCProfileManifestPath())
 				if profileProbe.detail != "" {
 					transientReason += ": " + profileProbe.detail
 				}
@@ -9930,7 +9930,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	// binary from an arbitrary command speaking its protocol. Reused here so
 	// the gate and the backend cannot disagree about which one is running.
 	// The transcript config lookup needs only the inherited environment plus
-	// allowed custom_env (and Qoder's custom_args); taskMulticaEnvironment below
+	// allowed custom_env (and Qoder's custom_args); taskCodeOPCEnvironment below
 	// does not override config or home variables. Apply the same blocklist as
 	// the eventual child env.
 	transcriptMigrated := false
@@ -10068,7 +10068,7 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 	}
 
 	prompt, skillInvocation := buildRuntimePrompt(task, provider, env.SkillDirectories, promptOptions...)
-	agentEnv := taskMulticaEnvironment(task, provider, agentName, agentToken, env.MulticaConfigRoot, taskWSRoot, d.cfg.ServerBaseURL, d.cfg.HealthPort, slot, taskTempDir)
+	agentEnv := taskCodeOPCEnvironment(task, provider, agentName, agentToken, env.CodeOPCConfigRoot, taskWSRoot, d.cfg.ServerBaseURL, d.cfg.HealthPort, slot, taskTempDir)
 	if checkoutMode := repoCheckoutModeFor(provider, runtime.GOOS); checkoutMode != "" {
 		agentEnv[repoCheckoutModeEnv] = checkoutMode
 	}
@@ -10407,8 +10407,8 @@ func (d *Daemon) runTask(ctx context.Context, task Task, provider string, slot i
 		ResumeExpected:         task.PriorSessionID != "",
 		ResumeContinuityNotice: backendResumeContinuityNotice(task),
 		TaskToken:              agentToken,
-		MulticaServerURL:       d.cfg.ServerBaseURL,
-		MulticaWorkspaceID:     task.WorkspaceID,
+		CodeOPCServerURL:       d.cfg.ServerBaseURL,
+		CodeOPCWorkspaceID:     task.WorkspaceID,
 		ExtraArgs:              extraArgs,
 		CustomArgs:             customArgs,
 		McpConfig:              mcpConfig,

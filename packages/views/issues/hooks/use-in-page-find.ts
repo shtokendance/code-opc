@@ -15,12 +15,12 @@ import { isImeComposing } from "@multica/core/utils";
 // DOM mutation, so it works over React-rendered markdown AND the
 // contenteditable title/description editors without fighting ProseMirror.
 
-const HIGHLIGHT_NAME = "multica-find";
+const HIGHLIGHT_NAME = "codeopc-find";
 // While the query is being typed, the first match moves with every keystroke.
 // Mounting each one's comment would mount and drop timeline rows per
 // keystroke, so an unmounted match is brought in once typing pauses.
 const TYPING_REVEAL_DELAY_MS = 150;
-const ACTIVE_HIGHLIGHT_NAME = "multica-find-active";
+const ACTIVE_HIGHLIGHT_NAME = "codeopc-find-active";
 
 /** Marks the root of a searchable body inside the virtual region. */
 export const FIND_UNIT_ATTRIBUTE = "data-find-unit";

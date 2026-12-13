@@ -14,7 +14,7 @@ import {
   Undo2,
 } from "@multica/ui/icons";
 import { Button } from "@multica/ui/components/ui/button";
-import { MulticaBleedMark } from "@multica/ui/components/common/multica-graphics";
+import { MulticaBleedMark } from "@multica/ui/components/common/codeopc-graphics";
 import {
   undoArchiveInboxBatch,
   undoUnsubscribeArchiveInbox,

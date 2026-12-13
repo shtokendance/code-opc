@@ -14,12 +14,12 @@
   "new_page": {
     "back": "Voltar",
     "log_out": "Sair",
-    "title": "Boas-vindas ao Multica",
+    "title": "Boas-vindas ao CodeOPC",
     "description": "Um espaço de trabalho onde você e seus colegas de equipe de IA trabalham lado a lado — assumindo tarefas, deixando comentários e compartilhando o mesmo contexto."
   },
   "creation_disabled": {
     "title": "A criação de espaços de trabalho está desativada",
-    "description": "Esta instância do Multica não permite a criação de novos espaços de trabalho. Peça ao seu administrador um convite para um espaço de trabalho existente."
+    "description": "Esta instância do CodeOPC não permite a criação de novos espaços de trabalho. Peça ao seu administrador um convite para um espaço de trabalho existente."
   },
   "no_access": {
     "title": "Espaço de trabalho indisponível",

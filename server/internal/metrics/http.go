@@ -23,11 +23,11 @@ type HTTPMetrics struct {
 const daemonWorkspaceRoutePattern = "/api/daemon/workspaces"
 
 // clientRouteOther is the route label for every route outside
-// clientRouteAllowList on multica_http_requests_by_client_total.
+// clientRouteAllowList on codeopc_http_requests_by_client_total.
 const clientRouteOther = "other"
 
 // clientRouteAllowList names the high-volume routes that
-// multica_http_requests_by_client_total splits by calling client. Every other
+// codeopc_http_requests_by_client_total splits by calling client. Every other
 // route is counted under "other", so the series count stays at
 // platforms x methods x (len(list)+1) however many routes the server grows.
 // Add a route here when an API-volume investigation needs it split by client.
@@ -51,7 +51,7 @@ var clientRouteAllowList = map[string]struct{}{
 }
 
 // ClientRouteAllowList returns the routes split by client on
-// multica_http_requests_by_client_total, so the router can verify each one
+// codeopc_http_requests_by_client_total, so the router can verify each one
 // still exists.
 func ClientRouteAllowList() []string {
 	routes := make([]string, 0, len(clientRouteAllowList))
@@ -89,7 +89,7 @@ func NewHTTPMetrics() *HTTPMetrics {
 			Help:      "Total HTTP requests served by the API server.",
 		}, []string{"method", "route", "status"}),
 		requestsByClient: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Namespace: "multica",
+			Namespace: "codeopc",
 			Subsystem: "http",
 			Name:      "requests_by_client_total",
 			Help:      "HTTP requests by calling client (X-Client-Platform) for a fixed set of high-volume routes; all other routes are counted as route=\"other\".",

@@ -70,8 +70,8 @@ vi.mock("@multica/ui/components/common/theme-provider", () => ({
   ThemeProvider: ({ children }: { children: ReactNode }) => <>{children}</>,
   useTheme: () => ({ theme: "system" }),
 }));
-vi.mock("@multica/ui/components/common/multica-icon", () => ({
-  MulticaIcon: () => <div data-testid="app-loading" />,
+vi.mock("@multica/ui/components/common/codeopc-icon", () => ({
+  CodeOPCIcon: () => <div data-testid="app-loading" />,
 }));
 vi.mock("@multica/ui/components/ui/sonner", () => ({ Toaster: () => null }));
 vi.mock("@multica/views/locales", () => ({ RESOURCES: { en: {} } }));

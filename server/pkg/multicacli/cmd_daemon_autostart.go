@@ -12,7 +12,7 @@ package multicacli
 //	          when no systemd user session is available
 //
 // `daemon start` never registers. It prints a one-line hint when nothing is
-// registered, and may silently REFRESH an existing Multica-owned entry to
+// registered, and may silently REFRESH an existing CodeOPC-owned entry to
 // heal a moved executable path — "owned" means carrying our marker (a
 // comment line in a unit/.desktop, a ManagedBy key in a plist; the Run value
 // name itself), so a hand-written file at the same path is never rewritten.
@@ -157,7 +157,7 @@ var daemonAutostartCmd = &cobra.Command{
 		"re-runs 'codeopc daemon start --foreground' for this profile — a Run key on Windows, a " +
 		"launchd LaunchAgent on macOS, a systemd user unit (or an XDG autostart entry when systemd " +
 		"is unavailable) on Linux. 'codeopc daemon start' never registers on its own; it only hints " +
-		"and refreshes an existing Multica-created entry. 'daemon stop' stops the daemon for now and " +
+		"and refreshes an existing CodeOPC-created entry. 'daemon stop' stops the daemon for now and " +
 		"does not remove the registration.",
 }
 
@@ -415,7 +415,7 @@ func shouldManageAutostart() bool {
 //
 //   - nothing registered at all → print a one-line hint (only where a human
 //     can see it) pointing at `codeopc daemon autostart enable`;
-//   - an enabled Multica-owned entry exists → silently rewrite it so a
+//   - an enabled CodeOPC-owned entry exists → silently rewrite it so a
 //     moved executable (Homebrew upgrade, self-update) or a refreshed PATH
 //     heals;
 //   - an entry exists at our path but is disabled or not ours, or we are

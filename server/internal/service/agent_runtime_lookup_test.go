@@ -152,9 +152,9 @@ func TestRuntimeLookupGetManySuccessClassifiesEachID(t *testing.T) {
 func lookupCount(t *testing.T, m *obsmetrics.BusinessMetrics, source, result string) float64 {
 	t.Helper()
 
-	fam := obsmetrics.GatherForTest(t, m)["multica_agent_runtime_lookup_total"]
+	fam := obsmetrics.GatherForTest(t, m)["codeopc_agent_runtime_lookup_total"]
 	if fam == nil {
-		t.Fatalf("multica_agent_runtime_lookup_total not registered")
+		t.Fatalf("codeopc_agent_runtime_lookup_total not registered")
 	}
 	for _, mtr := range fam.GetMetric() {
 		if labelValue(mtr, "source") == source && labelValue(mtr, "result") == result {

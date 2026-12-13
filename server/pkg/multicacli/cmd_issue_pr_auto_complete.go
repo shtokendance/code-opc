@@ -92,7 +92,7 @@ func printIssuePRAutoLink(autoLink map[string]any) {
 	case "no_integration":
 		fmt.Fprintln(os.Stdout, "Auto-link: inactive (no GitHub App or Git host is connected to this workspace); PRs will not link to issues or complete them on merge.")
 	case "disabled":
-		fmt.Fprintln(os.Stdout, "Auto-link: off in workspace settings; new PRs will not link to issues automatically. Link one with `multica issue pull-requests link`.")
+		fmt.Fprintln(os.Stdout, "Auto-link: off in workspace settings; new PRs will not link to issues automatically. Link one with `codeopc issue pull-requests link`.")
 	case "":
 		fmt.Fprintln(os.Stdout, "Auto-link: inactive.")
 	default:

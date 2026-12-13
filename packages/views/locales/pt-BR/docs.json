@@ -158,7 +158,7 @@
       "doc_title": "Checklist de integração",
       "doc_meta": "Mia · editado há 2 horas",
       "heading": "Primeira semana",
-      "task_accounts": "Criar contas no GitHub e no Multica",
+      "task_accounts": "Criar contas no GitHub e no CodeOPC",
       "task_guide": "Ler o guia de engenharia",
       "task_issue": "Pegar a primeira tarefa",
       "quote": "Antes do rollback, pare os workers e depois rode migrate down.",

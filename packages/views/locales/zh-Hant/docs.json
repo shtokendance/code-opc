@@ -157,7 +157,7 @@
       "doc_title": "新人上手清單",
       "doc_meta": "Mia · 編輯於 2 小時前",
       "heading": "第一週",
-      "task_accounts": "開通 GitHub 和 Multica 帳號",
+      "task_accounts": "開通 GitHub 和 CodeOPC 帳號",
       "task_guide": "讀完工程規範",
       "task_issue": "領取第一個任務",
       "quote": "回滾時先停掉 worker，再執行 migrate down。",

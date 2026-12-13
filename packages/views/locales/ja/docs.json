@@ -157,7 +157,7 @@
       "doc_title": "新メンバー向けチェックリスト",
       "doc_meta": "Mia · 2 時間前に編集",
       "heading": "最初の週",
-      "task_accounts": "GitHub と Multica のアカウントを作成",
+      "task_accounts": "GitHub と CodeOPC のアカウントを作成",
       "task_guide": "エンジニアリングガイドを読む",
       "task_issue": "最初のタスクを担当する",
       "quote": "ロールバックの前に worker を止めてから migrate down を実行する。",

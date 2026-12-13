@@ -220,8 +220,8 @@ func TestBusinessMetricsRegistryExposesAllFamilies(t *testing.T) {
 			t.Fatalf("registry did not expose metric family %s", metric)
 		}
 	}
-	if !seen["multica_entitlement_config_error_total"] {
-		t.Fatal("registry did not expose metric family multica_entitlement_config_error_total")
+	if !seen["codeopc_entitlement_config_error_total"] {
+		t.Fatal("registry did not expose metric family codeopc_entitlement_config_error_total")
 	}
 }
 

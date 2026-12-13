@@ -431,7 +431,7 @@ func executeBuiltinTool(ctx context.Context, opts ExecOptions, name string, args
 	case "bash":
 		return toolBash(ctx, opts.Cwd, args)
 	case "get_workspace":
-		wsID := strings.TrimSpace(opts.MulticaWorkspaceID)
+		wsID := strings.TrimSpace(opts.CodeOPCWorkspaceID)
 		if wsID == "" {
 			return "error: workspace id is not configured"
 		}
@@ -552,7 +552,7 @@ func executeBuiltinTool(ctx context.Context, opts ExecOptions, name string, args
 		}
 		return doBuiltinPlatformRequest(ctx, opts, http.MethodPost, "/api/issues/"+url.PathEscape(issueID)+"/comments", payload)
 	case "list_members":
-		wsID := strings.TrimSpace(opts.MulticaWorkspaceID)
+		wsID := strings.TrimSpace(opts.CodeOPCWorkspaceID)
 		if wsID == "" {
 			return "error: workspace id is not configured"
 		}
@@ -575,7 +575,7 @@ func toolBuiltinUploadAttachment(ctx context.Context, opts ExecOptions, rawPath 
 	if err != nil {
 		return "error: " + err.Error()
 	}
-	baseURL := strings.TrimRight(strings.TrimSpace(opts.MulticaServerURL), "/")
+	baseURL := strings.TrimRight(strings.TrimSpace(opts.CodeOPCServerURL), "/")
 	if baseURL == "" || strings.TrimSpace(opts.TaskToken) == "" {
 		return "error: CodeOPC server URL or task token is not configured"
 	}
@@ -596,7 +596,7 @@ func toolBuiltinUploadAttachment(ctx context.Context, opts ExecOptions, rawPath 
 	}
 	req.Header.Set("Authorization", "Bearer "+opts.TaskToken)
 	req.Header.Set("Content-Type", writer.FormDataContentType())
-	if wsID := strings.TrimSpace(opts.MulticaWorkspaceID); wsID != "" {
+	if wsID := strings.TrimSpace(opts.CodeOPCWorkspaceID); wsID != "" {
 		req.Header.Set("X-Workspace-ID", wsID)
 	}
 	client := &http.Client{Timeout: 60 * time.Second}
@@ -616,7 +616,7 @@ func toolBuiltinUploadAttachment(ctx context.Context, opts ExecOptions, rawPath 
 }
 
 func doBuiltinPlatformRequest(ctx context.Context, opts ExecOptions, method, path string, body any) string {
-	baseURL := strings.TrimRight(strings.TrimSpace(opts.MulticaServerURL), "/")
+	baseURL := strings.TrimRight(strings.TrimSpace(opts.CodeOPCServerURL), "/")
 	if baseURL == "" {
 		return "error: CodeOPC server URL is not configured"
 	}
@@ -639,7 +639,7 @@ func doBuiltinPlatformRequest(ctx context.Context, opts ExecOptions, method, pat
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	if wsID := strings.TrimSpace(opts.MulticaWorkspaceID); wsID != "" {
+	if wsID := strings.TrimSpace(opts.CodeOPCWorkspaceID); wsID != "" {
 		req.Header.Set("X-Workspace-ID", wsID)
 	}
 	client := &http.Client{Timeout: 30 * time.Second}
@@ -720,7 +720,7 @@ func readBuiltinImageDataURI(ctx context.Context, opts ExecOptions, args map[str
 }
 
 func fetchBuiltinAttachmentImage(ctx context.Context, opts ExecOptions, attachmentID string) ([]byte, string, string, error) {
-	baseURL := strings.TrimRight(strings.TrimSpace(opts.MulticaServerURL), "/")
+	baseURL := strings.TrimRight(strings.TrimSpace(opts.CodeOPCServerURL), "/")
 	if baseURL == "" {
 		return nil, "", "", fmt.Errorf("cannot fetch attachment %q: server URL is not configured", attachmentID)
 	}
@@ -734,7 +734,7 @@ func fetchBuiltinAttachmentImage(ctx context.Context, opts ExecOptions, attachme
 		return nil, "", "", err
 	}
 	req.Header.Set("Authorization", "Bearer "+opts.TaskToken)
-	if wsID := strings.TrimSpace(opts.MulticaWorkspaceID); wsID != "" {
+	if wsID := strings.TrimSpace(opts.CodeOPCWorkspaceID); wsID != "" {
 		req.Header.Set("X-Workspace-ID", wsID)
 	}
 

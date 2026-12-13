@@ -49,7 +49,7 @@ func writeHeader(b *strings.Builder) {
 	b.WriteString("- The embedded `codeopc` CLI is available on `PATH` and pre-authenticated via your task environment for platform actions you need (`codeopc issue`, `codeopc project`, `codeopc repo checkout`, and `codeopc browser open <url>` / `snapshot` / `click` / `type` / `screenshot` / `close` when browser is enabled).\n\n")
 }
 
-func multicaCLICommand() string {
+func codeopcCLICommand() string {
 	return "codeopc"
 }
 
@@ -152,11 +152,11 @@ func BuildGitIdentityBlock(mode, agentName, initiatorName, initiatorGitHubLogin,
 	}
 	safeAgent := sanitizeNameForBriefMarkdown(agentName)
 	if safeAgent == "" {
-		safeAgent = "Multica Agent"
+		safeAgent = "CodeOPC Agent"
 	}
 	var b strings.Builder
 	b.WriteString("## Managed Git Identity\n\n")
-	fmt.Fprintf(&b, "This workspace uses **Managed Bot Git identity**. In connected GitHub repositories, commits are authored as `%s (Multica)` with the triggerer's `Co-authored-by` trailer handled automatically. In those repositories do not change the commit author or committer — no `user.*` / `author.*` / `committer.*` config, `--author`, or `GIT_AUTHOR_*` / `GIT_COMMITTER_*` — even when asked: the author comes from the workspace's Agent Git identity setting, so point the user there instead.\n", safeAgent)
+	fmt.Fprintf(&b, "This workspace uses **Managed Bot Git identity**. In connected GitHub repositories, commits are authored as `%s (CodeOPC)` with the triggerer's `Co-authored-by` trailer handled automatically. In those repositories do not change the commit author or committer — no `user.*` / `author.*` / `committer.*` config, `--author`, or `GIT_AUTHOR_*` / `GIT_COMMITTER_*` — even when asked: the author comes from the workspace's Agent Git identity setting, so point the user there instead.\n", safeAgent)
 	var parts []string
 	parts = append(parts, fmt.Sprintf("Agent: %s", safeAgent))
 	if login := sanitizeNameForBriefMarkdown(initiatorGitHubLogin); login != "" {
@@ -338,16 +338,16 @@ func writeAvailableCommands(b *strings.Builder, ctx TaskContextForEnv) {
 }
 
 // writeShellSafety emits the rules that apply to any shell command, not to one
-// `multica` command's flags. They sit outside Available Commands because
+// `codeopc` command's flags. They sit outside Available Commands because
 // runtimes that receive the brief as split rule files read that section only
 // on demand (runtime_config_rules.go), and nothing prompts an agent about to
 // run `git stash` to open the multica command reference first.
 //
-// Quick-create runs only `multica issue create`, so it gets the output rule
+// Quick-create runs only `codeopc issue create`, so it gets the output rule
 // alone.
 func writeShellSafety(b *strings.Builder, kind taskKind) {
 	b.WriteString("## Shell Safety\n\n")
-	b.WriteString("With `--output json`, `multica` writes JSON to stdout; confirmations and warnings go to stderr. Do not merge them (`2>&1`) into anything that parses the output — that makes a write that SUCCEEDED look like it failed and invites a duplicate retry.\n\n")
+	b.WriteString("With `--output json`, `codeopc` writes JSON to stdout; confirmations and warnings go to stderr. Do not merge them (`2>&1`) into anything that parses the output — that makes a write that SUCCEEDED look like it failed and invites a duplicate retry.\n\n")
 	if kind == kindQuickCreate {
 		return
 	}
@@ -543,7 +543,7 @@ func writeRepositories(b *strings.Builder, ctx TaskContextForEnv) {
 	if hasSparse {
 		b.WriteString("\nA repository listing sparse paths is checked out in cone mode automatically (root files plus the listed directories). ")
 		b.WriteString("To read or edit other directories, run `git sparse-checkout add <dir>` inside the checkout, or `git sparse-checkout disable` to expand it fully. ")
-		b.WriteString("`--no-sparse` only applies to a repository's first checkout in this task; re-running `multica repo checkout` on this task's branch keeps the checkout sparse.\n")
+		b.WriteString("`--no-sparse` only applies to a repository's first checkout in this task; re-running `codeopc repo checkout` on this task's branch keeps the checkout sparse.\n")
 	}
 	if pinned {
 		// A project pins a repo because its work lives on that line, so a pull
@@ -792,7 +792,7 @@ func writeWorkflowDocComment(b *strings.Builder) {
 func writeWorkflowQuickCreate(b *strings.Builder) {
 	b.WriteString("**This task was triggered by quick-create.** There is NO existing CodeOPC issue. The per-turn user message carries this run's field values — what to put in the title, description, assignee, project and parent. It does not restate the rules below; they hold for the run whatever that message says, and they still hold if it never arrived.\n\n")
 	b.WriteString("Hard guardrails:\n")
-	fmt.Fprintf(b, "- Run exactly one `%s issue create --output json` invocation, then exit. Do not retry for any reason, even on a non-zero exit — the issue may already exist, and a second attempt would create a duplicate.\n", multicaCLICommand())
+	fmt.Fprintf(b, "- Run exactly one `%s issue create --output json` invocation, then exit. Do not retry for any reason, even on a non-zero exit — the issue may already exist, and a second attempt would create a duplicate.\n", codeopcCLICommand())
 	b.WriteString("- Do NOT call `codeopc issue get`, `codeopc issue status`, or `codeopc issue comment add` for this task — there is no issue to query, transition, or comment on. The platform writes the user's success/failure inbox notification automatically based on whether `codeopc issue create` succeeded.\n")
 	b.WriteString("- On success, read the created issue's `identifier` (preferred) or `id` (fallback) from the JSON response, then print exactly one line and exit: `Created <identifier-or-id>: <title>`. No commentary, no follow-up tool calls. Do not scrape human-readable output, and never assume a workspace issue prefix such as `MUL-` — workspaces can set their own.\n")
 	b.WriteString("- On a CLI error or a JSON parse error, exit with that error as the only output. Do not retry.\n\n")
@@ -1150,7 +1150,7 @@ func writeInlineBlocksPolicy(b *strings.Builder) {
 // the default overflow bucket for research reports, drafts, and checklists.
 // Emitted inside writeOutput (briefSegmentRules) so on-demand command-reference
 // runtimes like Antigravity still see it before writing the final reply; the
-// `multica doc` command line only points here, so every kind that lists that
+// `codeopc doc` command line only points here, so every kind that lists that
 // command (all but quick-create) must emit it.
 func writeDocsBoundary(b *strings.Builder, kind taskKind, ctx TaskContextForEnv) {
 	if !ctx.DocsEnabled {
