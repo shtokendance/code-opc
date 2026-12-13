@@ -47,38 +47,37 @@ func (s *Service) isUserOAuthConfigured(ctx context.Context, wsID, userID, provi
 	return appID != "" && appSecret != ""
 }
 
+func resolveOAuthCredentialsFromConnection(hasConnection bool, connAppID, connAppSecret string) (appID, appSecret string) {
+	if hasConnection {
+		id := strings.TrimSpace(connAppID)
+		sec := strings.TrimSpace(connAppSecret)
+		if id != "" && sec != "" {
+			return id, sec
+		}
+		return "", ""
+	}
+	return envFirstNonEmpty("FEISHU_OAUTH_APP_ID", "FEISHU_APP_ID"),
+		envFirstNonEmpty("FEISHU_OAUTH_APP_SECRET", "FEISHU_APP_SECRET")
+}
+
 func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID, userID string) (appID, appSecret string) {
-	// 1. Workspace/account-bound provider instance credentials take precedence.
+	// 1. Workspace/account-bound provider instance credentials are the source of truth
+	// when a connection exists; do not fall back to server env vars if App ID/Secret
+	// were intentionally omitted on the configured Feishu Project instance.
 	if s.pool != nil && (wsID != "" || userID != "") {
 		connID := s.firstConnectionIDForWorkspace(ctx, wsID, userID, "feishu_project")
 		if connID != "" {
 			var enc []byte
 			if err := s.pool.QueryRow(ctx, `SELECT config_encrypted FROM pm_connection WHERE id = $1::uuid`, connID).Scan(&enc); err == nil {
-				if cfg, openErr := s.openConfig(enc); openErr == nil && cfg.AppID != "" && cfg.AppSecret != "" {
-					return cfg.AppID, cfg.AppSecret
+				if cfg, openErr := s.openConfig(enc); openErr == nil {
+					return resolveOAuthCredentialsFromConnection(true, cfg.AppID, cfg.AppSecret)
 				}
 			}
+			return "", ""
 		}
 	}
-	// 2. Server-level environment fallback.
-	appID = envFirstNonEmpty("FEISHU_OAUTH_APP_ID", "FEISHU_APP_ID")
-	appSecret = envFirstNonEmpty("FEISHU_OAUTH_APP_SECRET", "FEISHU_APP_SECRET")
-	if appID != "" && appSecret != "" {
-		return appID, appSecret
-	}
-	// Fallback: reuse lark channel_installation if configured.
-	if s.pool != nil && userID != "" {
-		var enc string
-		_ = s.pool.QueryRow(ctx, `
-			SELECT COALESCE(ci.config->>'app_id', '') FROM channel_installation ci
-			JOIN channel_user_binding cub ON cub.workspace_id = ci.workspace_id
-			WHERE cub.user_id = $1::uuid AND ci.channel_type = 'feishu' AND ci.status = 'active' LIMIT 1
-		`, userID).Scan(&enc)
-		if enc != "" {
-			appID = enc
-		}
-	}
-	return appID, appSecret
+	// 2. Legacy server-level environment fallback (only when no DB connection exists).
+	return resolveOAuthCredentialsFromConnection(false, "", "")
 }
 
 func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
@@ -95,7 +94,7 @@ func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
 	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), wsID, userID)
 	if appID == "" || appSecret == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "服务端未配置飞书登录应用凭证（FEISHU_OAUTH_APP_ID / FEISHU_OAUTH_APP_SECRET）",
+			"error": "未配置飞书应用凭证（App ID / App Secret），请先在飞书项目设置中配置飞书应用，或手动填写 user_key",
 		})
 		return
 	}

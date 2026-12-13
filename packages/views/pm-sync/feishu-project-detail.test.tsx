@@ -13,6 +13,8 @@ const mocks = vi.hoisted(() => ({
   role: "admin" as "owner" | "admin" | "member" | "guest",
   userBound: false,
   oauthConfigured: true,
+  appId: "cli_a1234567890abcd",
+  hasAppSecret: true,
   apiRequest: vi.fn(),
   listMembers: vi.fn(),
   openExternal: vi.fn(),
@@ -133,8 +135,8 @@ function setupDefaultResponses() {
           base_url: "https://project.feishu.cn",
           plugin_id: "MII_6B0D1234564D21",
           has_secret: true,
-          app_id: "cli_a1234567890abcd",
-          has_app_secret: true,
+          app_id: mocks.appId,
+          has_app_secret: mocks.hasAppSecret,
           status: "active",
           webhook_url: "https://example.com/api/webhooks/pm/feishu_project/conn-1",
           created_at: "2026-12-01T00:00:00Z",
@@ -285,6 +287,8 @@ describe("FeishuProjectDetail", () => {
     mocks.role = "admin";
     mocks.userBound = false;
     mocks.oauthConfigured = true;
+    mocks.appId = "cli_a1234567890abcd";
+    mocks.hasAppSecret = true;
     setupDefaultResponses();
   });
 
@@ -409,6 +413,8 @@ describe("FeishuProjectDetail", () => {
 
   it("disables OAuth bind button with guidance when App ID/Secret is unconfigured while keeping manual user_key bind enabled", async () => {
     mocks.oauthConfigured = false;
+    mocks.appId = "";
+    mocks.hasAppSecret = false;
     mocks.userBound = false;
     const user = userEvent.setup();
     renderDetail();
@@ -439,5 +445,24 @@ describe("FeishuProjectDetail", () => {
         expect.objectContaining({ method: "PUT" }),
       ),
     );
+  });
+
+  it("keeps OAuth bind button disabled even if overview.oauth_configured is true when active connection lacks App ID/Secret", async () => {
+    mocks.oauthConfigured = true;
+    mocks.appId = "";
+    mocks.hasAppSecret = false;
+    mocks.userBound = false;
+    renderDetail();
+
+    const identityTitle = await screen.findByText("3. 我的飞书项目身份");
+    const identityCard = identityTitle.closest("div")?.parentElement as HTMLElement;
+
+    const oauthBtn = await within(identityCard).findByRole("button", { name: "飞书登录绑定" });
+    expect(oauthBtn).toBeDisabled();
+    expect(
+      within(identityCard).getByText(
+        "未配置飞书应用（App ID / App Secret），暂不可使用飞书登录绑定，请先配置飞书应用或手动填写 19 位 user_key。",
+      ),
+    ).toBeInTheDocument();
   });
 });

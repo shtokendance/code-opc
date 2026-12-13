@@ -564,11 +564,32 @@ export async function initWailsDesktopAPI(): Promise<void> {
     onLogLine: () => () => {},
     openLogFile: async () => ({ success: true }),
     focusEnvironment: async () => ({ ok: true }),
-    // Embedded daemon storage management is not yet exposed via Wails App
-    // bindings; return typed unsupported results instead of throwing.
-    getStorage: async () => ({ ok: false as const, error: "Storage management is not supported in the embedded desktop daemon yet." }),
-    cleanStorage: async () => ({ ok: false as const, error: "Storage cleanup is not supported in the embedded desktop daemon yet." }),
-    revealStoragePath: async () => ({ ok: false as const, error: "Storage path reveal is not supported in the embedded desktop daemon yet." }),
+    // Route storage management through native Wails AppService bindings backed
+    // by embeddeddaemon.Manager (live daemon when running, offline scan fallback when stopped).
+    getStorage: async (opts?: { includeGit?: boolean; refresh?: boolean }) => {
+      try {
+        return await callAppService("GetStorage", {
+          includeGit: opts?.includeGit !== false,
+          refresh: opts?.refresh === true,
+        });
+      } catch (err: any) {
+        return { ok: false as const, error: err?.message ?? String(err) };
+      }
+    },
+    cleanStorage: async (req) => {
+      try {
+        return await callAppService("CleanStorage", req);
+      } catch (err: any) {
+        return { ok: false as const, error: err?.message ?? String(err) };
+      }
+    },
+    revealStoragePath: async (targetPath: string) => {
+      try {
+        return await callAppService("RevealStoragePath", targetPath);
+      } catch (err: any) {
+        return { ok: false as const, error: err?.message ?? String(err) };
+      }
+    },
     onStatusChange: (callback: (status: any) => void) =>
       wailsEventsOn("daemon:status-changed", callback),
   };

@@ -203,8 +203,8 @@ type AppService struct {
 	updaterMu       sync.RWMutex
 	updaterLoopOnce sync.Once
 	downloadState   UpdaterDownloadState
-	downloadPkg   *downloadedPackageInfo
-	lastCheckInfo *downloadedPackageInfo
+	downloadPkg     *downloadedPackageInfo
+	lastCheckInfo   *downloadedPackageInfo
 }
 
 func NewAppService() *AppService {
@@ -214,7 +214,7 @@ func NewAppService() *AppService {
 		targetAPIURL:      defaultAPI,
 		targetAppURL:      defaultApp,
 		targetPlatformURL: defaultPlatform,
-		openWindows:   make(map[string]*application.WebviewWindow),
+		openWindows:       make(map[string]*application.WebviewWindow),
 		proxyClient: &http.Client{
 			Timeout: 45 * time.Second,
 		},
@@ -1301,4 +1301,41 @@ func (s *AppService) ListWorkspaceMembers() ([]embeddeddaemon.WorkspaceMember, e
 	targetURL := s.targetAPIURL
 	s.mu.RUnlock()
 	return s.daemonService.ListWorkspaceMembers(targetURL)
+}
+
+type StorageReportRequest struct {
+	IncludeGit bool `json:"includeGit"`
+	Refresh    bool `json:"refresh"`
+}
+
+type RevealStoragePathResult struct {
+	OK    bool   `json:"ok"`
+	Error string `json:"error,omitempty"`
+}
+
+// GetStorage returns local disk-usage and reclaimable storage details.
+func (s *AppService) GetStorage(opts StorageReportRequest) embeddeddaemon.StorageReportResult {
+	s.mu.RLock()
+	targetURL := s.targetAPIURL
+	s.mu.RUnlock()
+	return s.daemonService.GetStorage(targetURL, opts.IncludeGit, opts.Refresh)
+}
+
+// CleanStorage runs targeted or safe batch storage cleanup through the embedded daemon.
+func (s *AppService) CleanStorage(req embeddeddaemon.StorageCleanRequest) embeddeddaemon.StorageCleanResult {
+	s.mu.RLock()
+	targetURL := s.targetAPIURL
+	s.mu.RUnlock()
+	return s.daemonService.CleanStorage(targetURL, req)
+}
+
+// RevealStoragePath opens a managed task directory in the OS file manager.
+func (s *AppService) RevealStoragePath(targetPath string) RevealStoragePathResult {
+	s.mu.RLock()
+	targetURL := s.targetAPIURL
+	s.mu.RUnlock()
+	if err := s.daemonService.RevealStoragePath(targetURL, targetPath); err != nil {
+		return RevealStoragePathResult{OK: false, Error: err.Error()}
+	}
+	return RevealStoragePathResult{OK: true}
 }

@@ -43,3 +43,24 @@ func TestHasDuplicateConnectionPluginID(t *testing.T) {
 		t.Fatal("empty plugin_id must not collide")
 	}
 }
+
+func TestResolveOAuthCredentialsFromConnection(t *testing.T) {
+	t.Setenv("FEISHU_OAUTH_APP_ID", "env_app_id")
+	t.Setenv("FEISHU_OAUTH_APP_SECRET", "env_app_secret")
+
+	if appID, secret := resolveOAuthCredentialsFromConnection(true, "", ""); appID != "" || secret != "" {
+		t.Fatalf("connection without app creds must not fall back to env, got (%q, %q)", appID, secret)
+	}
+	if appID, secret := resolveOAuthCredentialsFromConnection(true, "cli_only", ""); appID != "" || secret != "" {
+		t.Fatalf("connection missing app_secret must return empty, got (%q, %q)", appID, secret)
+	}
+	if appID, secret := resolveOAuthCredentialsFromConnection(true, "", "sec_only"); appID != "" || secret != "" {
+		t.Fatalf("connection missing app_id must return empty, got (%q, %q)", appID, secret)
+	}
+	if appID, secret := resolveOAuthCredentialsFromConnection(true, " cli_db ", " sec_db "); appID != "cli_db" || secret != "sec_db" {
+		t.Fatalf("connection with both creds got (%q, %q), want (cli_db, sec_db)", appID, secret)
+	}
+	if appID, secret := resolveOAuthCredentialsFromConnection(false, "", ""); appID != "env_app_id" || secret != "env_app_secret" {
+		t.Fatalf("no connection env fallback got (%q, %q), want (env_app_id, env_app_secret)", appID, secret)
+	}
+}

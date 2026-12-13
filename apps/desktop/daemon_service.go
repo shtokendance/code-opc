@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -522,4 +523,110 @@ func (d *DaemonService) ListWorkspaceMembers(targetURL string) ([]embeddeddaemon
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
 	return client.ListWorkspaceMembers(ctx)
+}
+
+// GetStorage computes the local workspace storage report via the embedded
+// daemon (when running) or offline disk-usage scan (when stopped).
+func (d *DaemonService) GetStorage(targetURL string, includeGit, refresh bool) embeddeddaemon.StorageReportResult {
+	profile := d.DeriveProfileName(targetURL)
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+
+	report, source, err := d.manager.GetStorageReport(ctx, profile, embeddeddaemon.StorageReportOptions{
+		IncludeGit: includeGit,
+		Refresh:    refresh,
+	})
+	if err != nil {
+		return embeddeddaemon.StorageReportResult{
+			OK:    false,
+			Error: err.Error(),
+		}
+	}
+	return embeddeddaemon.StorageReportResult{
+		OK:     true,
+		Report: report,
+		Source: source,
+	}
+}
+
+// CleanStorage executes targeted or batch storage cleanup via the running embedded daemon.
+func (d *DaemonService) CleanStorage(targetURL string, req embeddeddaemon.StorageCleanRequest) embeddeddaemon.StorageCleanResult {
+	profile := d.DeriveProfileName(targetURL)
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+
+	res, err := d.manager.CleanStorage(ctx, profile, req)
+	if err != nil {
+		return embeddeddaemon.StorageCleanResult{
+			OK:    false,
+			Error: err.Error(),
+		}
+	}
+	return embeddeddaemon.StorageCleanResult{
+		OK:     true,
+		Result: res,
+	}
+}
+
+// ValidateRevealStoragePath verifies targetPath exists strictly inside the
+// profile's managed workspaces root (without symlink escape) and returns the
+// resolved path safe to pass to the OS file manager.
+func (d *DaemonService) ValidateRevealStoragePath(targetURL, targetPath string) (string, error) {
+	trimmed := strings.TrimSpace(targetPath)
+	if trimmed == "" {
+		return "", fmt.Errorf("Invalid path")
+	}
+
+	profile := d.DeriveProfileName(targetURL)
+	root, err := d.manager.WorkspacesRoot(profile)
+	if err != nil || strings.TrimSpace(root) == "" {
+		return "", fmt.Errorf("Storage root not loaded yet")
+	}
+
+	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return "", err
+	}
+	resolvedRoot := filepath.Clean(absRoot)
+	if r, evalErr := filepath.EvalSymlinks(absRoot); evalErr == nil && r != "" {
+		resolvedRoot = filepath.Clean(r)
+	}
+
+	absTarget, err := filepath.Abs(trimmed)
+	if err != nil {
+		return "", err
+	}
+	if _, err := os.Lstat(absTarget); err != nil {
+		return "", err
+	}
+	resolvedTarget, err := filepath.EvalSymlinks(absTarget)
+	if err != nil {
+		return "", err
+	}
+	resolvedTarget = filepath.Clean(resolvedTarget)
+
+	rel, err := filepath.Rel(resolvedRoot, resolvedTarget)
+	if err != nil || rel == "" || rel == "." || rel == ".." || strings.HasPrefix(rel, ".."+string(os.PathSeparator)) || filepath.IsAbs(rel) {
+		return "", fmt.Errorf("Path is outside managed workspaces root")
+	}
+	return resolvedTarget, nil
+}
+
+// RevealStoragePath reveals a managed storage directory in the OS file manager.
+func (d *DaemonService) RevealStoragePath(targetURL, targetPath string) error {
+	resolvedTarget, err := d.ValidateRevealStoragePath(targetURL, targetPath)
+	if err != nil {
+		return err
+	}
+
+	var cmd *exec.Cmd
+	switch runtime.GOOS {
+	case "darwin":
+		cmd = exec.Command("open", "-R", resolvedTarget)
+	case "windows":
+		cmd = exec.Command("explorer.exe", "/select,"+resolvedTarget)
+	default:
+		cmd = exec.Command("xdg-open", resolvedTarget)
+	}
+	return cmd.Start()
 }

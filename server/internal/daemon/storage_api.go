@@ -562,6 +562,11 @@ func validateContainedDir(root, rawTarget string, expectedDepth int) (string, er
 	return absTarget, nil
 }
 
+// WorkspacesRoot returns the configured workspaces root directory for this daemon.
+func (d *Daemon) WorkspacesRoot() string {
+	return d.cfg.WorkspacesRoot
+}
+
 // diskUsageHandler handles GET /disk-usage on the localhost daemon health server.
 func (d *Daemon) diskUsageHandler() http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {

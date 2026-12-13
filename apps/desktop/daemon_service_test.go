@@ -91,8 +91,8 @@ func TestServerClientInDesktop(t *testing.T) {
 			})
 		case "/api/upload-file":
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"id":          "att_1",
-				"filename":    "hello.txt",
+				"id":           "att_1",
+				"filename":     "hello.txt",
 				"markdown_url": "http://example.com/hello.txt",
 			})
 		case "/api/projects":
@@ -322,4 +322,65 @@ func TestWSProxy(t *testing.T) {
 		t.Fatalf("unexpected ws response: %s", string(resp))
 	}
 	t.Logf("WSProxy verified successfully: got %s", string(resp))
+}
+
+func TestAppServiceStorageAndRevealValidation(t *testing.T) {
+	wsRoot := t.TempDir()
+	t.Setenv("CODEOPC_WORKSPACES_ROOT", wsRoot)
+
+	taskDir := filepath.Join(wsRoot, "ws-1", "task-1")
+	if err := os.MkdirAll(taskDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(taskDir, "sample.txt"), []byte("hello"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	appSvc := NewAppService()
+	defer appSvc.Shutdown()
+	if err := appSvc.SetDaemonTargetApiUrl("http://127.0.0.1:3088"); err != nil {
+		t.Fatalf("SetDaemonTargetApiUrl failed: %v", err)
+	}
+
+	reportRes := appSvc.GetStorage(StorageReportRequest{IncludeGit: false, Refresh: true})
+	if !reportRes.OK || reportRes.Source != "cli" || reportRes.Report == nil {
+		t.Fatalf("expected offline GetStorage OK with source=cli, got %+v", reportRes)
+	}
+	if reportRes.Report.TotalTaskCount != 1 {
+		t.Fatalf("expected TotalTaskCount=1, got %d", reportRes.Report.TotalTaskCount)
+	}
+
+	cleanRes := appSvc.CleanStorage(embeddeddaemon.StorageCleanRequest{Mode: "safe_gc", DryRun: true})
+	if cleanRes.OK || !strings.Contains(cleanRes.Error, "Start the local daemon") {
+		t.Fatalf("expected stopped daemon error from CleanStorage, got %+v", cleanRes)
+	}
+
+	targetURL := "http://127.0.0.1:3088"
+	validated, err := appSvc.daemonService.ValidateRevealStoragePath(targetURL, taskDir)
+	if err != nil {
+		t.Fatalf("expected valid taskDir to pass ValidateRevealStoragePath, got %v", err)
+	}
+	if validated == "" {
+		t.Fatal("expected non-empty validated path")
+	}
+
+	outsideDir := t.TempDir()
+	symlinkEscape := filepath.Join(wsRoot, "ws-1", "escape-link")
+	if err := os.Symlink(outsideDir, symlinkEscape); err != nil {
+		t.Fatalf("create symlink: %v", err)
+	}
+
+	for _, bad := range []string{
+		"",
+		"   ",
+		wsRoot,
+		filepath.Dir(wsRoot),
+		filepath.Join(wsRoot, ".."),
+		filepath.Join(wsRoot, "ws-1", "missing-dir"),
+		symlinkEscape,
+	} {
+		if got, err := appSvc.daemonService.ValidateRevealStoragePath(targetURL, bad); err == nil {
+			t.Fatalf("expected ValidateRevealStoragePath(%q) to fail, got %q", bad, got)
+		}
+	}
 }

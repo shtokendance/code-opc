@@ -351,7 +351,9 @@ export function FeishuProjectDetail({
               <PMUserBindingRow
                 wsId={wsId}
                 provider={descriptor.id}
-                oauthConfigured={Boolean(overview?.oauth_configured)}
+                oauthConfigured={Boolean(
+                  activeConn.app_id && activeConn.has_app_secret && overview?.oauth_configured,
+                )}
               />
             </SettingsCard>
           ) : null}

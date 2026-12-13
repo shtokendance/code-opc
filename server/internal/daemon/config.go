@@ -832,6 +832,16 @@ func ArtifactPatternsFromEnv() []string {
 	return patternsFromEnv("CODEOPC_GC_ARTIFACT_PATTERNS", DefaultGCArtifactPatterns)
 }
 
+// GCMaxBytesFromEnv returns the configured soft disk quota ceiling for
+// WorkspacesRoot (matching LoadConfig). Used by offline disk-usage readers.
+func GCMaxBytesFromEnv() int64 {
+	maxBytes, err := bytesFromEnv("CODEOPC_GC_MAX_BYTES", DefaultGCMaxBytes)
+	if err != nil {
+		return DefaultGCMaxBytes
+	}
+	return maxBytes
+}
+
 // patternsFromEnv reads a comma-separated list from env. Patterns containing
 // path separators are silently dropped — the GC artifact cleanup only matches
 // directory basenames, never paths, so a pattern like "foo/bar" is meaningless
