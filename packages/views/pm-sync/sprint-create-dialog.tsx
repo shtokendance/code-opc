@@ -19,6 +19,22 @@ import { useQuery } from "@tanstack/react-query";
 import { pmUserBindingOptions, useCreatePMSprint, type PMSprint } from "@multica/core/pm-sync";
 import { useT } from "../i18n";
 
+function formatLocalDateInput(date: Date): string {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+function defaultSprintDates(): { start: string; end: string } {
+  const now = new Date();
+  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 14);
+  return {
+    start: formatLocalDateInput(now),
+    end: formatLocalDateInput(end),
+  };
+}
+
 export function SprintCreateDialog({
   wsId,
   open,
@@ -32,17 +48,18 @@ export function SprintCreateDialog({
 }) {
   const { t } = useT("layout");
   const [name, setName] = useState("");
-  const [startAt, setStartAt] = useState("");
-  const [endAt, setEndAt] = useState("");
+  const [startAt, setStartAt] = useState(() => defaultSprintDates().start);
+  const [endAt, setEndAt] = useState(() => defaultSprintDates().end);
   const createMutation = useCreatePMSprint(wsId);
   const bindingQuery = useQuery({ ...pmUserBindingOptions(wsId), enabled: open });
   const unbound = bindingQuery.data ? !bindingQuery.data.bound : false;
 
   useEffect(() => {
     if (open) {
+      const defaults = defaultSprintDates();
       setName("");
-      setStartAt("");
-      setEndAt("");
+      setStartAt(defaults.start);
+      setEndAt(defaults.end);
     }
   }, [open]);
 
