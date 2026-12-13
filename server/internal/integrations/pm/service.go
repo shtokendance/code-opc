@@ -32,24 +32,26 @@ type Service struct {
 	publicURL string
 	bus       *events.Bus
 
-	mu                  sync.RWMutex
-	providers           map[string]PMProvider
-	typePropMu          sync.Mutex
-	parentCacheMu       sync.Mutex
-	unresolvableParents map[string]time.Time
-	roleLookupFn        func(ctx context.Context, wsID, userID string) (string, bool)
-	anyAdminFn          func(ctx context.Context, userID string) bool
+	mu                   sync.RWMutex
+	providers            map[string]PMProvider
+	typePropMu           sync.Mutex
+	parentCacheMu        sync.Mutex
+	unresolvableParents  map[string]time.Time
+	checkedStorySubTasks map[string]time.Time
+	roleLookupFn         func(ctx context.Context, wsID, userID string) (string, bool)
+	anyAdminFn           func(ctx context.Context, userID string) bool
 }
 
 // NewService creates a PM integration service.
 func NewService(pool *pgxpool.Pool, queries *db.Queries, box *secretbox.Box, publicURL string) *Service {
 	return &Service{
-		pool:                pool,
-		queries:             queries,
-		box:                 box,
-		publicURL:           strings.TrimRight(strings.TrimSpace(publicURL), "/"),
-		providers:           make(map[string]PMProvider),
-		unresolvableParents: make(map[string]time.Time),
+		pool:                 pool,
+		queries:              queries,
+		box:                  box,
+		publicURL:            strings.TrimRight(strings.TrimSpace(publicURL), "/"),
+		providers:            make(map[string]PMProvider),
+		unresolvableParents:  make(map[string]time.Time),
+		checkedStorySubTasks: make(map[string]time.Time),
 	}
 }
 
@@ -1353,7 +1355,11 @@ func (s *Service) runPullLoop(
 	pulledCreated, pulledUpdated := s.pullMissingParentStories(ctx, wsID, connID, extProjectKey, actorID, providerID, cfg, prov, uk, statusMap, ownerMap, memberMap)
 	created += pulledCreated
 	updated += pulledUpdated
+	subCreated, subUpdated := s.pullMissingChildSubTasks(ctx, wsID, connID, extProjectKey, actorID, providerID, cfg, prov, uk, filter.WorkItemTypes, statusMap, ownerMap, memberMap)
+	created += subCreated
+	updated += subUpdated
 	s.backfillParentIssues(ctx, connID, extProjectKey)
+	s.backfillSprintLinks(ctx, wsID, connID, extProjectKey)
 	return created, updated, failed, nil
 }
 
@@ -1461,6 +1467,118 @@ func (s *Service) pullMissingParentStories(
 	return created, updated
 }
 
+func (s *Service) pullMissingChildSubTasks(
+	ctx context.Context,
+	wsID, connID, extProjectKey, actorID, providerID string,
+	cfg ConnectionConfig,
+	prov PMProvider,
+	actorExtID string,
+	filterTypes []string,
+	statusMap map[string]TypeStatusMapping,
+	ownerMap map[string]OwnerRoleRule,
+	memberMap MemberMappingConfig,
+) (int, int) {
+	if s.pool == nil || prov == nil {
+		return 0, 0
+	}
+	subTaskPuller, ok := prov.(StorySubTaskPuller)
+	if !ok {
+		return 0, 0
+	}
+	if len(filterTypes) > 0 && !containsTypeKey(filterTypes, "sub_task") {
+		return 0, 0
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT sl.external_story_id
+		FROM pm_story_link sl
+		WHERE sl.connection_id = $1::uuid
+		  AND sl.external_project_key = $2
+		  AND sl.external_story_id <> ''
+		  AND NOT EXISTS (
+			SELECT 1 FROM pm_issue_link cl
+			WHERE cl.connection_id = sl.connection_id
+			  AND cl.external_project_key = sl.external_project_key
+			  AND cl.external_issue_type = 'sub_task'
+			  AND COALESCE(NULLIF(cl.external_parent_story_id, ''), cl.external_parent_issue_id) = sl.external_story_id
+		  )
+		ORDER BY sl.updated_at DESC
+		LIMIT 500
+	`, connID, extProjectKey)
+	if err != nil {
+		return 0, 0
+	}
+	var candidates []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil && id != "" {
+			candidates = append(candidates, id)
+		}
+	}
+	rows.Close()
+	if len(candidates) == 0 {
+		return 0, 0
+	}
+
+	now := time.Now()
+	s.parentCacheMu.Lock()
+	toFetch := make([]string, 0, len(candidates))
+	for _, id := range candidates {
+		cacheKey := connID + ":" + extProjectKey + ":" + id
+		if s.checkedStorySubTasks != nil {
+			if exp, cached := s.checkedStorySubTasks[cacheKey]; cached && now.Before(exp) {
+				continue
+			}
+		}
+		toFetch = append(toFetch, id)
+	}
+	s.parentCacheMu.Unlock()
+	if len(toFetch) == 0 {
+		return 0, 0
+	}
+
+	deltas, pullErr := subTaskPuller.PullSubTasksForStories(ctx, cfg, actorExtID, extProjectKey, toFetch)
+	var created, updated int
+	for _, d := range deltas {
+		wasNew, applyErr := s.applyDelta(ctx, wsID, connID, actorID, providerID, extProjectKey, statusMap, ownerMap, memberMap, d)
+		if applyErr != nil {
+			slog.Warn("pm: apply missing child sub-task failed", "sub_task_id", d.ExternalIssueID, "error", applyErr)
+			continue
+		}
+		if wasNew {
+			created++
+		} else {
+			updated++
+		}
+	}
+
+	if pullErr != nil {
+		slog.Warn("pm: pull missing child sub-tasks failed", "project_key", extProjectKey, "checked_stories", len(toFetch), "pulled_subtasks", len(deltas), "created", created, "updated", updated, "error", pullErr)
+		return created, updated
+	}
+
+	exp := now.Add(6 * time.Hour)
+	s.parentCacheMu.Lock()
+	if s.checkedStorySubTasks == nil {
+		s.checkedStorySubTasks = make(map[string]time.Time)
+	}
+	for _, id := range toFetch {
+		s.checkedStorySubTasks[connID+":"+extProjectKey+":"+id] = exp
+	}
+	s.parentCacheMu.Unlock()
+	slog.Info("pm: checked missing child sub-tasks", "project_key", extProjectKey, "checked_stories", len(toFetch), "pulled_subtasks", len(deltas), "created", created, "updated", updated)
+	return created, updated
+}
+
+func containsTypeKey(types []string, target string) bool {
+	for _, t := range types {
+		if strings.EqualFold(strings.TrimSpace(t), target) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Service) HandleWebhook(ctx context.Context, providerID, connID string, r *http.Request) (int, error) {
 	cfg, prov, err := s.loadConnectionAndProvider(ctx, "", connID)
 	if err != nil {
@@ -1560,16 +1678,39 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 	sprintUUID, _ := s.resolveSprintUUID(ctx, connID, extProjectKey, delta.SprintExternalID)
+	if !sprintUUID.Valid && parentIssueID.Valid {
+		_ = s.pool.QueryRow(ctx, `
+			SELECT COALESCE(i.sprint_id, l.sprint_id)
+			FROM issue i
+			LEFT JOIN pm_issue_link l ON l.issue_id = i.id
+			WHERE i.id = $1::uuid
+		`, parentIssueID).Scan(&sprintUUID)
+	}
+	if !sprintUUID.Valid && parentStoryID != "" {
+		_ = s.pool.QueryRow(ctx, `
+			SELECT COALESCE(ri.sprint_id, rl.sprint_id)
+			FROM pm_story_link sl
+			LEFT JOIN issue ri ON ri.id = sl.root_issue_id
+			LEFT JOIN pm_issue_link rl ON rl.issue_id = sl.root_issue_id
+			WHERE sl.connection_id = $1::uuid AND sl.external_project_key = $2 AND sl.external_story_id = $3
+			LIMIT 1
+		`, connID, extProjectKey, parentStoryID).Scan(&sprintUUID)
+	}
 
 	var existingIssueID, existingLocalStatus string
 	var existingUpdatedAt, existingPushedAt *time.Time
 	var existingHash, existingOrigin string
+	var existingLinkSprintID, existingIssueSprintID pgtype.UUID
 	err := s.pool.QueryRow(ctx, `
-		SELECT l.issue_id::text, l.remote_updated_at, l.last_sync_hash, l.last_sync_origin, l.last_local_pushed_at, COALESCE(i.status, '')
+		SELECT l.issue_id::text, l.remote_updated_at, l.last_sync_hash, l.last_sync_origin, l.last_local_pushed_at, COALESCE(i.status, ''),
+		       l.sprint_id, i.sprint_id
 		FROM pm_issue_link l
 		LEFT JOIN issue i ON i.id = l.issue_id
 		WHERE l.connection_id = $1::uuid AND l.external_project_key = $2 AND l.external_issue_id = $3
-	`, connID, delta.ExternalProjectKey, delta.ExternalIssueID).Scan(&existingIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt, &existingLocalStatus)
+	`, connID, delta.ExternalProjectKey, delta.ExternalIssueID).Scan(
+		&existingIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt, &existingLocalStatus,
+		&existingLinkSprintID, &existingIssueSprintID,
+	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
@@ -1582,7 +1723,9 @@ func (s *Service) applyIssueDelta(
 
 	mappedStatus := mapStatusTyped(statusMap, delta)
 	statusMismatch := !isNew && existingOrigin != "local" && existingLocalStatus != "" && existingLocalStatus != mappedStatus
-	if !statusMismatch {
+	sprintMismatch := !isNew && existingOrigin != "local" && sprintUUID.Valid &&
+		(existingLinkSprintID != sprintUUID || existingIssueSprintID != sprintUUID)
+	if !statusMismatch && !sprintMismatch {
 		if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) {
 			return false, nil
 		}
@@ -1705,12 +1848,21 @@ func (s *Service) applyStoryDelta(
 	var existingProjectID, rootIssueID, existingProjectStatus string
 	var existingUpdatedAt, existingPushedAt *time.Time
 	var existingHash, existingOrigin string
+	var existingRootLinkSprint, existingRootIssueSprint pgtype.UUID
 	err := s.pool.QueryRow(ctx, `
-		SELECT sl.project_id::text, COALESCE(sl.root_issue_id::text, ''), sl.remote_updated_at, sl.last_sync_hash, COALESCE(sl.last_sync_origin, 'remote'), sl.last_local_pushed_at, COALESCE(p.status, '')
+		SELECT sl.project_id::text, COALESCE(sl.root_issue_id::text, ''), sl.remote_updated_at, sl.last_sync_hash,
+		       COALESCE(sl.last_sync_origin, 'remote'), sl.last_local_pushed_at, COALESCE(p.status, ''),
+		       il.sprint_id, ri.sprint_id
 		FROM pm_story_link sl
 		LEFT JOIN project p ON p.id = sl.project_id
+		LEFT JOIN pm_issue_link il ON il.issue_id = sl.root_issue_id
+		LEFT JOIN issue ri ON ri.id = sl.root_issue_id
 		WHERE sl.connection_id = $1::uuid AND sl.external_project_key = $2 AND sl.external_story_id = $3
-	`, connID, extProjectKey, delta.ExternalIssueID).Scan(&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt, &existingProjectStatus)
+	`, connID, extProjectKey, delta.ExternalIssueID).Scan(
+		&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash,
+		&existingOrigin, &existingPushedAt, &existingProjectStatus,
+		&existingRootLinkSprint, &existingRootIssueSprint,
+	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
@@ -1723,7 +1875,10 @@ func (s *Service) applyStoryDelta(
 
 	projStatus := s.mapProjectStatusWithCatalog(ctx, wsID, statusMap["story"], delta)
 	statusMismatch := !isNew && existingOrigin != "local" && existingProjectStatus != "" && existingProjectStatus != projStatus
-	if !statusMismatch {
+	desiredSprintUUID, hasDesiredSprint := s.resolveSprintUUID(ctx, connID, extProjectKey, delta.SprintExternalID)
+	sprintMismatch := !isNew && existingOrigin != "local" && hasDesiredSprint &&
+		(existingRootLinkSprint != desiredSprintUUID || existingRootIssueSprint != desiredSprintUUID)
+	if !statusMismatch && !sprintMismatch {
 		if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) && rootIssueID != "" {
 			return false, nil
 		}
@@ -1801,7 +1956,6 @@ func (s *Service) applyStoryDelta(
 	}
 	rootDelta := delta
 	rootDelta.ParentExternalIssueID = ""
-	rootDelta.SprintExternalID = ""
 	rootCreated, err := s.applyIssueDelta(ctx, wsID, connID, fallbackCreatorID, providerID, extProjectKey, projUUID, "", "", statusMap, ownerMap, memberMap, rootDelta)
 	if err != nil {
 		return false, err

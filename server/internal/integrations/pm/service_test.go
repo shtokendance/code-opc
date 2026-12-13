@@ -138,3 +138,12 @@ func TestHasMissingStatusMapping(t *testing.T) {
 		t.Fatal("all mapped types should return false")
 	}
 }
+
+func TestContainsTypeKey(t *testing.T) {
+	if !containsTypeKey([]string{"story", "SUB_TASK"}, "sub_task") {
+		t.Fatal("expected case-insensitive type key match")
+	}
+	if containsTypeKey([]string{"story", "issue"}, "sub_task") {
+		t.Fatal("did not expect sub_task match")
+	}
+}

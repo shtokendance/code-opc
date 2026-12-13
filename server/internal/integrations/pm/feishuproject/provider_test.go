@@ -12,6 +12,7 @@ import (
 	"net/http/httptest"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/multica-ai/multica/server/internal/integrations/pm"
 )
@@ -1097,5 +1098,284 @@ func TestProvider_GetSpaceSchemaPrefersFieldAllStatusesAndMergesWorkflowStates(t
 	subTaskStatuses := schema.StatusesByType["sub_task"]
 	if len(subTaskStatuses) != 2 || subTaskStatuses[0].Key != "unfinished" || subTaskStatuses[1].Key != "done" {
 		t.Fatalf("sub_task should load field/all statuses even when workflow/query fails: %+v", subTaskStatuses)
+	}
+}
+
+func TestProvider_PullWorkItemsResolvesSprintFieldPerType(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+				{"type_key": "story", "name": "需求"},
+				{"type_key": "issue", "name": "缺陷"},
+			}})
+		case "/open_api/proj_a/work_item/story/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"fields": []map[string]any{
+					{"field_key": "field_d9de1b", "field_name": "迭代", "field_type_key": "work_item_related_select"},
+				},
+			}})
+		case "/open_api/proj_a/work_item/issue/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"fields": []any{}}})
+		case "/open_api/proj_a/field/all":
+			var body struct {
+				TypeKey string `json:"work_item_type_key"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			if body.TypeKey == "issue" {
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"field_key": "field_issue_sprint", "field_name": "所属迭代", "field_type_key": "work_item_related_select"},
+				}})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+		case "/open_api/proj_a/work_item/filter":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{
+						"id":                 7180393362,
+						"name":               "报表导出",
+						"work_item_type_key": "story",
+						"fields": []map[string]any{
+							{"field_key": "field_d9de1b", "field_value": 7130607415},
+						},
+					},
+					{
+						"id":                 7200001234,
+						"name":               "导出报错",
+						"work_item_type_key": "issue",
+						"fields": []map[string]any{
+							{"field_key": "field_issue_sprint", "field_value": "7130607415"},
+						},
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	page, err := prov.PullWorkItems(context.Background(), conn, "uk_1", "proj_a", pm.WorkItemFilter{WorkItemTypes: []string{"story", "issue"}}, "1")
+	if err != nil {
+		t.Fatalf("PullWorkItems error: %v", err)
+	}
+	if len(page.Items) != 2 {
+		t.Fatalf("got %d items, want 2", len(page.Items))
+	}
+	if page.Items[0].SprintExternalID != "7130607415" {
+		t.Fatalf("story SprintExternalID = %q, want 7130607415", page.Items[0].SprintExternalID)
+	}
+	if page.Items[1].SprintExternalID != "7130607415" {
+		t.Fatalf("issue SprintExternalID via field/all fallback = %q, want 7130607415", page.Items[1].SprintExternalID)
+	}
+}
+
+func TestProvider_PullSprintsParsesCustomDateFieldsAndStatus(t *testing.T) {
+	now := time.Now().UTC()
+	pastStart := now.Add(-20 * 24 * time.Hour).UnixMilli()
+	pastEnd := now.Add(-6 * 24 * time.Hour).UnixMilli()
+	curStart := now.Add(-3 * 24 * time.Hour).UnixMilli()
+	curEnd := now.Add(7 * 24 * time.Hour).UnixMilli()
+	futureStart := now.Add(14 * 24 * time.Hour).UnixMilli()
+	futureEnd := now.Add(28 * 24 * time.Hour).UnixMilli()
+	sysCreateMs := now.Add(-90 * 24 * time.Hour).UnixMilli()
+
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/sprint/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+				"fields": []map[string]any{
+					{"field_key": "field_d8c964", "field_name": "开始日期", "field_type_key": "date", "is_required": 1},
+					{"field_key": "field_9e966a", "field_name": "结束日期", "field_type_key": "date", "is_required": 1},
+				},
+			}})
+		case "/open_api/proj_a/work_item/filter":
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code": 0,
+				"data": []map[string]any{
+					{
+						"id":               501,
+						"name":             "已归档迭代",
+						"work_item_status": map[string]any{"state_key": "started"},
+						"fields": []map[string]any{
+							{"field_key": "start_time", "field_value": sysCreateMs},
+							{"field_key": "field_d8c964", "field_value": pastStart},
+							{"field_key": "field_9e966a", "field_value": pastEnd},
+							{"field_key": "archiving_status", "field_value": true},
+						},
+					},
+					{
+						"id":               502,
+						"name":             "当前迭代",
+						"work_item_status": map[string]any{"state_key": ""},
+						"fields": []map[string]any{
+							{"field_key": "start_time", "field_value": sysCreateMs},
+							{"field_key": "field_d8c964", "field_value": curStart},
+							{"field_key": "field_9e966a", "field_value": curEnd},
+							{"field_key": "archiving_status", "field_value": false},
+						},
+					},
+					{
+						"id":               503,
+						"name":             "未来迭代",
+						"work_item_status": map[string]any{"state_key": "started"},
+						"fields": []map[string]any{
+							{"field_key": "start_time", "field_value": sysCreateMs},
+							{"field_key": "field_d8c964", "field_value": futureStart},
+							{"field_key": "field_9e966a", "field_value": futureEnd},
+							{"field_key": "archiving_status", "field_value": false},
+						},
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	sprints, err := prov.PullSprints(context.Background(), conn, "uk_1", "proj_a")
+	if err != nil {
+		t.Fatalf("PullSprints error: %v", err)
+	}
+	if len(sprints) != 3 {
+		t.Fatalf("sprints len = %d, want 3", len(sprints))
+	}
+	if sprints[0].Status != "completed" || sprints[0].StartAt == nil || sprints[0].StartAt.UnixMilli() != pastStart || sprints[0].EndAt == nil || sprints[0].EndAt.UnixMilli() != pastEnd {
+		t.Fatalf("sprint[0] unexpected: %+v", sprints[0])
+	}
+	if sprints[1].Status != "active" || sprints[1].StartAt == nil || sprints[1].StartAt.UnixMilli() != curStart || sprints[1].EndAt == nil || sprints[1].EndAt.UnixMilli() != curEnd {
+		t.Fatalf("sprint[1] unexpected: %+v", sprints[1])
+	}
+	if sprints[2].Status != "planned" || sprints[2].StartAt == nil || sprints[2].StartAt.UnixMilli() != futureStart || sprints[2].EndAt == nil || sprints[2].EndAt.UnixMilli() != futureEnd {
+		t.Fatalf("sprint[2] unexpected: %+v", sprints[2])
+	}
+}
+
+func TestProvider_PullSubTasksForStories(t *testing.T) {
+	var seenReq []map[string]any
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/open_api/authen/plugin_token":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+		case "/open_api/proj_a/work_item/all-types":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{{"type_key": "sub_task", "name": "任务"}}})
+		case "/open_api/proj_a/work_item/sub_task/meta":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+		case "/open_api/proj_a/field/all":
+			_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+		case "/open_api/proj_a/work_item/sub_task/search/params":
+			var body map[string]any
+			if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			seenReq = append(seenReq, body)
+			pageNum := int(body["page_num"].(float64))
+			if pageNum == 1 {
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code":   0,
+					"pagination": map[string]any{"total": 2, "page_num": 1, "page_size": 50, "has_more": true},
+					"data": []map[string]any{
+						{
+							"id":                 9001,
+							"name":               "老子任务1",
+							"work_item_type_key": "sub_task",
+							"work_item_status":   map[string]any{"state_key": "done"},
+							"fields": []map[string]any{
+								{"field_key": "linked_work_item", "field_value": 7114030152},
+								{"field_key": "related_node", "field_value": "node_dev_7114030152"},
+							},
+						},
+					},
+				})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"err_code":   0,
+				"pagination": map[string]any{"total": 2, "page_num": 2, "page_size": 50, "has_more": false},
+				"data": []map[string]any{
+					{
+						"id":                 9001, // duplicate should be deduped
+						"name":               "老子任务1",
+						"work_item_type_key": "sub_task",
+					},
+					{
+						"id":               9002,
+						"name":             "老子任务2",
+						"work_item_status": map[string]any{"state_key": "unfinished"},
+						"fields": []map[string]any{
+							{"field_key": "linked_work_item", "field_value": 7114030153},
+						},
+					},
+				},
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	prov := NewProvider()
+	conn := pm.ConnectionConfig{Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec"}
+	items, err := prov.PullSubTasksForStories(context.Background(), conn, "uk_1", "proj_a", []string{"7114030152", "7114030152", "7114030153", "invalid"})
+	if err != nil {
+		t.Fatalf("PullSubTasksForStories error: %v", err)
+	}
+	if len(seenReq) != 2 {
+		t.Fatalf("search/params calls = %d, want 2 pages", len(seenReq))
+	}
+	sg := seenReq[0]["search_group"].(map[string]any)
+	params := sg["search_params"].([]any)[0].(map[string]any)
+	if params["param_key"] != "linked_work_item" || params["operator"] != "HAS ANY OF" {
+		t.Fatalf("unexpected search param: %+v", params)
+	}
+	vals := params["value"].([]any)
+	if len(vals) != 2 {
+		t.Fatalf("expected 2 unique story IDs in batch, got %+v", vals)
+	}
+	if len(items) != 2 {
+		t.Fatalf("items len = %d, want 2 deduped subtasks", len(items))
+	}
+	if items[0].ParentExternalIssueID != "7114030152" || items[0].ExternalNodeID != "dev" || items[0].RemoteFields["work_item_type_name"] != "任务" {
+		t.Fatalf("unexpected item[0]: %+v", items[0])
+	}
+	if items[1].ExternalIssueType != "sub_task" || items[1].ParentExternalIssueID != "7114030153" {
+		t.Fatalf("unexpected item[1]: %+v", items[1])
+	}
+}
+
+func TestMatchSprintFieldKeyAndDeriveSprintStatus(t *testing.T) {
+	if got := matchSprintFieldKey([]fieldConf{
+		{FieldKey: "field_a", FieldName: "迭代结束日期", FieldTypeKey: "date"},
+		{FieldKey: "field_b", FieldName: "所属迭代", FieldTypeKey: "work_item_related_select"},
+	}); got != "field_b" {
+		t.Fatalf("matchSprintFieldKey = %q, want field_b", got)
+	}
+
+	now := time.Date(2026, 12, 14, 10, 0, 0, 0, time.UTC)
+	endSameDay := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
+	startPast := time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC)
+	if got := deriveSprintStatus("", false, &startPast, &endSameDay, now); got != "active" {
+		t.Fatalf("inclusive end day should be active, got %q", got)
+	}
+	endTwoDaysAgo := time.Date(2026, 12, 12, 0, 0, 0, 0, time.UTC)
+	if got := deriveSprintStatus("started", false, &startPast, &endTwoDaysAgo, now); got != "completed" {
+		t.Fatalf("past end date should override generic started to completed, got %q", got)
+	}
+	if got := deriveSprintStatus("started", false, nil, nil, now); got != "active" {
+		t.Fatalf("started without dates should be active, got %q", got)
 	}
 }

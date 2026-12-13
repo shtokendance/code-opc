@@ -173,6 +173,7 @@ func (s *Service) backfillParentIssues(ctx context.Context, connID, extProjectKe
 		UPDATE issue i
 		SET parent_issue_id = parent_link.issue_id,
 		    project_id = COALESCE(i.project_id, parent_issue.project_id),
+		    sprint_id = COALESCE(i.sprint_id, parent_issue.sprint_id),
 		    updated_at = NOW()
 		FROM pm_issue_link child_link
 		JOIN pm_issue_link parent_link
@@ -189,6 +190,7 @@ func (s *Service) backfillParentIssues(ctx context.Context, connID, extProjectKe
 		  AND (
 			i.parent_issue_id IS DISTINCT FROM parent_link.issue_id
 			OR (i.project_id IS NULL AND parent_issue.project_id IS NOT NULL)
+			OR (i.sprint_id IS NULL AND parent_issue.sprint_id IS NOT NULL)
 		  )
 	`, connID, extProjectKey)
 
@@ -211,6 +213,136 @@ func (s *Service) backfillParentIssues(ctx context.Context, connID, extProjectKe
 			OR (i.parent_issue_id IS NULL AND sl.root_issue_id IS NOT NULL AND sl.root_issue_id <> i.id)
 		  )
 	`, connID, extProjectKey)
+}
+
+func (s *Service) backfillSprintLinks(ctx context.Context, wsID, connID, extProjectKey string) {
+	if s.pool == nil {
+		return
+	}
+	steps := []struct {
+		name string
+		sql  string
+		args []any
+	}{
+		{
+			name: "link_from_remote_fields",
+			sql: `
+				UPDATE pm_issue_link l
+				SET sprint_id = matched.sprint_id,
+				    updated_at = NOW()
+				FROM (
+					SELECT DISTINCT ON (l2.id) l2.id AS link_id, sp.id AS sprint_id
+					FROM pm_issue_link l2
+					CROSS JOIN LATERAL jsonb_each(l2.remote_fields) AS kv(k, v)
+					JOIN pm_sprint sp
+					  ON sp.connection_id = l2.connection_id
+					 AND sp.external_project_key = l2.external_project_key
+					 AND sp.external_sprint_id = BTRIM(kv.v #>> '{}')
+					WHERE l2.connection_id = $1::uuid
+					  AND l2.external_project_key = $2
+					  AND l2.sprint_id IS NULL
+					  AND l2.external_issue_type <> 'sprint'
+					  AND jsonb_typeof(l2.remote_fields) = 'object'
+					  AND (kv.k = 'sprint' OR kv.k LIKE 'field_%')
+					  AND jsonb_typeof(kv.v) IN ('string', 'number')
+					  AND NULLIF(BTRIM(kv.v #>> '{}'), '') IS NOT NULL
+					ORDER BY l2.id, CASE WHEN kv.k = 'sprint' THEN 0 ELSE 1 END, kv.k
+				) matched
+				WHERE l.id = matched.link_id
+			`,
+			args: []any{connID, extProjectKey},
+		},
+		{
+			name: "sync_issue_from_link",
+			sql: `
+				UPDATE issue i
+				SET sprint_id = l.sprint_id,
+				    updated_at = NOW()
+				FROM pm_issue_link l
+				WHERE l.issue_id = i.id
+				  AND l.connection_id = $1::uuid
+				  AND l.external_project_key = $2
+				  AND l.sprint_id IS NOT NULL
+				  AND (
+					i.sprint_id IS NULL
+					OR (COALESCE(l.last_sync_origin, 'remote') <> 'local' AND i.sprint_id IS DISTINCT FROM l.sprint_id)
+				  )
+			`,
+			args: []any{connID, extProjectKey},
+		},
+		{
+			name: "inherit_parent_sprint",
+			sql: `
+				UPDATE issue i
+				SET sprint_id = parent.sprint_id,
+				    updated_at = NOW()
+				FROM pm_issue_link child_link, issue parent
+				WHERE i.id = child_link.issue_id
+				  AND parent.id = i.parent_issue_id
+				  AND child_link.connection_id = $1::uuid
+				  AND child_link.external_project_key = $2
+				  AND parent.sprint_id IS NOT NULL
+				  AND (
+					i.sprint_id IS NULL
+					OR (
+						COALESCE(child_link.last_sync_origin, 'remote') <> 'local'
+						AND child_link.external_issue_type IN ('sub_task', 'issue')
+						AND child_link.sprint_id IS NULL
+						AND i.sprint_id IS DISTINCT FROM parent.sprint_id
+					)
+				  )
+			`,
+			args: []any{connID, extProjectKey},
+		},
+		{
+			name: "inherit_project_root_sprint",
+			sql: `
+				UPDATE issue i
+				SET sprint_id = root.sprint_id,
+				    updated_at = NOW()
+				FROM pm_story_link sl
+				JOIN issue root ON root.id = sl.root_issue_id
+				WHERE i.project_id = sl.project_id
+				  AND sl.connection_id = $1::uuid
+				  AND sl.external_project_key = $2
+				  AND i.sprint_id IS NULL
+				  AND root.sprint_id IS NOT NULL
+			`,
+			args: []any{connID, extProjectKey},
+		},
+		{
+			name: "mirror_link_from_issue",
+			sql: `
+				UPDATE pm_issue_link l
+				SET sprint_id = i.sprint_id,
+				    updated_at = NOW()
+				FROM issue i
+				WHERE l.issue_id = i.id
+				  AND l.connection_id = $1::uuid
+				  AND l.external_project_key = $2
+				  AND l.sprint_id IS NULL
+				  AND i.sprint_id IS NOT NULL
+			`,
+			args: []any{connID, extProjectKey},
+		},
+		{
+			name: "recount_sprints",
+			sql: `
+				UPDATE pm_sprint sp
+				SET issue_count = (
+					SELECT COUNT(*) FROM issue i WHERE i.sprint_id = sp.id
+				), updated_at = NOW()
+				WHERE sp.workspace_id = $1::uuid
+				  AND sp.connection_id = $2::uuid
+			`,
+			args: []any{wsID, connID},
+		},
+	}
+	for _, st := range steps {
+		if _, err := s.pool.Exec(ctx, st.sql, st.args...); err != nil {
+			slog.Warn("pm: backfill sprint links step failed", "step", st.name, "project_key", extProjectKey, "error", err)
+		}
+	}
 }
 
 // ListWorkspaceStatuses returns the active issue status catalog of a target workspace (owner/admin/member).

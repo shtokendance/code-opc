@@ -426,6 +426,12 @@ type PMProvider interface {
 	DeleteComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, commentID string) error
 }
 
+// StorySubTaskPuller is optionally implemented by providers that can fetch all child
+// sub-tasks for a batch of parent story IDs regardless of updated_after window.
+type StorySubTaskPuller interface {
+	PullSubTasksForStories(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, storyIDs []string) ([]CanonicalWorkItemDelta, error)
+}
+
 // ConnectionView is the API-safe projection of pm_connection (secrets masked).
 type ConnectionView struct {
 	ID           string    `json:"id"`

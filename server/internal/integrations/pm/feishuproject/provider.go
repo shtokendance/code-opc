@@ -290,24 +290,38 @@ type fieldAllOption struct {
 }
 
 type fieldAllEntry struct {
-	FieldKey string           `json:"field_key"`
-	Options  []fieldAllOption `json:"options"`
+	FieldKey     string           `json:"field_key"`
+	FieldName    string           `json:"field_name"`
+	FieldTypeKey string           `json:"field_type_key"`
+	IsRequired   int              `json:"is_required"`
+	Options      []fieldAllOption `json:"options"`
 }
 
-func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
+func (p *Provider) fetchFieldAll(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) ([]fieldAllEntry, error) {
 	var rawData json.RawMessage
 	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/field/all", projectKey), userKey, "", map[string]any{
 		"work_item_type_key": typeKey,
-	}, &rawData); err == nil && len(rawData) > 0 {
-		var entries []fieldAllEntry
-		if json.Unmarshal(rawData, &entries) != nil || entries == nil {
-			var wrapper struct {
-				Fields []fieldAllEntry `json:"fields"`
-			}
-			if json.Unmarshal(rawData, &wrapper) == nil {
-				entries = wrapper.Fields
-			}
+	}, &rawData); err != nil {
+		return nil, err
+	}
+	if len(rawData) == 0 {
+		return nil, nil
+	}
+	var entries []fieldAllEntry
+	if json.Unmarshal(rawData, &entries) != nil || entries == nil {
+		var wrapper struct {
+			Fields []fieldAllEntry `json:"fields"`
 		}
+		if err := json.Unmarshal(rawData, &wrapper); err != nil {
+			return nil, err
+		}
+		entries = wrapper.Fields
+	}
+	return entries, nil
+}
+
+func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
+	if entries, err := p.fetchFieldAll(ctx, conn, userKey, projectKey, typeKey); err == nil {
 		for _, f := range entries {
 			if f.FieldKey != "work_item_status" {
 				continue
@@ -719,11 +733,26 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 	if err != nil {
 		return nil, err
 	}
-	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, filter.WorkItemTypes)
+	sprintFieldByType := make(map[string]string)
+	resolveTypeSprintField := func(typeKey string) string {
+		if typeKey == "" || typeKey == "sprint" {
+			return ""
+		}
+		if key, ok := sprintFieldByType[typeKey]; ok {
+			return key
+		}
+		key := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, typeKey)
+		sprintFieldByType[typeKey] = key
+		return key
+	}
 	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
 	deltas := make([]pm.CanonicalWorkItemDelta, 0, len(items))
 	for _, it := range items {
-		d := normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it, sprintField)
+		wt := strings.TrimSpace(it.WorkItemTypeKey)
+		if wt == "" && len(filter.WorkItemTypes) == 1 {
+			wt = strings.TrimSpace(filter.WorkItemTypes[0])
+		}
+		d := normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it, resolveTypeSprintField(wt))
 		if name := typeNames[it.WorkItemTypeKey]; name != "" {
 			d.RemoteFields["work_item_type_name"] = name
 		}
@@ -742,15 +771,10 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 	return &pm.WorkItemPage{Items: deltas, NextCursor: nextCursor, Total: total}, nil
 }
 
-func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
-	userKey := strings.TrimSpace(actorExternalID)
-	wt := strings.TrimSpace(workItemTypeKey)
-	if wt == "" {
-		wt = "story"
-	}
-	seen := make(map[int64]bool, len(workItemIDs))
-	ids := make([]int64, 0, len(workItemIDs))
-	for _, raw := range workItemIDs {
+func parseUniquePositiveIDs(rawIDs []string) []int64 {
+	seen := make(map[int64]bool, len(rawIDs))
+	ids := make([]int64, 0, len(rawIDs))
+	for _, raw := range rawIDs {
 		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 		if err != nil || id <= 0 || seen[id] {
 			continue
@@ -758,11 +782,34 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 		seen[id] = true
 		ids = append(ids, id)
 	}
+	return ids
+}
+
+func fieldAllToConfs(entries []fieldAllEntry) []fieldConf {
+	confs := make([]fieldConf, 0, len(entries))
+	for _, e := range entries {
+		confs = append(confs, fieldConf{
+			FieldKey:     e.FieldKey,
+			FieldName:    e.FieldName,
+			FieldTypeKey: e.FieldTypeKey,
+			IsRequired:   e.IsRequired,
+		})
+	}
+	return confs
+}
+
+func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	wt := strings.TrimSpace(workItemTypeKey)
+	if wt == "" {
+		wt = "story"
+	}
+	ids := parseUniquePositiveIDs(workItemIDs)
 	if len(ids) == 0 {
 		return nil, nil
 	}
 
-	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, []string{wt})
+	sprintField := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, wt)
 	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
 	baseURL := resolveBaseURL(conn.BaseURL)
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, wt)
@@ -794,6 +841,81 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 	return out, nil
 }
 
+// PullSubTasksForStories fetches child sub_task work items referencing the given parent story IDs,
+// bypassing updated_after filters so older sub-tasks are not missed.
+func (p *Provider) PullSubTasksForStories(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, storyIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
+	ids := parseUniquePositiveIDs(storyIDs)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	userKey := strings.TrimSpace(actorExternalID)
+	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
+	sprintField := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, "sub_task")
+	baseURL := resolveBaseURL(conn.BaseURL)
+	path := fmt.Sprintf("/open_api/%s/work_item/sub_task/search/params", projectKey)
+
+	const (
+		chunkSize = 20
+		pageSize  = 50
+		maxPages  = 20
+	)
+	out := make([]pm.CanonicalWorkItemDelta, 0)
+	seen := make(map[string]bool)
+	for i := 0; i < len(ids); i += chunkSize {
+		end := i + chunkSize
+		if end > len(ids) {
+			end = len(ids)
+		}
+		chunk := ids[i:end]
+		for pageNum := 1; pageNum <= maxPages; pageNum++ {
+			var items []rawWorkItem
+			pg, err := p.client.doJSONPage(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+				"search_group": map[string]any{
+					"conjunction": "AND",
+					"search_params": []map[string]any{
+						{
+							"param_key": "linked_work_item",
+							"operator":  "HAS ANY OF",
+							"value":     chunk,
+						},
+					},
+				},
+				"page_num":  pageNum,
+				"page_size": pageSize,
+			}, &items)
+			if err != nil {
+				return out, err
+			}
+			for _, it := range items {
+				if it.WorkItemTypeKey == "" {
+					it.WorkItemTypeKey = "sub_task"
+				}
+				d := normalizeWorkItem(baseURL, projectKey, it, sprintField)
+				if name := typeNames[it.WorkItemTypeKey]; name != "" {
+					d.RemoteFields["work_item_type_name"] = name
+				}
+				if d.ExternalIssueID != "" {
+					if seen[d.ExternalIssueID] {
+						continue
+					}
+					seen[d.ExternalIssueID] = true
+				}
+				out = append(out, d)
+			}
+			if pg == nil {
+				if len(items) < pageSize {
+					break
+				}
+				continue
+			}
+			if len(items) == 0 || (!pg.HasMore && (pg.Total <= 0 || int64(pageNum*pageSize) >= pg.Total)) {
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
 func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string) map[string]string {
 	var allTypes []struct {
 		TypeKey string `json:"type_key"`
@@ -808,26 +930,161 @@ func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig,
 	return out
 }
 
-func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, types []string) string {
-	for _, typeKey := range types {
-		if typeKey == "sprint" {
+func matchSprintFieldKey(fields []fieldConf) string {
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" {
 			continue
 		}
-		fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
-		if err != nil {
+		name := strings.TrimSpace(f.FieldName)
+		if key == "sprint" || name == "迭代" || strings.EqualFold(name, "sprint") {
+			return key
+		}
+	}
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" {
 			continue
 		}
-		for _, f := range fields {
-			if f.FieldKey == "sprint" || f.FieldName == "迭代" {
-				return f.FieldKey
-			}
+		if strings.HasPrefix(f.FieldTypeKey, "work_item_related") &&
+			(strings.Contains(f.FieldName, "迭代") || strings.Contains(strings.ToLower(f.FieldName), "sprint")) {
+			return key
+		}
+	}
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" {
+			continue
+		}
+		if f.FieldTypeKey != "date" && f.FieldTypeKey != "multi_text" &&
+			(strings.Contains(f.FieldName, "迭代") || strings.Contains(strings.ToLower(f.FieldName), "sprint")) {
+			return key
 		}
 	}
 	return ""
 }
 
+func (p *Provider) resolveSprintFieldKeyForType(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) string {
+	wt := strings.TrimSpace(typeKey)
+	if wt == "" || wt == "sprint" {
+		return ""
+	}
+	if fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, wt); err == nil {
+		if key := matchSprintFieldKey(fields); key != "" {
+			return key
+		}
+	}
+	if entries, err := p.fetchFieldAll(ctx, conn, userKey, projectKey, wt); err == nil && len(entries) > 0 {
+		if key := matchSprintFieldKey(fieldAllToConfs(entries)); key != "" {
+			return key
+		}
+	}
+	return ""
+}
+
+func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, types []string) string {
+	for _, typeKey := range types {
+		if key := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, typeKey); key != "" {
+			return key
+		}
+	}
+	return ""
+}
+
+func appendUniqueStrings(dst []string, items ...string) []string {
+	seen := make(map[string]bool, len(dst)+len(items))
+	for _, s := range dst {
+		if s != "" {
+			seen[s] = true
+		}
+	}
+	for _, s := range items {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			dst = append(dst, s)
+		}
+	}
+	return dst
+}
+
+func resolveSprintDateKeys(fields []fieldConf) (startKeys, endKeys []string) {
+	var reqDates []string
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" || f.FieldTypeKey != "date" {
+			continue
+		}
+		lowerName := strings.ToLower(f.FieldName)
+		if strings.Contains(f.FieldName, "开始") || strings.Contains(lowerName, "start") {
+			startKeys = append(startKeys, key)
+		}
+		if strings.Contains(f.FieldName, "结束") || strings.Contains(lowerName, "end") {
+			endKeys = append(endKeys, key)
+		}
+		if f.IsRequired == 1 {
+			reqDates = append(reqDates, key)
+		}
+	}
+	if len(startKeys) == 0 && len(reqDates) >= 1 {
+		startKeys = append(startKeys, reqDates[0])
+	}
+	if len(endKeys) == 0 && len(reqDates) >= 2 {
+		endKeys = append(endKeys, reqDates[1])
+	}
+	startKeys = appendUniqueStrings(startKeys, "start_date", "field_start_date", "field_d8c964")
+	endKeys = appendUniqueStrings(endKeys, "end_date", "end_time", "field_end_date", "field_9e966a")
+	return startKeys, endKeys
+}
+
+func deriveSprintStatus(stateKey string, archived bool, startAt, endAt *time.Time, now time.Time) string {
+	if archived {
+		return "completed"
+	}
+	norm := strings.ToLower(strings.TrimSpace(stateKey))
+	switch norm {
+	case "done", "completed", "closed", "finished", "已完成", "已结束":
+		return "completed"
+	case "doing", "in_progress", "active", "进行中":
+		return "active"
+	}
+	if startAt != nil && endAt != nil {
+		// Date-only end timestamps represent midnight (00:00:00+08), so treat the end date as inclusive.
+		endExclusive := endAt.Add(24 * time.Hour)
+		if !now.Before(endExclusive) {
+			return "completed"
+		}
+		if !now.Before(*startAt) {
+			return "active"
+		}
+		return "planned"
+	}
+	if norm == "started" {
+		return "active"
+	}
+	return "planned"
+}
+
+func firstMillisForKeys(fieldVals map[string]any, keys []string) *time.Time {
+	for _, k := range keys {
+		if ms := extractMillis(fieldVals[k]); ms > 0 {
+			t := millisToTime(ms)
+			return &t
+		}
+	}
+	return nil
+}
+
 func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.SprintDelta, error) {
 	userKey := strings.TrimSpace(actorExternalID)
+	metaFields, _ := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, "sprint")
+	if len(metaFields) == 0 {
+		if entries, err := p.fetchFieldAll(ctx, conn, userKey, projectKey, "sprint"); err == nil && len(entries) > 0 {
+			metaFields = fieldAllToConfs(entries)
+		}
+	}
+	startKeys, endKeys := resolveSprintDateKeys(metaFields)
+	now := time.Now().UTC()
+
 	out := []pm.SprintDelta{}
 	for pageNum := 1; pageNum <= 20; pageNum++ {
 		var items []rawWorkItem
@@ -840,28 +1097,22 @@ func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, ac
 			return out, err
 		}
 		for _, it := range items {
-			status := "planned"
-			switch strings.ToLower(it.WorkItemStatus.StateKey) {
-			case "doing", "in_progress", "active", "started", "进行中":
-				status = "active"
-			case "done", "completed", "closed", "finished", "已完成", "已结束":
-				status = "completed"
+			fieldVals := make(map[string]any, len(it.Fields))
+			for _, f := range it.Fields {
+				fieldVals[f.FieldKey] = f.FieldValue
 			}
+			startAt := firstMillisForKeys(fieldVals, startKeys)
+			if startAt == nil {
+				startAt = firstMillisForKeys(fieldVals, []string{"start_time"})
+			}
+			endAt := firstMillisForKeys(fieldVals, endKeys)
+			archived, _ := fieldVals["archiving_status"].(bool)
 			sp := pm.SprintDelta{
 				ExternalSprintID: strconv.FormatInt(it.ID, 10),
 				Name:             it.Name,
-				Status:           status,
-			}
-			for _, f := range it.Fields {
-				if ms := extractMillis(f.FieldValue); ms > 0 {
-					t := millisToTime(ms)
-					switch f.FieldKey {
-					case "start_date", "start_time", "field_start_date":
-						sp.StartAt = &t
-					case "end_date", "end_time", "field_end_date":
-						sp.EndAt = &t
-					}
-				}
+				Status:           deriveSprintStatus(it.WorkItemStatus.StateKey, archived, startAt, endAt, now),
+				StartAt:          startAt,
+				EndAt:            endAt,
 			}
 			out = append(out, sp)
 		}

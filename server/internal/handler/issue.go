@@ -2705,9 +2705,12 @@ func (h *Handler) GetIssue(w http.ResponseWriter, r *http.Request) {
 	resp := issueToResponse(issue, prefix)
 	var sprintID, sprintName string
 	if err := h.DB.QueryRow(r.Context(), `
-		SELECT sp.id::text, sp.name FROM pm_issue_link il
-		JOIN pm_sprint sp ON sp.id = il.sprint_id
-		WHERE il.issue_id = $1::uuid LIMIT 1
+		SELECT sp.id::text, sp.name
+		FROM issue i
+		LEFT JOIN pm_issue_link il ON il.issue_id = i.id
+		JOIN pm_sprint sp ON sp.id = COALESCE(i.sprint_id, il.sprint_id)
+		WHERE i.id = $1::uuid
+		LIMIT 1
 	`, issue.ID).Scan(&sprintID, &sprintName); err == nil && sprintID != "" {
 		resp.SprintID = &sprintID
 		resp.SprintName = &sprintName
