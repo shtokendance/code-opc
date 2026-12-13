@@ -115,6 +115,84 @@ describe("issue surface view store registry", () => {
     expect(custom.hiddenStatuses).toEqual(["done"]);
   });
 
+  it("enables card labels on v1 built-in surfaces while leaving saved views and v2 overrides alone", async () => {
+    localStorage.setItem(
+      `${ISSUE_SURFACE_VIEW_STORAGE_KEY}:acme`,
+      JSON.stringify({
+        version: 1,
+        state: {
+          surfaces: {
+            "workspace:v1": {
+              state: {
+                cardProperties: {
+                  description: true,
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+            "project:v1": {
+              state: {
+                cardProperties: {
+                  project: false,
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+            "view:saved": {
+              state: {
+                cardProperties: {
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+          },
+        },
+      }),
+    );
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+
+    const workspace = getIssueSurfaceViewStore("workspace:v1").getState();
+    expect(workspace.cardProperties.labels).toBe(true);
+    expect(workspace.cardProperties.description).toBe(true);
+
+    const project = getIssueSurfaceViewStore("project:v1").getState();
+    expect(project.cardProperties.labels).toBe(true);
+    expect(project.cardProperties.project).toBe(false);
+
+    const savedView = getIssueSurfaceViewStore("view:saved").getState();
+    expect(savedView.cardProperties.labels).toBe(false);
+
+    localStorage.setItem(
+      `${ISSUE_SURFACE_VIEW_STORAGE_KEY}:beta`,
+      JSON.stringify({
+        version: 2,
+        state: {
+          surfaces: {
+            "workspace:explicit": {
+              state: {
+                cardProperties: {
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+          },
+        },
+      }),
+    );
+    setCurrentWorkspace("beta", "ws_b");
+    await flush();
+
+    expect(
+      getIssueSurfaceViewStore("workspace:explicit").getState().cardProperties
+        .labels,
+    ).toBe(false);
+  });
+
   it("omits the redundant project property only on fresh project surfaces", async () => {
     setCurrentWorkspace("acme", "ws_a");
     await flush();

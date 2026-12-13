@@ -35,7 +35,7 @@ const basePersist = viewStorePersistOptions(ISSUE_SURFACE_VIEW_STORAGE_KEY);
 const surfaceStores = new Map<string, StoreApi<IssueViewState>>();
 const suppressSurfacePersist = new Set<string>();
 
-const SURFACE_DEFAULTS_VERSION = 1;
+const SURFACE_DEFAULTS_VERSION = 2;
 
 function defaultsForSurface(
   surfaceKey: string,
@@ -94,6 +94,28 @@ function migrateLegacySurfaceState(
   return next;
 }
 
+function migrateSurfaceEntry(
+  surfaceKey: string,
+  state: PersistedIssueViewState,
+  version: number,
+): PersistedIssueViewState {
+  let next = version < 1 ? migrateLegacySurfaceState(surfaceKey, state) : state;
+  if (
+    version < 2 &&
+    !surfaceKey.startsWith("view:") &&
+    next.cardProperties?.labels === false
+  ) {
+    next = {
+      ...next,
+      cardProperties: {
+        ...next.cardProperties,
+        labels: true,
+      },
+    };
+  }
+  return next;
+}
+
 function persistedIssueViewState(state: IssueViewState): PersistedIssueViewState {
   return basePersist.partialize(state);
 }
@@ -144,7 +166,7 @@ const issueSurfaceViewRegistryStore = createStore<IssueSurfaceViewRegistryState>
               surfaceKey,
               {
                 ...entry,
-                state: migrateLegacySurfaceState(surfaceKey, entry.state),
+                state: migrateSurfaceEntry(surfaceKey, entry.state, version),
               },
             ]),
           ),

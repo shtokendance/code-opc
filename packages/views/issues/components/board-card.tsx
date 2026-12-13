@@ -49,6 +49,8 @@ function formatDate(date: string, locale: string): string {
   return formatDateOnly(date, { month: "short", day: "numeric" }, locale);
 }
 
+const MAX_BOARD_CARD_LABELS = 3;
+
 export const BoardCardContent = memo(function BoardCardContent({
   issue,
   editable = false,
@@ -200,8 +202,97 @@ export const BoardCardContent = memo(function BoardCardContent({
     )
   ) : null;
 
-  const showMetaRow = showAssigneeSection || showStartDate || showDueDate || showChildProgress;
   const showRightMeta = !!showStartDate || !!showDueDate || !!showChildProgress || showUpdatedHint;
+
+  const labelsNode = showLabels ? (
+    <div
+      data-slot="board-card-labels"
+      className="flex min-w-0 flex-wrap items-center justify-start gap-1"
+    >
+      {labels.slice(0, MAX_BOARD_CARD_LABELS).map((label) => (
+        <LabelChip key={label.id} label={label} size="sm" />
+      ))}
+      {labels.length > MAX_BOARD_CARD_LABELS && (
+        <span className="text-micro text-muted-foreground">
+          +{labels.length - MAX_BOARD_CARD_LABELS}
+        </span>
+      )}
+    </div>
+  ) : null;
+
+  const rightMetaNode = showRightMeta ? (
+    <div className="ml-auto flex shrink-0 items-center gap-2">
+      {showStartDate && (
+        canEdit ? (
+          <CardControl className="flex shrink-0">
+            <StartDatePicker
+              startDate={issue.start_date}
+              onUpdate={handleUpdate}
+              tooltip={t(($) => $.detail.prop_start_date)}
+              trigger={
+                <span className="flex items-center gap-1 text-caption text-muted-foreground">
+                  <CalendarClock className="size-3" />
+                  {formatDate(issue.start_date!, locale)}
+                </span>
+              }
+            />
+          </CardControl>
+        ) : (
+          <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
+            <CalendarClock className="size-3" />
+            {formatDate(issue.start_date!, locale)}
+          </span>
+        )
+      )}
+      {showDueDate && (
+        canEdit ? (
+          <CardControl className="flex shrink-0">
+            <DueDatePicker
+              dueDate={issue.due_date}
+              onUpdate={handleUpdate}
+              tooltip={t(($) => $.detail.prop_due_date)}
+              trigger={
+                <span
+                  className={`flex items-center gap-1 text-caption ${
+                    isPastDateOnly(issue.due_date)
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  <CalendarDays className="size-3" />
+                  {formatDate(issue.due_date!, locale)}
+                </span>
+              }
+            />
+          </CardControl>
+        ) : (
+          <span
+            className={`flex shrink-0 items-center gap-1 text-caption ${
+              isPastDateOnly(issue.due_date)
+                ? "text-destructive"
+                : "text-muted-foreground"
+            }`}
+          >
+            <CalendarDays className="size-3" />
+            {formatDate(issue.due_date!, locale)}
+          </span>
+        )
+      )}
+      {showChildProgress && (
+        <div className="inline-flex shrink-0 items-center gap-1">
+          <ProgressRing done={childProgress!.done} total={childProgress!.total} size={14} />
+          <span className="text-micro text-muted-foreground tabular-nums font-medium">
+            {childProgress!.done}/{childProgress!.total}
+          </span>
+        </div>
+      )}
+      {showUpdatedHint && (
+        <span className="shrink-0 text-caption text-muted-foreground">
+          {t(($) => $.card.updated_ago, { time: timeAgo(issue.updated_at) })}
+        </span>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div
@@ -248,24 +339,16 @@ export const BoardCardContent = memo(function BoardCardContent({
         );
       })()}
 
-      {/* Chip row: status + project + labels + PRs + custom property values.
+      {/* Chip row: status + project + PRs + custom property values (labels live at card bottom-left).
           The status chip renders only for a CUSTOM status — the column header
           already names the category. (MUL-6243) */}
-      {(showCustomStatus || showProject || showLabels || showPullRequests || cardCustomProperties.length > 0) && (
+      {(showCustomStatus || showProject || showPullRequests || cardCustomProperties.length > 0) && (
         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
           <CustomStatusChip status={issue.status} />
           {showProject && (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-1.5 py-0.5 text-micro text-muted-foreground max-w-[160px]">
               <ProjectIcon project={project} size="sm" />
               <span className="truncate">{project!.title}</span>
-            </span>
-          )}
-          {showLabels && labels.slice(0, 2).map((label) => (
-            <LabelChip key={label.id} label={label} />
-          ))}
-          {showLabels && labels.length > 2 && (
-            <span className="text-micro text-muted-foreground">
-              +{labels.length - 2}
             </span>
           )}
           {showPullRequests && (
@@ -283,89 +366,27 @@ export const BoardCardContent = memo(function BoardCardContent({
         </div>
       )}
 
-      {/* Meta row: assignee (left), start date, due date, child progress (right) */}
-      {showMetaRow && (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          {showAssigneeSection && (
+      {/* Bottom area: assignee + right meta, with labels anchored at bottom-left */}
+      {showAssigneeSection ? (
+        <>
+          <div className="mt-2 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               {assigneeNode}
             </div>
-          )}
-          {showRightMeta && (
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {showStartDate && (
-                canEdit ? (
-                  <CardControl className="flex shrink-0">
-                    <StartDatePicker
-                      startDate={issue.start_date}
-                      onUpdate={handleUpdate}
-                      tooltip={t(($) => $.detail.prop_start_date)}
-                      trigger={
-                        <span className="flex items-center gap-1 text-caption text-muted-foreground">
-                          <CalendarClock className="size-3" />
-                          {formatDate(issue.start_date!, locale)}
-                        </span>
-                      }
-                    />
-                  </CardControl>
-                ) : (
-                  <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
-                    <CalendarClock className="size-3" />
-                    {formatDate(issue.start_date!, locale)}
-                  </span>
-                )
-              )}
-              {showDueDate && (
-                canEdit ? (
-                  <CardControl className="flex shrink-0">
-                    <DueDatePicker
-                      dueDate={issue.due_date}
-                      onUpdate={handleUpdate}
-                      tooltip={t(($) => $.detail.prop_due_date)}
-                      trigger={
-                        <span
-                          className={`flex items-center gap-1 text-caption ${
-                            isPastDateOnly(issue.due_date)
-                              ? "text-destructive"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          <CalendarDays className="size-3" />
-                          {formatDate(issue.due_date!, locale)}
-                        </span>
-                      }
-                    />
-                  </CardControl>
-                ) : (
-                  <span
-                    className={`flex shrink-0 items-center gap-1 text-caption ${
-                      isPastDateOnly(issue.due_date)
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    <CalendarDays className="size-3" />
-                    {formatDate(issue.due_date!, locale)}
-                  </span>
-                )
-              )}
-              {showChildProgress && (
-                <div className="inline-flex shrink-0 items-center gap-1">
-                  <ProgressRing done={childProgress!.done} total={childProgress!.total} size={14} />
-                  <span className="text-micro text-muted-foreground tabular-nums font-medium">
-                    {childProgress!.done}/{childProgress!.total}
-                  </span>
-                </div>
-              )}
-              {showUpdatedHint && (
-                <span className="shrink-0 text-caption text-muted-foreground">
-                  {t(($) => $.card.updated_ago, { time: timeAgo(issue.updated_at) })}
-                </span>
-              )}
+            {rightMetaNode}
+          </div>
+          {labelsNode && <div className="mt-2">{labelsNode}</div>}
+        </>
+      ) : (labelsNode || rightMetaNode) ? (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {labelsNode && (
+            <div className="min-w-0 flex-1">
+              {labelsNode}
             </div>
           )}
+          {rightMetaNode}
         </div>
-      )}
+      ) : null}
     </div>
   );
 });

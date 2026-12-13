@@ -35,4 +35,18 @@ describe("LabelChip", () => {
     expect(dark.style.color).toBe("");
     expect(dark.className).toContain("text-(--label-foreground)");
   });
+
+  it("supports a compact sm size while preserving default sizing and text color", () => {
+    const def = chip(renderWithI18n(<LabelChip label={label("#8b5cf6")} />).container);
+    const sm = chip(renderWithI18n(<LabelChip label={label("#8b5cf6")} size="sm" />).container);
+
+    expect(def.className).toContain("px-2");
+    expect(def.className).toContain("py-0.5");
+    expect(def.className).toContain("text-caption");
+
+    expect(sm.className).toContain("px-1.5");
+    expect(sm.className).toContain("py-0.5");
+    expect(sm.className).toContain("text-micro");
+    expect(sm.className).toContain("text-(--label-foreground)");
+  });
 });

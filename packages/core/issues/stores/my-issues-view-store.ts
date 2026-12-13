@@ -53,6 +53,21 @@ const _myIssuesViewStore = createStore<MyIssuesViewState>()(
     {
       name: basePersist.name,
       storage: basePersist.storage,
+      version: 1,
+      migrate: (persisted, version) => {
+        const p = (persisted ?? {}) as Partial<MyIssuesViewState>;
+        if (version >= 1) return p;
+        if (p.cardProperties?.labels === false) {
+          return {
+            ...p,
+            cardProperties: {
+              ...p.cardProperties,
+              labels: true,
+            },
+          };
+        }
+        return p;
+      },
       partialize: (state: MyIssuesViewState) => ({
         ...basePersist.partialize(state),
         scope: state.scope,

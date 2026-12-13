@@ -260,7 +260,7 @@ export const DEFAULT_CARD_PROPERTIES: Readonly<CardProperties> = {
   dueDate: true,
   project: true,
   childProgress: true,
-  labels: false,
+  labels: true,
   pullRequests: false,
 };
 
