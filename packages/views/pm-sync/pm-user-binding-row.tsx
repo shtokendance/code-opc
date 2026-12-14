@@ -136,18 +136,30 @@ export function PMUserBindingRow({
           </div>
         ) : (
           <div className="flex items-center gap-2">
-            {oauthConfigured ? (
-              <Button size="sm" onClick={handleOAuthBind} disabled={startOAuth.isPending || pollingOAuth}>
+            <span
+              className={!oauthConfigured ? "inline-flex cursor-not-allowed" : "inline-flex"}
+              title={!oauthConfigured ? t(($) => $.pm_sync.identity_unbound_manual) : undefined}
+            >
+              <Button
+                size="sm"
+                variant={oauthConfigured ? "default" : "secondary"}
+                onClick={handleOAuthBind}
+                disabled={!oauthConfigured || startOAuth.isPending || pollingOAuth}
+              >
                 {pollingOAuth ? <Loader2 className="animate-spin" /> : null}
                 {pollingOAuth ? t(($) => $.pm_sync.oauth_waiting) : t(($) => $.pm_sync.oauth_bind)}
               </Button>
-            ) : null}
+            </span>
             {pollingOAuth ? (
               <Button variant="ghost" size="sm" onClick={() => { setPollingOAuth(false); setAuthURL(null); }}>
                 {t(($) => $.pm_sync.cancel)}
               </Button>
             ) : null}
-            <Button variant="ghost" size="sm" onClick={() => setShowManual((v) => !v)}>
+            <Button
+              variant={oauthConfigured ? "ghost" : "outline"}
+              size="sm"
+              onClick={() => setShowManual((v) => !v)}
+            >
               {t(($) => $.pm_sync.manual_fill)}
             </Button>
           </div>

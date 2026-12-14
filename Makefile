@@ -29,6 +29,9 @@ CODEOPC_SERVER_URL ?= ws://localhost:$(PORT)/ws
 # the goal (not the variable's origin) also covers the nested selfhost-*start.
 ifeq ($(filter selfhost%,$(MAKECMDGOALS)),)
 LOCAL_UPLOAD_BASE_URL ?= http://localhost:$(PORT)
+ifeq ($(strip $(APP_ENV)),)
+APP_ENV := development
+endif
 endif
 
 export

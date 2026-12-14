@@ -7,6 +7,46 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" href="/icon.png" />
     <link rel="shortcut icon" href="/favicon.ico" />
+    <title>CodeOPC</title>
+    <style>
+      html {
+        background-color: var(--app-shell, #f3f3f4);
+        color-scheme: light;
+      }
+      html[data-window-kind="issue"] {
+        background-color: var(--page-canvas, #fbfbfb);
+      }
+      html.dark {
+        background-color: var(--app-shell, #0c0c0e);
+        color-scheme: dark;
+      }
+      html.dark[data-window-kind="issue"] {
+        background-color: var(--page-canvas, #111114);
+      }
+    </style>
+    <script>
+      (function () {
+        var root = document.documentElement;
+        if (
+          window.desktopAPI &&
+          window.desktopAPI.windowContext &&
+          window.desktopAPI.windowContext.kind === "issue"
+        ) {
+          root.dataset.windowKind = "issue";
+        }
+        var theme = null;
+        try {
+          theme = localStorage.getItem("theme");
+        } catch (e) {}
+        var isDark =
+          theme === "dark" ||
+          ((!theme || theme === "system") &&
+            window.matchMedia &&
+            window.matchMedia("(prefers-color-scheme: dark)").matches);
+        root.classList.toggle("dark", isDark);
+        root.style.colorScheme = isDark ? "dark" : "light";
+      })();
+    </script>
     <script>
       // Load Wails v3 runtime dynamically at browser runtime
       window.__wails_ready__ = import(/* @vite-ignore */ "/wails/runtime.js")

@@ -1,6 +1,6 @@
 import type { BaseLayoutProps } from "fumadocs-ui/layouts/shared";
 import { ArrowUpRight } from "@multica/ui/icons";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import { MulticaWordmark } from "@multica/ui/components/common/multica-wordmark";
 
 // GitHub mark — inlined SVG (lucide-react dropped the Github icon for brand
@@ -34,14 +34,14 @@ export const baseOptions: BaseLayoutProps = {
   nav: {
     title: (
       <span className="inline-flex items-center gap-2 font-semibold text-base">
-        <MulticaIcon />
+        <CodeOPCIcon />
         CodeOPC 文档
       </span>
     ),
   },
   links: [
     {
-      icon: <MulticaIcon />,
+      icon: <CodeOPCIcon />,
       text: externalLinkText("进入 CodeOPC"),
       url: "https://code-opc.benlai.com",
       external: true,

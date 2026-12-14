@@ -40,16 +40,13 @@ export function SprintsSection({ wsId }: { wsId: string }) {
         collapsed={collapsed}
         onCollapsedChange={setCollapsed}
         action={
-          bindingQuery.data?.bidirectional ? (
-            <IconButton
-              label={t(($) => $.panels.sprints.create_title)}
-              size="icon-xs"
-              className="text-muted-foreground"
-              onClick={() => setCreateOpen(true)}
-            >
-              <Plus />
-            </IconButton>
-          ) : undefined
+          <IconButton
+            label={t(($) => $.panels.sprints.create_title)}
+            size="icon-xs"
+            onClick={() => setCreateOpen(true)}
+          >
+            <Plus />
+          </IconButton>
         }
       >
         {sprints.length === 0 ? (

@@ -35,7 +35,7 @@ const basePersist = viewStorePersistOptions(ISSUE_SURFACE_VIEW_STORAGE_KEY);
 const surfaceStores = new Map<string, StoreApi<IssueViewState>>();
 const suppressSurfacePersist = new Set<string>();
 
-const SURFACE_DEFAULTS_VERSION = 1;
+const SURFACE_DEFAULTS_VERSION = 2;
 
 function defaultsForSurface(
   surfaceKey: string,
@@ -94,6 +94,28 @@ function migrateLegacySurfaceState(
   return next;
 }
 
+function migrateSurfaceEntry(
+  surfaceKey: string,
+  state: PersistedIssueViewState,
+  version: number,
+): PersistedIssueViewState {
+  let next = version < 1 ? migrateLegacySurfaceState(surfaceKey, state) : state;
+  if (
+    version < 2 &&
+    !surfaceKey.startsWith("view:") &&
+    next.cardProperties?.labels === false
+  ) {
+    next = {
+      ...next,
+      cardProperties: {
+        ...next.cardProperties,
+        labels: true,
+      },
+    };
+  }
+  return next;
+}
+
 function persistedIssueViewState(state: IssueViewState): PersistedIssueViewState {
   return basePersist.partialize(state);
 }
@@ -144,7 +166,7 @@ const issueSurfaceViewRegistryStore = createStore<IssueSurfaceViewRegistryState>
               surfaceKey,
               {
                 ...entry,
-                state: migrateLegacySurfaceState(surfaceKey, entry.state),
+                state: migrateSurfaceEntry(surfaceKey, entry.state, version),
               },
             ]),
           ),
@@ -214,9 +236,26 @@ export function seedIssueSurfaceViewState(
   surfaceKey: string,
   definition: unknown,
 ) {
-  const hasLocal =
-    issueSurfaceViewRegistryStore.getState().surfaces[surfaceKey] !== undefined;
-  if (hasLocal) return;
+  const existingEntry =
+    issueSurfaceViewRegistryStore.getState().surfaces[surfaceKey];
+  if (existingEntry !== undefined) {
+    // Snapshots saved before `assigneeTypeFilter` moved into viewStore omit the
+    // field. Backfill it once from the saved view's `scope_variant` so reopened
+    // views keep their assignee-type scope without overwriting explicit user
+    // adjustments made afterwards (which always persist `"all" | "members" | "agents"`).
+    const seedVariant =
+      definition && typeof definition === "object"
+        ? (definition as { assigneeTypeFilter?: unknown }).assigneeTypeFilter
+        : undefined;
+    if (
+      existingEntry.state.assigneeTypeFilter === undefined &&
+      (seedVariant === "members" || seedVariant === "agents")
+    ) {
+      const store = getIssueSurfaceViewStore(surfaceKey);
+      store.setState({ assigneeTypeFilter: seedVariant });
+    }
+    return;
+  }
   const store = getIssueSurfaceViewStore(surfaceKey);
   // The definition is a server-owned jsonb blob — run it through the same
   // sanitizer persisted snapshots use so a malformed field degrades to the

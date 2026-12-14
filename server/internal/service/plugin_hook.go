@@ -324,7 +324,7 @@ func (s *PluginService) callHookEndpoint(ctx context.Context, invocation HookInv
 	request.Header.Set("X-Multica-Timestamp", timestamp)
 	request.Header.Set("X-Multica-Signature", hookSignatureVersion+"="+signature)
 	request.Header.Set("X-Multica-Plugin-Installation", uuidString(installation.ID))
-	request.Header.Set("User-Agent", "Multica-Hooks/1")
+	request.Header.Set("User-Agent", "CodeOPC-Hooks/1")
 
 	response, err := client.Do(request)
 	if err != nil {

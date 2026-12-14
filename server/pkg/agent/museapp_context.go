@@ -26,8 +26,8 @@ func museappTaskPrompt(prompt string, env map[string]string, opts ExecOptions, g
 		}
 	}
 	keys = append(keys, "CODEOPC_SERVER_URL", "CODEOPC_WORKSPACE_ID")
-	values["CODEOPC_SERVER_URL"] = opts.MulticaServerURL
-	values["CODEOPC_WORKSPACE_ID"] = opts.MulticaWorkspaceID
+	values["CODEOPC_SERVER_URL"] = opts.CodeOPCServerURL
+	values["CODEOPC_WORKSPACE_ID"] = opts.CodeOPCWorkspaceID
 	var command strings.Builder
 	if goos == "windows" {
 		command.WriteString("& { ")

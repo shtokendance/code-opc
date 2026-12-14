@@ -16,6 +16,8 @@ import {
 import { Button } from "@multica/ui/components/ui/button";
 import { Progress } from "@multica/ui/components/ui/progress";
 import { ArrowLeft, ArrowUpRight, History, Plus, RefreshCw } from "@multica/ui/icons";
+import { useAuthStore } from "@multica/core/auth";
+import { memberListOptions } from "@multica/core/workspace/queries";
 import {
   pmConnectionsOptions,
   pmImportsOptions,
@@ -37,6 +39,7 @@ import { useT } from "../i18n";
 import { AppLink } from "../navigation";
 import {
   SettingsCard,
+  SettingsReadOnlyNotice,
   SettingsRow,
   SettingsSection,
   SettingsTab,
@@ -54,10 +57,12 @@ function maskPluginID(id?: string) {
 
 function ImportProgress({
   job,
+  canCancel,
   onCancel,
   cancelling,
 }: {
   job: PMImportJob;
+  canCancel: boolean;
   onCancel: () => void;
   cancelling: boolean;
 }) {
@@ -74,9 +79,11 @@ function ImportProgress({
             failed: job.failed_count > 0 ? t(($) => $.pm_sync.import_failed_suffix, { count: job.failed_count }) : "",
           })}
         </span>
-        <Button variant="ghost" size="xs" disabled={cancelling} onClick={onCancel}>
-          {t(($) => $.pm_sync.cancel)}
-        </Button>
+        {canCancel ? (
+          <Button variant="ghost" size="xs" disabled={cancelling} onClick={onCancel}>
+            {t(($) => $.pm_sync.cancel)}
+          </Button>
+        ) : null}
       </div>
       <Progress value={pct} className="w-full" />
     </div>
@@ -150,6 +157,14 @@ export function FeishuProjectDetail({
   const [importOpen, setImportOpen] = useState(false);
   const [expandedLogSyncId, setExpandedLogSyncId] = useState<string | null>(null);
 
+  const currentUser = useAuthStore((s) => s.user);
+  const { data: members = [] } = useQuery({
+    ...memberListOptions(wsId),
+    enabled: !!wsId,
+  });
+  const myRole = members.find((m) => m.user_id === currentUser?.id)?.role ?? null;
+  const isAdmin = myRole === "owner" || myRole === "admin";
+
   const overviewQuery = useQuery(pmOverviewOptions(wsId, descriptor.id));
   const connectionsQuery = useQuery(pmConnectionsOptions(wsId));
   const syncsQuery = useQuery(pmProjectSyncsOptions(wsId));
@@ -184,6 +199,7 @@ export function FeishuProjectDetail({
         </Button>
       }
     >
+      {wsId && myRole && !isAdmin ? <SettingsReadOnlyNotice wsId={wsId} /> : null}
       <div className="flex items-center gap-3">
         <div className="flex size-12 items-center justify-center rounded-xl border bg-card shadow-sm">
           <LarkMark className="size-7" />
@@ -198,83 +214,7 @@ export function FeishuProjectDetail({
 
       <SettingsSection title={t(($) => $.pm_sync.connection_section)}>
         <div className="space-y-4">
-          {/* Step 1: Feishu Project plugin credentials */}
-          <SettingsCard>
-            {connections.length === 0 ? (
-              <>
-                <SettingsRow
-                  label={t(($) => $.pm_sync.step_project_title)}
-                  description={t(($) => $.pm_sync.step_project_desc)}
-                >
-                  {null}
-                </SettingsRow>
-                <div className="flex items-center justify-between gap-3 px-4 py-4">
-                  <span className="text-caption text-muted-foreground">
-                    {t(($) => $.pm_sync.no_instance, { name: descriptor.name })}
-                  </span>
-                  <Button onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}>
-                    {t(($) => $.pm_sync.bind_button)}
-                  </Button>
-                </div>
-              </>
-            ) : (
-              <>
-                <SettingsRow
-                  label={t(($) => $.pm_sync.step_project_title)}
-                  description={t(($) => $.pm_sync.step_project_desc)}
-                >
-                  <Button
-                    variant="outline"
-                    size="xs"
-                    onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}
-                  >
-                    <Plus className="size-3.5" />
-                    {t(($) => $.pm_sync.bind_new_instance)}
-                  </Button>
-                </SettingsRow>
-                {connections.map((conn) => (
-                  <SettingsRow
-                    key={conn.id}
-                    label={
-                      <span className="flex items-center gap-2">
-                        <span className="size-2 rounded-full bg-emerald-500" />
-                        {conn.name} · {(conn.base_url ?? "project.feishu.cn").replace(/^https?:\/\//, "")}
-                      </span>
-                    }
-                    description={t(($) => $.pm_sync.plugin_id_label, { id: maskPluginID(conn.plugin_id) })}
-                  >
-                    <div className="flex items-center gap-1">
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        disabled={testConn.isPending}
-                        onClick={() =>
-                          testConn.mutate(conn.id, {
-                            onSuccess: () => toast.success(t(($) => $.pm_sync.test_ok)),
-                            onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.test_failed)),
-                          })
-                        }
-                      >
-                        {t(($) => $.pm_sync.test)}
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="xs"
-                        onClick={() => { setEditingConnId(conn.id); setConnDialogOpen(true); }}
-                      >
-                        {t(($) => $.pm_sync.edit)}
-                      </Button>
-                      <Button variant="ghost" size="xs" onClick={() => setDeletingConnId(conn.id)}>
-                        {t(($) => $.pm_sync.unbind)}
-                      </Button>
-                    </div>
-                  </SettingsRow>
-                ))}
-              </>
-            )}
-          </SettingsCard>
-
-          {/* Step 2: Feishu Open Platform OAuth app */}
+          {/* Step 1: Feishu Open Platform OAuth app */}
           <SettingsCard>
             <SettingsRow
               label={t(($) => $.pm_sync.step_app_title)}
@@ -287,9 +227,11 @@ export function FeishuProjectDetail({
                 <span className="text-caption text-muted-foreground">
                   {t(($) => $.pm_sync.step_app_need_project)}
                 </span>
-                <Button variant="outline" size="sm" disabled>
-                  {t(($) => $.pm_sync.configure_app)}
-                </Button>
+                {isAdmin ? (
+                  <Button variant="outline" size="sm" disabled>
+                    {t(($) => $.pm_sync.configure_app)}
+                  </Button>
+                ) : null}
               </div>
             ) : (
               <SettingsRow
@@ -309,10 +251,94 @@ export function FeishuProjectDetail({
                     : undefined
                 }
               >
-                <Button variant="outline" size="sm" onClick={() => setAppDialogOpen(true)}>
-                  {activeConn.app_id ? t(($) => $.pm_sync.edit_app) : t(($) => $.pm_sync.configure_app)}
-                </Button>
+                {isAdmin ? (
+                  <Button variant="outline" size="sm" onClick={() => setAppDialogOpen(true)}>
+                    {activeConn.app_id ? t(($) => $.pm_sync.edit_app) : t(($) => $.pm_sync.configure_app)}
+                  </Button>
+                ) : null}
               </SettingsRow>
+            )}
+          </SettingsCard>
+
+          {/* Step 2: Feishu Project plugin credentials */}
+          <SettingsCard>
+            {connections.length === 0 ? (
+              <>
+                <SettingsRow
+                  label={t(($) => $.pm_sync.step_project_title)}
+                  description={t(($) => $.pm_sync.step_project_desc)}
+                >
+                  {null}
+                </SettingsRow>
+                <div className="flex items-center justify-between gap-3 px-4 py-4">
+                  <span className="text-caption text-muted-foreground">
+                    {t(($) => $.pm_sync.no_instance, { name: descriptor.name })}
+                  </span>
+                  {isAdmin ? (
+                    <Button onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}>
+                      {t(($) => $.pm_sync.bind_button)}
+                    </Button>
+                  ) : null}
+                </div>
+              </>
+            ) : (
+              <>
+                <SettingsRow
+                  label={t(($) => $.pm_sync.step_project_title)}
+                  description={t(($) => $.pm_sync.step_project_desc)}
+                >
+                  {isAdmin ? (
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      onClick={() => { setEditingConnId(null); setConnDialogOpen(true); }}
+                    >
+                      <Plus className="size-3.5" />
+                      {t(($) => $.pm_sync.bind_new_instance)}
+                    </Button>
+                  ) : null}
+                </SettingsRow>
+                {connections.map((conn) => (
+                  <SettingsRow
+                    key={conn.id}
+                    label={
+                      <span className="flex items-center gap-2">
+                        <span className="size-2 rounded-full bg-emerald-500" />
+                        {conn.name} · {(conn.base_url ?? "project.feishu.cn").replace(/^https?:\/\//, "")}
+                      </span>
+                    }
+                    description={t(($) => $.pm_sync.plugin_id_label, { id: maskPluginID(conn.plugin_id) })}
+                  >
+                    {isAdmin ? (
+                      <div className="flex items-center gap-1">
+                        <Button
+                          variant="outline"
+                          size="xs"
+                          disabled={testConn.isPending}
+                          onClick={() =>
+                            testConn.mutate(conn.id, {
+                              onSuccess: () => toast.success(t(($) => $.pm_sync.test_ok)),
+                              onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.test_failed)),
+                            })
+                          }
+                        >
+                          {t(($) => $.pm_sync.test)}
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="xs"
+                          onClick={() => { setEditingConnId(conn.id); setConnDialogOpen(true); }}
+                        >
+                          {t(($) => $.pm_sync.edit)}
+                        </Button>
+                        <Button variant="ghost" size="xs" onClick={() => setDeletingConnId(conn.id)}>
+                          {t(($) => $.pm_sync.unbind)}
+                        </Button>
+                      </div>
+                    ) : null}
+                  </SettingsRow>
+                ))}
+              </>
             )}
           </SettingsCard>
 
@@ -325,7 +351,9 @@ export function FeishuProjectDetail({
               <PMUserBindingRow
                 wsId={wsId}
                 provider={descriptor.id}
-                oauthConfigured={Boolean(overview?.oauth_configured)}
+                oauthConfigured={Boolean(
+                  activeConn.app_id && activeConn.has_app_secret && overview?.oauth_configured,
+                )}
               />
             </SettingsCard>
           ) : null}
@@ -377,9 +405,11 @@ export function FeishuProjectDetail({
                         : t(($) => $.pm_sync.space_unlinked),
                     })}
                   >
-                    <Button variant={count > 0 ? "outline" : "default"} size="sm" onClick={() => onConfigureSpace(sp.key)}>
-                      {count > 0 ? t(($) => $.pm_sync.continue_config) : t(($) => $.pm_sync.configure_sync)}
-                    </Button>
+                    {isAdmin ? (
+                      <Button variant={count > 0 ? "outline" : "default"} size="sm" onClick={() => onConfigureSpace(sp.key)}>
+                        {count > 0 ? t(($) => $.pm_sync.continue_config) : t(($) => $.pm_sync.configure_sync)}
+                      </Button>
+                    ) : null}
                   </SettingsRow>
                 );
               })
@@ -395,10 +425,12 @@ export function FeishuProjectDetail({
               label={t(($) => $.pm_sync.pipelines_title)}
               description={t(($) => $.pm_sync.pipelines_desc)}
             >
-              <Button variant="outline" size="sm" disabled={!ready} onClick={onNewSync}>
-                <Plus className="size-3.5" />
-                {t(($) => $.pm_sync.new_sync)}
-              </Button>
+              {isAdmin ? (
+                <Button variant="outline" size="sm" disabled={!ready} onClick={onNewSync}>
+                  <Plus className="size-3.5" />
+                  {t(($) => $.pm_sync.new_sync)}
+                </Button>
+              ) : null}
             </SettingsRow>
             {allSyncs.map((s) => {
               const targetWsHref = `/${s.target_workspace_slug}/projects`;
@@ -442,30 +474,34 @@ export function FeishuProjectDetail({
                       <Button variant="ghost" size="xs" nativeButton={false} render={<AppLink href={targetWsHref} />}>
                         {t(($) => $.pm_sync.open_space)}
                       </Button>
-                      <Button
-                        variant="outline"
-                        size="xs"
-                        disabled={!overview?.user_bound || triggerSync.isPending}
-                        onClick={() =>
-                          triggerSync.mutate(
-                            { syncId: s.id },
-                            {
-                              onSuccess: (res) =>
-                                toast.success(
-                                  res.job_id
-                                    ? t(($) => $.pm_sync.sync_queued_toast)
-                                    : t(($) => $.pm_sync.sync_ok_toast, { count: res.synced }),
-                                ),
-                              onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.sync_failed)),
-                            },
-                          )
-                        }
-                      >
-                        {t(($) => $.pm_sync.sync_now)}
-                      </Button>
-                      <Button variant="outline" size="xs" disabled={!overview?.user_bound} onClick={() => setBackfillSync(s)}>
-                        {t(($) => $.pm_sync.backfill)}
-                      </Button>
+                      {isAdmin ? (
+                        <>
+                          <Button
+                            variant="outline"
+                            size="xs"
+                            disabled={!overview?.user_bound || triggerSync.isPending}
+                            onClick={() =>
+                              triggerSync.mutate(
+                                { syncId: s.id },
+                                {
+                                  onSuccess: (res) =>
+                                    toast.success(
+                                      res.job_id
+                                        ? t(($) => $.pm_sync.sync_queued_toast)
+                                        : t(($) => $.pm_sync.sync_ok_toast, { count: res.synced }),
+                                    ),
+                                  onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.sync_failed)),
+                                },
+                              )
+                            }
+                          >
+                            {t(($) => $.pm_sync.sync_now)}
+                          </Button>
+                          <Button variant="outline" size="xs" disabled={!overview?.user_bound} onClick={() => setBackfillSync(s)}>
+                            {t(($) => $.pm_sync.backfill)}
+                          </Button>
+                        </>
+                      ) : null}
                       <Button
                         variant="ghost"
                         size="xs"
@@ -474,17 +510,22 @@ export function FeishuProjectDetail({
                         <History className="size-3.5" />
                         {t(($) => $.pm_sync.sync_logs_btn)}
                       </Button>
-                      <Button variant="ghost" size="xs" onClick={() => onEditSync(s.id)}>
-                        {t(($) => $.pm_sync.edit)}
-                      </Button>
-                      <Button variant="ghost" size="xs" onClick={() => setDeletingSyncId(s.id)}>
-                        {t(($) => $.pm_sync.delete)}
-                      </Button>
+                      {isAdmin ? (
+                        <>
+                          <Button variant="ghost" size="xs" onClick={() => onEditSync(s.id)}>
+                            {t(($) => $.pm_sync.edit)}
+                          </Button>
+                          <Button variant="ghost" size="xs" onClick={() => setDeletingSyncId(s.id)}>
+                            {t(($) => $.pm_sync.delete)}
+                          </Button>
+                        </>
+                      ) : null}
                     </div>
                   </SettingsRow>
                   {activeJob ? (
                     <ImportProgress
                       job={activeJob}
+                      canCancel={isAdmin}
                       cancelling={cancelImport.isPending}
                       onCancel={() =>
                         cancelImport.mutate(activeJob.id, {
@@ -505,10 +546,12 @@ export function FeishuProjectDetail({
               label={t(($) => $.pm_sync.onetime_title)}
               description={t(($) => $.pm_sync.onetime_desc)}
             >
-              <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                <Plus className="size-3.5" />
-                {t(($) => $.pm_sync.import_button)}
-              </Button>
+              {isAdmin ? (
+                <Button variant="outline" size="sm" onClick={() => setImportOpen(true)}>
+                  <Plus className="size-3.5" />
+                  {t(($) => $.pm_sync.import_button)}
+                </Button>
+              ) : null}
             </SettingsRow>
             {jobs.filter((j) => !j.project_sync_id).slice(0, 1).map((j) => (
               <SettingsRow
@@ -527,119 +570,123 @@ export function FeishuProjectDetail({
         </div>
       </SettingsSection>
 
-      <PMConnectionDialog
-        wsId={wsId}
-        descriptor={descriptor}
-        connection={editingConn}
-        fieldKeys={["name", "base_url", "plugin_id", "plugin_secret", "webhook_secret"]}
-        open={connDialogOpen}
-        onOpenChange={setConnDialogOpen}
-      />
+      {isAdmin ? (
+        <>
+          <PMConnectionDialog
+            wsId={wsId}
+            descriptor={descriptor}
+            connection={editingConn}
+            fieldKeys={["name", "base_url", "plugin_id", "plugin_secret", "webhook_secret"]}
+            open={connDialogOpen}
+            onOpenChange={setConnDialogOpen}
+          />
 
-      {activeConn ? (
-        <PMConnectionDialog
-          wsId={wsId}
-          descriptor={descriptor}
-          connection={activeConn}
-          fieldKeys={["app_id", "app_secret"]}
-          title={t(($) => $.pm_sync.app_dialog_title)}
-          description={t(($) => $.pm_sync.app_dialog_desc)}
-          showTest={false}
-          open={appDialogOpen}
-          onOpenChange={setAppDialogOpen}
-        />
+          {activeConn ? (
+            <PMConnectionDialog
+              wsId={wsId}
+              descriptor={descriptor}
+              connection={activeConn}
+              fieldKeys={["app_id", "app_secret"]}
+              title={t(($) => $.pm_sync.app_dialog_title)}
+              description={t(($) => $.pm_sync.app_dialog_desc)}
+              showTest={false}
+              open={appDialogOpen}
+              onOpenChange={setAppDialogOpen}
+            />
+          ) : null}
+
+          <PMBackfillDialog
+            open={Boolean(backfillSync)}
+            pending={backfillMutation.isPending}
+            onOpenChange={(open) => { if (!open) setBackfillSync(null); }}
+            onSubmit={(scope) => {
+              if (!backfillSync) return;
+              backfillMutation.mutate(
+                { syncId: backfillSync.id, scope },
+                {
+                  onSuccess: () => {
+                    toast.success(t(($) => $.pm_sync.backfill_started_toast));
+                    setBackfillSync(null);
+                  },
+                  onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.backfill_failed)),
+                },
+              );
+            }}
+          />
+
+          {activeConn ? (
+            <PMImportDialog
+              wsId={wsId}
+              descriptor={descriptor}
+              connectionId={activeConn.id}
+              spaces={spaces}
+              open={importOpen}
+              onOpenChange={setImportOpen}
+            />
+          ) : (
+            <AlertDialog open={importOpen} onOpenChange={setImportOpen}>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>{t(($) => $.pm_sync.bind_first_title)}</AlertDialogTitle>
+                  <AlertDialogDescription>{t(($) => $.pm_sync.bind_first_desc)}</AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>{t(($) => $.pm_sync.got_it)}</AlertDialogCancel>
+                  <AlertDialogAction onClick={() => { setImportOpen(false); setConnDialogOpen(true); }}>
+                    {t(($) => $.pm_sync.go_bind)}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          )}
+
+          <AlertDialog open={Boolean(deletingConnId)} onOpenChange={(open) => { if (!open) setDeletingConnId(null); }}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t(($) => $.pm_sync.unbind_conn_title)}</AlertDialogTitle>
+                <AlertDialogDescription>{t(($) => $.pm_sync.unbind_conn_desc)}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t(($) => $.pm_sync.cancel)}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    if (!deletingConnId) return;
+                    deleteConn.mutate(deletingConnId, {
+                      onSuccess: () => { toast.success(t(($) => $.pm_sync.unbound_toast)); setDeletingConnId(null); },
+                      onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.unbind_failed)),
+                    });
+                  }}
+                >
+                  {t(($) => $.pm_sync.confirm_unbind)}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+
+          <AlertDialog open={Boolean(deletingSyncId)} onOpenChange={(open) => { if (!open) setDeletingSyncId(null); }}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>{t(($) => $.pm_sync.delete_sync_title)}</AlertDialogTitle>
+                <AlertDialogDescription>{t(($) => $.pm_sync.delete_sync_desc)}</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{t(($) => $.pm_sync.cancel)}</AlertDialogCancel>
+                <AlertDialogAction
+                  onClick={() => {
+                    if (!deletingSyncId) return;
+                    deleteSync.mutate(deletingSyncId, {
+                      onSuccess: () => { toast.success(t(($) => $.pm_sync.deleted_sync_toast)); setDeletingSyncId(null); },
+                      onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.delete_failed)),
+                    });
+                  }}
+                >
+                  {t(($) => $.pm_sync.confirm_delete)}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+        </>
       ) : null}
-
-      <PMBackfillDialog
-        open={Boolean(backfillSync)}
-        pending={backfillMutation.isPending}
-        onOpenChange={(open) => { if (!open) setBackfillSync(null); }}
-        onSubmit={(scope) => {
-          if (!backfillSync) return;
-          backfillMutation.mutate(
-            { syncId: backfillSync.id, scope },
-            {
-              onSuccess: () => {
-                toast.success(t(($) => $.pm_sync.backfill_started_toast));
-                setBackfillSync(null);
-              },
-              onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.backfill_failed)),
-            },
-          );
-        }}
-      />
-
-      {activeConn ? (
-        <PMImportDialog
-          wsId={wsId}
-          descriptor={descriptor}
-          connectionId={activeConn.id}
-          spaces={spaces}
-          open={importOpen}
-          onOpenChange={setImportOpen}
-        />
-      ) : (
-        <AlertDialog open={importOpen} onOpenChange={setImportOpen}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>{t(($) => $.pm_sync.bind_first_title)}</AlertDialogTitle>
-              <AlertDialogDescription>{t(($) => $.pm_sync.bind_first_desc)}</AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>{t(($) => $.pm_sync.got_it)}</AlertDialogCancel>
-              <AlertDialogAction onClick={() => { setImportOpen(false); setConnDialogOpen(true); }}>
-                {t(($) => $.pm_sync.go_bind)}
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
-
-      <AlertDialog open={Boolean(deletingConnId)} onOpenChange={(open) => { if (!open) setDeletingConnId(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t(($) => $.pm_sync.unbind_conn_title)}</AlertDialogTitle>
-            <AlertDialogDescription>{t(($) => $.pm_sync.unbind_conn_desc)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t(($) => $.pm_sync.cancel)}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!deletingConnId) return;
-                deleteConn.mutate(deletingConnId, {
-                  onSuccess: () => { toast.success(t(($) => $.pm_sync.unbound_toast)); setDeletingConnId(null); },
-                  onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.unbind_failed)),
-                });
-              }}
-            >
-              {t(($) => $.pm_sync.confirm_unbind)}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      <AlertDialog open={Boolean(deletingSyncId)} onOpenChange={(open) => { if (!open) setDeletingSyncId(null); }}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t(($) => $.pm_sync.delete_sync_title)}</AlertDialogTitle>
-            <AlertDialogDescription>{t(($) => $.pm_sync.delete_sync_desc)}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t(($) => $.pm_sync.cancel)}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (!deletingSyncId) return;
-                deleteSync.mutate(deletingSyncId, {
-                  onSuccess: () => { toast.success(t(($) => $.pm_sync.deleted_sync_toast)); setDeletingSyncId(null); },
-                  onError: (err) => toast.error(err instanceof Error ? err.message : t(($) => $.pm_sync.delete_failed)),
-                });
-              }}
-            >
-              {t(($) => $.pm_sync.confirm_delete)}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </SettingsTab>
   );
 }

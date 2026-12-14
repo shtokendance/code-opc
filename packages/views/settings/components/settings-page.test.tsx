@@ -16,7 +16,7 @@ import { ScrollRestorationProvider } from "../../platform";
 const stub = vi.hoisted(() => (name: string) => () => ({
   [name]: () => <div>{name}</div>,
 }));
-const tabs = vi.hoisted(() => ({ channelDetail: false }));
+const tabs = vi.hoisted(() => ({ channelDetail: false, externalIntegrationDetail: false }));
 vi.mock("./account-tab", async () => {
   const { SettingsTab } = await import("./settings-layout");
   return {
@@ -60,7 +60,23 @@ vi.mock("./quick-actions-tab", stub("QuickActionsTab"));
 vi.mock("./keyboard-shortcuts-tab", stub("KeyboardShortcutsTab"));
 vi.mock("./plugins-tab", stub("PluginsTab"));
 vi.mock("./mcp-tab", stub("McpTab"));
+vi.mock("./multica-mcp-tab", stub("CodeOPCMcpTab"));
 vi.mock("./billing-tab", stub("BillingTab"));
+vi.mock("../../pm-sync", async () => {
+  const { SettingsTab } = await import("./settings-layout");
+  return {
+    ExternalIntegrationsTab: () =>
+      tabs.externalIntegrationDetail ? (
+        <SettingsTab title="飞书项目" scope="workspace" breadcrumb={<nav>External Integrations</nav>}>
+          <div>FeishuProjectDetail</div>
+        </SettingsTab>
+      ) : (
+        <SettingsTab title="External Integrations" scope="workspace">
+          <div>ExternalIntegrationsCatalog</div>
+        </SettingsTab>
+      ),
+  };
+});
 // The search index reads cached notification preferences; the shell has none.
 vi.mock("@tanstack/react-query", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@tanstack/react-query")>()),
@@ -69,7 +85,8 @@ vi.mock("@tanstack/react-query", async (importOriginal) => ({
 
 const shell = vi.hoisted(() => ({
   appsAvailable: false,
-  role: "owner" as "owner" | "admin" | "member",
+  role: "owner" as "owner" | "admin" | "member" | "guest" | null,
+  roleLoading: false,
 }));
 vi.mock("../../common/use-composio-available", () => ({
   useComposioAvailable: () => shell.appsAvailable,
@@ -83,7 +100,7 @@ vi.mock("@multica/core/workspace/avatar-url", () => ({
   resolvePublicFileUrl: (url: string | null | undefined) => url ?? null,
 }));
 vi.mock("@multica/core/permissions", () => ({
-  useCurrentMember: () => ({ role: shell.role, isLoading: false }),
+  useCurrentMember: () => ({ role: shell.role, isLoading: shell.roleLoading }),
 }));
 vi.mock("@multica/core/auth", () => {
   const state = { user: { id: "user-1", name: "Ada Lovelace", avatar_url: null } };
@@ -137,7 +154,9 @@ beforeEach(() => {
   navigationState.search = "";
   shell.appsAvailable = false;
   shell.role = "owner";
+  shell.roleLoading = false;
   tabs.channelDetail = false;
+  tabs.externalIntegrationDetail = false;
   configStore.getState().setFeatureFlags({});
   replace.mockClear();
   push.mockClear();
@@ -198,6 +217,7 @@ describe("SettingsPage header", () => {
     { search: "tab=members", label: "Members" },
     { search: "tab=channels", label: "Messaging" },
     { search: "tab=mcp", label: "MCP servers" },
+    { search: "tab=multica-mcp", label: "CodeOPC MCP" },
   ])("names the $label section in the page header", ({ search, label }) => {
     navigationState.search = search;
     renderWithI18n(<SettingsPage />);
@@ -230,6 +250,22 @@ describe("SettingsPage header", () => {
     expect(header.getByText("Acme workspace")).toBeInTheDocument();
     expect(screen.queryByText("Messaging", { selector: "nav" })).toBeNull();
   });
+
+  it("clears provider, syncId, and space params on the External Integrations detail breadcrumb link", () => {
+    navigationState.search = "tab=external-integrations&provider=feishu_project&syncId=sync-1&space=proj-1";
+    tabs.externalIntegrationDetail = true;
+    renderWithI18n(<SettingsPage />);
+
+    const header = pageHeader();
+    const title = within(header.getByRole("heading", { level: 2 }));
+    expect(title.getByText("飞书项目")).toHaveAttribute("aria-current", "page");
+    const back = title.getByRole("link", { name: "External Integrations" });
+    const hrefValue = back.getAttribute("href") ?? "";
+    expect(hrefValue).toContain("tab=external-integrations");
+    expect(hrefValue).not.toContain("provider=");
+    expect(hrefValue).not.toContain("syncId=");
+    expect(hrefValue).not.toContain("space=");
+  });
 });
 
 describe("SettingsPage scroll restoration", () => {
@@ -259,6 +295,15 @@ describe("SettingsPage scroll restoration", () => {
     const labels = screen.getByText("LabelsTab").closest<HTMLElement>("[data-tab-scroll-root]")!;
     expect(labels.getAttribute("data-tab-scroll-root")).toBe("settings:labels:");
     expect(labels.scrollTop).toBe(0);
+  });
+
+  it("reserves symmetrical scrollbar gutters so switching between long and short tab views does not jump page width", () => {
+    renderWithI18n(<SettingsPage />);
+
+    const scrollRoot = screen
+      .getByText("AccountTab")
+      .closest<HTMLElement>("[data-tab-scroll-root]")!;
+    expect(scrollRoot.className).toContain("[scrollbar-gutter:stable_both-edges]");
   });
 });
 
@@ -339,6 +384,23 @@ describe("SettingsPage workspace subscription feature flag", () => {
     expect(screen.getByRole("link", { name: "Billing" })).toBeInTheDocument();
     expect(screen.getByText("BillingTab")).toBeInTheDocument();
   });
+
+  it("does not mount Billing for a guest, even before the role is known", () => {
+    navigationState.search = "tab=billing";
+    configStore.getState().setFeatureFlags({
+      [BILLING_WORKSPACE_SUBSCRIPTIONS_FLAG]: true,
+    });
+    shell.role = null;
+    shell.roleLoading = true;
+
+    const { rerender } = renderWithI18n(<SettingsPage />);
+    expect(screen.queryByText("BillingTab")).not.toBeInTheDocument();
+
+    shell.role = "guest";
+    shell.roleLoading = false;
+    rerender(<SettingsPage />);
+    expect(screen.queryByText("BillingTab")).not.toBeInTheDocument();
+  });
 });
 
 describe("SettingsPage information architecture", () => {
@@ -360,7 +422,7 @@ describe("SettingsPage information architecture", () => {
     const issues = within(nav()).getByRole("region", { name: "Issues & workflow" });
     expect(within(issues).getByRole("link", { name: "Workflows" })).toBeInTheDocument();
     const connections = within(nav()).getByRole("region", { name: "Connections & extensions" });
-    for (const name of ["Code", "Messaging", "MCP servers"]) {
+    for (const name of ["Code", "Messaging", "MCP servers", "CodeOPC MCP"]) {
       expect(within(connections).getByRole("link", { name })).toBeInTheDocument();
     }
   });
@@ -435,9 +497,11 @@ describe("SettingsPage information architecture", () => {
     expect(
       within(general).getByLabelText("Only owners and admins can change this"),
     ).toBeInTheDocument();
-    // Labels stay editable for every member, so they carry no lock.
+    // Labels and Multica MCP stay available to every member, so they carry no lock.
     const labels = screen.getByRole("link", { name: "Labels" });
     expect(within(labels).queryByLabelText(/Only owners/)).toBeNull();
+    const multicaMcp = screen.getByRole("link", { name: "CodeOPC MCP" });
+    expect(within(multicaMcp).queryByLabelText(/Only owners/)).toBeNull();
   });
 
   it("places platform settings in a device group", () => {

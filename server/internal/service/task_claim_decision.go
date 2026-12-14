@@ -87,7 +87,7 @@ const (
 )
 
 // Claim poll paths, as seen by the counter's claim_path label. Distinct from
-// the task-origin `source` label used by the other multica_agent_task_*
+// the task-origin `source` label used by the other codeopc_agent_task_*
 // metrics: those classify where a task came from (issue, chat, autopilot),
 // while this classifies which poll path made the decision.
 const (

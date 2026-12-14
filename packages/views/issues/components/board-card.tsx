@@ -11,6 +11,12 @@ import { useWorkspaceId } from "@multica/core/hooks";
 import { useIssueStatuses } from "@multica/core/issue-statuses/hooks";
 import { useModalStore } from "@multica/core/modals";
 import { propertyListOptions } from "@multica/core/properties";
+import {
+  isCardPropertyVisible,
+  isWorkItemTypeProperty,
+  resolveWorkItemTypeOption,
+} from "@multica/core/properties/work-item-type";
+import { PALETTE_PRESETS } from "@multica/core/appearance";
 import { CustomPropertyValueDisplay } from "./pickers/custom-property-picker";
 import { descriptionPreview } from "./description-preview";
 import { formatDateOnly, isPastDateOnly } from "@multica/core/issues/date";
@@ -44,9 +50,13 @@ import {
   useIssuePeekActions,
   useIssuePeekLinkProps,
 } from "../surface/peek-context";
+import { useIsIssueCursor } from "../surface/issue-cursor";
 function formatDate(date: string, locale: string): string {
   return formatDateOnly(date, { month: "short", day: "numeric" }, locale);
 }
+
+const MAX_BOARD_CARD_LABELS = 3;
+const EMPTY_STRING_ARRAY: readonly string[] = [];
 
 export const BoardCardContent = memo(function BoardCardContent({
   issue,
@@ -64,6 +74,9 @@ export const BoardCardContent = memo(function BoardCardContent({
   const timeAgo = useTimeAgo();
   const storeProperties = useViewStore((s) => s.cardProperties);
   const cardPropertyIds = useViewStore((s) => s.cardPropertyIds);
+  const hiddenCardPropertyIds = useViewStore(
+    (s) => s.hiddenCardPropertyIds ?? EMPTY_STRING_ARRAY,
+  );
   const viewMode = useViewStore((s) => s.viewMode);
   const grouping = useViewStore((s) => s.grouping);
   const swimlaneGrouping = useViewStore((s) => s.swimlaneGrouping);
@@ -78,10 +91,25 @@ export const BoardCardContent = memo(function BoardCardContent({
     : null;
   const cardWsId = useWorkspaceId();
   const { data: workspaceProperties = [] } = useQuery(propertyListOptions(cardWsId));
+  const workItemTypeProperty = workspaceProperties.find((p) => isWorkItemTypeProperty(p));
+  const workItemTypeValue = workItemTypeProperty
+    ? issue.properties?.[workItemTypeProperty.id]
+    : undefined;
+  const workItemTypeOption =
+    workItemTypeProperty &&
+    workItemTypeProperty.id !== groupedPropertyId &&
+    isCardPropertyVisible(
+      workItemTypeProperty,
+      cardPropertyIds,
+      hiddenCardPropertyIds,
+    )
+      ? resolveWorkItemTypeOption(workItemTypeProperty, workItemTypeValue)
+      : null;
   // Custom properties toggled on in Display options, in toggle order, only
-  // when this issue actually carries a value.
+  // when this issue actually carries a value. Work item type ("任务类型")
+  // renders at the card bottom-left instead of the middle chip row.
   const cardCustomProperties = cardPropertyIds
-    .filter((id) => id !== groupedPropertyId)
+    .filter((id) => id !== groupedPropertyId && id !== workItemTypeProperty?.id)
     .map((id) => workspaceProperties.find((p) => p.id === id))
     .filter((p): p is IssueProperty => !!p && issue.properties?.[p.id] !== undefined);
   const labels = issue.labels ?? [];
@@ -199,8 +227,128 @@ export const BoardCardContent = memo(function BoardCardContent({
     )
   ) : null;
 
-  const showMetaRow = showAssigneeSection || showStartDate || showDueDate || showChildProgress;
   const showRightMeta = !!showStartDate || !!showDueDate || !!showChildProgress || showUpdatedHint;
+
+  const workItemTypeNode =
+    workItemTypeProperty && workItemTypeOption ? (
+      <div
+        data-slot="board-card-work-item-type"
+        className="flex shrink-0 items-center"
+      >
+        <LabelChip
+          label={{
+            id: workItemTypeOption.id,
+            workspace_id: workItemTypeProperty.workspace_id,
+            name: workItemTypeOption.name,
+            color: workItemTypeOption.color ?? PALETTE_PRESETS.gray,
+            created_at: workItemTypeProperty.created_at,
+            updated_at: workItemTypeProperty.updated_at,
+          }}
+          size="sm"
+        />
+      </div>
+    ) : null;
+
+  const labelsNode = showLabels ? (
+    <div
+      data-slot="board-card-labels"
+      className="flex min-w-0 flex-wrap items-center justify-start gap-1"
+    >
+      {labels.slice(0, MAX_BOARD_CARD_LABELS).map((label) => (
+        <LabelChip key={label.id} label={label} size="sm" />
+      ))}
+      {labels.length > MAX_BOARD_CARD_LABELS && (
+        <span className="text-micro text-muted-foreground">
+          +{labels.length - MAX_BOARD_CARD_LABELS}
+        </span>
+      )}
+    </div>
+  ) : null;
+
+  const bottomLeftNode =
+    workItemTypeNode || labelsNode ? (
+      <div
+        data-slot="board-card-bottom-left"
+        className="flex min-w-0 flex-wrap items-center justify-start gap-1"
+      >
+        {workItemTypeNode}
+        {labelsNode}
+      </div>
+    ) : null;
+
+  const rightMetaNode = showRightMeta ? (
+    <div className="ml-auto flex shrink-0 items-center gap-2">
+      {showStartDate && (
+        canEdit ? (
+          <CardControl className="flex shrink-0">
+            <StartDatePicker
+              startDate={issue.start_date}
+              onUpdate={handleUpdate}
+              tooltip={t(($) => $.detail.prop_start_date)}
+              trigger={
+                <span className="flex items-center gap-1 text-caption text-muted-foreground">
+                  <CalendarClock className="size-3" />
+                  {formatDate(issue.start_date!, locale)}
+                </span>
+              }
+            />
+          </CardControl>
+        ) : (
+          <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
+            <CalendarClock className="size-3" />
+            {formatDate(issue.start_date!, locale)}
+          </span>
+        )
+      )}
+      {showDueDate && (
+        canEdit ? (
+          <CardControl className="flex shrink-0">
+            <DueDatePicker
+              dueDate={issue.due_date}
+              onUpdate={handleUpdate}
+              tooltip={t(($) => $.detail.prop_due_date)}
+              trigger={
+                <span
+                  className={`flex items-center gap-1 text-caption ${
+                    isPastDateOnly(issue.due_date)
+                      ? "text-destructive"
+                      : "text-muted-foreground"
+                  }`}
+                >
+                  <CalendarDays className="size-3" />
+                  {formatDate(issue.due_date!, locale)}
+                </span>
+              }
+            />
+          </CardControl>
+        ) : (
+          <span
+            className={`flex shrink-0 items-center gap-1 text-caption ${
+              isPastDateOnly(issue.due_date)
+                ? "text-destructive"
+                : "text-muted-foreground"
+            }`}
+          >
+            <CalendarDays className="size-3" />
+            {formatDate(issue.due_date!, locale)}
+          </span>
+        )
+      )}
+      {showChildProgress && (
+        <div className="inline-flex shrink-0 items-center gap-1">
+          <ProgressRing done={childProgress!.done} total={childProgress!.total} size={14} />
+          <span className="text-micro text-muted-foreground tabular-nums font-medium">
+            {childProgress!.done}/{childProgress!.total}
+          </span>
+        </div>
+      )}
+      {showUpdatedHint && (
+        <span className="shrink-0 text-caption text-muted-foreground">
+          {t(($) => $.card.updated_ago, { time: timeAgo(issue.updated_at) })}
+        </span>
+      )}
+    </div>
+  ) : null;
 
   return (
     <div
@@ -208,12 +356,12 @@ export const BoardCardContent = memo(function BoardCardContent({
       data-status={issue.status}
       data-priority={issue.priority}
       data-assignee-type={issue.assignee_type ?? "none"}
-      className="rounded-board-card border-[0.5px] border-board-card-border bg-board-card py-[var(--board-card-padding-y,var(--space-sm,0.75rem))] px-[var(--board-card-padding-x,0.625rem)] shadow-[var(--board-card-shadow,var(--surface-shadow))] transition-colors group-hover/card:border-foreground/15 group-hover/card:bg-board-card-hover group-data-[popup-open]/card:border-foreground/15 group-data-[popup-open]/card:bg-board-card-hover group-data-[peeked]/card:ring-2 group-data-[peeked]/card:ring-brand/50">
+      className="rounded-board-card border-[0.5px] border-board-card-border bg-board-card py-[var(--board-card-padding-y,var(--space-sm,0.75rem))] px-[var(--board-card-padding-x,0.625rem)] shadow-board-card transition-colors group-hover/card:border-foreground/15 group-hover/card:bg-board-card-hover group-data-[popup-open]/card:border-foreground/15 group-data-[popup-open]/card:bg-board-card-hover group-data-[peeked]/card:ring-2 group-data-[peeked]/card:ring-brand/50 group-data-[cursor]/card:border-foreground/15 group-data-[cursor]/card:bg-board-card-hover group-data-[cursor]/card:ring-1 group-data-[cursor]/card:ring-ring/60">
       {/* Row 1: priority + identifier (left), agent activity + assignee (right) */}
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-1.5 min-w-0">
           {priorityIconNode}
-          <p className="text-caption text-muted-foreground truncate">{issue.identifier}</p>
+          <p className="text-caption tabular-nums text-muted-foreground truncate">{issue.identifier}</p>
           <IssueBlockedMarker issue={issue} />
             <IssueDuplicateOfMarker issue={issue} insideLink />
         </div>
@@ -247,24 +395,16 @@ export const BoardCardContent = memo(function BoardCardContent({
         );
       })()}
 
-      {/* Chip row: status + project + labels + PRs + custom property values.
+      {/* Chip row: status + project + PRs + custom property values (labels live at card bottom-left).
           The status chip renders only for a CUSTOM status — the column header
           already names the category. (MUL-6243) */}
-      {(showCustomStatus || showProject || showLabels || showPullRequests || cardCustomProperties.length > 0) && (
+      {(showCustomStatus || showProject || showPullRequests || cardCustomProperties.length > 0) && (
         <div className="mt-1.5 flex items-center gap-1.5 flex-wrap">
           <CustomStatusChip status={issue.status} />
           {showProject && (
             <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-1.5 py-0.5 text-micro text-muted-foreground max-w-[160px]">
               <ProjectIcon project={project} size="sm" />
               <span className="truncate">{project!.title}</span>
-            </span>
-          )}
-          {showLabels && labels.slice(0, 2).map((label) => (
-            <LabelChip key={label.id} label={label} />
-          ))}
-          {showLabels && labels.length > 2 && (
-            <span className="text-micro text-muted-foreground">
-              +{labels.length - 2}
             </span>
           )}
           {showPullRequests && (
@@ -282,89 +422,27 @@ export const BoardCardContent = memo(function BoardCardContent({
         </div>
       )}
 
-      {/* Meta row: assignee (left), start date, due date, child progress (right) */}
-      {showMetaRow && (
-        <div className="mt-2 flex items-center justify-between gap-2">
-          {showAssigneeSection && (
+      {/* Bottom area: assignee + right meta, with labels and work item type anchored at bottom-left */}
+      {showAssigneeSection ? (
+        <>
+          <div className="mt-2 flex items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
               {assigneeNode}
             </div>
-          )}
-          {showRightMeta && (
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              {showStartDate && (
-                canEdit ? (
-                  <CardControl className="flex shrink-0">
-                    <StartDatePicker
-                      startDate={issue.start_date}
-                      onUpdate={handleUpdate}
-                      tooltip={t(($) => $.detail.prop_start_date)}
-                      trigger={
-                        <span className="flex items-center gap-1 text-caption text-muted-foreground">
-                          <CalendarClock className="size-3" />
-                          {formatDate(issue.start_date!, locale)}
-                        </span>
-                      }
-                    />
-                  </CardControl>
-                ) : (
-                  <span className="flex shrink-0 items-center gap-1 text-caption text-muted-foreground">
-                    <CalendarClock className="size-3" />
-                    {formatDate(issue.start_date!, locale)}
-                  </span>
-                )
-              )}
-              {showDueDate && (
-                canEdit ? (
-                  <CardControl className="flex shrink-0">
-                    <DueDatePicker
-                      dueDate={issue.due_date}
-                      onUpdate={handleUpdate}
-                      tooltip={t(($) => $.detail.prop_due_date)}
-                      trigger={
-                        <span
-                          className={`flex items-center gap-1 text-caption ${
-                            isPastDateOnly(issue.due_date)
-                              ? "text-destructive"
-                              : "text-muted-foreground"
-                          }`}
-                        >
-                          <CalendarDays className="size-3" />
-                          {formatDate(issue.due_date!, locale)}
-                        </span>
-                      }
-                    />
-                  </CardControl>
-                ) : (
-                  <span
-                    className={`flex shrink-0 items-center gap-1 text-caption ${
-                      isPastDateOnly(issue.due_date)
-                        ? "text-destructive"
-                        : "text-muted-foreground"
-                    }`}
-                  >
-                    <CalendarDays className="size-3" />
-                    {formatDate(issue.due_date!, locale)}
-                  </span>
-                )
-              )}
-              {showChildProgress && (
-                <div className="inline-flex shrink-0 items-center gap-1">
-                  <ProgressRing done={childProgress!.done} total={childProgress!.total} size={14} />
-                  <span className="text-micro text-muted-foreground tabular-nums font-medium">
-                    {childProgress!.done}/{childProgress!.total}
-                  </span>
-                </div>
-              )}
-              {showUpdatedHint && (
-                <span className="shrink-0 text-caption text-muted-foreground">
-                  {t(($) => $.card.updated_ago, { time: timeAgo(issue.updated_at) })}
-                </span>
-              )}
+            {rightMetaNode}
+          </div>
+          {bottomLeftNode && <div className="mt-2">{bottomLeftNode}</div>}
+        </>
+      ) : (bottomLeftNode || rightMetaNode) ? (
+        <div className="mt-2 flex items-center justify-between gap-2">
+          {bottomLeftNode && (
+            <div className="min-w-0 flex-1">
+              {bottomLeftNode}
             </div>
           )}
+          {rightMetaNode}
         </div>
-      )}
+      ) : null}
     </div>
   );
 });
@@ -389,6 +467,7 @@ export const DraggableBoardCard = memo(function DraggableBoardCard({
   const p = useWorkspacePaths();
   const peek = useIssuePeekActions();
   const peeked = useIsIssuePeeked(issue.id);
+  const cursor = useIsIssueCursor(issue.id);
   const peekLinkProps = useIssuePeekLinkProps(issue);
   const {
     attributes,
@@ -417,9 +496,10 @@ export const DraggableBoardCard = memo(function DraggableBoardCard({
         data-board-card=""
         {...{ [PEEK_TARGET_ATTR]: issue.id }}
         data-peeked={peeked ? "" : undefined}
+        data-cursor={cursor ? "" : undefined}
         {...attributes}
         {...listeners}
-        className={`group/card transition-opacity duration-150 ease-[cubic-bezier(0.23,1,0.32,1)] motion-reduce:transition-none ${isDragging ? "opacity-30" : ""}`}
+        className={`group/card transition-opacity duration-150 ease-ui-out motion-reduce:transition-none ${isDragging ? "opacity-30" : ""}`}
         onKeyDown={
           peek
             ? (e) => {

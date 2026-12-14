@@ -29,6 +29,7 @@ type activeWorkspaceSync struct {
 	StatusMapping      map[string]TypeStatusMapping
 	OwnerRoleMapping   map[string]OwnerRoleRule
 	SyncOptions        SyncOptionsConfig
+	FieldMapping       map[string]string
 }
 
 type outboundIssuePayload struct {
@@ -196,6 +197,19 @@ func hasSliceValue(items []string, target string) bool {
 	return false
 }
 
+func findSliceValueFold(items []string, target string) (string, bool) {
+	trimmed := strings.TrimSpace(target)
+	if trimmed == "" {
+		return "", false
+	}
+	for _, item := range items {
+		if strings.EqualFold(strings.TrimSpace(item), trimmed) {
+			return item, true
+		}
+	}
+	return "", false
+}
+
 // resolveOutboundIssueType classifies a local CodeOPC issue into either a workflow subtask
 // (created under a parent story's active DAG node) or a standalone Feishu work item type.
 func resolveOutboundIssueType(wsSync *activeWorkspaceSync, labels []string, hasParentStory bool) (mode string, workItemType string) {
@@ -217,6 +231,9 @@ func resolveOutboundIssueType(wsSync *activeWorkspaceSync, labels []string, hasP
 			if hasSliceValue(wsSync.WorkItemTypes, "sub_task") {
 				return "work_item", "sub_task"
 			}
+		}
+		if wt, ok := findSliceValueFold(wsSync.WorkItemTypes, l); ok {
+			return "work_item", wt
 		}
 	}
 	if hasParentStory {
@@ -244,19 +261,19 @@ func (s *Service) loadWorkspaceBidirectionalSync(ctx context.Context, wsID strin
 		return nil, pgx.ErrNoRows
 	}
 	var out activeWorkspaceSync
-	var typesRaw, wfRaw, stRaw, ownerRaw, optsRaw []byte
+	var typesRaw, wfRaw, stRaw, ownerRaw, optsRaw, fdRaw []byte
 	err := s.pool.QueryRow(ctx, `
 		SELECT ps.id::text, ps.connection_id::text, c.provider, ps.external_project_key, ps.sync_direction,
 		       COALESCE(ps.work_item_types, '[]'::jsonb), COALESCE(ps.workflow_mode_by_type, '{}'::jsonb),
 		       COALESCE(ps.status_mapping, '{}'::jsonb), COALESCE(ps.owner_role_mapping, '{}'::jsonb),
-		       COALESCE(ps.sync_options, '{}'::jsonb)
+		       COALESCE(ps.sync_options, '{}'::jsonb), COALESCE(ps.field_mapping, '{}'::jsonb)
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.target_workspace_id = $1::uuid AND ps.sync_enabled = TRUE AND ps.sync_direction = 'bidirectional'
 		ORDER BY ps.created_at ASC
 		LIMIT 1
 	`, wsID).Scan(&out.SyncID, &out.ConnectionID, &out.Provider, &out.ExternalProjectKey, &out.SyncDirection,
-		&typesRaw, &wfRaw, &stRaw, &ownerRaw, &optsRaw)
+		&typesRaw, &wfRaw, &stRaw, &ownerRaw, &optsRaw, &fdRaw)
 	if err != nil {
 		return nil, err
 	}
@@ -265,6 +282,7 @@ func (s *Service) loadWorkspaceBidirectionalSync(ctx context.Context, wsID strin
 	_ = json.Unmarshal(stRaw, &out.StatusMapping)
 	_ = json.Unmarshal(ownerRaw, &out.OwnerRoleMapping)
 	_ = json.Unmarshal(optsRaw, &out.SyncOptions)
+	_ = json.Unmarshal(fdRaw, &out.FieldMapping)
 	if out.WorkflowModeByType == nil {
 		out.WorkflowModeByType = map[string]string{}
 	}
@@ -273,6 +291,9 @@ func (s *Service) loadWorkspaceBidirectionalSync(ctx context.Context, wsID strin
 	}
 	if out.OwnerRoleMapping == nil {
 		out.OwnerRoleMapping = map[string]OwnerRoleRule{}
+	}
+	if out.FieldMapping == nil {
+		out.FieldMapping = map[string]string{}
 	}
 	return &out, nil
 }
@@ -358,12 +379,16 @@ func (s *Service) markStoryLinkSync(ctx context.Context, projectID string, syncE
 	`, projectID)
 }
 
-func (s *Service) issueStatusCategory(ctx context.Context, wsID, statusKey string) string {
-	if statusKey == "" {
-		return ""
+func (s *Service) issueStatusInfo(ctx context.Context, wsID, statusKey string) (category, name string) {
+	if s.pool == nil || wsID == "" || statusKey == "" {
+		return "", ""
 	}
-	var cat string
-	_ = s.pool.QueryRow(ctx, `SELECT COALESCE(category, '') FROM issue_status WHERE workspace_id = $1::uuid AND key = $2 LIMIT 1`, wsID, statusKey).Scan(&cat)
+	_ = s.pool.QueryRow(ctx, `SELECT COALESCE(category, ''), COALESCE(name, '') FROM issue_status WHERE workspace_id = $1::uuid AND key = $2 LIMIT 1`, wsID, statusKey).Scan(&category, &name)
+	return category, name
+}
+
+func (s *Service) issueStatusCategory(ctx context.Context, wsID, statusKey string) string {
+	cat, _ := s.issueStatusInfo(ctx, wsID, statusKey)
 	return cat
 }
 
@@ -376,7 +401,7 @@ func (s *Service) pushIssueStatusOutbound(
 	statusMap map[string]TypeStatusMapping,
 	extraFields map[string]any,
 ) (bool, error) {
-	cat := s.issueStatusCategory(ctx, wsID, status)
+	cat, statusName := s.issueStatusInfo(ctx, wsID, status)
 	prevCat := s.issueStatusCategory(ctx, wsID, prevStatus)
 
 	if nodeID != "" {
@@ -447,7 +472,7 @@ func (s *Service) pushIssueStatusOutbound(
 			if n.Status == "in_progress" && activeIdx < 0 {
 				activeIdx = idx
 			}
-			if targetRemote != "" && n.NodeKey == targetRemote {
+			if targetRemote != "" && (n.NodeKey == targetRemote || (statusName != "" && strings.EqualFold(strings.TrimSpace(n.Name), strings.TrimSpace(statusName)))) {
 				targetNodeIdx = idx
 			}
 		}
@@ -1006,6 +1031,14 @@ func (s *Service) handleIssueCreatedOutbound(ctx context.Context, e events.Event
 }
 
 func (s *Service) handleIssueLabelsChangedOutbound(ctx context.Context, e events.Event) {
+	s.handleUnlinkedIssueMetadataChangedOutbound(ctx, e)
+}
+
+func (s *Service) handleIssuePropertiesChangedOutbound(ctx context.Context, e events.Event) {
+	s.handleUnlinkedIssueMetadataChangedOutbound(ctx, e)
+}
+
+func (s *Service) handleUnlinkedIssueMetadataChangedOutbound(ctx context.Context, e events.Event) {
 	if s.pool == nil || e.ActorID == "" || (e.ActorType != "member" && e.ActorType != "agent") {
 		return
 	}
@@ -1138,7 +1171,16 @@ func (s *Service) syncCreateIssueToRemote(ctx context.Context, wsID, issueID, ac
 		}
 	}
 
-	mode, workItemType := resolveOutboundIssueType(wsSync, labels, parentExtID != "")
+	optID, typeName := s.resolveIssueWorkItemTypeSelection(ctx, wsID, issueID, wsSync.FieldMapping)
+	var typeHints []string
+	if mappedKey := workItemTypeKeyForOptionID(wsSync.FieldMapping, optID); mappedKey != "" {
+		typeHints = append(typeHints, mappedKey)
+	}
+	if typeName != "" {
+		typeHints = append(typeHints, typeName)
+	}
+	typeHints = append(typeHints, labels...)
+	mode, workItemType := resolveOutboundIssueType(wsSync, typeHints, parentExtID != "")
 
 	// Workflow-node subtask creation when parent is a linked Feishu work item (usually story).
 	if mode == "workflow_subtask" || mode == "subtask_or_work_item" {

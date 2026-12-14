@@ -35,8 +35,8 @@ func TestHTTPMiddlewareUsesRoutePatternLabels(t *testing.T) {
 	body := metricsRec.Body.String()
 
 	for _, want := range []string{
-		`multica_http_requests_total{method="GET",route="/api/issues/{id}",status="201"} 1`,
-		`multica_build_info{commit="abc123",version="v-test"} 1`,
+		`codeopc_http_requests_total{method="GET",route="/api/issues/{id}",status="201"} 1`,
+		`codeopc_build_info{commit="abc123",version="v-test"} 1`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)
@@ -72,10 +72,10 @@ func TestHTTPMiddlewareRecordsDaemonWorkspaceResponseSizeByStatus(t *testing.T) 
 	NewHandler(registry.Gatherer).ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
 	body := metricsRec.Body.String()
 	for _, want := range []string{
-		`multica_http_daemon_workspace_response_size_bytes_count{status="200"} 1`,
-		`multica_http_daemon_workspace_response_size_bytes_sum{status="200"} 2`,
-		`multica_http_daemon_workspace_response_size_bytes_count{status="304"} 1`,
-		`multica_http_daemon_workspace_response_size_bytes_sum{status="304"} 0`,
+		`codeopc_http_daemon_workspace_response_size_bytes_count{status="200"} 1`,
+		`codeopc_http_daemon_workspace_response_size_bytes_sum{status="200"} 2`,
+		`codeopc_http_daemon_workspace_response_size_bytes_count{status="304"} 1`,
+		`codeopc_http_daemon_workspace_response_size_bytes_sum{status="304"} 0`,
 	} {
 		if !strings.Contains(body, want) {
 			t.Fatalf("metrics body missing %q\n%s", want, body)
@@ -92,7 +92,7 @@ func TestMetricsHandlerOnlyServesMetricsPath(t *testing.T) {
 	if rec.Code != http.StatusOK {
 		t.Fatalf("/metrics status = %d, want %d", rec.Code, http.StatusOK)
 	}
-	if body, _ := io.ReadAll(rec.Body); !strings.Contains(string(body), "multica_build_info") {
+	if body, _ := io.ReadAll(rec.Body); !strings.Contains(string(body), "codeopc_build_info") {
 		t.Fatalf("/metrics body missing build info: %s", body)
 	}
 
@@ -129,6 +129,64 @@ func TestHTTPMiddlewareSkipsHealthProbePaths(t *testing.T) {
 	for _, skippedRoute := range []string{`route="/health"`, `route="/readyz"`} {
 		if strings.Contains(body, skippedRoute) {
 			t.Fatalf("metrics body contains skipped health route %q\n%s", skippedRoute, body)
+		}
+	}
+}
+
+func TestHTTPMiddlewareCountsAllowListedRoutesByClient(t *testing.T) {
+	registry := NewRegistry(RegistryOptions{})
+
+	r := chi.NewRouter()
+	r.Use(registry.HTTP.Middleware)
+	r.Route("/api/issues", func(r chi.Router) {
+		r.Route("/{id}", func(r chi.Router) {
+			r.Get("/", func(w http.ResponseWriter, _ *http.Request) {})
+			r.Get("/subscribers", func(w http.ResponseWriter, _ *http.Request) {})
+		})
+	})
+
+	for _, req := range []struct{ platform, method, path string }{
+		{"web", http.MethodGet, "/api/issues/issue-1"},
+		{"Desktop", http.MethodGet, "/api/issues/issue-2"},
+		{"cli", http.MethodGet, "/api/issues/MUL-3"},
+		{"", http.MethodGet, "/api/issues/issue-4"},
+		{"spoofed-client-123", http.MethodGet, "/api/issues/issue-5"},
+		{"daemon", http.MethodGet, "/api/issues/issue-6/subscribers"},
+		{"web", "BREW", "/api/issues/issue-7"},
+	} {
+		httpReq := httptest.NewRequest(req.method, req.path, nil)
+		if req.platform != "" {
+			httpReq.Header.Set("X-Client-Platform", req.platform)
+		}
+		r.ServeHTTP(httptest.NewRecorder(), httpReq)
+	}
+
+	metricsRec := httptest.NewRecorder()
+	NewHandler(registry.Gatherer).ServeHTTP(metricsRec, httptest.NewRequest(http.MethodGet, "/metrics", nil))
+	body := metricsRec.Body.String()
+	for _, want := range []string{
+		`codeopc_http_requests_by_client_total{method="GET",platform="web",route="/api/issues/{id}"} 1`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="desktop",route="/api/issues/{id}"} 1`,
+		`codeopc_http_requests_by_client_total{method="GET",platform="cli",route="/api/issues/{id}"} 1`,
+		// Missing and unrecognized headers share one bucket.
+		`codeopc_http_requests_by_client_total{method="GET",platform="unknown",route="/api/issues/{id}"} 2`,
+		// A route outside the allow list is folded into "other".
+		`codeopc_http_requests_by_client_total{method="GET",platform="daemon",route="other"} 1`,
+		// An unknown method token is bounded too.
+		`codeopc_http_requests_by_client_total{method="other",platform="web",route="other"} 1`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Fatalf("metrics body missing %q\n%s", want, body)
+		}
+	}
+	for _, leaked := range []string{
+		"spoofed-client-123",
+		"MUL-3",
+		`requests_by_client_total{method="BREW"`,
+		`platform="daemon",route="/api/issues/{id}/subscribers"`,
+	} {
+		if strings.Contains(body, leaked) {
+			t.Fatalf("metrics body leaked %q\n%s", leaked, body)
 		}
 	}
 }

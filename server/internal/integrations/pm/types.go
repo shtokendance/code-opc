@@ -87,8 +87,9 @@ type RemoteWorkItemType struct {
 
 // RemoteStatus represents a remote status/stage value.
 type RemoteStatus struct {
-	Key  string `json:"key"`
-	Name string `json:"name"`
+	Key   string `json:"key"`
+	Name  string `json:"name"`
+	Color string `json:"color,omitempty"`
 }
 
 // RemoteSchema summarizes metadata fetched from a remote connection/space.
@@ -268,9 +269,9 @@ type SubTaskUpdateInput struct {
 
 // RemoteTransition describes an available state transition edge on a stateflow work item.
 type RemoteTransition struct {
-	TransitionID   int64  `json:"transition_id"`
-	SourceStateKey string `json:"source_state_key"`
-	TargetStateKey string `json:"target_state_key"`
+	TransitionID    int64  `json:"transition_id"`
+	SourceStateKey  string `json:"source_state_key"`
+	TargetStateKey  string `json:"target_state_key"`
 	TargetStateName string `json:"target_state_name,omitempty"`
 }
 
@@ -423,6 +424,12 @@ type PMProvider interface {
 	PushComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, body string) (string, error)
 	UpdateComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, commentID, body string) error
 	DeleteComment(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey, issueType, issueID, commentID string) error
+}
+
+// StorySubTaskPuller is optionally implemented by providers that can fetch all child
+// sub-tasks for a batch of parent story IDs regardless of updated_after window.
+type StorySubTaskPuller interface {
+	PullSubTasksForStories(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, storyIDs []string) ([]CanonicalWorkItemDelta, error)
 }
 
 // ConnectionView is the API-safe projection of pm_connection (secrets masked).

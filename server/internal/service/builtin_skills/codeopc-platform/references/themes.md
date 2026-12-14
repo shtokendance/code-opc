@@ -33,7 +33,7 @@ The guide and the checker live in the public repository. A sparse clone
 needs only git and Node 22.18 or newer:
 
 ```sh
-git clone --depth 1 --filter=blob:none --sparse https://github.com/multica-ai/multica.git codeopc-themes
+git clone --depth 1 --filter=blob:none --sparse https://github.com/shtokendance/code-opc.git codeopc-themes
 git -C codeopc-themes sparse-checkout set docs scripts packages/core packages/ui
 ```
 

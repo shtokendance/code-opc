@@ -103,6 +103,7 @@ export interface PMWorkItemType {
 export interface PMRemoteStatus {
   key: string;
   name: string;
+  color?: string;
 }
 
 export interface PMRoleDefinition {

@@ -56,7 +56,7 @@ func TestQuickCreatePickerEnvironment(t *testing.T) {
 		{name: "squad takes precedence over leader", prompt: "create work", squad: squadID, wantType: "squad", wantID: squadID},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			env := taskMulticaEnvironment(Task{
+			env := taskCodeOPCEnvironment(Task{
 				AgentID: agentID, QuickCreatePrompt: tc.prompt, SquadID: tc.squad,
 			}, "codex", "picker-agent", "mat_fixture", "/task/config", "/task/workspaces", "https://task.example", 19514, 0, "/task/tmp")
 			if tc.prompt == "" {

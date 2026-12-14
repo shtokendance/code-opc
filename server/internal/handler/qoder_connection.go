@@ -29,7 +29,7 @@ type qoderSettings struct {
 	EnvironmentID     string            `json:"environment_id"`
 	QoderToken        string            `json:"qoder_token,omitempty"`
 	GitHubTokens      map[string]string `json:"github_tokens,omitempty"`
-	MulticaToken      string            `json:"multica_token,omitempty"`
+	CodeOPCToken      string            `json:"multica_token,omitempty"`
 	MaxConcurrency    int               `json:"max_concurrency,omitempty"`
 	RunTimeoutMinutes int               `json:"run_timeout_minutes,omitempty"`
 }
@@ -103,8 +103,10 @@ func (h *Handler) GetQoderConnection(w http.ResponseWriter, r *http.Request) {
 		writeError(w, 500, "cannot read Qoder Cloud Agents configuration")
 		return
 	}
+	// agent_runtime.status is the liveness authority; last_seen_at is not a
+	// heartbeat clock for online rows (MUL-10946).
 	var online bool
-	_ = h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM agent_runtime WHERE workspace_id=$1 AND provider='qoder_cloud' AND last_seen_at>now()-interval '45 seconds' AND status='online')`, ws).Scan(&online)
+	_ = h.DB.QueryRow(r.Context(), `SELECT EXISTS(SELECT 1 FROM agent_runtime WHERE workspace_id=$1 AND provider='qoder_cloud' AND status='online')`, ws).Scan(&online)
 	if status == "online" && enabled && !online {
 		status = "offline"
 	}
@@ -344,7 +346,7 @@ func (h *Handler) saveQoderConnection(w http.ResponseWriter, r *http.Request, re
 		writeError(w, 500, "cannot create service credential")
 		return
 	}
-	cfg.MulticaToken = rawToken
+	cfg.CodeOPCToken = rawToken
 	raw, _ := json.Marshal(cfg)
 	encrypted, err := h.sealVCSSecret(string(raw))
 	if err != nil {
@@ -485,7 +487,7 @@ func (h *Handler) runQoderSupervisor(ctx context.Context, conn *pgxpool.Conn, se
 			if err != nil {
 				continue
 			}
-			bridge, err := qoderruntime.New(qoderruntime.Config{DaemonID: "qoder-managed-" + ws, MulticaURL: serverURL, MulticaToken: cfg.MulticaToken, WorkspaceID: ws, QoderURL: cfg.BaseURL, QoderToken: cfg.QoderToken, EnvironmentID: cfg.EnvironmentID, Name: cfg.Name, MaxConcurrency: cfg.MaxConcurrency, RunTimeout: time.Duration(cfg.RunTimeoutMinutes) * time.Minute, GitHubTokens: cfg.GitHubTokens,
+			bridge, err := qoderruntime.New(qoderruntime.Config{DaemonID: "qoder-managed-" + ws, CodeOPCURL: serverURL, CodeOPCToken: cfg.CodeOPCToken, WorkspaceID: ws, QoderURL: cfg.BaseURL, QoderToken: cfg.QoderToken, EnvironmentID: cfg.EnvironmentID, Name: cfg.Name, MaxConcurrency: cfg.MaxConcurrency, RunTimeout: time.Duration(cfg.RunTimeoutMinutes) * time.Minute, GitHubTokens: cfg.GitHubTokens,
 				LoadState: func(loadCtx context.Context) ([]byte, error) {
 					var encrypted string
 					if err := h.DB.QueryRow(loadCtx, `SELECT journal_encrypted FROM cloud_agent_connection WHERE provider='qoder_cloud' AND workspace_id=$1`, ws).Scan(&encrypted); err != nil {

@@ -39,46 +39,45 @@ func envFirstNonEmpty(keys ...string) string {
 	return ""
 }
 
-func (s *Service) isUserOAuthConfigured(ctx context.Context, userID, providerID string) bool {
+func (s *Service) isUserOAuthConfigured(ctx context.Context, wsID, userID, providerID string) bool {
 	if providerID != "feishu_project" {
 		return false
 	}
-	appID, appSecret := s.resolveFeishuOAuthApp(ctx, userID)
+	appID, appSecret := s.resolveFeishuOAuthApp(ctx, wsID, userID)
 	return appID != "" && appSecret != ""
 }
 
-func (s *Service) resolveFeishuOAuthApp(ctx context.Context, userID string) (appID, appSecret string) {
-	// 1. Account-bound provider instance credentials take precedence.
-	if s.pool != nil && userID != "" {
-		connID := s.firstConnectionID(ctx, userID, "feishu_project")
+func resolveOAuthCredentialsFromConnection(hasConnection bool, connAppID, connAppSecret string) (appID, appSecret string) {
+	if hasConnection {
+		id := strings.TrimSpace(connAppID)
+		sec := strings.TrimSpace(connAppSecret)
+		if id != "" && sec != "" {
+			return id, sec
+		}
+		return "", ""
+	}
+	return envFirstNonEmpty("FEISHU_OAUTH_APP_ID", "FEISHU_APP_ID"),
+		envFirstNonEmpty("FEISHU_OAUTH_APP_SECRET", "FEISHU_APP_SECRET")
+}
+
+func (s *Service) resolveFeishuOAuthApp(ctx context.Context, wsID, userID string) (appID, appSecret string) {
+	// 1. Workspace/account-bound provider instance credentials are the source of truth
+	// when a connection exists; do not fall back to server env vars if App ID/Secret
+	// were intentionally omitted on the configured Feishu Project instance.
+	if s.pool != nil && (wsID != "" || userID != "") {
+		connID := s.firstConnectionIDForWorkspace(ctx, wsID, userID, "feishu_project")
 		if connID != "" {
 			var enc []byte
 			if err := s.pool.QueryRow(ctx, `SELECT config_encrypted FROM pm_connection WHERE id = $1::uuid`, connID).Scan(&enc); err == nil {
-				if cfg, openErr := s.openConfig(enc); openErr == nil && cfg.AppID != "" && cfg.AppSecret != "" {
-					return cfg.AppID, cfg.AppSecret
+				if cfg, openErr := s.openConfig(enc); openErr == nil {
+					return resolveOAuthCredentialsFromConnection(true, cfg.AppID, cfg.AppSecret)
 				}
 			}
+			return "", ""
 		}
 	}
-	// 2. Server-level environment fallback.
-	appID = envFirstNonEmpty("FEISHU_OAUTH_APP_ID", "FEISHU_APP_ID")
-	appSecret = envFirstNonEmpty("FEISHU_OAUTH_APP_SECRET", "FEISHU_APP_SECRET")
-	if appID != "" && appSecret != "" {
-		return appID, appSecret
-	}
-	// Fallback: reuse lark channel_installation if configured.
-	if s.pool != nil && userID != "" {
-		var enc string
-		_ = s.pool.QueryRow(ctx, `
-			SELECT COALESCE(ci.config->>'app_id', '') FROM channel_installation ci
-			JOIN channel_user_binding cub ON cub.workspace_id = ci.workspace_id
-			WHERE cub.user_id = $1::uuid AND ci.channel_type = 'feishu' AND ci.status = 'active' LIMIT 1
-		`, userID).Scan(&enc)
-		if enc != "" {
-			appID = enc
-		}
-	}
-	return appID, appSecret
+	// 2. Legacy server-level environment fallback (only when no DB connection exists).
+	return resolveOAuthCredentialsFromConnection(false, "", "")
 }
 
 func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
@@ -87,10 +86,15 @@ func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
 		return
 	}
-	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), userID)
+	wsID, err := s.resolveMemberWorkspaceID(r.Context(), s.requestWorkspaceID(r), userID)
+	if err != nil {
+		writeServiceErr(w, http.StatusForbidden, err)
+		return
+	}
+	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), wsID, userID)
 	if appID == "" || appSecret == "" {
 		writeJSON(w, http.StatusBadRequest, map[string]string{
-			"error": "服务端未配置飞书登录应用凭证（FEISHU_OAUTH_APP_ID / FEISHU_OAUTH_APP_SECRET）",
+			"error": "未配置飞书应用凭证（App ID / App Secret），请先在飞书项目设置中配置飞书应用，或手动填写 user_key",
 		})
 		return
 	}
@@ -107,7 +111,7 @@ func (s *Service) startFeishuOAuth(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 	oauthStates[state] = oauthPendingState{
-		wsID:      userID,
+		wsID:      wsID,
 		userID:    userID,
 		expiresAt: now.Add(10 * time.Minute),
 	}
@@ -150,7 +154,7 @@ func (s *Service) handleFeishuOAuthCallback(w http.ResponseWriter, r *http.Reque
 		return
 	}
 
-	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), pending.wsID)
+	appID, appSecret := s.resolveFeishuOAuthApp(r.Context(), pending.wsID, pending.userID)
 	if appID == "" || appSecret == "" {
 		writeOAuthHTML(w, http.StatusInternalServerError, "配置缺失", "服务端未配置飞书登录凭证。")
 		return
@@ -248,12 +252,12 @@ func fetchFeishuOAuthUser(ctx context.Context, appID, appSecret, code string) (f
 	return infoResp.Data, nil
 }
 
-func (s *Service) bindUserFromOAuth(ctx context.Context, _, userID string, info feishuOAuthUserInfo) error {
+func (s *Service) bindUserFromOAuth(ctx context.Context, wsID, userID string, info feishuOAuthUserInfo) error {
 	prov, err := s.provider("feishu_project")
 	if err != nil {
 		return err
 	}
-	connID := s.firstConnectionID(ctx, userID, "feishu_project")
+	connID := s.firstConnectionIDForWorkspace(ctx, wsID, userID, "feishu_project")
 
 	var extID string
 	meta := map[string]any{
@@ -266,7 +270,7 @@ func (s *Service) bindUserFromOAuth(ctx context.Context, _, userID string, info 
 	if connID == "" {
 		return fmt.Errorf("请先在「外部应用集成」中绑定飞书项目实例")
 	}
-	cfg, _, loadErr := s.loadConnectionAndProvider(ctx, userID, connID)
+	cfg, _, loadErr := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 	if loadErr != nil {
 		return loadErr
 	}

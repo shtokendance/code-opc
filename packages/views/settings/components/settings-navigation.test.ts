@@ -128,4 +128,16 @@ describe("settings location", () => {
       ),
     ).toBe("/acme/settings?tab=channels&keep=1&integration=slack");
   });
+
+  it("clears external integration sub-view query params when linking back to catalog", () => {
+    expect(
+      settingsHref(
+        "/acme/settings",
+        new URLSearchParams(
+          "tab=external-integrations&provider=feishu_project&view=edit-sync&syncId=s-1&space=proj-1&keep=1",
+        ),
+        "external-integrations",
+      ),
+    ).toBe("/acme/settings?tab=external-integrations&keep=1");
+  });
 });

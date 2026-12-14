@@ -148,7 +148,7 @@ LEARN MORE
   Use ` + "`codeopc <command> <subcommand> --help`" + ` for more information about a command.
 `
 
-var subHelpTemplate = `{{.Short}}
+var subHelpTemplate = `{{if .Long}}{{.Long}}{{else}}{{.Short}}{{end}}
 
 USAGE
 {{- if .Runnable}}

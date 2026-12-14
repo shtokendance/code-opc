@@ -61,10 +61,10 @@ ENV_FILE=.env.example
 OFFSET=$offset
 BACKEND_PORT=$((18080 + offset))
 FRONTEND_PORT=$((13000 + offset))
-DB_NAME=multica_dev_env_test_$offset
-DATABASE_URL=postgres://codeopc:codeopc@localhost:5432/multica_dev_env_test_$offset?sslmode=disable
+DB_NAME=codeopc_dev_env_test_$offset
+DATABASE_URL=postgres://codeopc:codeopc@localhost:5432/codeopc_dev_env_test_$offset?sslmode=disable
 PROFILE=$profile
-WORKSPACES_ROOT=$(printf '%q' "$CODEOPC_DEV_WORKSPACES_PARENT/multica_workspaces_$profile")
+WORKSPACES_ROOT=$(printf '%q' "$CODEOPC_DEV_WORKSPACES_PARENT/codeopc_workspaces_$profile")
 DESKTOP_RENDERER_PORT=$((5174 + offset))
 DESKTOP_APP_SUFFIX=$name
 EOF
@@ -301,6 +301,7 @@ assert_start_api() {
     stop_component() { printf 'stop %s\n' "$1" >> "$events"; }
     launch_detached() {
       printf 'launch %s\n' "$1" >> "$events"
+      printf '%s\n' "$*" > "$STATE_DIR/launch-args"
       printf '101\n' > "$(pid_file api)"
       TEST_COMMIT=bbb2222
     }
@@ -312,6 +313,10 @@ assert_start_api() {
     require_contains "$out" "$expected_output"
     [ "$(cat "$events")" = "$expected_events" ] \
       || fail "$case_name events = $(cat "$events"), want $expected_events"
+    # A non-dumpable api hides its socket from lsof and ss on Linux, so the
+    # ownership check could never pass.
+    [ ! -f "$STATE_DIR/launch-args" ] \
+      || require_contains "$STATE_DIR/launch-args" "CODEOPC_ALLOW_PROCESS_DUMP=1"
     [ "$(cat "$(api_build_file)" 2>/dev/null)" = "$expected_build" ] \
       || fail "$case_name recorded api build = '$(cat "$(api_build_file)" 2>/dev/null)', want '$expected_build'"
   )
@@ -361,7 +366,7 @@ assert_start_api_collab() {
     launch_detached() {
       local arg wiring=""
       for arg in "$@"; do
-        case "$arg" in COLLAB_INTERNAL_URL=*) wiring="$arg" ;; esac
+        case "$arg" in COLLAB_INTERNAL_URL=*|COLLAB_CALLBACK_ADDR=*) wiring="${wiring:+$wiring }$arg" ;; esac
       done
       printf 'launch %s %s\n' "$1" "$wiring" >> "$events"
       printf '101\n' > "$(pid_file api)"
@@ -615,7 +620,7 @@ CODEOPC_TASK_ENV_FILE=/task/task-env.json \
     test -z "${CODEOPC_TASK_ENV_FILE:-}" &&
     test "$CODEOPC_WORKSPACES_ROOT" = "$1" &&
     test "$CODEOPC_DEV_ENV" = clean-env-903
-  ' _ "$CODEOPC_DEV_WORKSPACES_PARENT/multica_workspaces_dev-dev-env-test-903" \
+  ' _ "$CODEOPC_DEV_WORKSPACES_PARENT/codeopc_workspaces_dev-dev-env-test-903" \
   > "$out" 2>&1 || fail "env-exec leaked daemon task identity or owner workspaces root, or did not name its environment"
 # Outside a task nothing was stripped, so the CLI must still be free to call a
 # marker in the checkout a leftover.
@@ -640,6 +645,23 @@ CODEOPC_DEV_DESKTOP_CDP_URL=http://127.0.0.1:1 dev_env exec clean-env-903 -- sh 
 if bash -c 'source "$1"; api_started_after '\''{"status":"ok"}'\'' 1' _ "$root_dir/scripts/dev-env.sh"; then
   fail "legacy /health without started_at was accepted as current"
 fi
+
+# lsof before 4.94 skips processes whose name contains a space, such as Next's
+# "next-server (v…)", so an empty lsof answer falls back to ss on Linux.
+assert_port_listener_pid() {
+  local case_name=$1 lsof_out=$2 ss_out=$3 expected=$4
+  local bin="$tmp_dir/listener-$case_name"
+  mkdir -p "$bin"
+  printf '#!/usr/bin/env bash\nprintf %%s %q\n' "$lsof_out" > "$bin/lsof"
+  printf '#!/usr/bin/env bash\nprintf %%s %q\n' "$ss_out" > "$bin/ss"
+  chmod +x "$bin/lsof" "$bin/ss"
+  local got
+  got="$(PATH="$bin:$PATH" bash -c 'source "$1"; port_listener_pid 13000' _ "$root_dir/scripts/dev-env.sh")"
+  [ "$got" = "$expected" ] || fail "port_listener_pid $case_name = '$got', want '$expected'"
+}
+assert_port_listener_pid lsof $'200\n' 'LISTEN 0 511 *:13000 *:* users:(("node",pid=999,fd=22))' 200
+assert_port_listener_pid ss-fallback '' 'LISTEN 0 511 *:13000 *:* users:(("next-server (v1",pid=420,fd=22))' 420
+assert_port_listener_pid free '' '' ''
 
 # Listener ownership follows the process tree, not only the launcher's process
 # group. Turbo/pnpm can create a nested process group for Next while keeping the
@@ -692,12 +714,12 @@ assert_start_api old-commit aaa1111 "100 fp-now" "is ours but not commit bbb2222
 # restarts an api whose wiring no longer matches.
 assert_start_api_collab selected-new "api collab web" 0 - \
   "is not connected to collab on :14000; restarting it" \
-  $'stop api\nlaunch api COLLAB_INTERNAL_URL=http://localhost:14000' "http://localhost:14000"
+  $'stop api\nlaunch api COLLAB_INTERNAL_URL=http://localhost:14000 COLLAB_CALLBACK_ADDR=127.0.0.1:15000' "http://localhost:14000"
 assert_start_api_collab selected-wired "api collab web" 0 "http://localhost:14000" \
   "api already running on :18080" "" "http://localhost:14000"
 assert_start_api_collab running-unselected "api web" 1 "" \
   "is not connected to collab on :14000; restarting it" \
-  $'stop api\nlaunch api COLLAB_INTERNAL_URL=http://localhost:14000' "http://localhost:14000"
+  $'stop api\nlaunch api COLLAB_INTERNAL_URL=http://localhost:14000 COLLAB_CALLBACK_ADDR=127.0.0.1:15000' "http://localhost:14000"
 assert_start_api_collab gone "api web" 0 "http://localhost:14000" \
   "points at a collab service that is not running; restarting it" \
   $'stop api\nlaunch api COLLAB_INTERNAL_URL=' ""
@@ -944,13 +966,13 @@ assert_slot_identity() (
 )
 slot_url() { printf 'postgres://codeopc:codeopc@localhost:5432/%s?sslmode=disable' "$1"; }
 assert_slot_identity ok 283 18363 multica_multica_283 "$(slot_url multica_multica_283)"
-assert_slot_identity ok 790 18870 multica_mul_8357_team_790 "$(slot_url multica_mul_8357_team_790)"
-assert_slot_identity ok 0 18080 multica_env_0 "$(slot_url multica_env_0)"
+assert_slot_identity ok 790 18870 codeopc_mul_8357_team_790 "$(slot_url codeopc_mul_8357_team_790)"
+assert_slot_identity ok 0 18080 codeopc_env_0 "$(slot_url codeopc_env_0)"
 assert_slot_identity "outside the slot range" -10000 8080 codeopc "$(slot_url codeopc)"
-assert_slot_identity "outside the slot range" 1920 20000 multica_x_1920 "$(slot_url multica_x_1920)"
+assert_slot_identity "outside the slot range" 1920 20000 codeopc_x_1920 "$(slot_url codeopc_x_1920)"
 assert_slot_identity "not slot 283's port 18363" 283 8080 multica_multica_283 "$(slot_url multica_multica_283)"
 assert_slot_identity "database codeopc is not slot 283's" 283 18363 codeopc "$(slot_url codeopc)"
-assert_slot_identity "is not slot 5's" 5 18085 multica_foo_15 "$(slot_url multica_foo_15)"
+assert_slot_identity "is not slot 5's" 5 18085 codeopc_foo_15 "$(slot_url codeopc_foo_15)"
 assert_slot_identity "DATABASE_URL points at database codeopc" 283 18363 multica_multica_283 "$(slot_url codeopc)"
 
 oneline_bin="$tmp_dir/oneline-bin"
@@ -979,7 +1001,7 @@ oneline_up() (
     printf 'gitdir: %s/.git-dir\n' "$checkout" > "$checkout/.git"
     cd "$checkout"
   else
-    printf 'FF_DOCS_V1=true\n%s' "${ONELINE_ENV:-}" > "$checkout/.env"
+    printf 'FF_ISSUE_DESCRIPTION_LIVE=true\n%s' "${ONELINE_ENV:-}" > "$checkout/.env"
   fi
   export CODEOPC_DEV_HOME="$tmp_dir/dev-$(basename "$checkout")" CODEOPC_DEV_TMPDIR="$tmp_dir/dev-tmp"
   export PATH="$oneline_bin:$PATH"
@@ -1000,7 +1022,7 @@ oneline_up "$oneline_checkout" GO_ENV_LOG="$oneline_env_log" > "$out" 2>&1 || st
   # shellcheck disable=SC1090
   . "$tmp_dir"/dev-oneline-checkout/envs/*/manifest.env
   [ "$BACKEND_PORT" = $((18080 + OFFSET)) ] || fail "one-line .env registered backend $BACKEND_PORT for slot $OFFSET"
-  [ "$DB_NAME" = "multica_oneline_checkout_$OFFSET" ] || fail "one-line .env registered database $DB_NAME"
+  [ "$DB_NAME" = "codeopc_oneline_checkout_$OFFSET" ] || fail "one-line .env registered database $DB_NAME"
   [ "$DATABASE_URL" = "$(slot_url "$DB_NAME")" ] || fail "one-line .env registered DATABASE_URL $DATABASE_URL"
   for line in FF_DOCS_V1=true "PORT=$BACKEND_PORT" "FRONTEND_PORT=$FRONTEND_PORT" "POSTGRES_DB=$DB_NAME" \
     "DATABASE_URL=$DATABASE_URL" "CODEOPC_PUBLIC_URL=http://localhost:$BACKEND_PORT" \
@@ -1241,7 +1263,7 @@ require_contains "$out" "psql not found and the shared PostgreSQL container is n
 : > "$docker_log"
 DOCKER_LOG="$docker_log" no_psql_dev_env destroy no-psql-908 --yes > "$out" 2>&1 \
   || { sed 's/^/  /' "$out" >&2; fail "destroy without psql did not drop the database through the container"; }
-grep -Fq "exec -T postgres psql -U codeopc -d postgres -v ON_ERROR_STOP=1 -c DROP DATABASE IF EXISTS \"multica_dev_env_test_908\" WITH (FORCE)" "$docker_log" \
+grep -Fq "exec -T postgres psql -U codeopc -d postgres -v ON_ERROR_STOP=1 -c DROP DATABASE IF EXISTS \"codeopc_dev_env_test_908\" WITH (FORCE)" "$docker_log" \
   || fail "destroy without psql did not drop the slot database in the container: $(cat "$docker_log")"
 [ ! -d "$CODEOPC_DEV_HOME/envs/no-psql-908" ] || fail "destroy without psql kept the manifest after dropping the database"
 

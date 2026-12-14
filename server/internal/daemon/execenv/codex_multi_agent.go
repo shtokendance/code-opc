@@ -65,11 +65,11 @@ import (
 //     remain valid. An explicit `[features.multi_agent_v2]` table receives
 //     its own managed block; otherwise a dotted enabled key is used.
 
-// MulticaCodexMultiAgentEnv is the env var users can set to keep Codex
+// CodeOPCCodexMultiAgentEnv is the env var users can set to keep Codex
 // native multi-agent enabled inside daemon-managed tasks. Anything truthy
 // (1, true, yes, on; case-insensitive) keeps the feature on; everything
 // else (including unset) disables it.
-const MulticaCodexMultiAgentEnv = "CODEOPC_CODEX_MULTI_AGENT"
+const CodeOPCCodexMultiAgentEnv = "CODEOPC_CODEX_MULTI_AGENT"
 
 // multicaMultiAgentBeginMarker / multicaMultiAgentEndMarker delimit the
 // multi-agent-specific managed block. Kept separate from the sandbox
@@ -122,7 +122,7 @@ var (
 // codexMultiAgentEnabled reports whether the user opted into keeping Codex
 // native multi-agent on for daemon-managed tasks.
 func codexMultiAgentEnabled() bool {
-	raw := strings.TrimSpace(os.Getenv(MulticaCodexMultiAgentEnv))
+	raw := strings.TrimSpace(os.Getenv(CodeOPCCodexMultiAgentEnv))
 	switch strings.ToLower(raw) {
 	case "1", "true", "yes", "on":
 		return true
@@ -135,10 +135,10 @@ func codexAgentsEnabledSupported(detectedVersion string) bool {
 	return err == nil && !version.lessThan(codexSemver{Minor: 145})
 }
 
-// renderMulticaMultiAgentBlock returns the daemon-managed multi-agent
+// renderCodeOPCMultiAgentBlock returns the daemon-managed multi-agent
 // block. The body uses `multi_agent = false` when injected inside a
 // `[features]` table, and `features.multi_agent = false` otherwise.
-func renderMulticaMultiAgentBlock(inFeaturesTable, disableV2 bool) string {
+func renderCodeOPCMultiAgentBlock(inFeaturesTable, disableV2 bool) string {
 	var b strings.Builder
 	b.WriteString(multicaMultiAgentBeginMarker)
 	b.WriteString("\n")
@@ -159,14 +159,14 @@ func renderMulticaMultiAgentBlock(inFeaturesTable, disableV2 bool) string {
 	return b.String()
 }
 
-func renderMulticaMultiAgentV2Block() string {
+func renderCodeOPCMultiAgentV2Block() string {
 	return multicaMultiAgentV2BeginMarker + "\nenabled = false\n" + multicaMultiAgentV2EndMarker + "\n"
 }
 
-// renderMulticaAgentsBlock returns the daemon-managed agents block. The
+// renderCodeOPCAgentsBlock returns the daemon-managed agents block. The
 // body uses `enabled = false` when injected inside an `[agents]` table,
 // and `agents.enabled = false` otherwise.
-func renderMulticaAgentsBlock(inAgentsTable bool) string {
+func renderCodeOPCAgentsBlock(inAgentsTable bool) string {
 	var b strings.Builder
 	b.WriteString(multicaAgentsBeginMarker)
 	b.WriteString("\n")
@@ -309,7 +309,7 @@ func hasRootFeaturesTable(content string) bool {
 // already stripped any prior managed block and any user-set `multi_agent`
 // directive from inside the table.
 func injectManagedBlockIntoFeaturesTable(content string, disableV2 bool) string {
-	return injectAfterHeader(content, rootFeaturesTableHeaderRe, renderMulticaMultiAgentBlock(true, disableV2))
+	return injectAfterHeader(content, rootFeaturesTableHeaderRe, renderCodeOPCMultiAgentBlock(true, disableV2))
 }
 
 // hasRootAgentsTable reports whether the file contains a top-level
@@ -384,18 +384,18 @@ func ensureCodexMultiAgentConfig(configPath, detectedVersion string, logger *slo
 		existing = injectManagedBlockIntoFeaturesTable(existing, disableDottedV2)
 	}
 	if supportsAgentsEnabled && hasAgents {
-		existing = injectAfterHeader(existing, rootAgentsTableHeaderRe, renderMulticaAgentsBlock(true))
+		existing = injectAfterHeader(existing, rootAgentsTableHeaderRe, renderCodeOPCAgentsBlock(true))
 	}
 	if supportsAgentsEnabled && hasV2Table {
-		existing = injectAfterHeader(existing, rootMultiAgentV2TableHeaderRe, renderMulticaMultiAgentV2Block())
+		existing = injectAfterHeader(existing, rootMultiAgentV2TableHeaderRe, renderCodeOPCMultiAgentV2Block())
 	}
 
 	var prepend strings.Builder
 	if !hasFeatures {
-		prepend.WriteString(renderMulticaMultiAgentBlock(false, disableDottedV2))
+		prepend.WriteString(renderCodeOPCMultiAgentBlock(false, disableDottedV2))
 	}
 	if supportsAgentsEnabled && !hasAgents {
-		prepend.WriteString(renderMulticaAgentsBlock(false))
+		prepend.WriteString(renderCodeOPCAgentsBlock(false))
 	}
 	prependStr := prepend.String()
 

@@ -7,7 +7,7 @@
   <img alt="CodeOPC" src="docs/assets/logo-light.gif" width="240">
 </picture>
 
-**Agents that show up on the board.**
+**The team workspace for your coding agents.**
 
 CodeOPC is a source-available workspace where you assign work to AI coding agents the way you'd
 assign it to a teammate — they pick up the issue, report progress, raise blockers, and hand it
@@ -35,7 +35,7 @@ back for review. Self-hostable, works with the agent CLIs you already use, no lo
 
 [Website](https://codeopc.ai) · [Docs](https://codeopc.ai/docs) · [Quickstart](https://codeopc.ai/docs/cloud-quickstart) · [Download](https://codeopc.ai/download) · [Vision](VISION.md) · [Self-Hosting](SELF_HOSTING.md) · [Discord](https://discord.gg/W8gYBn226t) · [X](https://x.com/MulticaAI)
 
-**English | [简体中文](README.zh.md) | [日本語](README.ja.md)**
+**English | [简体中文](README.zh.md) | [日本語](README.ja.md) | [Português (Brasil)](README.pt-BR.md)**
 
 </div>
 
@@ -44,14 +44,14 @@ back for review. Self-hostable, works with the agent CLIs you already use, no lo
 </p>
 
 <p align="center">
-  <sub><em>Your next 10 hires won't be human.</em></sub>
+  <sub><em>Where humans and AI agents ship as one team.</em></sub>
 </p>
 
 ---
 
 ## What is CodeOPC?
 
-You already run Claude Code, Codex, and three other agents. Each one lives in its own terminal
+You already run Antigravity, Claude Code, Codex, and other coding agents. Each one lives in its own terminal
 tab, forgets everything when the session ends, and leaves you re-explaining the same context for
 the fourth time today. The more agents you add, the more of your day goes to babysitting them.
 
@@ -70,7 +70,7 @@ CodeOPC fits when:
 - **Your team mixes agent CLIs** — Claude Code for some, Codex or Cursor for others — and wants one
   board for all of them instead of one app per vendor.
 - **Agents should run on machines you control** — laptops, build servers, VMs — with the tool
-  logins you already pay for, and the platform itself can be self-hosted.
+  logins you already pay for, and Multica itself can be self-hosted.
 - **Work repeats** — triage, audits, dependency bumps — and should run on a schedule or webhook.
 
 It's probably not what you need when:
@@ -89,7 +89,7 @@ How it compares: [Linear and Jira](https://codeopc.ai/docs/compare/linear-jira) 
 
 ## Build the team.
 
-*Claude Code, Codex, Cursor, Kimi — you don't pick one. You hire them all.*
+*Antigravity, Claude Code, Codex, Cursor — you don't pick one. Connect them all.*
 
 <p align="center">
   <img src="docs/assets/readme/team.webp" alt="An agent's page in CodeOPC: Builder is online and working on an issue, next to its recent runs, runtime, and success rate" width="100%">
@@ -282,9 +282,9 @@ The docs are also available in [简体中文](https://codeopc.ai/docs/zh), [繁�
                         │  Agent daemon  │  runs on your machine, next to your code
                         └───────┬────────┘
                                 │  spawns
-              ┌─────────────────┴──────────────────┐
-              │  Claude Code · Codex · Cursor · …  │
-              └────────────────────────────────────┘
+            ┌───────────────────┴─────────────────────┐
+            │  Antigravity · Claude Code · Codex · …  │
+            └─────────────────────────────────────────┘
 ```
 
 | Layer | Stack |

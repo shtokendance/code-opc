@@ -15,9 +15,9 @@ import (
 // Most provider boots land in 5–60s; the long tail catches stuck pulls.
 var runtimeReadyBuckets = []float64{1, 2.5, 5, 10, 30, 60, 120, 300, 600}
 
-// cloudRuntimeRequestBuckets covers outbound Fleet/Gateway calls from sub-100ms
-// (status pings) to ~30s (provision). Aligns with cloudruntime.defaultTimeout.
-var cloudRuntimeRequestBuckets = []float64{0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30}
+// cloudRequestBuckets covers outbound CodeOPC Cloud calls from sub-100ms
+// (status pings) to ~30s (provision). Aligns with cloudclient.defaultTimeout.
+var cloudRequestBuckets = []float64{0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10, 20, 30}
 
 // prMergeSecondsBuckets covers PR-open → PR-merged latency from minutes to weeks.
 var prMergeSecondsBuckets = []float64{
@@ -30,188 +30,188 @@ var prMergeSecondsBuckets = []float64{
 // so business.go (PR2 task lifecycle / LLM) stays focused; both are exposed
 // through the same BusinessMetrics receiver and the same Collectors() slice.
 type businessEventMetrics struct {
-	signup                          *prometheus.CounterVec
-	workspaceCreated                *prometheus.CounterVec
-	teamInviteSent                  *prometheus.CounterVec
-	teamInviteAccepted              *prometheus.CounterVec
-	onboardingStarted               *prometheus.CounterVec
-	onboardingQuestionnaireSubmit   *prometheus.CounterVec
-	onboardingSourceSubmit          *prometheus.CounterVec
-	onboardingCompleted             *prometheus.CounterVec
-	cloudWaitlistJoined             *prometheus.CounterVec
-	issueCreated                    *prometheus.CounterVec
-	chatMessageSent                 *prometheus.CounterVec
-	agentCreated                    *prometheus.CounterVec
-	squadCreated                    *prometheus.CounterVec
-	autopilotCreated                *prometheus.CounterVec
-	issueExecuted                   *prometheus.CounterVec
-	runtimeRegistered               *prometheus.CounterVec
-	runtimeReady                    *prometheus.CounterVec
-	runtimeReadySeconds             *prometheus.HistogramVec
-	runtimeFailed                   *prometheus.CounterVec
-	runtimeOffline                  *prometheus.CounterVec
-	daemonWSMessageReceived         *prometheus.CounterVec
-	autopilotRunStarted             *prometheus.CounterVec
-	autopilotRunTerminal            *prometheus.CounterVec
-	autopilotRunSkipped             *prometheus.CounterVec
-	webhookDelivery                 *prometheus.CounterVec
-	webhookRateLimited              *prometheus.CounterVec
-	emailRateLimited                *prometheus.CounterVec
-	githubEventReceived             *prometheus.CounterVec
-	githubPRReview                  *prometheus.CounterVec
-	githubPRMergeSeconds            prometheus.Histogram
-	cloudRuntimeRequest             *prometheus.CounterVec
-	cloudRuntimeRequestDurationSecs *prometheus.HistogramVec
-	feedbackSubmitted               *prometheus.CounterVec
-	contactSalesSubmitted           *prometheus.CounterVec
-	chatOutputLocalPath             *prometheus.CounterVec
+	signup                        *prometheus.CounterVec
+	workspaceCreated              *prometheus.CounterVec
+	teamInviteSent                *prometheus.CounterVec
+	teamInviteAccepted            *prometheus.CounterVec
+	onboardingStarted             *prometheus.CounterVec
+	onboardingQuestionnaireSubmit *prometheus.CounterVec
+	onboardingSourceSubmit        *prometheus.CounterVec
+	onboardingCompleted           *prometheus.CounterVec
+	cloudWaitlistJoined           *prometheus.CounterVec
+	issueCreated                  *prometheus.CounterVec
+	chatMessageSent               *prometheus.CounterVec
+	agentCreated                  *prometheus.CounterVec
+	squadCreated                  *prometheus.CounterVec
+	autopilotCreated              *prometheus.CounterVec
+	issueExecuted                 *prometheus.CounterVec
+	runtimeRegistered             *prometheus.CounterVec
+	runtimeReady                  *prometheus.CounterVec
+	runtimeReadySeconds           *prometheus.HistogramVec
+	runtimeFailed                 *prometheus.CounterVec
+	runtimeOffline                *prometheus.CounterVec
+	daemonWSMessageReceived       *prometheus.CounterVec
+	autopilotRunStarted           *prometheus.CounterVec
+	autopilotRunTerminal          *prometheus.CounterVec
+	autopilotRunSkipped           *prometheus.CounterVec
+	webhookDelivery               *prometheus.CounterVec
+	webhookRateLimited            *prometheus.CounterVec
+	emailRateLimited              *prometheus.CounterVec
+	githubEventReceived           *prometheus.CounterVec
+	githubPRReview                *prometheus.CounterVec
+	githubPRMergeSeconds          prometheus.Histogram
+	cloudRequest                  *prometheus.CounterVec
+	cloudRequestDurationSecs      *prometheus.HistogramVec
+	feedbackSubmitted             *prometheus.CounterVec
+	contactSalesSubmitted         *prometheus.CounterVec
+	chatOutputLocalPath           *prometheus.CounterVec
 }
 
 func newBusinessEventMetrics() *businessEventMetrics {
 	return &businessEventMetrics{
 		signup: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_signup_total",
+			Name: "codeopc_signup_total",
 			Help: "Total user signups (account creations).",
-		}, metricLabels("multica_signup_total")),
+		}, metricLabels("codeopc_signup_total")),
 		workspaceCreated: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_workspace_created_total",
+			Name: "codeopc_workspace_created_total",
 			Help: "Total workspaces created.",
-		}, metricLabels("multica_workspace_created_total")),
+		}, metricLabels("codeopc_workspace_created_total")),
 		teamInviteSent: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_team_invite_sent_total",
+			Name: "codeopc_team_invite_sent_total",
 			Help: "Total workspace invitations sent.",
-		}, metricLabels("multica_team_invite_sent_total")),
+		}, metricLabels("codeopc_team_invite_sent_total")),
 		teamInviteAccepted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_team_invite_accepted_total",
+			Name: "codeopc_team_invite_accepted_total",
 			Help: "Total workspace invitations accepted.",
-		}, metricLabels("multica_team_invite_accepted_total")),
+		}, metricLabels("codeopc_team_invite_accepted_total")),
 		onboardingStarted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_onboarding_started_total",
+			Name: "codeopc_onboarding_started_total",
 			Help: "Total onboarding flows started.",
-		}, metricLabels("multica_onboarding_started_total")),
+		}, metricLabels("codeopc_onboarding_started_total")),
 		onboardingQuestionnaireSubmit: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_onboarding_questionnaire_submitted_total",
+			Name: "codeopc_onboarding_questionnaire_submitted_total",
 			Help: "Total onboarding questionnaires submitted.",
-		}, metricLabels("multica_onboarding_questionnaire_submitted_total")),
+		}, metricLabels("codeopc_onboarding_questionnaire_submitted_total")),
 		onboardingSourceSubmit: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_onboarding_source_submitted_total",
+			Name: "codeopc_onboarding_source_submitted_total",
 			Help: "Total acquisition-source answers or declines recorded (workspace backfill prompt).",
-		}, metricLabels("multica_onboarding_source_submitted_total")),
+		}, metricLabels("codeopc_onboarding_source_submitted_total")),
 		onboardingCompleted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_onboarding_completed_total",
+			Name: "codeopc_onboarding_completed_total",
 			Help: "Total onboarding flows completed.",
-		}, metricLabels("multica_onboarding_completed_total")),
+		}, metricLabels("codeopc_onboarding_completed_total")),
 		cloudWaitlistJoined: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_cloud_waitlist_joined_total",
+			Name: "codeopc_cloud_waitlist_joined_total",
 			Help: "Total users that joined the cloud waitlist.",
-		}, metricLabels("multica_cloud_waitlist_joined_total")),
+		}, metricLabels("codeopc_cloud_waitlist_joined_total")),
 		issueCreated: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_issue_created_total",
+			Name: "codeopc_issue_created_total",
 			Help: "Total issues created (any source).",
-		}, metricLabels("multica_issue_created_total")),
+		}, metricLabels("codeopc_issue_created_total")),
 		chatMessageSent: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_chat_message_sent_total",
+			Name: "codeopc_chat_message_sent_total",
 			Help: "Total user chat messages sent (excludes agent replies).",
-		}, metricLabels("multica_chat_message_sent_total")),
+		}, metricLabels("codeopc_chat_message_sent_total")),
 		agentCreated: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_agent_created_total",
+			Name: "codeopc_agent_created_total",
 			Help: "Total agents created.",
-		}, metricLabels("multica_agent_created_total")),
+		}, metricLabels("codeopc_agent_created_total")),
 		squadCreated: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_squad_created_total",
+			Name: "codeopc_squad_created_total",
 			Help: "Total squads created.",
-		}, metricLabels("multica_squad_created_total")),
+		}, metricLabels("codeopc_squad_created_total")),
 		autopilotCreated: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_autopilot_created_total",
+			Name: "codeopc_autopilot_created_total",
 			Help: "Total autopilots created.",
-		}, metricLabels("multica_autopilot_created_total")),
+		}, metricLabels("codeopc_autopilot_created_total")),
 		issueExecuted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_issue_executed_total",
+			Name: "codeopc_issue_executed_total",
 			Help: "First task completion per issue (per-issue exactly-once activation keystone).",
-		}, metricLabels("multica_issue_executed_total")),
+		}, metricLabels("codeopc_issue_executed_total")),
 		runtimeRegistered: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_runtime_registered_total",
+			Name: "codeopc_runtime_registered_total",
 			Help: "Total first-time runtime registrations.",
-		}, metricLabels("multica_runtime_registered_total")),
+		}, metricLabels("codeopc_runtime_registered_total")),
 		runtimeReady: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_runtime_ready_total",
+			Name: "codeopc_runtime_ready_total",
 			Help: "Total runtimes that reached ready state.",
-		}, metricLabels("multica_runtime_ready_total")),
+		}, metricLabels("codeopc_runtime_ready_total")),
 		runtimeReadySeconds: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "multica_runtime_ready_seconds",
+			Name:    "codeopc_runtime_ready_seconds",
 			Help:    "Time from runtime registration to ready (seconds).",
 			Buckets: runtimeReadyBuckets,
-		}, metricLabels("multica_runtime_ready_seconds")),
+		}, metricLabels("codeopc_runtime_ready_seconds")),
 		runtimeFailed: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_runtime_failed_total",
+			Name: "codeopc_runtime_failed_total",
 			Help: "Total runtime failures by canonical reason.",
-		}, metricLabels("multica_runtime_failed_total")),
+		}, metricLabels("codeopc_runtime_failed_total")),
 		runtimeOffline: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_runtime_offline_total",
+			Name: "codeopc_runtime_offline_total",
 			Help: "Total runtime offline transitions.",
-		}, metricLabels("multica_runtime_offline_total")),
+		}, metricLabels("codeopc_runtime_offline_total")),
 		daemonWSMessageReceived: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_daemon_ws_message_received_total",
+			Name: "codeopc_daemon_ws_message_received_total",
 			Help: "Total daemon WebSocket inbound messages by handler kind.",
-		}, metricLabels("multica_daemon_ws_message_received_total")),
+		}, metricLabels("codeopc_daemon_ws_message_received_total")),
 		autopilotRunStarted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_autopilot_run_started_total",
+			Name: "codeopc_autopilot_run_started_total",
 			Help: "Total autopilot runs started.",
-		}, metricLabels("multica_autopilot_run_started_total")),
+		}, metricLabels("codeopc_autopilot_run_started_total")),
 		autopilotRunTerminal: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_autopilot_run_terminal_total",
+			Name: "codeopc_autopilot_run_terminal_total",
 			Help: "Total autopilot runs that reached a terminal status.",
-		}, metricLabels("multica_autopilot_run_terminal_total")),
+		}, metricLabels("codeopc_autopilot_run_terminal_total")),
 		autopilotRunSkipped: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_autopilot_run_skipped_total",
+			Name: "codeopc_autopilot_run_skipped_total",
 			Help: "Total autopilot runs that admission-skipped (concurrency / cooldown / other).",
-		}, metricLabels("multica_autopilot_run_skipped_total")),
+		}, metricLabels("codeopc_autopilot_run_skipped_total")),
 		webhookDelivery: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_webhook_delivery_total",
+			Name: "codeopc_webhook_delivery_total",
 			Help: "Total inbound webhook deliveries by provider and outcome.",
-		}, metricLabels("multica_webhook_delivery_total")),
+		}, metricLabels("codeopc_webhook_delivery_total")),
 		webhookRateLimited: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_webhook_rate_limited_total",
+			Name: "codeopc_webhook_rate_limited_total",
 			Help: "Total webhook admissions or worker dispatches delayed by a bounded safety gate.",
-		}, metricLabels("multica_webhook_rate_limited_total")),
+		}, metricLabels("codeopc_webhook_rate_limited_total")),
 		emailRateLimited: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_email_rate_limited_total",
+			Name: "codeopc_email_rate_limited_total",
 			Help: "Total email-producing actions rejected by a bounded safety gate.",
-		}, metricLabels("multica_email_rate_limited_total")),
+		}, metricLabels("codeopc_email_rate_limited_total")),
 		githubEventReceived: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_github_event_received_total",
+			Name: "codeopc_github_event_received_total",
 			Help: "Total GitHub webhook events received by event kind and action.",
-		}, metricLabels("multica_github_event_received_total")),
+		}, metricLabels("codeopc_github_event_received_total")),
 		githubPRReview: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_github_pr_review_total",
+			Name: "codeopc_github_pr_review_total",
 			Help: "Total GitHub pull request reviews observed by result.",
-		}, metricLabels("multica_github_pr_review_total")),
+		}, metricLabels("codeopc_github_pr_review_total")),
 		githubPRMergeSeconds: prometheus.NewHistogram(prometheus.HistogramOpts{
-			Name:    "multica_github_pr_merge_seconds",
+			Name:    "codeopc_github_pr_merge_seconds",
 			Help:    "Time from PR opened to merged (seconds).",
 			Buckets: prMergeSecondsBuckets,
 		}),
-		cloudRuntimeRequest: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_cloudruntime_request_total",
-			Help: "Total outbound cloud runtime requests by op and status bucket.",
-		}, metricLabels("multica_cloudruntime_request_total")),
-		cloudRuntimeRequestDurationSecs: prometheus.NewHistogramVec(prometheus.HistogramOpts{
-			Name:    "multica_cloudruntime_request_duration_seconds",
-			Help:    "Outbound cloud runtime request duration (seconds).",
-			Buckets: cloudRuntimeRequestBuckets,
-		}, metricLabels("multica_cloudruntime_request_duration_seconds")),
+		cloudRequest: prometheus.NewCounterVec(prometheus.CounterOpts{
+			Name: "codeopc_cloudruntime_request_total",
+			Help: "Total outbound CodeOPC Cloud requests by op and status bucket.",
+		}, metricLabels("codeopc_cloudruntime_request_total")),
+		cloudRequestDurationSecs: prometheus.NewHistogramVec(prometheus.HistogramOpts{
+			Name:    "codeopc_cloudruntime_request_duration_seconds",
+			Help:    "Outbound CodeOPC Cloud request duration (seconds).",
+			Buckets: cloudRequestBuckets,
+		}, metricLabels("codeopc_cloudruntime_request_duration_seconds")),
 		feedbackSubmitted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_feedback_submitted_total",
+			Name: "codeopc_feedback_submitted_total",
 			Help: "Total in-app feedback submissions.",
-		}, metricLabels("multica_feedback_submitted_total")),
+		}, metricLabels("codeopc_feedback_submitted_total")),
 		contactSalesSubmitted: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_contact_sales_submitted_total",
+			Name: "codeopc_contact_sales_submitted_total",
 			Help: "Total contact-sales inquiries submitted.",
-		}, metricLabels("multica_contact_sales_submitted_total")),
+		}, metricLabels("codeopc_contact_sales_submitted_total")),
 		chatOutputLocalPath: prometheus.NewCounterVec(prometheus.CounterOpts{
-			Name: "multica_chat_output_local_path_total",
+			Name: "codeopc_chat_output_local_path_total",
 			Help: "Total agent chat replies that referenced a runtime-local path, by evidence kind. Observation only — the reply is still delivered.",
-		}, metricLabels("multica_chat_output_local_path_total")),
+		}, metricLabels("codeopc_chat_output_local_path_total")),
 	}
 }
 
@@ -250,8 +250,8 @@ func (e *businessEventMetrics) collectors() []prometheus.Collector {
 		e.githubEventReceived,
 		e.githubPRReview,
 		e.githubPRMergeSeconds,
-		e.cloudRuntimeRequest,
-		e.cloudRuntimeRequestDurationSecs,
+		e.cloudRequest,
+		e.cloudRequestDurationSecs,
 		e.feedbackSubmitted,
 		e.contactSalesSubmitted,
 		e.chatOutputLocalPath,
@@ -452,17 +452,17 @@ func (m *BusinessMetrics) ObserveGithubPRMergeSeconds(seconds float64) {
 	m.events.githubPRMergeSeconds.Observe(seconds)
 }
 
-// RecordCloudRuntimeRequest counts an outbound Fleet/Gateway call by op +
+// RecordCloudRequest counts an outbound CodeOPC Cloud call by op +
 // status bucket and observes its duration.
-func (m *BusinessMetrics) RecordCloudRuntimeRequest(op, status string, durationSeconds float64) {
+func (m *BusinessMetrics) RecordCloudRequest(op, status string, durationSeconds float64) {
 	if m == nil || m.events == nil {
 		return
 	}
-	op = NormalizeCloudRuntimeOp(op)
-	status = NormalizeCloudRuntimeStatus(status)
-	m.events.cloudRuntimeRequest.WithLabelValues(op, status).Inc()
+	op = NormalizeCloudOp(op)
+	status = NormalizeCloudStatus(status)
+	m.events.cloudRequest.WithLabelValues(op, status).Inc()
 	if durationSeconds >= 0 {
-		m.events.cloudRuntimeRequestDurationSecs.WithLabelValues(op).Observe(durationSeconds)
+		m.events.cloudRequestDurationSecs.WithLabelValues(op).Observe(durationSeconds)
 	}
 }
 

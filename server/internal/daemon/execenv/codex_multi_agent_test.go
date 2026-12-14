@@ -492,7 +492,7 @@ agents.enabled = true
 		t.Fatalf("write fixture: %v", err)
 	}
 
-	t.Setenv(MulticaCodexMultiAgentEnv, "1")
+	t.Setenv(CodeOPCCodexMultiAgentEnv, "1")
 
 	if err := ensureCodexMultiAgentConfig(configPath, "0.145.0", nil); err != nil {
 		t.Fatalf("ensureCodexMultiAgentConfig failed: %v", err)
@@ -508,7 +508,7 @@ agents.enabled = true
 func TestCodexMultiAgentEnabledTruthy(t *testing.T) {
 	for _, v := range []string{"1", "true", "TRUE", "yes", "On"} {
 		t.Run(v, func(t *testing.T) {
-			t.Setenv(MulticaCodexMultiAgentEnv, v)
+			t.Setenv(CodeOPCCodexMultiAgentEnv, v)
 			if !codexMultiAgentEnabled() {
 				t.Errorf("expected %q to be truthy", v)
 			}
@@ -519,7 +519,7 @@ func TestCodexMultiAgentEnabledTruthy(t *testing.T) {
 func TestCodexMultiAgentEnabledFalsy(t *testing.T) {
 	for _, v := range []string{"", "0", "false", "no", "off", "anything else"} {
 		t.Run(v, func(t *testing.T) {
-			t.Setenv(MulticaCodexMultiAgentEnv, v)
+			t.Setenv(CodeOPCCodexMultiAgentEnv, v)
 			if codexMultiAgentEnabled() {
 				t.Errorf("expected %q to be falsy", v)
 			}
@@ -771,7 +771,7 @@ description = "Research-focused role."
 		t.Fatal(err)
 	}
 	t.Setenv("CODEX_HOME", sharedHome)
-	t.Setenv(MulticaCodexMultiAgentEnv, "")
+	t.Setenv(CodeOPCCodexMultiAgentEnv, "")
 
 	for _, tc := range []struct {
 		version string

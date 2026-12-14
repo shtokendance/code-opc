@@ -301,6 +301,13 @@ CREATE INDEX IF NOT EXISTS idx_pm_sync_log_ws_created
 	ON pm_sync_log (workspace_id, created_at DESC);
 `,
 	},
+	{
+		version: 6,
+		name:    "pm_import_job_nullable_project_id",
+		sql: `
+ALTER TABLE pm_import_job ALTER COLUMN project_id DROP NOT NULL;
+`,
+	},
 }
 
 // EnsureSchema initializes the independent PM tables idempotently using pm_schema_migrations.

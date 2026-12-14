@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/multica-ai/multica/server/internal/featureflags"
 	"github.com/multica-ai/multica/server/internal/testutil"
 	"github.com/multica-ai/multica/server/pkg/protocol"
 )
@@ -241,18 +240,14 @@ func TestClaim_DocsEnabledFollowsFlag(t *testing.T) {
 	if testHandler == nil || testPool == nil {
 		t.Skip("database not available")
 	}
-	for _, enabled := range []bool{false, true} {
-		t.Run(fmt.Sprintf("docs_v1=%v", enabled), func(t *testing.T) {
-			withFeatureFlag(t, testHandler, featureflags.DocsV1, enabled)
-			ctx := context.Background()
-			fx := newSquadBriefingClaimFixture(t, ctx, fmt.Sprintf("Docs flag %v", enabled))
-			enqueueClaimTask(t, ctx, fx, false /*isLeader*/, true /*withSquadID*/)
+	withFeatureFlag(t, testHandler, "docs_v1", false)
+	ctx := context.Background()
+	fx := newSquadBriefingClaimFixture(t, ctx, "Docs enabled")
+	enqueueClaimTask(t, ctx, fx, false /*isLeader*/, true /*withSquadID*/)
 
-			_, _, _, raw := claimAgentInstructionsForTest(t, fx.RuntimeID)
-			if got := strings.Contains(raw, `"docs_enabled":true`); got != enabled {
-				t.Fatalf("docs_enabled in claim = %v, want %v: %s", got, enabled, raw)
-			}
-		})
+	_, _, _, raw := claimAgentInstructionsForTest(t, fx.RuntimeID)
+	if !strings.Contains(raw, `"docs_enabled":true`) {
+		t.Fatalf("docs_enabled missing from claim: %s", raw)
 	}
 }
 

@@ -13,7 +13,7 @@ const (
 	defaultCLIConfigPath = ".codeopc/config.json"
 
 	// TaskConfigRootEnv points daemon-managed CLI invocations at a private,
-	// per-task CodeOPC config directory. It is deliberately Multica-specific:
+	// per-task CodeOPC config directory. It is deliberately CodeOPC-specific:
 	// phase-one hardening keeps the real HOME/XDG environment available to
 	// provider tooling while preventing implicit Owner-profile discovery.
 	TaskConfigRootEnv = "CODEOPC_TASK_CONFIG_ROOT"
@@ -158,6 +158,14 @@ type CLIConfig struct {
 	// --no-auto-reload flag, CODEOPC_DAEMON_AUTO_RELOAD=false env, this
 	// field, default (enabled).
 	DisableAutoReload bool `json:"disable_auto_reload,omitempty"`
+
+	// DisableTLSMLKEM, when true, leaves the post-quantum (ML-KEM) key share
+	// out of TLS handshakes, for networks that drop the larger ClientHello
+	// (GH #11239). Every command applies it at startup as GODEBUG=tlsmlkem=0
+	// (see httptransport.DisableMLKEM), so a daemon started at login honors it
+	// without an environment variable. Resolution precedence: a GODEBUG that
+	// already sets tlsmlkem, this field, Go's default (key share on).
+	DisableTLSMLKEM bool `json:"disable_tls_mlkem,omitempty"`
 
 	// Backends contains per-backend overrides for users who want to point
 	// the daemon at non-default tool installations (e.g. an OpenClaw bundled

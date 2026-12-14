@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"sort"
 	"strconv"
@@ -228,15 +229,13 @@ func (p *Provider) GetSpaceSchema(ctx context.Context, conn pm.ConnectionConfig,
 			continue
 		}
 		schema.RolesByType[typeKey] = p.fetchFlowRoles(ctx, conn, userKey, projectKey, typeKey)
-		if opts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey); len(opts) > 0 {
-			schema.StatusesByType[typeKey] = opts
-		}
+		statusOpts := p.fetchStatusOptions(ctx, conn, userKey, projectKey, typeKey)
 		stages, stateNodes, transitions := p.fetchSampleWorkflow(ctx, conn, userKey, projectKey, typeKey, workflowModeByType[typeKey])
 		if len(stages) > 0 {
 			schema.StagesByType[typeKey] = stages
 		}
-		if len(stateNodes) > 0 {
-			schema.StatusesByType[typeKey] = stateNodes
+		if merged := mergeRemoteStatuses(statusOpts, stateNodes); len(merged) > 0 {
+			schema.StatusesByType[typeKey] = merged
 		}
 		if len(transitions) > 0 {
 			schema.TransitionsByType[typeKey] = transitions
@@ -284,7 +283,77 @@ func (p *Provider) fetchFlowRoles(ctx context.Context, conn pm.ConnectionConfig,
 	return out
 }
 
+type fieldAllOption struct {
+	Label      string `json:"label"`
+	Value      string `json:"value"`
+	Color      string `json:"color"`
+	IsDisabled int    `json:"is_disabled"`
+}
+
+type fieldAllEntry struct {
+	FieldKey     string           `json:"field_key"`
+	FieldName    string           `json:"field_name"`
+	FieldTypeKey string           `json:"field_type_key"`
+	IsRequired   int              `json:"is_required"`
+	Options      []fieldAllOption `json:"options"`
+}
+
+func (p *Provider) fetchFieldAll(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) ([]fieldAllEntry, error) {
+	var rawData json.RawMessage
+	if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/field/all", projectKey), userKey, "", map[string]any{
+		"work_item_type_key": typeKey,
+	}, &rawData); err != nil {
+		return nil, err
+	}
+	if len(rawData) == 0 {
+		return nil, nil
+	}
+	var entries []fieldAllEntry
+	if json.Unmarshal(rawData, &entries) != nil || entries == nil {
+		var wrapper struct {
+			Fields []fieldAllEntry `json:"fields"`
+		}
+		if err := json.Unmarshal(rawData, &wrapper); err != nil {
+			return nil, err
+		}
+		entries = wrapper.Fields
+	}
+	return entries, nil
+}
+
 func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) []pm.RemoteStatus {
+	if entries, err := p.fetchFieldAll(ctx, conn, userKey, projectKey, typeKey); err == nil {
+		for _, f := range entries {
+			if f.FieldKey != "work_item_status" {
+				continue
+			}
+			out := make([]pm.RemoteStatus, 0, len(f.Options))
+			seen := make(map[string]bool, len(f.Options))
+			for _, o := range f.Options {
+				if o.IsDisabled == 1 {
+					continue
+				}
+				val := strings.TrimSpace(o.Value)
+				if val == "" || seen[val] {
+					continue
+				}
+				seen[val] = true
+				name := strings.TrimSpace(o.Label)
+				if name == "" {
+					name = val
+				}
+				out = append(out, pm.RemoteStatus{
+					Key:   val,
+					Name:  name,
+					Color: strings.TrimSpace(o.Color),
+				})
+			}
+			if len(out) > 0 {
+				return out
+			}
+		}
+	}
+
 	fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
 	if err != nil {
 		return nil
@@ -293,12 +362,56 @@ func (p *Provider) fetchStatusOptions(ctx context.Context, conn pm.ConnectionCon
 		if f.FieldKey == "work_item_status" {
 			out := make([]pm.RemoteStatus, 0, len(f.Options))
 			for _, o := range f.Options {
-				out = append(out, pm.RemoteStatus{Key: o.Value, Name: o.Label})
+				val := strings.TrimSpace(o.Value)
+				if val == "" {
+					continue
+				}
+				name := strings.TrimSpace(o.Label)
+				if name == "" {
+					name = val
+				}
+				out = append(out, pm.RemoteStatus{Key: val, Name: name})
 			}
 			return out
 		}
 	}
 	return nil
+}
+
+func mergeRemoteStatuses(primary, extra []pm.RemoteStatus) []pm.RemoteStatus {
+	out := make([]pm.RemoteStatus, 0, len(primary)+len(extra))
+	indexByKey := make(map[string]int, len(primary)+len(extra))
+	for _, st := range primary {
+		key := strings.TrimSpace(st.Key)
+		if key == "" {
+			continue
+		}
+		if _, exists := indexByKey[key]; exists {
+			continue
+		}
+		st.Key = key
+		indexByKey[key] = len(out)
+		out = append(out, st)
+	}
+	for _, st := range extra {
+		key := strings.TrimSpace(st.Key)
+		if key == "" {
+			continue
+		}
+		st.Key = key
+		if idx, exists := indexByKey[key]; exists {
+			if (out[idx].Name == "" || out[idx].Name == out[idx].Key) && st.Name != "" {
+				out[idx].Name = st.Name
+			}
+			if out[idx].Color == "" && st.Color != "" {
+				out[idx].Color = st.Color
+			}
+			continue
+		}
+		indexByKey[key] = len(out)
+		out = append(out, st)
+	}
+	return out
 }
 
 func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey, flowMode string) ([]pm.RemoteStatus, []pm.RemoteStatus, map[string]string) {
@@ -316,7 +429,12 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 	}
 	var wf rawWorkflowQueryResp
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/%d/workflow/query", projectKey, typeKey, items[0].ID)
-	if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": flowType}, &wf); err != nil {
+	err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": flowType}, &wf)
+	if flowType == 1 && (err != nil || (len(wf.StateFlowNodes) == 0 && len(wf.WorkflowNodes) == 0 && len(wf.Connections) == 0)) {
+		wf = rawWorkflowQueryResp{}
+		err = p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": 0}, &wf)
+	}
+	if err != nil {
 		return nil, nil, nil
 	}
 	if len(wf.StateFlowNodes) > 0 {
@@ -616,11 +734,26 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 	if err != nil {
 		return nil, err
 	}
-	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, filter.WorkItemTypes)
+	sprintFieldByType := make(map[string]string)
+	resolveTypeSprintField := func(typeKey string) string {
+		if typeKey == "" || typeKey == "sprint" {
+			return ""
+		}
+		if key, ok := sprintFieldByType[typeKey]; ok {
+			return key
+		}
+		key := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, typeKey)
+		sprintFieldByType[typeKey] = key
+		return key
+	}
 	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
 	deltas := make([]pm.CanonicalWorkItemDelta, 0, len(items))
 	for _, it := range items {
-		d := normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it, sprintField)
+		wt := strings.TrimSpace(it.WorkItemTypeKey)
+		if wt == "" && len(filter.WorkItemTypes) == 1 {
+			wt = strings.TrimSpace(filter.WorkItemTypes[0])
+		}
+		d := normalizeWorkItem(resolveBaseURL(conn.BaseURL), projectKey, it, resolveTypeSprintField(wt))
 		if name := typeNames[it.WorkItemTypeKey]; name != "" {
 			d.RemoteFields["work_item_type_name"] = name
 		}
@@ -639,15 +772,10 @@ func (p *Provider) PullWorkItems(ctx context.Context, conn pm.ConnectionConfig, 
 	return &pm.WorkItemPage{Items: deltas, NextCursor: nextCursor, Total: total}, nil
 }
 
-func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
-	userKey := strings.TrimSpace(actorExternalID)
-	wt := strings.TrimSpace(workItemTypeKey)
-	if wt == "" {
-		wt = "story"
-	}
-	seen := make(map[int64]bool, len(workItemIDs))
-	ids := make([]int64, 0, len(workItemIDs))
-	for _, raw := range workItemIDs {
+func parseUniquePositiveIDs(rawIDs []string) []int64 {
+	seen := make(map[int64]bool, len(rawIDs))
+	ids := make([]int64, 0, len(rawIDs))
+	for _, raw := range rawIDs {
 		id, err := strconv.ParseInt(strings.TrimSpace(raw), 10, 64)
 		if err != nil || id <= 0 || seen[id] {
 			continue
@@ -655,11 +783,34 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 		seen[id] = true
 		ids = append(ids, id)
 	}
+	return ids
+}
+
+func fieldAllToConfs(entries []fieldAllEntry) []fieldConf {
+	confs := make([]fieldConf, 0, len(entries))
+	for _, e := range entries {
+		confs = append(confs, fieldConf{
+			FieldKey:     e.FieldKey,
+			FieldName:    e.FieldName,
+			FieldTypeKey: e.FieldTypeKey,
+			IsRequired:   e.IsRequired,
+		})
+	}
+	return confs
+}
+
+func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey, workItemTypeKey string, workItemIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	wt := strings.TrimSpace(workItemTypeKey)
+	if wt == "" {
+		wt = "story"
+	}
+	ids := parseUniquePositiveIDs(workItemIDs)
 	if len(ids) == 0 {
 		return nil, nil
 	}
 
-	sprintField := p.resolveSprintFieldKey(ctx, conn, userKey, projectKey, []string{wt})
+	sprintField := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, wt)
 	typeNames := p.fetchTypeNames(ctx, conn, userKey, projectKey)
 	baseURL := resolveBaseURL(conn.BaseURL)
 	path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, wt)
@@ -671,10 +822,13 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 			end = len(ids)
 		}
 		var items []rawWorkItem
-		if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+		reqBody := map[string]any{
 			"work_item_ids": ids[i:end],
-			"expand":        map[string]any{"need_workflow": true},
-		}, &items); err != nil {
+		}
+		if wt != "sub_task" {
+			reqBody["expand"] = map[string]any{"need_workflow": true}
+		}
+		if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", reqBody, &items); err != nil {
 			return out, err
 		}
 		for _, it := range items {
@@ -691,6 +845,134 @@ func (p *Provider) PullWorkItemsByIDs(ctx context.Context, conn pm.ConnectionCon
 	return out, nil
 }
 
+// PullSubTasksForStories discovers child sub_task IDs from each parent story's workflow/query
+// and batch-fetches their full work items via sub_task/query so older subtasks bypassed by updated_after are backfilled.
+func (p *Provider) PullSubTasksForStories(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string, storyIDs []string) ([]pm.CanonicalWorkItemDelta, error) {
+	ids := parseUniquePositiveIDs(storyIDs)
+	if len(ids) == 0 {
+		return nil, nil
+	}
+	userKey := strings.TrimSpace(actorExternalID)
+
+	type discoveredSubTask struct {
+		id            string
+		parentStoryID string
+		nodeKey       string
+	}
+
+	const maxConcurrency = 4
+	perStory := make([][]discoveredSubTask, len(ids))
+	jobs := make(chan int, len(ids))
+	for i := range ids {
+		jobs <- i
+	}
+	close(jobs)
+
+	workers := maxConcurrency
+	if len(ids) < workers {
+		workers = len(ids)
+	}
+
+	var (
+		wg           sync.WaitGroup
+		mu           sync.Mutex
+		successCount int
+		failCount    int
+		firstErr     error
+	)
+	for w := 0; w < workers; w++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for idx := range jobs {
+				if ctx.Err() != nil {
+					return
+				}
+				storyID := ids[idx]
+				path := fmt.Sprintf("/open_api/%s/work_item/story/%d/workflow/query", projectKey, storyID)
+				var wf rawWorkflowQueryResp
+				err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{"flow_type": 0}, &wf)
+				if err != nil {
+					mu.Lock()
+					failCount++
+					if firstErr == nil {
+						firstErr = err
+					}
+					mu.Unlock()
+					continue
+				}
+				storyStr := strconv.FormatInt(storyID, 10)
+				var found []discoveredSubTask
+				for _, n := range wf.WorkflowNodes {
+					nodeKey := strings.TrimSpace(n.StateKey)
+					if nodeKey == "" {
+						nodeKey = strings.TrimSpace(n.ID)
+					}
+					for _, st := range n.SubTasks {
+						sid := parseAnyID(st.ID)
+						if sid == "" {
+							continue
+						}
+						found = append(found, discoveredSubTask{
+							id:            sid,
+							parentStoryID: storyStr,
+							nodeKey:       nodeKey,
+						})
+					}
+				}
+				perStory[idx] = found
+				mu.Lock()
+				successCount++
+				mu.Unlock()
+			}
+		}()
+	}
+	wg.Wait()
+
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if successCount == 0 && firstErr != nil {
+		return nil, firstErr
+	}
+	if failCount > 0 {
+		slog.Warn("pm: feishu story workflow/query partial failures", "project_key", projectKey, "failed", failCount, "total", len(ids), "first_error", firstErr)
+	}
+
+	seen := make(map[string]bool)
+	subTaskIDs := make([]string, 0)
+	metaBySubID := make(map[string]discoveredSubTask)
+	for _, list := range perStory {
+		for _, st := range list {
+			if st.id == "" || seen[st.id] {
+				continue
+			}
+			seen[st.id] = true
+			subTaskIDs = append(subTaskIDs, st.id)
+			metaBySubID[st.id] = st
+		}
+	}
+	if len(subTaskIDs) == 0 {
+		return nil, nil
+	}
+
+	items, err := p.PullWorkItemsByIDs(ctx, conn, actorExternalID, projectKey, "sub_task", subTaskIDs)
+	for i := range items {
+		if meta, ok := metaBySubID[items[i].ExternalIssueID]; ok {
+			if items[i].ParentExternalIssueID == "" {
+				items[i].ParentExternalIssueID = meta.parentStoryID
+			}
+			if items[i].ExternalNodeID == "" && meta.nodeKey != "" {
+				items[i].ExternalNodeID = meta.nodeKey
+			}
+			if items[i].ExternalParentType == "" && items[i].ParentExternalIssueID != "" {
+				items[i].ExternalParentType = "story"
+			}
+		}
+	}
+	return items, err
+}
+
 func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string) map[string]string {
 	var allTypes []struct {
 		TypeKey string `json:"type_key"`
@@ -705,26 +987,161 @@ func (p *Provider) fetchTypeNames(ctx context.Context, conn pm.ConnectionConfig,
 	return out
 }
 
-func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, types []string) string {
-	for _, typeKey := range types {
-		if typeKey == "sprint" {
+func matchSprintFieldKey(fields []fieldConf) string {
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" {
 			continue
 		}
-		fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, typeKey)
-		if err != nil {
+		name := strings.TrimSpace(f.FieldName)
+		if key == "sprint" || name == "迭代" || strings.EqualFold(name, "sprint") {
+			return key
+		}
+	}
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" {
 			continue
 		}
-		for _, f := range fields {
-			if f.FieldKey == "sprint" || f.FieldName == "迭代" {
-				return f.FieldKey
-			}
+		if strings.HasPrefix(f.FieldTypeKey, "work_item_related") &&
+			(strings.Contains(f.FieldName, "迭代") || strings.Contains(strings.ToLower(f.FieldName), "sprint")) {
+			return key
+		}
+	}
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" {
+			continue
+		}
+		if f.FieldTypeKey != "date" && f.FieldTypeKey != "multi_text" &&
+			(strings.Contains(f.FieldName, "迭代") || strings.Contains(strings.ToLower(f.FieldName), "sprint")) {
+			return key
 		}
 	}
 	return ""
 }
 
+func (p *Provider) resolveSprintFieldKeyForType(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey, typeKey string) string {
+	wt := strings.TrimSpace(typeKey)
+	if wt == "" || wt == "sprint" {
+		return ""
+	}
+	if fields, err := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, wt); err == nil {
+		if key := matchSprintFieldKey(fields); key != "" {
+			return key
+		}
+	}
+	if entries, err := p.fetchFieldAll(ctx, conn, userKey, projectKey, wt); err == nil && len(entries) > 0 {
+		if key := matchSprintFieldKey(fieldAllToConfs(entries)); key != "" {
+			return key
+		}
+	}
+	return ""
+}
+
+func (p *Provider) resolveSprintFieldKey(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, types []string) string {
+	for _, typeKey := range types {
+		if key := p.resolveSprintFieldKeyForType(ctx, conn, userKey, projectKey, typeKey); key != "" {
+			return key
+		}
+	}
+	return ""
+}
+
+func appendUniqueStrings(dst []string, items ...string) []string {
+	seen := make(map[string]bool, len(dst)+len(items))
+	for _, s := range dst {
+		if s != "" {
+			seen[s] = true
+		}
+	}
+	for _, s := range items {
+		if s != "" && !seen[s] {
+			seen[s] = true
+			dst = append(dst, s)
+		}
+	}
+	return dst
+}
+
+func resolveSprintDateKeys(fields []fieldConf) (startKeys, endKeys []string) {
+	var reqDates []string
+	for _, f := range fields {
+		key := strings.TrimSpace(f.FieldKey)
+		if key == "" || f.FieldTypeKey != "date" {
+			continue
+		}
+		lowerName := strings.ToLower(f.FieldName)
+		if strings.Contains(f.FieldName, "开始") || strings.Contains(lowerName, "start") {
+			startKeys = append(startKeys, key)
+		}
+		if strings.Contains(f.FieldName, "结束") || strings.Contains(lowerName, "end") {
+			endKeys = append(endKeys, key)
+		}
+		if f.IsRequired == 1 {
+			reqDates = append(reqDates, key)
+		}
+	}
+	if len(startKeys) == 0 && len(reqDates) >= 1 {
+		startKeys = append(startKeys, reqDates[0])
+	}
+	if len(endKeys) == 0 && len(reqDates) >= 2 {
+		endKeys = append(endKeys, reqDates[1])
+	}
+	startKeys = appendUniqueStrings(startKeys, "start_date", "field_start_date", "field_d8c964")
+	endKeys = appendUniqueStrings(endKeys, "end_date", "end_time", "field_end_date", "field_9e966a")
+	return startKeys, endKeys
+}
+
+func deriveSprintStatus(stateKey string, archived bool, startAt, endAt *time.Time, now time.Time) string {
+	if archived {
+		return "completed"
+	}
+	norm := strings.ToLower(strings.TrimSpace(stateKey))
+	switch norm {
+	case "done", "completed", "closed", "finished", "已完成", "已结束":
+		return "completed"
+	case "doing", "in_progress", "active", "进行中":
+		return "active"
+	}
+	if startAt != nil && endAt != nil {
+		// Date-only end timestamps represent midnight (00:00:00+08), so treat the end date as inclusive.
+		endExclusive := endAt.Add(24 * time.Hour)
+		if !now.Before(endExclusive) {
+			return "completed"
+		}
+		if !now.Before(*startAt) {
+			return "active"
+		}
+		return "planned"
+	}
+	if norm == "started" {
+		return "active"
+	}
+	return "planned"
+}
+
+func firstMillisForKeys(fieldVals map[string]any, keys []string) *time.Time {
+	for _, k := range keys {
+		if ms := extractMillis(fieldVals[k]); ms > 0 {
+			t := millisToTime(ms)
+			return &t
+		}
+	}
+	return nil
+}
+
 func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.SprintDelta, error) {
 	userKey := strings.TrimSpace(actorExternalID)
+	metaFields, _ := p.fetchWorkItemMeta(ctx, conn, userKey, projectKey, "sprint")
+	if len(metaFields) == 0 {
+		if entries, err := p.fetchFieldAll(ctx, conn, userKey, projectKey, "sprint"); err == nil && len(entries) > 0 {
+			metaFields = fieldAllToConfs(entries)
+		}
+	}
+	startKeys, endKeys := resolveSprintDateKeys(metaFields)
+	now := time.Now().UTC()
+
 	out := []pm.SprintDelta{}
 	for pageNum := 1; pageNum <= 20; pageNum++ {
 		var items []rawWorkItem
@@ -737,28 +1154,22 @@ func (p *Provider) PullSprints(ctx context.Context, conn pm.ConnectionConfig, ac
 			return out, err
 		}
 		for _, it := range items {
-			status := "planned"
-			switch strings.ToLower(it.WorkItemStatus.StateKey) {
-			case "doing", "in_progress", "active", "started", "进行中":
-				status = "active"
-			case "done", "completed", "closed", "finished", "已完成", "已结束":
-				status = "completed"
+			fieldVals := make(map[string]any, len(it.Fields))
+			for _, f := range it.Fields {
+				fieldVals[f.FieldKey] = f.FieldValue
 			}
+			startAt := firstMillisForKeys(fieldVals, startKeys)
+			if startAt == nil {
+				startAt = firstMillisForKeys(fieldVals, []string{"start_time"})
+			}
+			endAt := firstMillisForKeys(fieldVals, endKeys)
+			archived, _ := fieldVals["archiving_status"].(bool)
 			sp := pm.SprintDelta{
 				ExternalSprintID: strconv.FormatInt(it.ID, 10),
 				Name:             it.Name,
-				Status:           status,
-			}
-			for _, f := range it.Fields {
-				if ms := extractMillis(f.FieldValue); ms > 0 {
-					t := millisToTime(ms)
-					switch f.FieldKey {
-					case "start_date", "start_time", "field_start_date":
-						sp.StartAt = &t
-					case "end_date", "end_time", "field_end_date":
-						sp.EndAt = &t
-					}
-				}
+				Status:           deriveSprintStatus(it.WorkItemStatus.StateKey, archived, startAt, endAt, now),
+				StartAt:          startAt,
+				EndAt:            endAt,
 			}
 			out = append(out, sp)
 		}
@@ -934,16 +1345,65 @@ type rawWorkItem struct {
 	WorkflowNodes []rawWorkflowNode `json:"workflow_nodes,omitempty"`
 }
 
+type flexTimeMillis int64
+
+func (f *flexTimeMillis) UnmarshalJSON(b []byte) error {
+	s := strings.TrimSpace(string(b))
+	if s == "" || s == "null" || s == `""` {
+		*f = 0
+		return nil
+	}
+	if n, err := strconv.ParseInt(s, 10, 64); err == nil {
+		*f = flexTimeMillis(n)
+		return nil
+	}
+	if flt, err := strconv.ParseFloat(s, 64); err == nil {
+		*f = flexTimeMillis(int64(flt))
+		return nil
+	}
+	var str string
+	if err := json.Unmarshal(b, &str); err == nil {
+		str = strings.TrimSpace(str)
+		if str == "" {
+			*f = 0
+			return nil
+		}
+		if n, err := strconv.ParseInt(str, 10, 64); err == nil {
+			*f = flexTimeMillis(n)
+			return nil
+		}
+		for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05", "2006-01-02"} {
+			if t, err := time.Parse(layout, str); err == nil {
+				*f = flexTimeMillis(t.UnixMilli())
+				return nil
+			}
+		}
+	}
+	*f = 0
+	return nil
+}
+
+type rawNodeSchedule struct {
+	EstimateStartDate flexTimeMillis `json:"estimate_start_date"`
+	EstimateEndDate   flexTimeMillis `json:"estimate_end_date"`
+}
+
+type rawWorkflowSubTask struct {
+	ID any `json:"id"`
+}
+
 type rawWorkflowNode struct {
-	ID               string   `json:"id"`
-	StateKey         string   `json:"state_key"`
-	Name             string   `json:"name"`
-	Status           int      `json:"status"`
-	Owners           []string `json:"owners"`
-	DependsOn        []string `json:"depends_on"`
-	EstimateStartAt  int64    `json:"node_schedule_start"`
-	EstimateEndAt    int64    `json:"node_schedule_end"`
-	ActualFinishedAt int64    `json:"actual_finish_time"`
+	ID               string               `json:"id"`
+	StateKey         string               `json:"state_key"`
+	Name             string               `json:"name"`
+	Status           int                  `json:"status"`
+	Owners           []string             `json:"owners"`
+	DependsOn        []string             `json:"depends_on"`
+	EstimateStartAt  flexTimeMillis       `json:"node_schedule_start"`
+	EstimateEndAt    flexTimeMillis       `json:"node_schedule_end"`
+	ActualFinishedAt flexTimeMillis       `json:"actual_finish_time"`
+	NodeSchedule     *rawNodeSchedule     `json:"node_schedule,omitempty"`
+	SubTasks         []rawWorkflowSubTask `json:"sub_tasks,omitempty"`
 }
 
 func extractRoleOwners(it rawWorkItem) []pm.RoleOwner {
@@ -1160,16 +1620,26 @@ func normalizeNode(idx int, n rawWorkflowNode) pm.CanonicalWorkflowNode {
 	if status == "in_progress" {
 		node.AvailableActions = []string{"complete_node"}
 	}
-	if n.EstimateStartAt > 0 {
-		t := millisToTime(n.EstimateStartAt)
+	estStart := int64(n.EstimateStartAt)
+	estEnd := int64(n.EstimateEndAt)
+	if n.NodeSchedule != nil {
+		if estStart <= 0 {
+			estStart = int64(n.NodeSchedule.EstimateStartDate)
+		}
+		if estEnd <= 0 {
+			estEnd = int64(n.NodeSchedule.EstimateEndDate)
+		}
+	}
+	if estStart > 0 {
+		t := millisToTime(estStart)
 		node.EstimateStartAt = &t
 	}
-	if n.EstimateEndAt > 0 {
-		t := millisToTime(n.EstimateEndAt)
+	if estEnd > 0 {
+		t := millisToTime(estEnd)
 		node.EstimateEndAt = &t
 	}
-	if n.ActualFinishedAt > 0 {
-		t := millisToTime(n.ActualFinishedAt)
+	if actual := int64(n.ActualFinishedAt); actual > 0 {
+		t := millisToTime(actual)
 		node.ActualFinishedAt = &t
 	}
 	return node

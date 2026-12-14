@@ -479,32 +479,32 @@ func parseDshProbeFrame(output string) (dshProbeFrame, bool) {
 	return dshProbeFrame{}, false
 }
 
-// probeDshMulticaProfile classifies one `--probe` attempt. See dshProbeVerdict
+// probeDshCodeOPCProfile classifies one `--probe` attempt. See dshProbeVerdict
 // for why this is not a bool.
 //
 // Scoped to the caller's context as well as its own timeout: `--probe` boots a
 // whole DSH process, and a round abandoned by a shutting-down daemon should not
 // go on holding one for the rest of the timeout — once per retry, per provider.
-func probeDshMulticaProfile(ctx context.Context, executablePath string) dshProbeResult {
+func probeDshCodeOPCProfile(ctx context.Context, executablePath string) dshProbeResult {
 	// A cancelled round says nothing about the profile, and it must be decided
 	// before the manifest: a shutdown is not evidence the profile is missing.
 	if ctx.Err() != nil {
 		return dshProbeResult{verdict: dshProbeUnavailable}
 	}
-	if dshMulticaProfileNeedsMigration() {
+	if dshCodeOPCProfileNeedsMigration() {
 		return dshProbeResult{verdict: dshProbeNeedsMigration}
 	}
 	// A manifest that does not name the runtime is missing. Decide that before
 	// starting dsh: on current DSH, --probe against the skeleton a refused
 	// install leaves hangs until this timeout, and the file is already the answer.
-	if !dshMulticaProfilePresent() {
+	if !dshCodeOPCProfilePresent() {
 		return dshProbeResult{verdict: dshProbeMissingProfile}
 	}
 
 	parent := ctx
 	ctx, cancel := context.WithTimeout(parent, dshProbeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(ctx, executablePath, "--profile", dshMulticaProfileName, "--probe")
+	cmd := exec.CommandContext(ctx, executablePath, "--profile", dshCodeOPCProfileName, "--probe")
 	hideSubprocessWindow(cmd)
 	// processtree, not cmd.Output: `--probe` boots a whole DSH profile, so the
 	// process it starts is a tree. Killing only the direct child leaves
@@ -556,7 +556,7 @@ func probeDshMulticaProfile(ctx context.Context, executablePath string) dshProbe
 	// A present manifest must never authorize installation. Unknown failures
 	// stay transient; a completed core-compatibility refusal below is manual
 	// repair and uses the existing confirmation lifecycle before demotion.
-	if !dshMulticaProfilePresent() {
+	if !dshCodeOPCProfilePresent() {
 		return dshProbeResult{verdict: dshProbeMissingProfile}
 	}
 	detail := dshProbeDiagnostic(runErr, stdout.Bytes(), stderr.Bytes())
@@ -566,13 +566,13 @@ func probeDshMulticaProfile(ctx context.Context, executablePath string) dshProbe
 		if summary := dshCompatibilitySummary(stderr.String(), dshBridgeCompatibilityRefusal); summary != "" {
 			repairSummary := fmt.Sprintf(
 				"%s; back up and inspect %q, update the CodeOPC bridge to a build compatible with the installed DSH, and rerun dsh --profile codeopc --probe.",
-				summary, dshMulticaProfileManifestPath())
+				summary, dshCodeOPCProfileManifestPath())
 			return dshProbeResult{verdict: dshProbeNeedsMigration, repairSummary: repairSummary, detail: repairSummary + " " + detail}
 		}
 		if summary := dshCompatibilitySummary(stderr.String(), dshCoreCompatibilityRefusal); summary != "" {
 			repairSummary := fmt.Sprintf(
 				"%s; back up and inspect %q to align profile-local DSH core dependencies with the application packages, retain required independent plugins, and rerun dsh --profile codeopc --probe.",
-				summary, dshMulticaProfileManifestPath())
+				summary, dshCodeOPCProfileManifestPath())
 			return dshProbeResult{verdict: dshProbeNeedsMigration, repairSummary: repairSummary, detail: repairSummary + " " + detail}
 		}
 	}

@@ -77,6 +77,7 @@ const remoteWorkItemTypeSchema = z.object({
 const remoteStatusSchema = z.object({
   key: z.string(),
   name: z.string(),
+  color: z.string().optional(),
 });
 
 const roleDefinitionSchema = z.object({

@@ -22,7 +22,7 @@ func TestMuseAppTaskPromptRunsCLIWithTaskContext(t *testing.T) {
 		"CODEOPC_MUSEAPP_ENDPOINT": "http://untrusted.invalid", "CODEOPC_MUSEAPP_TOKEN": "private-receptionist-token",
 		"CODEOPC_TOKEN": "private-config-token", "OTHER_SECRET": "private-custom-secret",
 	}
-	opts := ExecOptions{TaskToken: "private-task-token", MulticaServerURL: "http://127.0.0.1:8080", MulticaWorkspaceID: "ws-current"}
+	opts := ExecOptions{TaskToken: "private-task-token", CodeOPCServerURL: "http://127.0.0.1:8080", CodeOPCWorkspaceID: "ws-current"}
 	prompt := museappTaskPrompt("check out the repository", env, opts, "linux")
 	for _, secret := range []string{opts.TaskToken, env["CODEOPC_TOKEN"], env["CODEOPC_MUSEAPP_TOKEN"], env["OTHER_SECRET"], env["CODEOPC_MUSEAPP_ENDPOINT"]} {
 		if strings.Contains(prompt, secret) {
@@ -43,7 +43,7 @@ func TestMuseAppTaskPromptRunsCLIWithTaskContext(t *testing.T) {
 	if err != nil {
 		t.Fatalf("task CLI: %v: %s", err, output)
 	}
-	want := strings.Join([]string{env["CODEOPC_DAEMON_PORT"], env["CODEOPC_TASK_ID"], env["CODEOPC_AGENT_NAME"], env["CODEOPC_TASK_CONFIG_ROOT"], opts.MulticaServerURL, opts.MulticaWorkspaceID, "mat_current_task", "repo checkout https://example.invalid/repo.git", ""}, "\n")
+	want := strings.Join([]string{env["CODEOPC_DAEMON_PORT"], env["CODEOPC_TASK_ID"], env["CODEOPC_AGENT_NAME"], env["CODEOPC_TASK_CONFIG_ROOT"], opts.CodeOPCServerURL, opts.CodeOPCWorkspaceID, "mat_current_task", "repo checkout https://example.invalid/repo.git", ""}, "\n")
 	if string(output) != want {
 		t.Fatalf("task CLI environment = %q, want %q", output, want)
 	}

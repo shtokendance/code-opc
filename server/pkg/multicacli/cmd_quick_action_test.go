@@ -28,12 +28,12 @@ type quickActionTestServer struct {
 }
 
 const (
-	qaTestIDMerge   = "11111111-1111-4111-8111-111111111111"
-	qaTestIDReview  = "22222222-2222-4222-8222-222222222222"
-	qaTestIDOld     = "33333333-3333-4333-8333-333333333333"
-	qaTestIDAgent   = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
-	qaTestIDSquad   = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
-	qaTestIDIssue   = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
+	qaTestIDMerge  = "11111111-1111-4111-8111-111111111111"
+	qaTestIDReview = "22222222-2222-4222-8222-222222222222"
+	qaTestIDOld    = "33333333-3333-4333-8333-333333333333"
+	qaTestIDAgent  = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"
+	qaTestIDSquad  = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"
+	qaTestIDIssue  = "cccccccc-cccc-4ccc-8ccc-cccccccccccc"
 )
 
 func newQuickActionTestServer(t *testing.T) *quickActionTestServer {
@@ -458,5 +458,32 @@ func TestQuickActionRunAndDryRun(t *testing.T) {
 	}
 	if !strings.Contains(runOut, "comment-1") || !strings.Contains(runOut, "Xeon: queued") {
 		t.Errorf("run output unexpected:\n%s", runOut)
+	}
+}
+
+func TestQuickActionLeafHelpCarriesAddressingAndHumanOnlyRules(t *testing.T) {
+	tests := []struct {
+		cmd       *cobra.Command
+		ref       bool
+		humanOnly bool
+	}{
+		{quickActionGetCmd, true, false},
+		{quickActionCreateCmd, false, true},
+		{quickActionUpdateCmd, true, true},
+		{quickActionArchiveCmd, true, true},
+		{quickActionRestoreCmd, true, true},
+		{quickActionDeleteCmd, true, true},
+		{quickActionRunCmd, true, false},
+	}
+	for _, tt := range tests {
+		t.Run(tt.cmd.CommandPath(), func(t *testing.T) {
+			help := renderHelp(t, tt.cmd)
+			if got := strings.Contains(help, quickActionRefNote); got != tt.ref {
+				t.Errorf("addressing note present = %v, want %v; rendered:\n%s", got, tt.ref, help)
+			}
+			if got := strings.Contains(help, quickActionHumanOnlyNote); got != tt.humanOnly {
+				t.Errorf("human-only note present = %v, want %v; rendered:\n%s", got, tt.humanOnly, help)
+			}
+		})
 	}
 }

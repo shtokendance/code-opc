@@ -8,7 +8,10 @@ import (
 // buildDocCommentPrompt is the per-turn prompt of a run started from a doc
 // discussion (MUL-9933). The doc, discussion and reply command are re-emitted
 // on every turn: runs on one doc share a session, so a resumed session must
-// never reply under an earlier discussion's --parent.
+// never reply under an earlier discussion's --parent. The rules that hold for
+// every turn (changing the doc and the `doc edit` / `doc update` commands for
+// it, what only people may do, no progress updates) live in the runtime
+// brief, not here.
 func buildDocCommentPrompt(task Task) string {
 	var b strings.Builder
 	b.WriteString("You are running as a local coding agent for a CodeOPC workspace.\n\n")
@@ -22,7 +25,7 @@ func buildDocCommentPrompt(task Task) string {
 		if author == "" {
 			author = "Someone"
 		}
-		fmt.Fprintf(&b, "[NEW COMMENT] %s just wrote this in the discussion. Focus on THIS comment — earlier ones are context:\n\n", author)
+		fmt.Fprintf(&b, "[NEW COMMENT] %s just wrote this in the discussion. Focus on the comment below; earlier ones are context:\n\n", author)
 		writeQuoted(&b, content)
 	} else {
 		b.WriteString("The comment that asked for you has been deleted. Read the discussion and answer what is still open in it.\n\n")

@@ -40,7 +40,7 @@ which brew
 If `brew` is found, install via Homebrew:
 
 ```bash
-brew install multica-ai/tap/codeopc
+brew install shtokendance/tap/codeopc
 ```
 
 Then verify:
@@ -54,7 +54,7 @@ If the version prints successfully, skip to **Step 3**.
 To upgrade later, run:
 
 ```bash
-brew upgrade multica-ai/tap/codeopc
+brew upgrade shtokendance/tap/codeopc
 ```
 
 ### Option B: Download from GitHub Releases (macOS/Linux, no Homebrew)
@@ -62,7 +62,7 @@ brew upgrade multica-ai/tap/codeopc
 Without Homebrew, the installer detects the OS and CPU architecture and downloads the matching CLI archive from GitHub Releases.
 
 ```bash
-curl -fsSL https://raw.githubusercontent.com/multica-ai/codeopc/main/scripts/install.sh | bash
+curl -fsSL https://raw.githubusercontent.com/shtokendance/code-opc/main/scripts/install.sh | bash
 ```
 
 Verify the installation in your shell:
@@ -78,7 +78,7 @@ If the command is missing, check that the installation directory printed by the 
 Run in PowerShell (no admin required):
 
 ```powershell
-irm https://raw.githubusercontent.com/multica-ai/codeopc/main/scripts/install.ps1 | iex
+irm https://raw.githubusercontent.com/shtokendance/code-opc/main/scripts/install.ps1 | iex
 ```
 
 This downloads the latest Windows binary from GitHub Releases, installs it to `%USERPROFILE%\.codeopc\bin\`, and adds it to your user PATH.

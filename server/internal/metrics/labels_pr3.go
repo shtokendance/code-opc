@@ -15,6 +15,7 @@ var (
 		"web":     "web",
 		"desktop": "desktop",
 		"cli":     "cli",
+		"daemon":  "daemon",
 		"mobile":  "mobile",
 		"ios":     "ios",
 		"unknown": "unknown",
@@ -181,7 +182,7 @@ var (
 		"other":             "other",
 	}
 
-	knownCloudRuntimeOps = map[string]string{
+	knownCloudOps = map[string]string{
 		"provision": "provision",
 		"terminate": "terminate",
 		"status":    "status",
@@ -191,7 +192,7 @@ var (
 		"other":     "other",
 	}
 
-	knownCloudRuntimeStatuses = map[string]string{
+	knownCloudStatuses = map[string]string{
 		"ok":      "ok",
 		"4xx":     "4xx",
 		"5xx":     "5xx",
@@ -218,7 +219,7 @@ var (
 		"other":   "other",
 	}
 
-	// Evidence kinds for multica_chat_output_local_path_total (MUL-4899). A
+	// Evidence kinds for codeopc_chat_output_local_path_total (MUL-4899). A
 	// closed allowlist is what keeps the offending path out of Prometheus: the
 	// caller passes a classification, never a fragment of the reply.
 	knownChatOutputLocalPathKinds = map[string]string{
@@ -247,7 +248,7 @@ func NormalizePlatform(value string) string {
 	return normalizeFromAllowList(value, knownPlatforms, "unknown")
 }
 
-// NormalizeSignupSource buckets the raw multica_signup_source cookie payload
+// NormalizeSignupSource buckets the raw codeopc_signup_source cookie payload
 // into the fixed signup channel allow-list. The cookie carries free-form
 // JSON (utm_source / utm_medium / referrer) on the PostHog side; here we
 // only need a bounded label, so we look at utm_source / source / referrer
@@ -382,16 +383,16 @@ func NormalizeGithubPRReviewResult(value string) string {
 	return normalizeFromAllowList(value, knownGithubPRReviewResults, "other")
 }
 
-func NormalizeCloudRuntimeOp(value string) string {
-	return normalizeFromAllowList(value, knownCloudRuntimeOps, "other")
+func NormalizeCloudOp(value string) string {
+	return normalizeFromAllowList(value, knownCloudOps, "other")
 }
 
-// NormalizeCloudRuntimeStatus collapses an HTTP status code or symbolic
+// NormalizeCloudStatus collapses an HTTP status code or symbolic
 // outcome string into the fixed bucket set {ok, 4xx, 5xx, timeout, error}.
 // Empty / unknown collapses to "error".
-func NormalizeCloudRuntimeStatus(value string) string {
+func NormalizeCloudStatus(value string) string {
 	value = strings.ToLower(strings.TrimSpace(value))
-	if normalized, ok := knownCloudRuntimeStatuses[value]; ok {
+	if normalized, ok := knownCloudStatuses[value]; ok {
 		return normalized
 	}
 	if len(value) == 3 {

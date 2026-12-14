@@ -12,6 +12,7 @@ interface LabelChipProps {
   label: Label;
   onRemove?: () => void;
   className?: string;
+  size?: "default" | "sm";
   /**
    * When true, show the full label name without truncation. Use this in
    * management/edit surfaces where users need to see or verify the exact
@@ -35,10 +36,18 @@ interface LabelChipProps {
  * loosens (named colors, `url(...)`, etc.) this becomes an injection vector
  * into every rule that uses the variable.
  */
-export function LabelChip({ label, onRemove, className, fullName }: LabelChipProps) {
+export function LabelChip({
+  label,
+  onRemove,
+  className,
+  size = "default",
+  fullName,
+}: LabelChipProps) {
   const { t } = useT("labels");
   const textColor = labelTextColor(label.color);
   const nameClass = fullName ? "break-all" : "truncate max-w-[12rem]";
+  const sizeClass =
+    size === "sm" ? "px-1.5 py-0.5 text-micro" : "px-2 py-0.5 text-caption";
   return (
     <span
       data-slot="label-chip"
@@ -51,7 +60,7 @@ export function LabelChip({ label, onRemove, className, fullName }: LabelChipPro
       // name truncates and the chip keeps its rounded ends.
       // Custom properties rather than inline colors, so a theme can restyle the
       // chip from `var(--label-color)` without `!important`.
-      className={`inline-flex min-w-0 items-center gap-1 rounded-label bg-(--label-color) px-2 py-0.5 text-caption font-medium text-(--label-foreground) ${className ?? ""}`}
+      className={`inline-flex min-w-0 items-center gap-1 rounded-label bg-(--label-color) ${sizeClass} font-medium text-(--label-foreground) ${className ?? ""}`}
       style={
         {
           "--label-color": paletteColor(label.color),

@@ -14,4 +14,4 @@ by [LICENSE](./LICENSE), not by the CodeOPC License. The server half lives in
 
 | Feature |
 | --- |
-| `project-folders` (MUL-9390) |
+| `project-folders` |

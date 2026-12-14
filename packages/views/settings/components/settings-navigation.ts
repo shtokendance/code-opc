@@ -130,6 +130,11 @@ export function settingsHref(
   params.delete("section");
   params.delete("integration");
   params.delete("scope");
+  params.delete("view");
+  params.delete("comment");
+  params.delete("provider");
+  params.delete("syncId");
+  params.delete("space");
   if (detail.section) params.set("section", detail.section);
   if (detail.integration) params.set("integration", detail.integration);
   return `${pathname}?${params.toString()}`;

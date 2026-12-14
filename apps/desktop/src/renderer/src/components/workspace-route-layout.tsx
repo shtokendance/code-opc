@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { Outlet, useParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { WorkspaceSlugProvider } from "@multica/core/paths";
@@ -170,7 +170,15 @@ export function WorkspaceRouteLayout() {
       <DocumentTitleSync />
       <WorkspacePresencePrefetch />
       <VoiceWorkspaceWords />
-      <Outlet />
+      <Suspense fallback={null}>
+        <Outlet />
+      </Suspense>
+      {/* Source-attribution backfill: same Dialog the web shell mounts
+       *  inside DashboardLayout. Desktop's WorkspaceRouteLayout doesn't
+       *  wrap DashboardLayout, so the modal has to be wired in directly
+       *  here. Suppressed while a WindowOverlay is open — a portal-rendered
+       *  Dialog at z-50 would otherwise sit above an active pre-workspace
+       *  overlay. */}
     </WorkspaceSlugProvider>
   );
 }

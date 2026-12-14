@@ -14,7 +14,7 @@ import {
   Undo2,
 } from "@multica/ui/icons";
 import { Button } from "@multica/ui/components/ui/button";
-import { MulticaBleedMark } from "@multica/ui/components/common/multica-graphics";
+import { MulticaBleedMark } from "@multica/ui/components/common/codeopc-graphics";
 import {
   undoArchiveInboxBatch,
   undoUnsubscribeArchiveInbox,
@@ -247,7 +247,7 @@ export function InboxEmptyState({
       >
         <div
           aria-hidden
-          className="mb-4 flex size-11 items-center justify-center rounded-xl border border-surface-border bg-surface text-success shadow-[var(--surface-shadow)]"
+          className="mb-4 flex size-11 items-center justify-center rounded-xl border border-surface-border bg-surface text-success shadow-surface"
         >
           <Check className="size-5" />
         </div>

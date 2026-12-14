@@ -118,7 +118,7 @@ func buildDroidArgs(opts ExecOptions, logger *slog.Logger) ([]string, error) {
 
 func (b *droidBackend) Execute(ctx context.Context, prompt string, opts ExecOptions) (*Session, error) {
 	if hasManagedMcpConfig(opts.McpConfig) {
-		return nil, fmt.Errorf("droid does not support Multica-managed MCP configuration; configure MCP in Droid itself")
+		return nil, fmt.Errorf("droid does not support CodeOPC-managed MCP configuration; configure MCP in Droid itself")
 	}
 	execPath := b.cfg.ExecutablePath
 	if execPath == "" {

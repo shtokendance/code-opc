@@ -48,10 +48,10 @@ type builtinMCPClient struct {
 	sessionID string
 	nextID    atomic.Int64
 
-	stdioMu  sync.Mutex
-	cmd      *exec.Cmd
-	stdin    io.WriteCloser
-	stdout   *bufio.Reader
+	stdioMu sync.Mutex
+	cmd     *exec.Cmd
+	stdin   io.WriteCloser
+	stdout  *bufio.Reader
 }
 
 func startBuiltinMCPRegistry(ctx context.Context, rawConfig json.RawMessage, cwd string, existingTools []builtinToolDef) *builtinMCPRegistry {

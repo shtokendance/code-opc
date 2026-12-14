@@ -14,13 +14,19 @@ import type { DaemonPrefs, DaemonStatus } from "../../../shared/daemon-types";
 
 export function DaemonSettingsTab() {
   const { t } = useT("settings");
-  const [prefs, setPrefs] = useState<DaemonPrefs>({ autoStart: true, autoStop: false });
+  const [prefs, setPrefs] = useState<DaemonPrefs>({
+    autoStart: true,
+    autoStop: false,
+    showTrayTaskCount: false,
+  });
+  const [cliInstalled, setCliInstalled] = useState<boolean | null>(null);
   const [saving, setSaving] = useState(false);
   const [status, setStatus] = useState<DaemonStatus>({ state: "stopped" });
   const [reauthLoading, setReauthLoading] = useState(false);
 
   useEffect(() => {
     window.daemonAPI.getPrefs().then(setPrefs);
+    window.daemonAPI.isCliInstalled().then(setCliInstalled);
     window.daemonAPI.getStatus().then(setStatus);
     return window.daemonAPI.onStatusChange(setStatus);
   }, []);
@@ -120,6 +126,45 @@ export function DaemonSettingsTab() {
             onCheckedChange={(checked) => updatePref("autoStop", checked)}
             disabled={saving || externallyManaged}
           />
+        </SettingsRow>
+
+        {window.desktopAPI?.appInfo?.os === "macos" && (
+          <SettingsRow
+            label={t(($) => $.desktop.daemon.show_tray_task_count_title)}
+            description={t(($) => $.desktop.daemon.show_tray_task_count_description)}
+          >
+            <Switch
+              checked={Boolean(prefs.showTrayTaskCount)}
+              onCheckedChange={(checked) => updatePref("showTrayTaskCount", checked)}
+              disabled={saving}
+            />
+          </SettingsRow>
+        )}
+
+        <SettingsRow
+          label={t(($) => $.desktop.daemon.cli_status)}
+          description={
+            cliInstalled === null
+              ? t(($) => $.desktop.daemon.cli_checking)
+              : cliInstalled
+                ? t(($) => $.desktop.daemon.cli_installed)
+                : t(($) => $.desktop.daemon.cli_missing)
+          }
+        >
+          {cliInstalled === false && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() =>
+                window.desktopAPI.openExternal(
+                  "https://github.com/multica-ai/multica#cli-installation",
+                )
+              }
+            >
+              {t(($) => $.desktop.daemon.installation_guide)}
+            </Button>
+          )}
+          {cliInstalled !== false && <span />}
         </SettingsRow>
       </SettingsCard>
     </SettingsTab>

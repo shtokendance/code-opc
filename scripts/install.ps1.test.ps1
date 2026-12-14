@@ -262,8 +262,14 @@ function Invoke-WebRequest {
         [int]$TimeoutSec
     )
     Add-Content -Path $ProbeLog -Value $Uri
+    if ($env:MULTICA_TEST_HEALTH_UNAVAILABLE -and $Uri -like "*/health") {
+        throw "connection refused"
+    }
     return [pscustomobject]@{ StatusCode = 200 }
 }
+
+# The health-check retry loop must not actually wait in tests.
+function Start-Sleep { }
 
 # The CLI install itself is out of scope for the port contract.
 function Install-Cli { }
@@ -437,6 +443,46 @@ foreach ($case in $composeCases) {
         Write-Host $result.Output
         Fail-Test "[$($case.Label)] installer pulled or started the stack despite an unusable Docker Compose"
     }
+}
+
+# ---------------------------------------------------------------------------
+# 6. The summary reports backend readiness from the health check: a backend
+#    that never answered must not be announced as running, while slow starts
+#    stay non-fatal and keep the log command and URLs.
+# ---------------------------------------------------------------------------
+$readyCase = @{ Label = "backend ready"; Env = @{}; Mutation = $null; Backend = "8080"; Frontend = "3000" }
+$readyResult = Invoke-InstallerCase -Case $readyCase
+Assert-PublishedPorts -Case $readyCase -Result $readyResult
+foreach ($text in @("[OK] Multica server is running", "[OK] Multica server is running and CLI is ready!")) {
+    if ($readyResult.Output -notmatch [regex]::Escape($text)) {
+        Write-Host $readyResult.Output
+        Fail-Test "[$($readyCase.Label)] expected the output to contain: $text"
+    }
+}
+if ($readyResult.Output -match "did not pass its health check" -or $readyResult.Output -match "readiness was not confirmed") {
+    Write-Host $readyResult.Output
+    Fail-Test "[$($readyCase.Label)] installer reported an unready backend after the health check passed"
+}
+
+$unreadyCase = @{ Label = "health timeout"; Env = @{ MULTICA_TEST_HEALTH_UNAVAILABLE = "1" }; Mutation = $null; Backend = "8080"; Frontend = "3000" }
+$unreadyResult = Invoke-InstallerCase -Case $unreadyCase
+Assert-PublishedPorts -Case $unreadyCase -Result $unreadyResult
+if ($unreadyResult.Output -match "Multica server is running") {
+    Write-Host $unreadyResult.Output
+    Fail-Test "[$($unreadyCase.Label)] installer claimed the backend was running after all health probes failed"
+}
+foreach ($text in @(
+        "Backend readiness was not confirmed",
+        "[!] Multica CLI is ready, but the backend did not pass its health check.",
+        "Check the logs before connecting:",
+        "docker compose -f docker-compose.selfhost.yml logs")) {
+    if ($unreadyResult.Output -notmatch [regex]::Escape($text)) {
+        Write-Host $unreadyResult.Output
+        Fail-Test "[$($unreadyCase.Label)] expected the output to contain: $text"
+    }
+}
+if ($unreadyResult.Probes.Count -ne 45) {
+    Fail-Test "[$($unreadyCase.Label)] expected 45 health probes, got $($unreadyResult.Probes.Count)"
 }
 
 Remove-Item $runnerScript -Force -ErrorAction SilentlyContinue

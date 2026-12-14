@@ -24,7 +24,7 @@ import {
 } from "@multica/ui/icons";
 import { ActorAvatar } from "@multica/ui/components/common/actor-avatar";
 import { IconButton } from "@multica/ui/components/common/icon-button";
-import { MulticaBleedMark } from "@multica/ui/components/common/multica-graphics";
+import { MulticaBleedMark } from "@multica/ui/components/common/codeopc-graphics";
 import { TooltipHint } from "@multica/ui/components/common/tooltip-hint";
 import { Badge } from "@multica/ui/components/ui/badge";
 import { Button } from "@multica/ui/components/ui/button";

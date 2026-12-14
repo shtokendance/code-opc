@@ -32,24 +32,26 @@ type Service struct {
 	publicURL string
 	bus       *events.Bus
 
-	mu                  sync.RWMutex
-	providers           map[string]PMProvider
-	labelMu             sync.Mutex
-	labelIDs            map[string]pgtype.UUID
-	parentCacheMu       sync.Mutex
-	unresolvableParents map[string]time.Time
+	mu                   sync.RWMutex
+	providers            map[string]PMProvider
+	typePropMu           sync.Mutex
+	parentCacheMu        sync.Mutex
+	unresolvableParents  map[string]time.Time
+	checkedStorySubTasks map[string]time.Time
+	roleLookupFn         func(ctx context.Context, wsID, userID string) (string, bool)
+	anyAdminFn           func(ctx context.Context, userID string) bool
 }
 
 // NewService creates a PM integration service.
 func NewService(pool *pgxpool.Pool, queries *db.Queries, box *secretbox.Box, publicURL string) *Service {
 	return &Service{
-		pool:                pool,
-		queries:             queries,
-		box:                 box,
-		publicURL:           strings.TrimRight(strings.TrimSpace(publicURL), "/"),
-		providers:           make(map[string]PMProvider),
-		labelIDs:            make(map[string]pgtype.UUID),
-		unresolvableParents: make(map[string]time.Time),
+		pool:                 pool,
+		queries:              queries,
+		box:                  box,
+		publicURL:            strings.TrimRight(strings.TrimSpace(publicURL), "/"),
+		providers:            make(map[string]PMProvider),
+		unresolvableParents:  make(map[string]time.Time),
+		checkedStorySubTasks: make(map[string]time.Time),
 	}
 }
 
@@ -155,6 +157,9 @@ func (s *Service) SubscribeEvents(bus *events.Bus) {
 	bus.Subscribe("issue_labels:changed", func(e events.Event) {
 		go s.handleIssueLabelsChangedOutbound(context.Background(), e)
 	})
+	bus.Subscribe("issue_properties:changed", func(e events.Event) {
+		go s.handleIssuePropertiesChangedOutbound(context.Background(), e)
+	})
 	bus.Subscribe("project:created", func(e events.Event) {
 		go s.handleProjectCreatedOutbound(context.Background(), e)
 	})
@@ -175,6 +180,9 @@ func (s *Service) StartReconciler(ctx context.Context, interval time.Duration) {
 		interval = 5 * time.Minute
 	}
 	go func() {
+		if err := s.MigrateWorkItemTypeLabelsToProperty(ctx); err != nil {
+			slog.Warn("pm: work item type property migration failed", "error", err)
+		}
 		select {
 		case <-ctx.Done():
 			return
@@ -263,12 +271,102 @@ func (s *Service) validateConnectionConfig(prov PMProvider, cfg *ConnectionConfi
 	return nil
 }
 
-func (s *Service) CreateConnection(ctx context.Context, userID string, in ConnectionConfig) (*ConnectionView, error) {
+func hasDuplicateConnectionPluginID(existing []ConnectionConfig, provider, pluginID, excludeID string) (string, bool) {
+	target := strings.TrimSpace(pluginID)
+	if target == "" {
+		return "", false
+	}
+	targetProvider := strings.TrimSpace(provider)
+	for _, c := range existing {
+		if excludeID != "" && c.ID == excludeID {
+			continue
+		}
+		if targetProvider != "" && strings.TrimSpace(c.Provider) != "" && strings.TrimSpace(c.Provider) != targetProvider {
+			continue
+		}
+		if strings.EqualFold(strings.TrimSpace(c.PluginID), target) {
+			return strings.TrimSpace(c.Name), true
+		}
+	}
+	return "", false
+}
+
+func (s *Service) checkDuplicatePluginID(ctx context.Context, wsID, userID, provider, pluginID, excludeConnID string) error {
+	target := strings.TrimSpace(pluginID)
+	if target == "" || s.pool == nil {
+		return nil
+	}
+	var rows pgx.Rows
+	var err error
+	if wsID != "" {
+		rows, err = s.pool.Query(ctx, `
+			SELECT c.id::text, c.provider, c.name, c.config_encrypted
+			FROM pm_connection c
+			WHERE c.provider = $1
+			  AND (
+				c.workspace_id IS NULL
+				OR c.workspace_id = $2::uuid
+				OR c.created_by = $3::uuid
+				OR EXISTS(SELECT 1 FROM pm_project_sync ps WHERE ps.connection_id = c.id AND ps.target_workspace_id = $2::uuid)
+			  )
+		`, provider, wsID, userID)
+	} else {
+		rows, err = s.pool.Query(ctx, `
+			SELECT c.id::text, c.provider, c.name, c.config_encrypted
+			FROM pm_connection c
+			WHERE c.provider = $1
+			  AND (c.workspace_id IS NULL OR c.created_by = $2::uuid)
+		`, provider, userID)
+	}
+	if err != nil {
+		return err
+	}
+	defer rows.Close()
+
+	var existing []ConnectionConfig
+	for rows.Next() {
+		var id, prov, name string
+		var enc []byte
+		if rows.Scan(&id, &prov, &name, &enc) != nil {
+			continue
+		}
+		cfg, openErr := s.openConfig(enc)
+		if openErr != nil {
+			continue
+		}
+		cfg.ID = id
+		cfg.Provider = prov
+		if strings.TrimSpace(cfg.Name) == "" {
+			cfg.Name = name
+		}
+		existing = append(existing, cfg)
+	}
+	if err := rows.Err(); err != nil {
+		return err
+	}
+	if dupName, ok := hasDuplicateConnectionPluginID(existing, provider, target, excludeConnID); ok {
+		if dupName != "" {
+			return fmt.Errorf("Plugin ID「%s」已绑定（%s），请直接编辑已有连接，无需重复添加", target, dupName)
+		}
+		return fmt.Errorf("Plugin ID「%s」已绑定，请直接编辑已有连接，无需重复添加", target)
+	}
+	return nil
+}
+
+func (s *Service) CreateConnection(ctx context.Context, wsID, userID string, in ConnectionConfig) (*ConnectionView, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
 	prov, err := s.provider(in.Provider)
 	if err != nil {
 		return nil, err
 	}
 	if err := s.validateConnectionConfig(prov, &in, false); err != nil {
+		return nil, err
+	}
+	in.PluginID = strings.TrimSpace(in.PluginID)
+	if err := s.checkDuplicatePluginID(ctx, wsID, userID, in.Provider, in.PluginID, ""); err != nil {
 		return nil, err
 	}
 	if err := prov.TestConnection(ctx, in); err != nil {
@@ -286,8 +384,8 @@ func (s *Service) CreateConnection(ctx context.Context, userID string, in Connec
 	now := time.Now().UTC()
 	_, err = s.pool.Exec(ctx, `
 		INSERT INTO pm_connection (id, workspace_id, created_by, provider, name, config_encrypted, status, created_at, updated_at)
-		VALUES ($1, NULL, $2::uuid, $3, $4, $5, 'active', $6, $6)
-	`, id, userID, in.Provider, in.Name, sealed, now)
+		VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6, 'active', $7, $7)
+	`, id, nullIfEmpty(wsID), userID, in.Provider, in.Name, sealed, now)
 	if err != nil {
 		return nil, err
 	}
@@ -311,13 +409,20 @@ func (s *Service) connectionView(id string, cfg ConnectionConfig, status string,
 	}
 }
 
-func (s *Service) UpdateConnection(ctx context.Context, userID, connID string, in ConnectionConfig) (*ConnectionView, error) {
+func (s *Service) UpdateConnection(ctx context.Context, wsID, userID, connID string, in ConnectionConfig) (*ConnectionView, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !s.canManageConnection(ctx, wsID, userID, connID) {
+		return nil, ErrForbidden
+	}
 	var provider, status string
 	var enc []byte
 	var createdAt time.Time
-	err := s.pool.QueryRow(ctx, `
-		SELECT provider, config_encrypted, status, created_at FROM pm_connection WHERE id = $1::uuid AND created_by = $2::uuid
-	`, connID, userID).Scan(&provider, &enc, &status, &createdAt)
+	err = s.pool.QueryRow(ctx, `
+		SELECT provider, config_encrypted, status, created_at FROM pm_connection WHERE id = $1::uuid
+	`, connID).Scan(&provider, &enc, &status, &createdAt)
 	if err != nil {
 		return nil, err
 	}
@@ -349,6 +454,10 @@ func (s *Service) UpdateConnection(ctx context.Context, userID, connID string, i
 	if err := s.validateConnectionConfig(prov, &in, true); err != nil {
 		return nil, err
 	}
+	in.PluginID = strings.TrimSpace(in.PluginID)
+	if err := s.checkDuplicatePluginID(ctx, wsID, userID, provider, in.PluginID, connID); err != nil {
+		return nil, err
+	}
 	if err := prov.TestConnection(ctx, in); err != nil {
 		return nil, fmt.Errorf("插件凭证校验失败: %w", err)
 	}
@@ -358,19 +467,56 @@ func (s *Service) UpdateConnection(ctx context.Context, userID, connID string, i
 	}
 	now := time.Now().UTC()
 	_, err = s.pool.Exec(ctx, `
-		UPDATE pm_connection SET name = $3, config_encrypted = $4, updated_at = $5 WHERE id = $1::uuid AND created_by = $2::uuid
-	`, connID, userID, in.Name, sealed, now)
+		UPDATE pm_connection SET name = $2, config_encrypted = $3, updated_at = $4 WHERE id = $1::uuid
+	`, connID, in.Name, sealed, now)
 	if err != nil {
 		return nil, err
 	}
 	return s.connectionView(connID, in, status, createdAt, now), nil
 }
 
-func (s *Service) ListConnections(ctx context.Context, userID string) ([]ConnectionView, error) {
-	rows, err := s.pool.Query(ctx, `
-		SELECT id::text, provider, name, config_encrypted, status, created_at, updated_at
-		FROM pm_connection WHERE created_by = $1::uuid ORDER BY created_at ASC
-	`, userID)
+func (s *Service) ListConnections(ctx context.Context, wsID, userID string) ([]ConnectionView, error) {
+	wsID, err := s.resolveMemberWorkspaceID(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
+	var rows pgx.Rows
+	if wsID != "" {
+		if s.isWorkspaceAdmin(ctx, wsID, userID) {
+			rows, err = s.pool.Query(ctx, `
+				SELECT id::text, provider, name, config_encrypted, status, created_at, updated_at
+				FROM pm_connection c
+				WHERE c.workspace_id = $1::uuid
+				   OR EXISTS(SELECT 1 FROM pm_project_sync ps WHERE ps.connection_id = c.id AND ps.target_workspace_id = $1::uuid)
+				   OR c.created_by = $2::uuid
+				ORDER BY created_at ASC
+			`, wsID, userID)
+		} else {
+			rows, err = s.pool.Query(ctx, `
+				SELECT id::text, provider, name, config_encrypted, status, created_at, updated_at
+				FROM pm_connection c
+				WHERE c.workspace_id = $1::uuid
+				   OR EXISTS(SELECT 1 FROM pm_project_sync ps WHERE ps.connection_id = c.id AND ps.target_workspace_id = $1::uuid)
+				ORDER BY created_at ASC
+			`, wsID)
+		}
+	} else {
+		rows, err = s.pool.Query(ctx, `
+			SELECT id::text, provider, name, config_encrypted, status, created_at, updated_at
+			FROM pm_connection c
+			WHERE c.created_by = $1::uuid
+			   OR EXISTS(
+					SELECT 1 FROM pm_project_sync ps
+					JOIN member m ON m.workspace_id = ps.target_workspace_id
+					WHERE ps.connection_id = c.id AND m.user_id = $1::uuid
+			   )
+			   OR EXISTS(
+					SELECT 1 FROM member m
+					WHERE m.workspace_id = c.workspace_id AND m.user_id = $1::uuid
+			   )
+			ORDER BY created_at ASC
+		`, userID)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -398,16 +544,23 @@ func (s *Service) ListConnections(ctx context.Context, userID string) ([]Connect
 	return out, rows.Err()
 }
 
-func (s *Service) DeleteConnection(ctx context.Context, userID, connID string) error {
+func (s *Service) DeleteConnection(ctx context.Context, wsID, userID, connID string) error {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return err
+	}
+	if !s.canDeleteConnection(ctx, wsID, userID, connID) {
+		return ErrForbidden
+	}
 	tx, err := s.pool.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if _, err := tx.Exec(ctx, `DELETE FROM pm_project_sync WHERE connection_id = $1::uuid AND created_by = $2::uuid`, connID, userID); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM pm_project_sync WHERE connection_id = $1::uuid`, connID); err != nil {
 		return err
 	}
-	if _, err := tx.Exec(ctx, `DELETE FROM pm_connection WHERE id = $1::uuid AND created_by = $2::uuid`, connID, userID); err != nil {
+	if _, err := tx.Exec(ctx, `DELETE FROM pm_connection WHERE id = $1::uuid`, connID); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -442,12 +595,6 @@ func (s *Service) loadConnectionAndProvider(ctx context.Context, userID, connID 
 	return cfg, prov, nil
 }
 
-func (s *Service) firstConnectionID(ctx context.Context, userID, providerID string) string {
-	var connID string
-	_ = s.pool.QueryRow(ctx, `SELECT id::text FROM pm_connection WHERE created_by = $1::uuid AND provider = $2 ORDER BY created_at ASC LIMIT 1`, userID, providerID).Scan(&connID)
-	return connID
-}
-
 func (s *Service) requireActorUserKey(ctx context.Context, userID, providerID string) (string, error) {
 	uk := strings.TrimSpace(s.lookupUserExternalID(ctx, userID, providerID))
 	if uk == "" {
@@ -456,8 +603,15 @@ func (s *Service) requireActorUserKey(ctx context.Context, userID, providerID st
 	return uk, nil
 }
 
-func (s *Service) TestConnection(ctx context.Context, userID, connID string) error {
-	cfg, prov, err := s.loadConnectionAndProvider(ctx, userID, connID)
+func (s *Service) TestConnection(ctx context.Context, wsID, userID, connID string) error {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return err
+	}
+	if !s.canManageConnection(ctx, wsID, userID, connID) {
+		return ErrForbidden
+	}
+	cfg, prov, err := s.loadConnectionAndProvider(ctx, "", connID)
 	if err != nil {
 		return err
 	}
@@ -470,8 +624,12 @@ func (s *Service) TestConnection(ctx context.Context, userID, connID string) err
 	return prov.TestConnection(ctx, cfg)
 }
 
-func (s *Service) ListSpaces(ctx context.Context, userID, connID string) ([]RemoteProject, error) {
-	cfg, prov, err := s.loadConnectionAndProvider(ctx, userID, connID)
+func (s *Service) ListSpaces(ctx context.Context, wsID, userID, connID string) ([]RemoteProject, error) {
+	wsID, err := s.resolveMemberWorkspaceID(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
+	cfg, prov, err := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -482,8 +640,12 @@ func (s *Service) ListSpaces(ctx context.Context, userID, connID string) ([]Remo
 	return prov.ListSpaces(ctx, cfg, uk)
 }
 
-func (s *Service) GetSpaceSchema(ctx context.Context, userID, connID, projectKey string, types []string) (*SpaceSchema, error) {
-	cfg, prov, err := s.loadConnectionAndProvider(ctx, userID, connID)
+func (s *Service) GetSpaceSchema(ctx context.Context, wsID, userID, connID, projectKey string, types []string) (*SpaceSchema, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
+	cfg, prov, err := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 	if err != nil {
 		return nil, err
 	}
@@ -494,8 +656,12 @@ func (s *Service) GetSpaceSchema(ctx context.Context, userID, connID, projectKey
 	return prov.GetSpaceSchema(ctx, cfg, uk, projectKey, types)
 }
 
-func (s *Service) PreviewCount(ctx context.Context, userID, connID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error) {
-	cfg, prov, err := s.loadConnectionAndProvider(ctx, userID, connID)
+func (s *Service) PreviewCount(ctx context.Context, wsID, userID, connID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return 0, nil, err
+	}
+	cfg, prov, err := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -506,8 +672,12 @@ func (s *Service) PreviewCount(ctx context.Context, userID, connID, projectKey s
 	return prov.CountWorkItems(ctx, cfg, uk, projectKey, filter)
 }
 
-func (s *Service) GetSpaceMembers(ctx context.Context, userID, connID, projectKey string) ([]SpaceMemberMatch, map[string][]RoleDefinition, error) {
-	cfg, prov, err := s.loadConnectionAndProvider(ctx, userID, connID)
+func (s *Service) GetSpaceMembers(ctx context.Context, wsID, userID, connID, projectKey string) ([]SpaceMemberMatch, map[string][]RoleDefinition, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return nil, nil, err
+	}
+	cfg, prov, err := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -580,18 +750,22 @@ func (s *Service) GetSpaceMembers(ctx context.Context, userID, connID, projectKe
 	return out, roles, nil
 }
 
-func (s *Service) GetOverview(ctx context.Context, userID, providerID string) (*OverviewView, error) {
+func (s *Service) GetOverview(ctx context.Context, wsID, userID, providerID string) (*OverviewView, error) {
+	wsID, err := s.resolveMemberWorkspaceID(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
 	prov, err := s.provider(providerID)
 	if err != nil {
 		return nil, err
 	}
 	view := &OverviewView{
 		Provider:        providerID,
-		OAuthConfigured: s.isUserOAuthConfigured(ctx, userID, providerID),
+		OAuthConfigured: s.isUserOAuthConfigured(ctx, wsID, userID, providerID),
 		RemoteProjects:  []RemoteProject{},
 	}
 
-	connID := s.firstConnectionID(ctx, userID, providerID)
+	connID := s.firstConnectionIDForWorkspace(ctx, wsID, userID, providerID)
 	view.DefaultConnectionID = connID
 	view.HasConnection = connID != ""
 
@@ -601,7 +775,7 @@ func (s *Service) GetOverview(ctx context.Context, userID, providerID string) (*
 	}
 
 	if view.HasConnection && view.UserBound && strings.TrimSpace(view.UserKey) != "" {
-		cfg, _, loadErr := s.loadConnectionAndProvider(ctx, userID, connID)
+		cfg, _, loadErr := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 		if loadErr != nil {
 			view.SchemaError = loadErr.Error()
 		} else if spaces, pullErr := prov.ListSpaces(ctx, cfg, strings.TrimSpace(view.UserKey)); pullErr != nil {
@@ -634,7 +808,7 @@ type CreateProjectSyncInput struct {
 	AlsoCreateSync      bool                         `json:"also_create_sync"`
 }
 
-func (s *Service) normalizeSyncInput(ctx context.Context, userID, excludeSyncID string, in *CreateProjectSyncInput) error {
+func (s *Service) normalizeSyncInput(ctx context.Context, wsID, userID, excludeSyncID string, in *CreateProjectSyncInput) error {
 	providerID := in.Provider
 	if providerID == "" {
 		providerID = "feishu_project"
@@ -650,20 +824,44 @@ func (s *Service) normalizeSyncInput(ctx context.Context, userID, excludeSyncID 
 		return fmt.Errorf("请选择要同步的飞书空间")
 	}
 	if in.ConnectionID == "" {
-		in.ConnectionID = s.firstConnectionID(ctx, userID, providerID)
+		in.ConnectionID = s.firstConnectionIDForWorkspace(ctx, wsID, userID, providerID)
 	}
 	if in.ConnectionID == "" {
 		return fmt.Errorf("请先绑定外部应用实例")
 	}
+	if !s.canViewConnection(ctx, wsID, userID, in.ConnectionID) {
+		return ErrForbidden
+	}
 	var dupLink bool
-	if excludeSyncID != "" {
-		_ = s.pool.QueryRow(ctx, `
-			SELECT EXISTS(SELECT 1 FROM pm_project_sync WHERE connection_id = $1::uuid AND external_project_key = $2 AND created_by = $3::uuid AND id <> $4::uuid)
-		`, in.ConnectionID, in.ExternalProjectKey, userID, excludeSyncID).Scan(&dupLink)
+	if wsID != "" {
+		if excludeSyncID != "" {
+			_ = s.pool.QueryRow(ctx, `
+				SELECT EXISTS(
+					SELECT 1 FROM pm_project_sync
+					WHERE connection_id = $1::uuid AND external_project_key = $2
+					  AND (target_workspace_id = $3::uuid OR created_by = $4::uuid)
+					  AND id <> $5::uuid
+				)
+			`, in.ConnectionID, in.ExternalProjectKey, wsID, userID, excludeSyncID).Scan(&dupLink)
+		} else {
+			_ = s.pool.QueryRow(ctx, `
+				SELECT EXISTS(
+					SELECT 1 FROM pm_project_sync
+					WHERE connection_id = $1::uuid AND external_project_key = $2
+					  AND (target_workspace_id = $3::uuid OR created_by = $4::uuid)
+				)
+			`, in.ConnectionID, in.ExternalProjectKey, wsID, userID).Scan(&dupLink)
+		}
 	} else {
-		_ = s.pool.QueryRow(ctx, `
-			SELECT EXISTS(SELECT 1 FROM pm_project_sync WHERE connection_id = $1::uuid AND external_project_key = $2 AND created_by = $3::uuid)
-		`, in.ConnectionID, in.ExternalProjectKey, userID).Scan(&dupLink)
+		if excludeSyncID != "" {
+			_ = s.pool.QueryRow(ctx, `
+				SELECT EXISTS(SELECT 1 FROM pm_project_sync WHERE connection_id = $1::uuid AND external_project_key = $2 AND created_by = $3::uuid AND id <> $4::uuid)
+			`, in.ConnectionID, in.ExternalProjectKey, userID, excludeSyncID).Scan(&dupLink)
+		} else {
+			_ = s.pool.QueryRow(ctx, `
+				SELECT EXISTS(SELECT 1 FROM pm_project_sync WHERE connection_id = $1::uuid AND external_project_key = $2 AND created_by = $3::uuid)
+			`, in.ConnectionID, in.ExternalProjectKey, userID).Scan(&dupLink)
+		}
 	}
 	if dupLink {
 		return fmt.Errorf("该飞书空间已配置同步链路，请在已有链路上「补导历史」或「配置」")
@@ -706,29 +904,62 @@ func (s *Service) normalizeSyncInput(ctx context.Context, userID, excludeSyncID 
 	return nil
 }
 
-func populateDefaultOutboundMappings(statusMapping map[string]TypeStatusMapping) {
+func populateDefaultOutboundMappings(statusMapping map[string]TypeStatusMapping) bool {
+	changed := false
 	for typeKey, tm := range statusMapping {
 		if len(tm.Inbound) == 0 {
 			continue
 		}
-		if len(tm.Outbound) > 0 {
+		derived := deriveOutboundMapFromInbound(tm.Inbound)
+		if len(derived) == 0 {
 			continue
 		}
-		tm.Outbound = deriveOutboundMapFromInbound(tm.Inbound)
-		statusMapping[typeKey] = tm
+		if tm.Outbound == nil {
+			tm.Outbound = map[string]string{}
+		}
+		typeChanged := false
+		for localKey, remoteKey := range derived {
+			if _, exists := tm.Outbound[localKey]; !exists {
+				tm.Outbound[localKey] = remoteKey
+				typeChanged = true
+			}
+		}
+		if typeChanged {
+			statusMapping[typeKey] = tm
+			changed = true
+		}
 	}
+	return changed
 }
 
-func (s *Service) CreateProjectSync(ctx context.Context, userID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
-	if err := s.normalizeSyncInput(ctx, userID, "", &in); err != nil {
+func (s *Service) CreateProjectSync(ctx context.Context, wsID, userID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.normalizeSyncInput(ctx, wsID, userID, "", &in); err != nil {
 		return nil, err
 	}
 	targetWSID, err := s.resolveTargetWorkspace(ctx, userID, &in)
 	if err != nil {
 		return nil, err
 	}
+	if updatedFM, _, wtErr := s.syncWorkItemTypePropertyFromSchema(
+		ctx, "", targetWSID, in.ConnectionID, in.SyncActorUserID, in.Provider, in.ExternalProjectKey, in.WorkItemTypes, in.FieldMapping,
+	); wtErr != nil {
+		slog.Warn("pm: sync work item type property failed", "workspace_id", targetWSID, "error", wtErr)
+	} else if updatedFM != nil {
+		in.FieldMapping = updatedFM
+	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, in.ConnectionID, userID, &in); err != nil {
 		return nil, err
+	}
+	if hasMissingStatusMapping(in.WorkItemTypes, in.StatusMapping) {
+		if updatedMap, _, stErr := s.syncProjectStatuses(ctx, "", targetWSID, in.ConnectionID, in.SyncActorUserID, in.Provider, in.ExternalProjectKey, in.SyncDirection, in.WorkItemTypes, in.StatusMapping); stErr != nil {
+			slog.Warn("pm: sync statuses during create failed", "workspace_id", targetWSID, "error", stErr)
+		} else {
+			in.StatusMapping = updatedMap
+		}
 	}
 	if in.SyncDirection == "bidirectional" {
 		populateDefaultOutboundMappings(in.StatusMapping)
@@ -760,45 +991,85 @@ func (s *Service) CreateProjectSync(ctx context.Context, userID string, in Creat
 			slog.Warn("pm: create initial import job failed", "sync_id", idStr, "error", err)
 		}
 	}
-	return s.getProjectSync(ctx, userID, idStr)
+	return s.getProjectSyncByID(ctx, idStr)
 }
 
-func (s *Service) UpdateProjectSync(ctx context.Context, userID, syncID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
-	if err := s.normalizeSyncInput(ctx, userID, syncID, &in); err != nil {
+func (s *Service) UpdateProjectSync(ctx context.Context, wsID, userID, syncID string, in CreateProjectSyncInput) (*ProjectSyncView, error) {
+	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
+	if err != nil {
 		return nil, err
 	}
-	var connID, targetWSID string
-	if err := s.pool.QueryRow(ctx, `SELECT connection_id::text, target_workspace_id::text FROM pm_project_sync WHERE id = $1::uuid AND created_by = $2::uuid`, syncID, userID).Scan(&connID, &targetWSID); err != nil {
+	var connID, targetWSID, extProjectKey, createdBy string
+	var prevStatusRaw, prevFieldRaw []byte
+	if err := s.pool.QueryRow(ctx, `
+		SELECT connection_id::text, COALESCE(target_workspace_id::text, ''), external_project_key, COALESCE(created_by::text, ''), COALESCE(status_mapping, '{}'::jsonb), COALESCE(field_mapping, '{}'::jsonb)
+		FROM pm_project_sync WHERE id = $1::uuid
+	`, syncID).Scan(&connID, &targetWSID, &extProjectKey, &createdBy, &prevStatusRaw, &prevFieldRaw); err != nil {
 		return nil, err
+	}
+	if !s.isWorkspaceAdmin(ctx, targetWSID, userID) && createdBy != userID {
+		return nil, ErrForbidden
+	}
+	if in.ConnectionID == "" {
+		in.ConnectionID = connID
+	}
+	if in.ExternalProjectKey == "" {
+		in.ExternalProjectKey = extProjectKey
+	}
+	if err := s.normalizeSyncInput(ctx, wsID, userID, syncID, &in); err != nil {
+		return nil, err
+	}
+	prevFieldMap := map[string]string{}
+	_ = json.Unmarshal(prevFieldRaw, &prevFieldMap)
+	in.FieldMapping = mergePreservedFieldMapping(prevFieldMap, in.FieldMapping)
+	if updatedFM, _, wtErr := s.syncWorkItemTypePropertyFromSchema(
+		ctx, "", targetWSID, connID, in.SyncActorUserID, in.Provider, extProjectKey, in.WorkItemTypes, in.FieldMapping,
+	); wtErr != nil {
+		slog.Warn("pm: sync work item type property during update failed", "sync_id", syncID, "error", wtErr)
+	} else if updatedFM != nil {
+		in.FieldMapping = updatedFM
 	}
 	if err := s.ensureWorkspaceStatuses(ctx, targetWSID, connID, userID, &in); err != nil {
 		return nil, err
 	}
+	if hasMissingStatusMapping(in.WorkItemTypes, in.StatusMapping) {
+		if updatedMap, _, stErr := s.syncProjectStatuses(ctx, "", targetWSID, connID, in.SyncActorUserID, in.Provider, extProjectKey, in.SyncDirection, in.WorkItemTypes, in.StatusMapping); stErr != nil {
+			slog.Warn("pm: sync statuses during update failed", "sync_id", syncID, "error", stErr)
+		} else {
+			in.StatusMapping = updatedMap
+		}
+	}
 	if in.SyncDirection == "bidirectional" {
 		populateDefaultOutboundMappings(in.StatusMapping)
 	}
-	_, err := s.pool.Exec(ctx, `
+	newStatusJSON := marshalJSONString(in.StatusMapping, "{}")
+	_, err = s.pool.Exec(ctx, `
 		UPDATE pm_project_sync SET
-			sync_direction = $3,
-			work_item_types = $4::jsonb,
-			workflow_mode_by_type = $5::jsonb,
-			status_mapping = $6::jsonb,
-			owner_role_mapping = $7::jsonb,
-			member_mapping = $8::jsonb,
-			scope_filter = $9::jsonb,
-			sync_options = $10::jsonb,
-			field_mapping = $11::jsonb,
-			sync_actor_user_id = $12::uuid,
+			sync_direction = $2,
+			work_item_types = $3::jsonb,
+			workflow_mode_by_type = $4::jsonb,
+			status_mapping = $5::jsonb,
+			owner_role_mapping = $6::jsonb,
+			member_mapping = $7::jsonb,
+			scope_filter = $8::jsonb,
+			sync_options = $9::jsonb,
+			field_mapping = $10::jsonb,
+			sync_actor_user_id = $11::uuid,
 			last_sync_error = '',
 			updated_at = NOW()
-		WHERE id = $1::uuid AND created_by = $2::uuid
-	`, syncID, userID, in.SyncDirection, marshalJSONString(in.WorkItemTypes, "[]"),
+		WHERE id = $1::uuid
+	`, syncID, in.SyncDirection, marshalJSONString(in.WorkItemTypes, "[]"),
 		marshalJSONString(in.WorkflowModeByType, "{}"),
-		marshalJSONString(in.StatusMapping, "{}"), marshalJSONString(in.OwnerRoleMapping, "{}"),
+		newStatusJSON, marshalJSONString(in.OwnerRoleMapping, "{}"),
 		marshalJSONString(in.MemberMapping, "{}"), marshalJSONString(in.ScopeFilter, "{}"),
 		marshalJSONString(in.SyncOptions, "{}"), marshalJSONString(in.FieldMapping, "{}"), in.SyncActorUserID)
 	if err != nil {
 		return nil, err
+	}
+	prevStatusMap := map[string]TypeStatusMapping{}
+	_ = json.Unmarshal(prevStatusRaw, &prevStatusMap)
+	if len(in.StatusMapping) > 0 && marshalJSONString(prevStatusMap, "{}") != newStatusJSON {
+		go s.refreshLinkedStatuses(context.Background(), targetWSID, connID, extProjectKey, in.SyncActorUserID, in.Provider, cloneStatusMapping(in.StatusMapping))
 	}
 	if in.ImportHistory {
 		var connID, wsID, extKey string
@@ -806,11 +1077,11 @@ func (s *Service) UpdateProjectSync(ctx context.Context, userID, syncID string, 
 			_, _ = s.createImportJob(ctx, wsID, connID, syncID, "", "sync_backfill", userID, extKey, in.ScopeFilter, in.WorkItemTypes)
 		}
 	}
-	return s.getProjectSync(ctx, userID, syncID)
+	return s.getProjectSyncByID(ctx, syncID)
 }
 
-func (s *Service) getProjectSync(ctx context.Context, userID, syncID string) (*ProjectSyncView, error) {
-	items, err := s.listProjectSyncsWhere(ctx, `WHERE ps.created_by = $1::uuid AND ps.id = $2::uuid`, userID, syncID)
+func (s *Service) getProjectSyncByID(ctx context.Context, syncID string) (*ProjectSyncView, error) {
+	items, err := s.listProjectSyncsWhere(ctx, `WHERE ps.id = $1::uuid`, syncID)
 	if err != nil {
 		return nil, err
 	}
@@ -820,8 +1091,21 @@ func (s *Service) getProjectSync(ctx context.Context, userID, syncID string) (*P
 	return &items[0], nil
 }
 
-func (s *Service) ListProjectSyncs(ctx context.Context, userID string) ([]ProjectSyncView, error) {
-	return s.listProjectSyncsWhere(ctx, `WHERE ps.created_by = $1::uuid`, userID)
+func (s *Service) ListProjectSyncs(ctx context.Context, wsID, userID string) ([]ProjectSyncView, error) {
+	wsID, err := s.resolveMemberWorkspaceID(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
+	if wsID != "" {
+		if s.isWorkspaceAdmin(ctx, wsID, userID) {
+			return s.listProjectSyncsWhere(ctx, `WHERE ps.target_workspace_id = $1::uuid OR ps.created_by = $2::uuid`, wsID, userID)
+		}
+		return s.listProjectSyncsWhere(ctx, `WHERE ps.target_workspace_id = $1::uuid`, wsID)
+	}
+	return s.listProjectSyncsWhere(ctx, `
+		WHERE ps.created_by = $1::uuid
+		   OR EXISTS(SELECT 1 FROM member m WHERE m.workspace_id = ps.target_workspace_id AND m.user_id = $1::uuid)
+	`, userID)
 }
 
 func (s *Service) listProjectSyncsWhere(ctx context.Context, where string, args ...any) ([]ProjectSyncView, error) {
@@ -878,29 +1162,47 @@ func (s *Service) listProjectSyncsWhere(ctx context.Context, where string, args 
 	return out, rows.Err()
 }
 
-func (s *Service) DeleteProjectSync(ctx context.Context, userID, syncID string) error {
-	_, err := s.pool.Exec(ctx, `DELETE FROM pm_project_sync WHERE id = $1::uuid AND created_by = $2::uuid`, syncID, userID)
+func (s *Service) DeleteProjectSync(ctx context.Context, wsID, userID, syncID string) error {
+	if _, err := s.requireWorkspaceAdmin(ctx, wsID, userID); err != nil {
+		return err
+	}
+	var targetWSID, createdBy string
+	err := s.pool.QueryRow(ctx, `
+		SELECT COALESCE(target_workspace_id::text, ''), COALESCE(created_by::text, '')
+		FROM pm_project_sync WHERE id = $1::uuid
+	`, syncID).Scan(&targetWSID, &createdBy)
+	if err != nil {
+		return err
+	}
+	if !s.isWorkspaceAdmin(ctx, targetWSID, userID) && createdBy != userID {
+		return ErrForbidden
+	}
+	_, err = s.pool.Exec(ctx, `DELETE FROM pm_project_sync WHERE id = $1::uuid`, syncID)
 	return err
 }
 
 // SyncProject pulls incremental work items inline, or queues an async job for full / first-time syncs.
 func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, full bool) (int, string, error) {
-	var connID, wsID, extProjectKey, cursor, actorID, providerID string
-	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw []byte
+	var connID, wsID, extProjectKey, cursor, actorID, providerID, syncDir string
+	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw, fdRaw []byte
 	var lastSyncedAt *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT ps.connection_id::text, ps.target_workspace_id::text, ps.external_project_key,
 		       ps.work_item_types, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping, ps.scope_filter,
-		       ps.sync_cursor, ps.last_synced_at, COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, '')
+		       COALESCE(ps.field_mapping, '{}'::jsonb), ps.sync_cursor, ps.last_synced_at,
+		       COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, ''), ps.sync_direction
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.id = $1::uuid AND ps.sync_enabled = TRUE
-	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &cursor, &lastSyncedAt, &actorID, &providerID)
+	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &fdRaw, &cursor, &lastSyncedAt, &actorID, &providerID, &syncDir)
 	if err != nil {
 		return 0, "", err
 	}
 	isManual := actorUserID != ""
 	if isManual {
+		if !s.isWorkspaceAdmin(ctx, wsID, actorUserID) {
+			return 0, "", ErrForbidden
+		}
 		actorID = actorUserID
 	}
 	if actorID == "" {
@@ -916,8 +1218,31 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 
 	var types []string
 	var scope ScopeFilterConfig
+	var statusMap map[string]TypeStatusMapping
+	var fieldMap map[string]string
 	_ = json.Unmarshal(typesRaw, &types)
 	_ = json.Unmarshal(scopeRaw, &scope)
+	_ = json.Unmarshal(stRaw, &statusMap)
+	_ = json.Unmarshal(fdRaw, &fieldMap)
+	hadEmptyMapping := len(statusMap) == 0
+
+	if full || isManual || hasMissingWorkItemTypeMapping(types, fieldMap) {
+		if _, _, wtErr := s.syncWorkItemTypePropertyFromSchema(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, types, fieldMap); wtErr != nil {
+			slog.Warn("pm: sync work item type property failed", "sync_id", syncID, "error", wtErr)
+		}
+	}
+
+	if full || isManual || hasMissingStatusMapping(types, statusMap) {
+		updatedMap, statusChanged, stErr := s.syncProjectStatuses(ctx, syncID, wsID, connID, actorID, providerID, extProjectKey, syncDir, types, statusMap)
+		if stErr != nil {
+			slog.Warn("pm: sync project statuses failed", "sync_id", syncID, "error", stErr)
+		} else {
+			statusMap = updatedMap
+			if !isManual && hadEmptyMapping && statusChanged {
+				go s.refreshLinkedStatuses(context.Background(), wsID, connID, extProjectKey, actorID, providerID, cloneStatusMapping(statusMap))
+			}
+		}
+	}
 
 	// Full sync or a first-time manual sync with no linked rows can be huge (tens of thousands of items):
 	// run it in the background import worker instead of blocking the HTTP request past proxy timeouts.
@@ -935,10 +1260,8 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 		}
 	}
 
-	var statusMap map[string]TypeStatusMapping
 	var ownerMap map[string]OwnerRoleRule
 	var memberMap MemberMappingConfig
-	_ = json.Unmarshal(stRaw, &statusMap)
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
 
@@ -1032,7 +1355,11 @@ func (s *Service) runPullLoop(
 	pulledCreated, pulledUpdated := s.pullMissingParentStories(ctx, wsID, connID, extProjectKey, actorID, providerID, cfg, prov, uk, statusMap, ownerMap, memberMap)
 	created += pulledCreated
 	updated += pulledUpdated
+	subCreated, subUpdated := s.pullMissingChildSubTasks(ctx, wsID, connID, extProjectKey, actorID, providerID, cfg, prov, uk, filter.WorkItemTypes, statusMap, ownerMap, memberMap)
+	created += subCreated
+	updated += subUpdated
 	s.backfillParentIssues(ctx, connID, extProjectKey)
+	s.backfillSprintLinks(ctx, wsID, connID, extProjectKey)
 	return created, updated, failed, nil
 }
 
@@ -1100,6 +1427,10 @@ func (s *Service) pullMissingParentStories(
 	if len(toFetch) == 0 {
 		return 0, 0
 	}
+	const maxStoriesPerPass = 120
+	if len(toFetch) > maxStoriesPerPass {
+		toFetch = toFetch[:maxStoriesPerPass]
+	}
 
 	deltas, pullErr := prov.PullWorkItemsByIDs(ctx, cfg, actorExtID, extProjectKey, "story", toFetch)
 	if pullErr != nil {
@@ -1138,6 +1469,123 @@ func (s *Service) pullMissingParentStories(
 		s.parentCacheMu.Unlock()
 	}
 	return created, updated
+}
+
+func (s *Service) pullMissingChildSubTasks(
+	ctx context.Context,
+	wsID, connID, extProjectKey, actorID, providerID string,
+	cfg ConnectionConfig,
+	prov PMProvider,
+	actorExtID string,
+	filterTypes []string,
+	statusMap map[string]TypeStatusMapping,
+	ownerMap map[string]OwnerRoleRule,
+	memberMap MemberMappingConfig,
+) (int, int) {
+	if s.pool == nil || prov == nil {
+		return 0, 0
+	}
+	subTaskPuller, ok := prov.(StorySubTaskPuller)
+	if !ok {
+		return 0, 0
+	}
+	if len(filterTypes) > 0 && !containsTypeKey(filterTypes, "sub_task") {
+		return 0, 0
+	}
+
+	rows, err := s.pool.Query(ctx, `
+		SELECT sl.external_story_id
+		FROM pm_story_link sl
+		WHERE sl.connection_id = $1::uuid
+		  AND sl.external_project_key = $2
+		  AND sl.external_story_id <> ''
+		ORDER BY
+		  EXISTS (
+			SELECT 1 FROM pm_issue_link cl
+			WHERE cl.connection_id = sl.connection_id
+			  AND cl.external_project_key = sl.external_project_key
+			  AND cl.external_issue_type = 'sub_task'
+			  AND COALESCE(NULLIF(cl.external_parent_story_id, ''), cl.external_parent_issue_id) = sl.external_story_id
+		  ) ASC,
+		  sl.updated_at DESC
+		LIMIT 2000
+	`, connID, extProjectKey)
+	if err != nil {
+		return 0, 0
+	}
+	var candidates []string
+	for rows.Next() {
+		var id string
+		if rows.Scan(&id) == nil && id != "" {
+			candidates = append(candidates, id)
+		}
+	}
+	rows.Close()
+	if len(candidates) == 0 {
+		return 0, 0
+	}
+
+	now := time.Now()
+	s.parentCacheMu.Lock()
+	toFetch := make([]string, 0, len(candidates))
+	for _, id := range candidates {
+		cacheKey := connID + ":" + extProjectKey + ":" + id
+		if s.checkedStorySubTasks != nil {
+			if exp, cached := s.checkedStorySubTasks[cacheKey]; cached && now.Before(exp) {
+				continue
+			}
+		}
+		toFetch = append(toFetch, id)
+	}
+	s.parentCacheMu.Unlock()
+	if len(toFetch) == 0 {
+		return 0, 0
+	}
+	const maxStoriesPerPass = 120
+	if len(toFetch) > maxStoriesPerPass {
+		toFetch = toFetch[:maxStoriesPerPass]
+	}
+
+	deltas, pullErr := subTaskPuller.PullSubTasksForStories(ctx, cfg, actorExtID, extProjectKey, toFetch)
+	var created, updated int
+	for _, d := range deltas {
+		wasNew, applyErr := s.applyDelta(ctx, wsID, connID, actorID, providerID, extProjectKey, statusMap, ownerMap, memberMap, d)
+		if applyErr != nil {
+			slog.Warn("pm: apply missing child sub-task failed", "sub_task_id", d.ExternalIssueID, "error", applyErr)
+			continue
+		}
+		if wasNew {
+			created++
+		} else {
+			updated++
+		}
+	}
+
+	if pullErr != nil {
+		slog.Warn("pm: pull missing child sub-tasks failed", "project_key", extProjectKey, "checked_stories", len(toFetch), "pulled_subtasks", len(deltas), "created", created, "updated", updated, "error", pullErr)
+		return created, updated
+	}
+
+	exp := now.Add(6 * time.Hour)
+	s.parentCacheMu.Lock()
+	if s.checkedStorySubTasks == nil {
+		s.checkedStorySubTasks = make(map[string]time.Time)
+	}
+	for _, id := range toFetch {
+		s.checkedStorySubTasks[connID+":"+extProjectKey+":"+id] = exp
+	}
+	s.parentCacheMu.Unlock()
+	slog.Info("pm: checked missing child sub-tasks", "project_key", extProjectKey, "checked_stories", len(toFetch), "pulled_subtasks", len(deltas), "created", created, "updated", updated)
+	return created, updated
+}
+
+func containsTypeKey(types []string, target string) bool {
+	for _, t := range types {
+		if strings.EqualFold(strings.TrimSpace(t), target) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Service) HandleWebhook(ctx context.Context, providerID, connID string, r *http.Request) (int, error) {
@@ -1239,32 +1687,61 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 	sprintUUID, _ := s.resolveSprintUUID(ctx, connID, extProjectKey, delta.SprintExternalID)
+	if !sprintUUID.Valid && parentIssueID.Valid {
+		_ = s.pool.QueryRow(ctx, `
+			SELECT COALESCE(i.sprint_id, l.sprint_id)
+			FROM issue i
+			LEFT JOIN pm_issue_link l ON l.issue_id = i.id
+			WHERE i.id = $1::uuid
+		`, parentIssueID).Scan(&sprintUUID)
+	}
+	if !sprintUUID.Valid && parentStoryID != "" {
+		_ = s.pool.QueryRow(ctx, `
+			SELECT COALESCE(ri.sprint_id, rl.sprint_id)
+			FROM pm_story_link sl
+			LEFT JOIN issue ri ON ri.id = sl.root_issue_id
+			LEFT JOIN pm_issue_link rl ON rl.issue_id = sl.root_issue_id
+			WHERE sl.connection_id = $1::uuid AND sl.external_project_key = $2 AND sl.external_story_id = $3
+			LIMIT 1
+		`, connID, extProjectKey, parentStoryID).Scan(&sprintUUID)
+	}
 
-	var existingIssueID string
+	var existingIssueID, existingLocalStatus string
 	var existingUpdatedAt, existingPushedAt *time.Time
 	var existingHash, existingOrigin string
+	var existingLinkSprintID, existingIssueSprintID pgtype.UUID
 	err := s.pool.QueryRow(ctx, `
-		SELECT issue_id::text, remote_updated_at, last_sync_hash, last_sync_origin, last_local_pushed_at
-		FROM pm_issue_link
-		WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_issue_id = $3
-	`, connID, delta.ExternalProjectKey, delta.ExternalIssueID).Scan(&existingIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt)
+		SELECT l.issue_id::text, l.remote_updated_at, l.last_sync_hash, l.last_sync_origin, l.last_local_pushed_at, COALESCE(i.status, ''),
+		       l.sprint_id, i.sprint_id
+		FROM pm_issue_link l
+		LEFT JOIN issue i ON i.id = l.issue_id
+		WHERE l.connection_id = $1::uuid AND l.external_project_key = $2 AND l.external_issue_id = $3
+	`, connID, delta.ExternalProjectKey, delta.ExternalIssueID).Scan(
+		&existingIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt, &existingLocalStatus,
+		&existingLinkSprintID, &existingIssueSprintID,
+	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
 	isNew := existingIssueID == ""
-	if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) {
-		return false, nil
-	}
 	newHash := hashDelta(delta)
-	if existingHash == newHash && !isNew {
-		return false, nil
-	}
 	if !isNew && shouldSkipEchoDelta(existingOrigin, existingPushedAt, delta.RemoteUpdatedAt) {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_issue_link SET remote_updated_at = $2, last_sync_hash = $3, updated_at = NOW() WHERE issue_id = $1::uuid`, existingIssueID, delta.RemoteUpdatedAt, newHash)
 		return false, nil
 	}
 
 	mappedStatus := mapStatusTyped(statusMap, delta)
+	statusMismatch := !isNew && existingOrigin != "local" && existingLocalStatus != "" && existingLocalStatus != mappedStatus
+	sprintMismatch := !isNew && existingOrigin != "local" && sprintUUID.Valid &&
+		(existingLinkSprintID != sprintUUID || existingIssueSprintID != sprintUUID)
+	if !statusMismatch && !sprintMismatch {
+		if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) {
+			return false, nil
+		}
+		if existingHash == newHash && !isNew {
+			return false, nil
+		}
+	}
 	priority := normalizePriority(delta.Priority)
 	assigneeUUID, assigneeType := s.resolveAssignee(ctx, wsID, providerID, delta, ownerMap[delta.ExternalIssueType], memberMap, fallbackCreatorID)
 
@@ -1356,8 +1833,8 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 
-	if err := s.ensureTypeLabel(ctx, wsID, existingIssueID, delta); err != nil {
-		slog.Warn("pm: attach work item type label failed", "issue_id", existingIssueID, "error", err)
+	if err := s.ensureWorkItemTypeValue(ctx, wsID, connID, extProjectKey, existingIssueID, delta); err != nil {
+		slog.Warn("pm: attach work item type property failed", "issue_id", existingIssueID, "error", err)
 	}
 
 	if len(delta.Nodes) > 0 {
@@ -1366,71 +1843,6 @@ func (s *Service) applyIssueDelta(
 		}
 	}
 	return isNew, nil
-}
-
-func (s *Service) ensureTypeLabel(ctx context.Context, wsID, issueID string, delta CanonicalWorkItemDelta) error {
-	typeName, _ := delta.RemoteFields["work_item_type_name"].(string)
-	if strings.TrimSpace(typeName) == "" {
-		typeName = delta.ExternalIssueType
-	}
-	if typeName == "" {
-		return nil
-	}
-	cacheKey := wsID + ":" + typeName
-	s.labelMu.Lock()
-	labelID, ok := s.labelIDs[cacheKey]
-	s.labelMu.Unlock()
-	if !ok {
-		err := s.pool.QueryRow(ctx, `
-			SELECT id FROM issue_label WHERE workspace_id = $1::uuid AND resource_type = 'issue' AND lower(name) = lower($2) LIMIT 1
-		`, wsID, typeName).Scan(&labelID)
-		if errors.Is(err, pgx.ErrNoRows) {
-			wsUUID, parseErr := parseUUID(wsID)
-			if parseErr != nil {
-				return parseErr
-			}
-			lbl, createErr := s.queries.CreateLabel(ctx, db.CreateLabelParams{
-				WorkspaceID:  wsUUID,
-				ResourceType: "issue",
-				Name:         typeName,
-				Description:  "从飞书项目同步的工作项类型",
-				Color:        labelColorForType(delta.ExternalIssueType),
-			})
-			if createErr != nil {
-				return createErr
-			}
-			labelID = lbl.ID
-		} else if err != nil {
-			return err
-		}
-		s.labelMu.Lock()
-		s.labelIDs[cacheKey] = labelID
-		s.labelMu.Unlock()
-	}
-	issueUUID, err := parseUUID(issueID)
-	if err != nil {
-		return err
-	}
-	wsUUID, err := parseUUID(wsID)
-	if err != nil {
-		return err
-	}
-	return s.queries.AttachLabelToIssueOnCreate(ctx, db.AttachLabelToIssueOnCreateParams{
-		IssueID:     issueUUID,
-		LabelID:     labelID,
-		WorkspaceID: wsUUID,
-	})
-}
-
-func labelColorForType(typeKey string) string {
-	switch typeKey {
-	case "story":
-		return "#2563eb"
-	case "issue":
-		return "#ea580c"
-	default:
-		return "#64748b"
-	}
 }
 
 func (s *Service) applyStoryDelta(
@@ -1442,31 +1854,47 @@ func (s *Service) applyStoryDelta(
 	extProjectKey string,
 	delta CanonicalWorkItemDelta,
 ) (bool, error) {
-	var existingProjectID, rootIssueID string
+	var existingProjectID, rootIssueID, existingProjectStatus string
 	var existingUpdatedAt, existingPushedAt *time.Time
 	var existingHash, existingOrigin string
+	var existingRootLinkSprint, existingRootIssueSprint pgtype.UUID
 	err := s.pool.QueryRow(ctx, `
-		SELECT project_id::text, COALESCE(root_issue_id::text, ''), remote_updated_at, last_sync_hash, COALESCE(last_sync_origin, 'remote'), last_local_pushed_at
-		FROM pm_story_link
-		WHERE connection_id = $1::uuid AND external_project_key = $2 AND external_story_id = $3
-	`, connID, extProjectKey, delta.ExternalIssueID).Scan(&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash, &existingOrigin, &existingPushedAt)
+		SELECT sl.project_id::text, COALESCE(sl.root_issue_id::text, ''), sl.remote_updated_at, sl.last_sync_hash,
+		       COALESCE(sl.last_sync_origin, 'remote'), sl.last_local_pushed_at, COALESCE(p.status, ''),
+		       il.sprint_id, ri.sprint_id
+		FROM pm_story_link sl
+		LEFT JOIN project p ON p.id = sl.project_id
+		LEFT JOIN pm_issue_link il ON il.issue_id = sl.root_issue_id
+		LEFT JOIN issue ri ON ri.id = sl.root_issue_id
+		WHERE sl.connection_id = $1::uuid AND sl.external_project_key = $2 AND sl.external_story_id = $3
+	`, connID, extProjectKey, delta.ExternalIssueID).Scan(
+		&existingProjectID, &rootIssueID, &existingUpdatedAt, &existingHash,
+		&existingOrigin, &existingPushedAt, &existingProjectStatus,
+		&existingRootLinkSprint, &existingRootIssueSprint,
+	)
 	if err != nil && !errors.Is(err, pgx.ErrNoRows) {
 		return false, err
 	}
 	isNew := existingProjectID == ""
-	if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) && rootIssueID != "" {
-		return false, nil
-	}
 	newHash := hashDelta(delta)
-	if existingHash == newHash && !isNew && rootIssueID != "" {
-		return false, nil
-	}
 	if !isNew && shouldSkipEchoDelta(existingOrigin, existingPushedAt, delta.RemoteUpdatedAt) {
 		_, _ = s.pool.Exec(ctx, `UPDATE pm_story_link SET remote_updated_at = $2, last_sync_hash = $3, updated_at = NOW() WHERE project_id = $1::uuid`, existingProjectID, delta.RemoteUpdatedAt, newHash)
 		return false, nil
 	}
 
-	projStatus := mapProjectStatus(statusMap["story"], delta)
+	projStatus := s.mapProjectStatusWithCatalog(ctx, wsID, statusMap["story"], delta)
+	statusMismatch := !isNew && existingOrigin != "local" && existingProjectStatus != "" && existingProjectStatus != projStatus
+	desiredSprintUUID, hasDesiredSprint := s.resolveSprintUUID(ctx, connID, extProjectKey, delta.SprintExternalID)
+	sprintMismatch := !isNew && existingOrigin != "local" && hasDesiredSprint &&
+		(existingRootLinkSprint != desiredSprintUUID || existingRootIssueSprint != desiredSprintUUID)
+	if !statusMismatch && !sprintMismatch {
+		if existingUpdatedAt != nil && !delta.RemoteUpdatedAt.IsZero() && !delta.RemoteUpdatedAt.After(*existingUpdatedAt) && rootIssueID != "" {
+			return false, nil
+		}
+		if existingHash == newHash && !isNew && rootIssueID != "" {
+			return false, nil
+		}
+	}
 	assigneeUUID, _ := s.resolveAssignee(ctx, wsID, providerID, delta, ownerMap["story"], memberMap, fallbackCreatorID)
 	creatorUUID := pgtype.UUID{}
 	if fallbackCreatorID != "" {
@@ -1537,7 +1965,6 @@ func (s *Service) applyStoryDelta(
 	}
 	rootDelta := delta
 	rootDelta.ParentExternalIssueID = ""
-	rootDelta.SprintExternalID = ""
 	rootCreated, err := s.applyIssueDelta(ctx, wsID, connID, fallbackCreatorID, providerID, extProjectKey, projUUID, "", "", statusMap, ownerMap, memberMap, rootDelta)
 	if err != nil {
 		return false, err
@@ -1605,6 +2032,30 @@ func extractNumericMillis(v any) float64 {
 		}
 	}
 	return 0
+}
+
+func (s *Service) mapProjectStatusWithCatalog(ctx context.Context, wsID string, tm TypeStatusMapping, delta CanonicalWorkItemDelta) string {
+	if m, ok := tm.Inbound[delta.RemoteStatus]; ok && m != "" {
+		switch m {
+		case "done", "completed":
+			return "completed"
+		case "cancelled":
+			return "cancelled"
+		case "in_progress", "paused", "planned":
+			return m
+		}
+		switch s.issueStatusCategory(ctx, wsID, m) {
+		case "done":
+			return "completed"
+		case "closed":
+			return "cancelled"
+		case "started":
+			return "in_progress"
+		case "unstarted":
+			return "planned"
+		}
+	}
+	return mapProjectStatus(tm, delta)
 }
 
 func mapProjectStatus(tm TypeStatusMapping, delta CanonicalWorkItemDelta) string {
@@ -1726,9 +2177,8 @@ func (s *Service) resolveAssignee(
 }
 
 func (s *Service) isWorkspaceMember(ctx context.Context, wsID, userID string) bool {
-	var exists bool
-	_ = s.pool.QueryRow(ctx, `SELECT EXISTS(SELECT 1 FROM member WHERE workspace_id = $1::uuid AND user_id = $2::uuid)`, wsID, userID).Scan(&exists)
-	return exists
+	_, ok := s.workspaceRole(ctx, wsID, userID)
+	return ok
 }
 
 func (s *Service) replaceWorkflowNodes(ctx context.Context, issueID string, nodes []CanonicalWorkflowNode) error {
@@ -1770,13 +2220,17 @@ func (s *Service) GetUserBinding(ctx context.Context, userID, provider string) (
 	return &v, nil
 }
 
-func (s *Service) UpsertUserBinding(ctx context.Context, userID, provider, manualUserKey string) (*UserBindingView, error) {
+func (s *Service) UpsertUserBinding(ctx context.Context, wsID, userID, provider, manualUserKey string) (*UserBindingView, error) {
+	wsID, err := s.resolveMemberWorkspaceID(ctx, wsID, userID)
+	if err != nil {
+		return nil, err
+	}
 	prov, err := s.provider(provider)
 	if err != nil {
 		return nil, err
 	}
 
-	connID := s.firstConnectionID(ctx, userID, provider)
+	connID := s.firstConnectionIDForWorkspace(ctx, wsID, userID, provider)
 	bindSource := "manual"
 	var unionID, email string
 	if strings.TrimSpace(manualUserKey) == "" {
@@ -1807,7 +2261,7 @@ func (s *Service) UpsertUserBinding(ctx context.Context, userID, provider, manua
 	var extID string
 	var meta map[string]any
 	if connID != "" {
-		cfg, _, loadErr := s.loadConnectionAndProvider(ctx, userID, connID)
+		cfg, _, loadErr := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 		if loadErr != nil {
 			return nil, loadErr
 		}
@@ -1994,12 +2448,23 @@ func (s *Service) TransitionIssue(ctx context.Context, wsID, userID, issueID str
 	return s.GetIssueDetail(ctx, wsID, userID, issueID, true)
 }
 
-func (s *Service) ListSyncLogs(ctx context.Context, userID, syncID string) ([]SyncLogView, error) {
-	var exists bool
-	if err := s.pool.QueryRow(ctx, `
-		SELECT EXISTS(SELECT 1 FROM pm_project_sync WHERE id = $1::uuid AND created_by = $2::uuid)
-	`, syncID, userID).Scan(&exists); err != nil || !exists {
-		return nil, fmt.Errorf("未找到同步链路")
+func (s *Service) ListSyncLogs(ctx context.Context, wsID, userID, syncID string) ([]SyncLogView, error) {
+	if _, err := s.resolveMemberWorkspaceID(ctx, wsID, userID); err != nil {
+		return nil, err
+	}
+	var targetWSID, createdBy string
+	err := s.pool.QueryRow(ctx, `
+		SELECT COALESCE(target_workspace_id::text, ''), COALESCE(created_by::text, '')
+		FROM pm_project_sync WHERE id = $1::uuid
+	`, syncID).Scan(&targetWSID, &createdBy)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, pgx.ErrNoRows
+	}
+	if err != nil {
+		return nil, err
+	}
+	if createdBy != userID && !s.isWorkspaceMember(ctx, targetWSID, userID) {
+		return nil, ErrForbidden
 	}
 	rows, err := s.pool.Query(ctx, `
 		SELECT l.id::text, l.direction, l.event_type, l.entity_type, l.entity_id,

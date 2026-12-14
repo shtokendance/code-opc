@@ -115,6 +115,84 @@ describe("issue surface view store registry", () => {
     expect(custom.hiddenStatuses).toEqual(["done"]);
   });
 
+  it("enables card labels on v1 built-in surfaces while leaving saved views and v2 overrides alone", async () => {
+    localStorage.setItem(
+      `${ISSUE_SURFACE_VIEW_STORAGE_KEY}:acme`,
+      JSON.stringify({
+        version: 1,
+        state: {
+          surfaces: {
+            "workspace:v1": {
+              state: {
+                cardProperties: {
+                  description: true,
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+            "project:v1": {
+              state: {
+                cardProperties: {
+                  project: false,
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+            "view:saved": {
+              state: {
+                cardProperties: {
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+          },
+        },
+      }),
+    );
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+
+    const workspace = getIssueSurfaceViewStore("workspace:v1").getState();
+    expect(workspace.cardProperties.labels).toBe(true);
+    expect(workspace.cardProperties.description).toBe(true);
+
+    const project = getIssueSurfaceViewStore("project:v1").getState();
+    expect(project.cardProperties.labels).toBe(true);
+    expect(project.cardProperties.project).toBe(false);
+
+    const savedView = getIssueSurfaceViewStore("view:saved").getState();
+    expect(savedView.cardProperties.labels).toBe(false);
+
+    localStorage.setItem(
+      `${ISSUE_SURFACE_VIEW_STORAGE_KEY}:beta`,
+      JSON.stringify({
+        version: 2,
+        state: {
+          surfaces: {
+            "workspace:explicit": {
+              state: {
+                cardProperties: {
+                  labels: false,
+                },
+              },
+              updatedAt: "2026-01-01T00:00:00Z",
+            },
+          },
+        },
+      }),
+    );
+    setCurrentWorkspace("beta", "ws_b");
+    await flush();
+
+    expect(
+      getIssueSurfaceViewStore("workspace:explicit").getState().cardProperties
+        .labels,
+    ).toBe(false);
+  });
+
   it("omits the redundant project property only on fresh project surfaces", async () => {
     setCurrentWorkspace("acme", "ws_a");
     await flush();
@@ -268,6 +346,48 @@ describe("issue surface view store registry", () => {
     expect(view.getState().agentIdleFilter).toBe(true);
     view.getState().clearFilters();
     expect(view.getState().agentIdleFilter).toBe(false);
+  });
+
+  it("persists assigneeTypeFilter per workspace, clears it with clearFilters, and backfills legacy saved-view snapshots once", async () => {
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+    const surface = getIssueSurfaceViewStore("workspace:all");
+    surface.getState().setAssigneeTypeFilter("agents");
+    surface.getState().togglePriorityFilter("high");
+    expect(surface.getState().assigneeTypeFilter).toBe("agents");
+    expect(surface.getState().priorityFilters).toEqual(["high"]);
+
+    setCurrentWorkspace("beta", "ws_b");
+    await flush();
+    expect(surface.getState().assigneeTypeFilter).toBe("all");
+
+    setCurrentWorkspace("acme", "ws_a");
+    await flush();
+    expect(surface.getState().assigneeTypeFilter).toBe("agents");
+    surface.getState().clearFilters();
+    expect(surface.getState().assigneeTypeFilter).toBe("all");
+    expect(surface.getState().priorityFilters).toEqual([]);
+
+    // Simulate a pre-migration saved-view snapshot without `assigneeTypeFilter`.
+    seedIssueSurfaceViewState("view:legacy-agents", { statusFilters: ["todo"] });
+    const snapshot = getIssueSurfaceViewStateRegistrySnapshot()["view:legacy-agents"];
+    if (!snapshot) throw new Error("expected seeded snapshot");
+    delete (snapshot.state as Partial<typeof snapshot.state>).assigneeTypeFilter;
+
+    seedIssueSurfaceViewState("view:legacy-agents", {
+      statusFilters: ["todo"],
+      assigneeTypeFilter: "agents",
+    });
+    const legacyView = getIssueSurfaceViewStore("view:legacy-agents");
+    expect(legacyView.getState().assigneeTypeFilter).toBe("agents");
+
+    // Once the user explicitly clears it to "all", re-seeding respects the user's local copy.
+    legacyView.getState().setAssigneeTypeFilter("all");
+    seedIssueSurfaceViewState("view:legacy-agents", {
+      statusFilters: ["todo"],
+      assigneeTypeFilter: "agents",
+    });
+    expect(legacyView.getState().assigneeTypeFilter).toBe("all");
   });
 
   it("clears one surface without touching sibling surfaces", async () => {

@@ -23,7 +23,8 @@ export type FeatureDocsSlug =
   | "autopilots"
   | "agents"
   | "daemon-runtimes"
-  | "issue-wakeups";
+  | "issue-wakeups"
+  | "workspace-docs";
 
 export function featureDocsHref(slug: FeatureDocsSlug, language?: string): string {
   return `https://codeopc.ai/docs${docsLocalePrefix(language)}/${slug}`;
@@ -215,7 +216,7 @@ export function FeatureIntroCarousel({
                 active ? "opacity-100" : i === index + 1 ? "opacity-40" : "opacity-0",
               )}
             >
-              <div className="h-full overflow-hidden rounded-xl bg-surface shadow-[var(--menu-shadow)] ring-1 ring-surface-border">
+              <div className="h-full overflow-hidden rounded-xl bg-surface shadow-menu ring-1 ring-surface-border">
                 <div
                   aria-hidden="true"
                   className="flex h-64 items-center justify-center overflow-hidden border-b bg-brand/5 bg-[radial-gradient(var(--border)_1px,transparent_1px)] [background-size:16px_16px] px-5 py-4"
@@ -292,7 +293,7 @@ export function IntroArtCard({
   return (
     <div
       className={cn(
-        "w-full rounded-lg bg-surface p-2.5 text-caption shadow-[var(--menu-shadow)] ring-1",
+        "w-full rounded-lg bg-surface p-2.5 text-caption shadow-menu ring-1",
         highlighted ? "ring-brand" : "ring-surface-border",
         className,
       )}

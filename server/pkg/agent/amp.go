@@ -89,7 +89,7 @@ func buildAmpArgs(opts ExecOptions, logger *slog.Logger) ([]string, error) {
 
 func (b *ampBackend) Execute(ctx context.Context, prompt string, opts ExecOptions) (*Session, error) {
 	if hasManagedMcpConfig(opts.McpConfig) {
-		return nil, fmt.Errorf("amp does not support Multica-managed MCP configuration; configure MCP in Amp itself")
+		return nil, fmt.Errorf("amp does not support CodeOPC-managed MCP configuration; configure MCP in Amp itself")
 	}
 	execPath := b.cfg.ExecutablePath
 	if execPath == "" {

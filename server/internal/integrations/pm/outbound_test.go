@@ -89,6 +89,41 @@ func TestResolveOutboundIssueType_DefectStorySubtaskRouting(t *testing.T) {
 	if mode, wt := resolveOutboundIssueType(wsSync, nil, false); mode != "work_item" || wt != "issue" {
 		t.Fatalf("standalone default got mode=%q wt=%q", mode, wt)
 	}
+	if mode, wt := resolveOutboundIssueType(wsSync, []string{"任务"}, true); mode != "subtask_or_work_item" || wt != "sub_task" {
+		t.Fatalf("任务 with parent story got mode=%q wt=%q, want subtask_or_work_item/sub_task", mode, wt)
+	}
+	if mode, wt := resolveOutboundIssueType(wsSync, []string{"任务"}, false); mode != "work_item" || wt != "sub_task" {
+		t.Fatalf("任务 standalone with sub_task in WorkItemTypes got mode=%q wt=%q", mode, wt)
+	}
+	taskOnlySync := &activeWorkspaceSync{
+		WorkItemTypes: []string{"story", "issue", "task"},
+	}
+	if mode, wt := resolveOutboundIssueType(taskOnlySync, []string{"task"}, false); mode != "work_item" || wt != "task" {
+		t.Fatalf("direct WorkItemTypes match got mode=%q wt=%q, want work_item/task", mode, wt)
+	}
+	if mode, wt := resolveOutboundIssueType(taskOnlySync, []string{"任务"}, false); mode != "work_item" || wt != "issue" {
+		t.Fatalf("任务 without sub_task configured should fall back to default issue, got mode=%q wt=%q", mode, wt)
+	}
+
+	// Custom Feishu type key resolved through work_item_type.option.<type_key> even when type is renamed locally/remotely.
+	customSync := &activeWorkspaceSync{
+		WorkItemTypes: []string{"story", "issue", "66a8custom"},
+		FieldMapping: map[string]string{
+			fieldMapWorkItemTypePropertyID:                  "prop-1",
+			fieldMapWorkItemTypeOptionPrefix + "story":      "opt-story",
+			fieldMapWorkItemTypeOptionPrefix + "66a8custom": "opt-custom",
+		},
+	}
+	if mappedKey := workItemTypeKeyForOptionID(customSync.FieldMapping, "opt-custom"); mappedKey != "66a8custom" {
+		t.Fatalf("mappedKey = %q, want 66a8custom", mappedKey)
+	} else if mode, wt := resolveOutboundIssueType(customSync, []string{mappedKey, "技术需求"}, false); mode != "work_item" || wt != "66a8custom" {
+		t.Fatalf("custom mapped option got mode=%q wt=%q, want work_item/66a8custom", mode, wt)
+	}
+	if mappedKey := workItemTypeKeyForOptionID(customSync.FieldMapping, "opt-story"); mappedKey != "story" {
+		t.Fatalf("mappedKey = %q, want story", mappedKey)
+	} else if mode, wt := resolveOutboundIssueType(customSync, []string{mappedKey, "产品需求"}, false); mode != "work_item" || wt != "story" {
+		t.Fatalf("renamed story mapped option got mode=%q wt=%q, want work_item/story", mode, wt)
+	}
 }
 
 func TestSyncOptionsDefaults(t *testing.T) {

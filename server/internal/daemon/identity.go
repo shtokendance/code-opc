@@ -245,9 +245,9 @@ func LegacyDaemonUUIDs() ([]string, error) {
 	}
 	roots := []string{root}
 	if home, herr := os.UserHomeDir(); herr == nil && home != "" {
-		legacyMulticaRoot := filepath.Join(home, ".codeopc")
-		if legacyMulticaRoot != root {
-			roots = append(roots, legacyMulticaRoot)
+		legacyCodeOPCRoot := filepath.Join(home, ".codeopc")
+		if legacyCodeOPCRoot != root {
+			roots = append(roots, legacyCodeOPCRoot)
 		}
 	}
 

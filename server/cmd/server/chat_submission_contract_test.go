@@ -189,7 +189,7 @@ func TestChatSubmissionConcurrentFirstSendAndPersistentReplay(t *testing.T) {
 	}
 	var sentMetrics float64
 	for _, family := range families {
-		if family.GetName() == "multica_chat_message_sent_total" {
+		if family.GetName() == "codeopc_chat_message_sent_total" {
 			for _, metric := range family.Metric {
 				sentMetrics += metric.GetCounter().GetValue()
 			}

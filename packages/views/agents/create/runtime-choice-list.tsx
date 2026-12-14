@@ -305,7 +305,7 @@ function MachineBlock({
           {starting ? (
             <Loader2
               aria-hidden="true"
-              className="size-4 shrink-0 animate-spin text-muted-foreground"
+              className="size-4 shrink-0 animate-spin motion-reduce:animate-none text-muted-foreground"
             />
           ) : (
             <SquareTerminal
@@ -423,7 +423,7 @@ function QoderRow({
       }
     >
       {state === "starting" ? (
-        <Loader2 aria-hidden="true" className="size-3 animate-spin" />
+        <Loader2 aria-hidden="true" className="size-3 animate-spin motion-reduce:animate-none" />
       ) : null}
       {t(($) => $.creation_studio.runtime_step.qoder_status[state])}
     </Badge>

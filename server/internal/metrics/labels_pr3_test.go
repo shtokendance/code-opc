@@ -44,10 +44,10 @@ func TestNormalizePR3LabelsCollapseUnknownValues(t *testing.T) {
 		{"github_action_empty", metrics.NormalizeGithubAction, "", "none", "none"},
 		{"github_action_unknown", metrics.NormalizeGithubAction, "rerequested_by_user", "other", "other"},
 		{"github_pr_review_unknown", metrics.NormalizeGithubPRReviewResult, "skipped", "other", "other"},
-		{"cloudruntime_op_unknown", metrics.NormalizeCloudRuntimeOp, "lifecycle_audit", "other", "other"},
-		{"cloudruntime_status_2xx_string", metrics.NormalizeCloudRuntimeStatus, "200", "ok", "error"},
-		{"cloudruntime_status_5xx_string", metrics.NormalizeCloudRuntimeStatus, "503", "5xx", "error"},
-		{"cloudruntime_status_garbage", metrics.NormalizeCloudRuntimeStatus, "lol", "error", "error"},
+		{"cloud_op_unknown", metrics.NormalizeCloudOp, "lifecycle_audit", "other", "other"},
+		{"cloud_status_2xx_string", metrics.NormalizeCloudStatus, "200", "ok", "error"},
+		{"cloud_status_5xx_string", metrics.NormalizeCloudStatus, "503", "5xx", "error"},
+		{"cloud_status_garbage", metrics.NormalizeCloudStatus, "lol", "error", "error"},
 		{"daemon_ws_kind_unknown", metrics.NormalizeDaemonWSKind, "future_event", "other", "other"},
 		{"feedback_kind_unknown", metrics.NormalizeFeedbackKind, "rant", "other", "other"},
 		{"contact_sales_source_unknown", metrics.NormalizeContactSalesSource, "homepage_modal", "other", "other"},
@@ -88,7 +88,7 @@ func TestOnboardingStartedUnknownPlatformCollapses(t *testing.T) {
 	// present: web and unknown. Anything else means the raw header
 	// leaked into the label.
 	families := metrics.GatherForTest(t, m)
-	famName := "multica_onboarding_started_total"
+	famName := "codeopc_onboarding_started_total"
 	fam, ok := families[famName]
 	if !ok {
 		t.Fatalf("metric family %s not present in registry output", famName)

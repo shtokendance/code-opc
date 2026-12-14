@@ -22,7 +22,7 @@ import { cn } from "@multica/ui/lib/utils";
 import { ActorAvatar } from "@multica/ui/components/common/actor-avatar";
 import { ShimmerText } from "@multica/ui/components/common/shimmer-text";
 import { HERO_PROVIDERS } from "../../components/provider-marks";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import { useLocale } from "../../i18n";
 import type { DemoDict } from "../../i18n/types";
 
@@ -43,9 +43,8 @@ export const SAM: Actor = { kind: "member", name: "Sam Rivera", initials: "SR" }
 export const BACKEND: Actor = { kind: "agent", name: "Backend Agent", provider: "Claude Code" };
 export const QA: Actor = { kind: "agent", name: "QA Agent", provider: "Codex" };
 export const FRONTEND: Actor = { kind: "agent", name: "Frontend Agent", provider: "Cursor" };
-export const LEAD: Actor = { kind: "agent", name: "Lead Agent", provider: "Claude Code" };
+export const LEAD: Actor = { kind: "agent", name: "Lead Agent", provider: "Antigravity" };
 export const CONTENT: Actor = { kind: "agent", name: "Content Agent", provider: "Hermes" };
-export const RESEARCH: Actor = { kind: "agent", name: "Research Agent", provider: "Kimi CLI" };
 export const TRIAGE: Actor = { kind: "agent", name: "Triage Agent", provider: "OpenCode" };
 
 /** The mockups' text in the page's language. */
@@ -133,34 +132,6 @@ export function usePrefersReducedMotion() {
     () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     () => true,
   );
-}
-
-/**
- * Steps through a looping story, holding step `i` for `holds[i]` ms. The loop
- * runs only while the element behind `ref` is on screen; under reduced motion
- * it rests on `still`, the one frame that tells the story on its own.
- */
-export function useStoryLoop(holds: readonly number[], still: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [visible, setVisible] = useState(false);
-  const [step, setStep] = useState(0);
-  const reducedMotion = usePrefersReducedMotion();
-
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const intersection = new IntersectionObserver(([entry]) => setVisible(entry?.isIntersecting ?? false));
-    intersection.observe(el);
-    return () => intersection.disconnect();
-  }, []);
-
-  useEffect(() => {
-    if (!visible || reducedMotion) return;
-    const timer = setTimeout(() => setStep((current) => (current + 1) % holds.length), holds[step]);
-    return () => clearTimeout(timer);
-  }, [holds, step, visible, reducedMotion]);
-
-  return { ref, step: reducedMotion ? still : step };
 }
 
 // Window chrome and small product atoms shared by the mockups.
@@ -457,7 +428,7 @@ export function Working({ label, agents }: { label?: string; agents?: Actor[] })
   return (
     <span className="inline-flex shrink-0 items-center gap-1">
       {agents ? <AvatarStack actors={agents} size={16} /> : null}
-      <MulticaIcon mode="think" size={12} />
+      <CodeOPCIcon mode="think" size={12} />
       <ShimmerText className="text-micro text-muted-foreground">{label ?? working}</ShimmerText>
     </span>
   );

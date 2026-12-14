@@ -49,7 +49,7 @@ func main() {
 
 func loadConfig(path string, getenv func(string) string) (qoderruntime.Config, error) {
 	cfg := qoderruntime.Config{
-		MulticaURL: getenv("CODEOPC_SERVER_URL"), MulticaToken: getenv("CODEOPC_TOKEN"), WorkspaceID: getenv("CODEOPC_WORKSPACE_ID"),
+		CodeOPCURL: getenv("CODEOPC_SERVER_URL"), CodeOPCToken: getenv("CODEOPC_TOKEN"), WorkspaceID: getenv("CODEOPC_WORKSPACE_ID"),
 		QoderURL: getenv("QODER_CLOUD_BASE_URL"), QoderToken: getenv("QODER_CLOUD_TOKEN"), EnvironmentID: getenv("QODER_CLOUD_ENVIRONMENT_ID"),
 		StateDir: getenv("QODER_BRIDGE_STATE_DIR"), Name: getenv("QODER_BRIDGE_NAME"),
 	}

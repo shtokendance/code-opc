@@ -12,6 +12,7 @@ import {
   type RuntimeConfigResult,
 } from "../../../shared/runtime-config";
 import type { FreezeBreadcrumb } from "../../../shared/freeze-breadcrumb";
+import type { DesktopAuthCallbackRejection } from "../../../shared/auth-session";
 import { parseIssueWindowPath, type DesktopWindowContext } from "../../../shared/issue-window";
 
 // Declare global Wails bindings
@@ -436,7 +437,7 @@ export async function initWailsDesktopAPI(): Promise<void> {
   }
 
   let appInfo: { version: string; os: "macos" | "windows" | "linux" | "unknown" } = {
-    version: "0.13.43",
+    version: "0.15.1",
     os: "macos",
   };
   let runtimeConfig: RuntimeConfigResult = {
@@ -563,6 +564,32 @@ export async function initWailsDesktopAPI(): Promise<void> {
     onLogLine: () => () => {},
     openLogFile: async () => ({ success: true }),
     focusEnvironment: async () => ({ ok: true }),
+    // Route storage management through native Wails AppService bindings backed
+    // by embeddeddaemon.Manager (live daemon when running, offline scan fallback when stopped).
+    getStorage: async (opts?: { includeGit?: boolean; refresh?: boolean }) => {
+      try {
+        return await callAppService("GetStorage", {
+          includeGit: opts?.includeGit !== false,
+          refresh: opts?.refresh === true,
+        });
+      } catch (err: any) {
+        return { ok: false as const, error: err?.message ?? String(err) };
+      }
+    },
+    cleanStorage: async (req) => {
+      try {
+        return await callAppService("CleanStorage", req);
+      } catch (err: any) {
+        return { ok: false as const, error: err?.message ?? String(err) };
+      }
+    },
+    revealStoragePath: async (targetPath: string) => {
+      try {
+        return await callAppService("RevealStoragePath", targetPath);
+      } catch (err: any) {
+        return { ok: false as const, error: err?.message ?? String(err) };
+      }
+    },
     onStatusChange: (callback: (status: any) => void) =>
       wailsEventsOn("daemon:status-changed", callback),
   };
@@ -661,6 +688,12 @@ export async function initWailsDesktopAPI(): Promise<void> {
 
     onIssueOpen: (callback: (url: string) => void) =>
       wailsEventsOn("issue:open", callback),
+
+    // Browser-nonce login is superseded in Wails by the loopback OAuth server
+    // (startLoginOAuthServer); return a safe unsupported result for callers.
+    startBrowserLogin: async () => ({ ok: false as const, reason: "no_runtime_config" as const }),
+
+    onAuthCallbackRejected: (_callback: (reason: DesktopAuthCallbackRejection) => void) => () => {},
 
     openExternal: async (url: string) => {
       try {

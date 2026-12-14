@@ -50,7 +50,7 @@ func dshProfileWriteCommand(manifest string) string {
 // fakeDshSilentlySucceeds exits 0 from `add` and writes no profile: a package
 // manager reporting success over a run that produced nothing. Whether any real
 // bundle behaves this way, the daemon must not disagree with
-// dshMulticaProfilePresent about whether a profile exists, because that is the
+// dshCodeOPCProfilePresent about whether a profile exists, because that is the
 // fact every other part of it reads.
 func fakeDshSilentlySucceeds(t *testing.T) (path, record string) {
 	t.Helper()
@@ -80,7 +80,7 @@ func fakeDshScript(t *testing.T, onSuccess string) (path, record string) {
 
 // pinnedDshHome points DSH_HOME at a directory the test owns and reports it.
 //
-// Without this, dshMulticaProfilePresent() reads the developer's real ~/.dsh,
+// Without this, dshCodeOPCProfilePresent() reads the developer's real ~/.dsh,
 // so whether a test passes depends on whether the machine running it happens to
 // have a `codeopc` profile installed. That is the ambient-agent-state
 // dependency the repo forbids, and it hid here until the install path started
@@ -92,7 +92,7 @@ func pinnedDshHome(t *testing.T) string {
 	return home
 }
 
-// installMulticaProfile creates the manifest dshMulticaProfilePresent looks for:
+// installMulticaProfile creates the manifest dshCodeOPCProfilePresent looks for:
 // one that names the CodeOPC runtime, not a file that merely exists.
 func installMulticaProfile(t *testing.T, dshHome string) {
 	t.Helper()
@@ -101,7 +101,7 @@ func installMulticaProfile(t *testing.T, dshHome string) {
 
 func writeDshProfileManifest(t *testing.T, dshHome, manifest string) {
 	t.Helper()
-	dir := filepath.Join(dshHome, "profiles", dshMulticaProfileName)
+	dir := filepath.Join(dshHome, "profiles", dshCodeOPCProfileName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestProvisionDshMulticaProfile_UnconfiguredIsANoOp(t *testing.T) {
 	t.Setenv(dshProfileBundleEnv, "")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := provisionDshMulticaProfile(context.Background(), dshPath, logger); err != nil {
+	if err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger); err != nil {
 		t.Fatalf("provision returned %v, want nil", err)
 	}
 	if got := readRecord(t, record); got != "" {
@@ -150,7 +150,7 @@ func TestProvisionDshMulticaProfile_InstallsTheFirstWorkingCandidate(t *testing.
 	t.Setenv(dshPluginPathEnv, pluginDir)
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := provisionDshMulticaProfile(context.Background(), dshPath, logger); err != nil {
+	if err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger); err != nil {
 		t.Fatalf("provision returned %v, want nil once a later candidate succeeds", err)
 	}
 
@@ -193,7 +193,7 @@ func TestProvisionDshMulticaProfile_ForwardsTheSpecVerbatim(t *testing.T) {
 	t.Setenv(dshPluginPathEnv, "")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := provisionDshMulticaProfile(context.Background(), dshPath, logger); err != nil {
+	if err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger); err != nil {
 		t.Fatalf("provision returned %v, want nil", err)
 	}
 	want := "args=plugin --profile codeopc add /Users/someone/builds/dsh-multica-runtime"
@@ -211,7 +211,7 @@ func TestProvisionDshMulticaProfile_ReportsEveryCandidateFailure(t *testing.T) {
 	t.Setenv(dshPluginPathEnv, "")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	err := provisionDshMulticaProfile(context.Background(), dshPath, logger)
+	err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger)
 	if err == nil {
 		t.Fatal("provision returned nil, want the last failure")
 	}
@@ -240,7 +240,7 @@ func TestProvisionDshMulticaProfile_ExitZeroWithoutAProfileIsAFailedCandidate(t 
 	t.Setenv(dshPluginPathEnv, "")
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	err := provisionDshMulticaProfile(context.Background(), dshPath, logger)
+	err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger)
 	if err == nil {
 		t.Fatal("provision returned nil while the profile is still absent")
 	}
@@ -281,11 +281,11 @@ func TestProvisionDshMulticaProfile_FailedInstallLeavesTheProfileDirectory(t *te
 			t.Setenv(dshPluginPathEnv, "")
 
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-			err := provisionDshMulticaProfile(context.Background(), dshPath, logger)
+			err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger)
 			if err == nil {
 				t.Fatal("provision returned nil for a manifest that does not name the runtime")
 			}
-			dir := filepath.Join(os.Getenv("DSH_HOME"), "profiles", dshMulticaProfileName)
+			dir := filepath.Join(os.Getenv("DSH_HOME"), "profiles", dshCodeOPCProfileName)
 			got, readErr := os.ReadFile(filepath.Join(dir, "package.json"))
 			if readErr != nil {
 				t.Fatalf("profile manifest was removed: %v", readErr)
@@ -316,13 +316,13 @@ func TestProvisionDshMulticaProfile_PreservesPreexistingProfileOnFailure(t *test
 	t.Setenv(dshPluginPathEnv, "")
 	home := os.Getenv("DSH_HOME")
 	writeDshProfileManifest(t, home, dshSkeletonProfileManifest())
-	configPath := filepath.Join(home, "profiles", dshMulticaProfileName, "cordis.yml")
+	configPath := filepath.Join(home, "profiles", dshCodeOPCProfileName, "cordis.yml")
 	want := "# user-maintained profile configuration\nplugins: {}\n"
 	if err := os.WriteFile(configPath, []byte(want), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	if err := provisionDshMulticaProfile(context.Background(), dshPath, logger); err == nil {
+	if err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger); err == nil {
 		t.Fatal("expected failed install")
 	}
 	got, err := os.ReadFile(configPath)
@@ -332,7 +332,7 @@ func TestProvisionDshMulticaProfile_PreservesPreexistingProfileOnFailure(t *test
 	if string(got) != want {
 		t.Fatalf("pre-existing user configuration changed: %q", got)
 	}
-	manifestPath := filepath.Join(home, "profiles", dshMulticaProfileName, "package.json")
+	manifestPath := filepath.Join(home, "profiles", dshCodeOPCProfileName, "package.json")
 	manifest, err := os.ReadFile(manifestPath)
 	if err != nil {
 		t.Fatalf("pre-existing manifest was deleted after a failed install: %v", err)
@@ -366,10 +366,10 @@ func TestProvisionDshMulticaProfile_FailedInstallKeepsNonSkeletonProfiles(t *tes
 			t.Setenv(dshPluginPathEnv, "")
 
 			logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-			if err := provisionDshMulticaProfile(context.Background(), dshPath, logger); err == nil {
+			if err := provisionDshCodeOPCProfile(context.Background(), dshPath, logger); err == nil {
 				t.Fatal("provision returned nil after dsh exited 1")
 			}
-			manifestPath := filepath.Join(os.Getenv("DSH_HOME"), "profiles", dshMulticaProfileName, "package.json")
+			manifestPath := filepath.Join(os.Getenv("DSH_HOME"), "profiles", dshCodeOPCProfileName, "package.json")
 			if _, err := os.Stat(manifestPath); err != nil {
 				t.Fatalf("manifest was removed: %v", err)
 			}
@@ -548,17 +548,17 @@ func TestDshMulticaProfilePresent(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)
 
-	if dshMulticaProfilePresent() {
+	if dshCodeOPCProfilePresent() {
 		t.Fatal("profile reported installed before it exists")
 	}
-	dir := filepath.Join(home, "profiles", dshMulticaProfileName)
+	dir := filepath.Join(home, "profiles", dshCodeOPCProfileName)
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	// DSH's loadProfile falls back to a built-in template (or fails, for a
 	// profile that has none) when the manifest is missing, so a bare directory
 	// is not an installed profile.
-	if dshMulticaProfilePresent() {
+	if dshCodeOPCProfilePresent() {
 		t.Fatal("a directory without a manifest was reported as an installed profile")
 	}
 
@@ -576,7 +576,7 @@ func TestDshMulticaProfilePresent(t *testing.T) {
 	for _, tc := range absent {
 		t.Run(tc.name, func(t *testing.T) {
 			writeDshProfileManifest(t, home, tc.manifest)
-			if dshMulticaProfilePresent() {
+			if dshCodeOPCProfilePresent() {
 				t.Fatal("profile reported installed without the CodeOPC runtime")
 			}
 		})
@@ -592,7 +592,7 @@ func TestDshMulticaProfilePresent(t *testing.T) {
 	for _, tc := range present {
 		t.Run(tc.name, func(t *testing.T) {
 			writeDshProfileManifest(t, home, tc.manifest)
-			if !dshMulticaProfilePresent() {
+			if !dshCodeOPCProfilePresent() {
 				t.Fatal("profile reported missing")
 			}
 		})
@@ -601,7 +601,7 @@ func TestDshMulticaProfilePresent(t *testing.T) {
 	if err := os.RemoveAll(dir); err != nil {
 		t.Fatal(err)
 	}
-	if dshMulticaProfilePresent() {
+	if dshCodeOPCProfilePresent() {
 		t.Fatal("removing the profile was not observed; the loop would never force a demotion round")
 	}
 }
@@ -769,7 +769,7 @@ func TestProvisionDshMulticaProfile_CancellationKillsTheWholeTree(t *testing.T) 
 	defer cancel()
 	provisionDone := make(chan error, 1)
 	go func() {
-		provisionDone <- provisionDshMulticaProfile(ctx, dshPath,
+		provisionDone <- provisionDshCodeOPCProfile(ctx, dshPath,
 			slog.New(slog.NewTextHandler(io.Discard, nil)))
 	}()
 
@@ -815,10 +815,10 @@ func TestDshMulticaProfileUnreadableManifest(t *testing.T) {
 	home := t.TempDir()
 	t.Setenv("DSH_HOME", home)
 	// A directory produces a read error even when tests run with elevated permissions.
-	if err := os.MkdirAll(dshMulticaProfileManifestPath(), 0o755); err != nil {
+	if err := os.MkdirAll(dshCodeOPCProfileManifestPath(), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if !dshMulticaProfilePresent() || dshMulticaProfileNeedsMigration() {
+	if !dshCodeOPCProfilePresent() || dshCodeOPCProfileNeedsMigration() {
 		t.Fatal("an unreadable manifest must remain unknown, not missing or requiring migration")
 	}
 }
@@ -848,7 +848,7 @@ func TestProvisionDshMulticaProfileRechecksCurrentManifest(t *testing.T) {
 				writeDshProfileManifest(t, os.Getenv("DSH_HOME"), installedDshProfileManifest())
 			}
 			want := installedDshProfileManifest()
-			err := provisionDshMulticaProfile(context.Background(), dshPath, slog.New(slog.NewTextHandler(io.Discard, nil)))
+			err := provisionDshCodeOPCProfile(context.Background(), dshPath, slog.New(slog.NewTextHandler(io.Discard, nil)))
 			calls := strings.Count(readRecord(t, record), "args=")
 			expected := 1
 			if existing {
@@ -860,7 +860,7 @@ func TestProvisionDshMulticaProfileRechecksCurrentManifest(t *testing.T) {
 			if !existing && err == nil {
 				t.Error("partial failed install reported success")
 			}
-			got, readErr := os.ReadFile(dshMulticaProfileManifestPath())
+			got, readErr := os.ReadFile(dshCodeOPCProfileManifestPath())
 			if readErr != nil || string(got) != want {
 				t.Fatalf("populated manifest changed: %v", readErr)
 			}

@@ -340,7 +340,7 @@ func setup(t *testing.T) *harness {
 	}))
 	t.Cleanup(q.Close)
 	var err error
-	h.b, err = New(Config{MulticaURL: m.URL, MulticaToken: "multica-secret", WorkspaceID: workspaceID, QoderURL: q.URL, QoderToken: "qoder-secret", EnvironmentID: "env_1", StateDir: t.TempDir()}, nil)
+	h.b, err = New(Config{CodeOPCURL: m.URL, CodeOPCToken: "multica-secret", WorkspaceID: workspaceID, QoderURL: q.URL, QoderToken: "qoder-secret", EnvironmentID: "env_1", StateDir: t.TempDir()}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -1232,7 +1232,7 @@ func (j *journal) first() *run {
 }
 
 func TestJournalStorageConfig(t *testing.T) {
-	base := Config{MulticaURL: "http://127.0.0.1:1", MulticaToken: "m", WorkspaceID: workspaceID, QoderURL: "http://127.0.0.1:2", QoderToken: "q", EnvironmentID: "env_1"}
+	base := Config{CodeOPCURL: "http://127.0.0.1:1", CodeOPCToken: "m", WorkspaceID: workspaceID, QoderURL: "http://127.0.0.1:2", QoderToken: "q", EnvironmentID: "env_1"}
 	load := func(context.Context) ([]byte, error) { return nil, nil }
 	save := func(context.Context, []byte) error { return nil }
 

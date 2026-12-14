@@ -1,6 +1,6 @@
 import { useId } from "react";
 import { Monitor } from "@multica/ui/icons";
-import { MulticaIcon } from "@multica/ui/components/common/multica-icon";
+import { CodeOPCIcon } from "@multica/ui/components/common/codeopc-icon";
 import codeartsLogo from "./codearts-logo.svg";
 import qwenLogo from "./qwen-logo.svg";
 import reasonixLogo from "./reasonix-logo.svg";
@@ -431,7 +431,7 @@ export function ProviderLogo({
 }) {
   switch (provider) {
     case "builtin":
-      return <MulticaIcon className={className} />;
+      return <CodeOPCIcon className={className} />;
     case "claude":
       return <ClaudeLogo className={className} />;
     case "codebuddy":

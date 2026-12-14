@@ -21,6 +21,7 @@ type DaemonWSCollector struct {
 	runtimeGoneErrors    *prometheus.Desc
 	runtimeGoneReceived  *prometheus.Desc
 	runtimeGoneDelivered *prometheus.Desc
+	heartbeatDropped     *prometheus.Desc
 }
 
 func NewDaemonWSCollector(m *daemonws.Metrics) *DaemonWSCollector {
@@ -34,16 +35,17 @@ func NewDaemonWSCollector(m *daemonws.Metrics) *DaemonWSCollector {
 		wakeupPublishedTotal: newDaemonWSDesc("wakeup_published_total", "Total daemon wakeups published to the Redis relay."),
 		wakeupPublishErrors:  newDaemonWSDesc("wakeup_publish_errors_total", "Total daemon wakeup Redis publish errors."),
 		wakeupReceivedTotal:  newDaemonWSDesc("wakeup_received_total", "Total daemon wakeups received from the Redis relay."),
-		wakeupDeliveredTotal: prometheus.NewDesc("multica_daemonws_wakeup_delivered_total", "Total daemon wakeup local delivery attempts.", []string{"result"}, nil),
+		wakeupDeliveredTotal: prometheus.NewDesc("codeopc_daemonws_wakeup_delivered_total", "Total daemon wakeup local delivery attempts.", []string{"result"}, nil),
 		runtimeGonePublished: newDaemonWSDesc("runtime_gone_published_total", "Total runtime-gone notifications published to the Redis relay."),
 		runtimeGoneErrors:    newDaemonWSDesc("runtime_gone_publish_errors_total", "Total runtime-gone Redis publish errors."),
 		runtimeGoneReceived:  newDaemonWSDesc("runtime_gone_received_total", "Total runtime-gone notifications received from the Redis relay."),
-		runtimeGoneDelivered: prometheus.NewDesc("multica_daemonws_runtime_gone_delivered_total", "Total runtime-gone local delivery attempts.", []string{"result"}, nil),
+		runtimeGoneDelivered: prometheus.NewDesc("codeopc_daemonws_runtime_gone_delivered_total", "Total runtime-gone local delivery attempts.", []string{"result"}, nil),
+		heartbeatDropped:     newDaemonWSDesc("heartbeat_dropped_total", "Total daemon WebSocket heartbeats dropped because the connection's heartbeat queue was full."),
 	}
 }
 
 func newDaemonWSDesc(name, help string) *prometheus.Desc {
-	return prometheus.NewDesc("multica_daemonws_"+name, help, nil, nil)
+	return prometheus.NewDesc("codeopc_daemonws_"+name, help, nil, nil)
 }
 
 func (c *DaemonWSCollector) Describe(ch chan<- *prometheus.Desc) {
@@ -60,6 +62,7 @@ func (c *DaemonWSCollector) Describe(ch chan<- *prometheus.Desc) {
 		c.runtimeGoneErrors,
 		c.runtimeGoneReceived,
 		c.runtimeGoneDelivered,
+		c.heartbeatDropped,
 	} {
 		ch <- desc
 	}
@@ -84,4 +87,5 @@ func (c *DaemonWSCollector) Collect(ch chan<- prometheus.Metric) {
 	ch <- prometheus.MustNewConstMetric(c.runtimeGoneReceived, prometheus.CounterValue, float64(m.RuntimeGoneReceivedTotal.Load()))
 	ch <- prometheus.MustNewConstMetric(c.runtimeGoneDelivered, prometheus.CounterValue, float64(m.RuntimeGoneDeliveredHit.Load()), "hit")
 	ch <- prometheus.MustNewConstMetric(c.runtimeGoneDelivered, prometheus.CounterValue, float64(m.RuntimeGoneDeliveredMiss.Load()), "miss")
+	ch <- prometheus.MustNewConstMetric(c.heartbeatDropped, prometheus.CounterValue, float64(m.HeartbeatDroppedTotal.Load()))
 }
