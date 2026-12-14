@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { PMProviderDescriptor } from "@multica/core/pm-sync";
+import { pmKeys, type PMProviderDescriptor } from "@multica/core/pm-sync";
 import { renderWithI18n } from "../test/i18n";
 import { NavigationProvider, type NavigationAdapter } from "../navigation";
 import { ExternalIntegrationsTab } from "./external-integrations-tab";
@@ -29,6 +29,7 @@ vi.mock("@multica/core/api", async (importOriginal) => ({
     request: mocks.apiRequest,
     listMembers: mocks.listMembers,
     listProjects: vi.fn().mockResolvedValue({ projects: [] }),
+    getBaseUrl: vi.fn(() => ""),
   },
 }));
 
@@ -250,9 +251,11 @@ function setupDefaultResponses() {
   });
 }
 
-function renderDetail(nav = makeNavigation()) {
-  const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return renderWithI18n(
+function renderDetail(
+  nav = makeNavigation(),
+  qc = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
+  const res = renderWithI18n(
     <QueryClientProvider client={qc}>
       <NavigationProvider value={nav}>
         <FeishuProjectDetail
@@ -267,6 +270,7 @@ function renderDetail(nav = makeNavigation()) {
     </QueryClientProvider>,
     { locale: "zh-Hans" },
   );
+  return { ...res, qc };
 }
 
 function renderTab(search: string) {
@@ -464,5 +468,50 @@ describe("FeishuProjectDetail", () => {
         "未配置飞书应用（App ID / App Secret），暂不可使用飞书登录绑定，请先配置飞书应用或手动填写 19 位 user_key。",
       ),
     ).toBeInTheDocument();
+  });
+
+  it("refreshes project sync counts and timestamp automatically when an import job completes", async () => {
+    mocks.role = "admin";
+    mocks.userBound = true;
+    let jobStatus: "running" | "completed" = "running";
+    let syncedCount = 0;
+    let lastSyncedAt = "2026-12-14T08:57:41Z";
+
+    const baseImpl = mocks.apiRequest.getMockImplementation()!;
+    mocks.apiRequest.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url === "/api/pm/project-syncs") {
+        const rows = (await baseImpl(url, init)) as Array<Record<string, unknown>>;
+        return rows.map((row) => ({
+          ...row,
+          synced_issues_count: syncedCount,
+          last_synced_at: lastSyncedAt,
+        }));
+      }
+      if (url === "/api/pm/imports") {
+        const jobs = (await baseImpl(url, init)) as Array<Record<string, unknown>>;
+        return jobs.map((job) => ({
+          ...job,
+          status: jobStatus,
+          ...(jobStatus === "completed" ? { processed_count: 100, finished_at: lastSyncedAt } : {}),
+        }));
+      }
+      return baseImpl(url, init);
+    });
+
+    const { qc } = renderDetail();
+
+    expect(await screen.findByText(/已同步 0 条/)).toBeInTheDocument();
+    expect(screen.getByText(/正在导入历史工作项/)).toBeInTheDocument();
+
+    jobStatus = "completed";
+    syncedCount = 2050;
+    lastSyncedAt = "2026-12-14T09:01:56Z";
+
+    await qc.refetchQueries({ queryKey: pmKeys.imports("ws-1") });
+
+    expect(await screen.findByText(/已同步 2050 条/)).toBeInTheDocument();
+    expect(screen.queryByText(/正在导入历史工作项/)).not.toBeInTheDocument();
+    const expectedTime = new Date(lastSyncedAt).toLocaleString();
+    expect(screen.getByText((text) => text.includes(`上次同步 ${expectedTime}`))).toBeInTheDocument();
   });
 });

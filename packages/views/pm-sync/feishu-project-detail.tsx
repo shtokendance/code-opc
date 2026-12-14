@@ -1,7 +1,7 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import {
   AlertDialog,
@@ -17,10 +17,11 @@ import { Button } from "@multica/ui/components/ui/button";
 import { Progress } from "@multica/ui/components/ui/progress";
 import { ArrowLeft, ArrowUpRight, History, Plus, RefreshCw } from "@multica/ui/icons";
 import { useAuthStore } from "@multica/core/auth";
-import { memberListOptions } from "@multica/core/workspace/queries";
+import { memberListOptions, workspaceKeys } from "@multica/core/workspace/queries";
 import {
   pmConnectionsOptions,
   pmImportsOptions,
+  pmKeys,
   pmOverviewOptions,
   pmProjectSyncsOptions,
   pmSyncLogsOptions,
@@ -157,6 +158,7 @@ export function FeishuProjectDetail({
   const [importOpen, setImportOpen] = useState(false);
   const [expandedLogSyncId, setExpandedLogSyncId] = useState<string | null>(null);
 
+  const qc = useQueryClient();
   const currentUser = useAuthStore((s) => s.user);
   const { data: members = [] } = useQuery({
     ...memberListOptions(wsId),
@@ -167,15 +169,43 @@ export function FeishuProjectDetail({
 
   const overviewQuery = useQuery(pmOverviewOptions(wsId, descriptor.id));
   const connectionsQuery = useQuery(pmConnectionsOptions(wsId));
-  const syncsQuery = useQuery(pmProjectSyncsOptions(wsId));
   const importsQuery = useQuery(pmImportsOptions(wsId, true));
+  const jobs = useMemo(() => importsQuery.data ?? [], [importsQuery.data]);
+  const hasActiveJob = jobs.some((j) => j.status === "pending" || j.status === "running");
+  const syncsQuery = useQuery(pmProjectSyncsOptions(wsId, hasActiveJob));
+
+  const terminalJobSig = jobs
+    .filter((j) => j.status === "completed" || j.status === "failed" || j.status === "cancelled")
+    .map((j) => `${j.id}:${j.status}:${j.finished_at ?? ""}`)
+    .join("|");
+  const prevTerminalRef = useRef<{ wsId: string; sig: string } | null>(null);
+
+  useEffect(() => {
+    if (!importsQuery.isSuccess) return;
+    const prev = prevTerminalRef.current;
+    if (!prev || prev.wsId !== wsId) {
+      prevTerminalRef.current = { wsId, sig: terminalJobSig };
+      return;
+    }
+    if (prev.sig === terminalJobSig) return;
+    prevTerminalRef.current = { wsId, sig: terminalJobSig };
+
+    void qc.invalidateQueries({ queryKey: pmKeys.projectSyncs(wsId) });
+    void qc.invalidateQueries({ queryKey: pmKeys.overview(wsId, descriptor.id) });
+    void qc.invalidateQueries({ queryKey: ["pm-sync", wsId, "sync-logs"] });
+    const targetWsIds = new Set(jobs.map((j) => j.workspace_id).filter(Boolean));
+    for (const targetWsId of targetWsIds) {
+      void qc.invalidateQueries({ queryKey: ["issues", targetWsId] });
+      void qc.invalidateQueries({ queryKey: pmKeys.sprints(targetWsId) });
+      void qc.invalidateQueries({ queryKey: workspaceKeys.members(targetWsId) });
+    }
+  }, [importsQuery.isSuccess, terminalJobSig, jobs, qc, wsId, descriptor.id]);
 
   const overview = overviewQuery.data;
   const connections = (connectionsQuery.data ?? []).filter((c) => c.provider === descriptor.id);
   const activeConn = connections[0];
   const spaces = overview?.remote_projects ?? [];
   const allSyncs = (syncsQuery.data ?? []).filter((s) => s.provider === descriptor.id);
-  const jobs = importsQuery.data ?? [];
   const ready = Boolean(overview?.has_connection && overview?.user_bound);
 
   const testConn = useTestPMConnection(wsId);

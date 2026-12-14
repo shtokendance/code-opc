@@ -6,6 +6,7 @@ import {
   pmOverviewSchema,
   pmProjectSyncSchema,
   pmProviderDescriptorSchema,
+  pmSpaceMembersResponseSchema,
   pmSyncLogSchema,
   pmWorkspaceBindingSchema,
 } from "./schemas";
@@ -109,5 +110,33 @@ describe("pm-sync schemas", () => {
     });
     expect(log.direction).toBe("outbound");
     expect(log.duration_ms).toBe(0);
+
+    const defaultSync = pmProjectSyncSchema.parse({
+      id: "s1",
+      connection_id: "c1",
+      target_workspace_id: "w1",
+      external_project_key: "k1",
+    });
+    expect(defaultSync.sync_options.sync_members).toBe(true);
+
+    const disabledMemberSync = pmProjectSyncSchema.parse({
+      id: "s2",
+      connection_id: "c1",
+      target_workspace_id: "w1",
+      external_project_key: "k1",
+      sync_options: { sync_members: false },
+    });
+    expect(disabledMemberSync.sync_options.sync_members).toBe(false);
+
+    const emptyMembersResp = pmSpaceMembersResponseSchema.parse({});
+    expect(emptyMembersResp.local_users).toEqual([]);
+
+    const membersResp = pmSpaceMembersResponseSchema.parse({
+      members: [],
+      local_users: [{ id: "u1", name: "Alice", email: "alice@benlai.com" }],
+    });
+    expect(membersResp.local_users).toEqual([
+      { id: "u1", name: "Alice", email: "alice@benlai.com" },
+    ]);
   });
 });

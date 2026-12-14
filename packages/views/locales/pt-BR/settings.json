@@ -2554,5 +2554,18 @@
     "endpoint_badge": "Streamable HTTP · OAuth 2.1 · Sem chave",
     "endpoint_hint": "Cole esta URL em qualquer cliente MCP padrão (OpenCode, Claude Code, Codex, Cursor, Claude.ai, Windsurf, Cline ou harnesses próprios) para autorizar no navegador.",
     "quick_setup_title": "Configuração rápida por cliente"
+  },
+  "pm_sync": {
+    "mm_empty": "Nenhum membro carregado; você pode adicionar mapeamentos manuais por user_key abaixo.",
+    "mm_load_failed": "Falha ao carregar os membros do espaço Feishu. Tente novamente ou adicione manualmente abaixo.",
+    "mm_retry": "Tentar novamente",
+    "mm_manual": "Manual",
+    "mm_manual_key_placeholder": "Digite o user_key do Feishu",
+    "mm_manual_add": "Adicionar",
+    "mm_manual_remove": "Remover",
+    "mm_sync_members": "Sincronizar membros para o workspace de destino",
+    "mm_sync_members_desc": "Adiciona automaticamente membros correspondentes como membros comuns e remove membros comuns ausentes do espaço remoto (proprietários, administradores e o ator da sincronização são sempre mantidos).",
+    "cf_members_sync_on": "Sincronizar membros do workspace (adicionar e remover)",
+    "cf_members_sync_off": "Não sincronizar membros do workspace"
   }
 }

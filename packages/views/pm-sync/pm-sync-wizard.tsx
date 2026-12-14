@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import { Button } from "@multica/ui/components/ui/button";
 import { Loader2 } from "@multica/ui/icons";
 import { cn } from "@multica/ui/lib/utils";
+import { api } from "@multica/core/api";
 import { useAuthStore } from "@multica/core/auth";
 import {
   pmConnectionsOptions,
@@ -15,8 +16,10 @@ import {
   pmSpaceSchemaOptions,
   pmTargetWorkspacesOptions,
   pmWorkspaceStatusesOptions,
+  resolvePMWebhookUrl,
   useCreatePMProjectSync,
   useUpdatePMProjectSync,
+  type PMLocalUser,
   type PMOwnerRoleRule,
   type PMProjectSyncPayload,
   type PMProviderDescriptor,
@@ -51,6 +54,7 @@ export interface WizardDraft {
   memberOverrides: Record<string, string>;
   unmatchedPolicy: string;
   spaceMembers: PMSpaceMember[];
+  localUsers: PMLocalUser[];
   rolesByType: Record<string, PMRoleDefinition[]>;
   statusesByType: Record<string, PMRemoteStatus[]>;
   stagesByType: Record<string, PMRemoteStatus[]>;
@@ -64,6 +68,7 @@ export interface WizardDraft {
   syncAgentRuns: boolean;
   syncCreateRemote: boolean;
   syncDeleteRemote: boolean;
+  syncMembers: boolean;
   workflowFetchMode: string;
   conflictPolicy: string;
   syncActorUserID: string;
@@ -120,6 +125,7 @@ export function PMSyncWizard({
     memberOverrides: editingSync?.member_mapping?.overrides ?? {},
     unmatchedPolicy: editingSync?.member_mapping?.unmatched_policy ?? "unassigned",
     spaceMembers: [],
+    localUsers: [],
     rolesByType: {},
     statusesByType: {},
     stagesByType: {},
@@ -133,6 +139,7 @@ export function PMSyncWizard({
     syncAgentRuns: editingSync?.sync_options?.sync_agent_runs ?? true,
     syncCreateRemote: editingSync?.sync_options?.sync_create_remote ?? true,
     syncDeleteRemote: editingSync?.sync_options?.sync_delete_remote ?? true,
+    syncMembers: editingSync?.sync_options?.sync_members ?? true,
     workflowFetchMode: editingSync?.sync_options?.workflow_fetch_mode ?? "lazy",
     conflictPolicy: editingSync?.sync_options?.conflict_policy ?? "feishu_wins",
     syncActorUserID: editingSync?.sync_actor_user_id ?? currentUserID,
@@ -181,7 +188,11 @@ export function PMSyncWizard({
   const spaceMembersData = membersQuery.data;
   useEffect(() => {
     if (spaceMembersData) {
-      setDraft((prev) => ({ ...prev, spaceMembers: spaceMembersData.members }));
+      setDraft((prev) => ({
+        ...prev,
+        spaceMembers: spaceMembersData.members,
+        localUsers: spaceMembersData.local_users ?? [],
+      }));
     }
   }, [spaceMembersData]);
 
@@ -243,7 +254,12 @@ export function PMSyncWizard({
     }
     effectiveStatusMapping[wt.key] = { ...existing, inbound, outbound };
   }
-  const webhookURL = connections.find((c) => c.id === draft.connectionId)?.webhook_url;
+  const rawWebhookURL = connections.find((c) => c.id === draft.connectionId)?.webhook_url;
+  const webhookURL = resolvePMWebhookUrl({
+    webhookUrl: rawWebhookURL,
+    apiBaseUrl: api.getBaseUrl(),
+    currentOrigin: typeof window !== "undefined" ? window.location.origin : undefined,
+  });
   const targetWorkspaceName =
     targetWorkspacesQuery.data?.find((w) => w.id === draft.targetWorkspaceId)?.name ?? "";
 
@@ -279,6 +295,7 @@ export function PMSyncWizard({
         sync_agent_runs: draft.syncAgentRuns,
         sync_create_remote: draft.syncCreateRemote,
         sync_delete_remote: draft.syncDeleteRemote,
+        sync_members: draft.syncMembers,
       },
       sync_actor_user_id: draft.syncActorUserID || undefined,
       import_history: mode === "create" && draft.importHistory,
@@ -347,7 +364,14 @@ export function PMSyncWizard({
           ) : null}
           {step === 2 ? <StepStatusMapping wsId={wsId} draft={draft} onChange={patchDraft} /> : null}
           {step === 3 ? (
-            <StepMemberMapping wsId={wsId} draft={draft} membersLoading={membersQuery.isLoading} onChange={patchDraft} />
+            <StepMemberMapping
+              wsId={wsId}
+              draft={draft}
+              membersLoading={membersLoading}
+              membersError={membersQuery.isError}
+              onRetryMembers={() => void membersQuery.refetch()}
+              onChange={patchDraft}
+            />
           ) : null}
           {step === 4 ? (
             <StepImportOptions

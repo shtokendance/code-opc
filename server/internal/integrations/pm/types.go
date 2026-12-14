@@ -356,6 +356,7 @@ type TypeStatusMapping struct {
 type MemberMappingConfig struct {
 	Overrides       map[string]string `json:"overrides"`        // external_user_id -> local user UUID
 	UnmatchedPolicy string            `json:"unmatched_policy"` // unassigned | default_actor
+	EmailResolved   map[string]string `json:"-"`                // ephemeral email-matched external_user_id -> local user UUID
 }
 
 // ScopeFilterConfig persists the history-import / sync filter selected in the wizard.
@@ -374,6 +375,7 @@ type SyncOptionsConfig struct {
 	SyncAgentRuns       *bool                     `json:"sync_agent_runs,omitempty"`
 	SyncCreateRemote    *bool                     `json:"sync_create_remote,omitempty"`
 	SyncDeleteRemote    *bool                     `json:"sync_delete_remote,omitempty"`
+	SyncMembers         *bool                     `json:"sync_members,omitempty"`
 	DefaultCreateFields map[string]map[string]any `json:"default_create_fields,omitempty"`
 }
 
@@ -393,6 +395,16 @@ func (c SyncOptionsConfig) ShouldSyncDeleteRemote() bool {
 	return c.SyncDeleteRemote == nil || *c.SyncDeleteRemote
 }
 
+func (c SyncOptionsConfig) ShouldSyncMembers() bool {
+	return c.SyncMembers == nil || *c.SyncMembers
+}
+
+// SpaceMemberDirectory returns the external space's member list and whether it is authoritative for removals.
+type SpaceMemberDirectory struct {
+	Members       []ExternalUser
+	Authoritative bool
+}
+
 // PMProvider is the pluggable adapter interface implemented by each third-party PM system.
 type PMProvider interface {
 	ProviderID() string
@@ -403,6 +415,7 @@ type PMProvider interface {
 	ListSpaces(ctx context.Context, conn ConnectionConfig, actorExternalID string) ([]RemoteProject, error)
 	GetSpaceSchema(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, workItemTypes []string) (*SpaceSchema, error)
 	ListSpaceMembers(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) ([]ExternalUser, error)
+	ListSpaceMemberDirectory(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string) (*SpaceMemberDirectory, error)
 	BatchGetUsers(ctx context.Context, conn ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]ExternalUser, error)
 	CountWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter) (int64, map[string]int64, error)
 	PullWorkItems(ctx context.Context, conn ConnectionConfig, actorExternalID, projectKey string, filter WorkItemFilter, cursor string) (*WorkItemPage, error)
@@ -507,6 +520,13 @@ type SpaceMemberMatch struct {
 	LocalUserID   string `json:"local_user_id,omitempty"`
 	LocalUserName string `json:"local_user_name,omitempty"`
 	MatchSource   string `json:"match_source"` // bound | email | unmatched
+}
+
+// LocalUserOption is a selectable CodeOPC user returned for manual PM member mapping.
+type LocalUserOption struct {
+	ID    string `json:"id"`
+	Name  string `json:"name"`
+	Email string `json:"email,omitempty"`
 }
 
 // UserBindingView represents a workspace user's bound external PM identity.

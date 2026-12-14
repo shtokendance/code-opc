@@ -1622,10 +1622,9 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 			slog.Warn("pm: EnsureSchema failed", "error", err)
 		}
 	}
-	pmSvc := pm.NewService(pool, queries, pmBox, signupConfig.PublicURL)
+	pmSvc := pm.NewService(pool, queries, pmBox, pmPublicBaseURL(signupConfig.PublicURL, signupConfig.AppURL))
 	pmSvc.RegisterProvider(pmfeishu.NewProvider())
 	pmSvc.SubscribeEvents(bus)
-	pmSvc.StartReconciler(context.Background(), 5*time.Minute)
 
 	if opts.HeartbeatScheduler != nil {
 		h.HeartbeatScheduler = opts.HeartbeatScheduler
@@ -1650,6 +1649,8 @@ func NewRouterWithOptions(pool *pgxpool.Pool, hub *realtime.Hub, bus *events.Bus
 	// verdict cannot represent a claim response lost after commit. Missing or
 	// failed Redis state keeps the historical PostgreSQL fallback.
 	h.TaskService.ReclaimCheck = service.NewReclaimCheckCache(rdb)
+	pmSvc.SetWorkspaceMemberManager(h)
+	pmSvc.StartReconciler(context.Background(), 5*time.Minute)
 
 	// Wire WS heartbeat after stores are finalized so the WS path uses the
 	// same (possibly Redis-backed) stores as the HTTP path.
@@ -3448,6 +3449,17 @@ func composioCallbackBaseURL(publicURL string) string {
 		return publicURL
 	}
 	return appURLFromEnv()
+}
+
+// pmPublicBaseURL resolves the base URL used for external PM callbacks
+// (webhooks and Feishu OAuth). Prefers CODEOPC_PUBLIC_URL when configured,
+// and falls back to the resolved app URL (CODEOPC_APP_URL / FRONTEND_ORIGIN)
+// so single-origin self-hosted deployments still advertise absolute URLs.
+func pmPublicBaseURL(publicURL, appURL string) string {
+	if v := strings.TrimRight(strings.TrimSpace(publicURL), "/"); v != "" {
+		return v
+	}
+	return strings.TrimRight(strings.TrimSpace(appURL), "/")
 }
 
 // WecomRelay is what the WeCom adapter needs from the realtime relay:

@@ -483,10 +483,20 @@ func (p *Provider) fetchSampleWorkflow(ctx context.Context, conn pm.ConnectionCo
 }
 
 func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) ([]pm.ExternalUser, error) {
-	userKey := strings.TrimSpace(actorExternalID)
-	keySet := map[string]bool{}
+	dir, err := p.ListSpaceMemberDirectory(ctx, conn, actorExternalID, projectKey)
+	if dir == nil {
+		return nil, err
+	}
+	return dir.Members, err
+}
 
-	// 1. Space user groups (requires user-group scope; ignore permission errors and continue).
+func (p *Provider) ListSpaceMemberDirectory(ctx context.Context, conn pm.ConnectionConfig, actorExternalID, projectKey string) (*pm.SpaceMemberDirectory, error) {
+	userKey := strings.TrimSpace(actorExternalID)
+	groupKeys := map[string]bool{}
+	userGroupsComplete := true
+	var lastErr error
+
+	// 1. Space user groups (requires user-group scope; track completeness for authoritative removals).
 	for _, groupType := range []string{"PROJECT_ADMIN", "PROJECT_MEMBER"} {
 		pageNum := 1
 		for {
@@ -504,12 +514,14 @@ func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfi
 				"page_size":       100,
 			}, &resp)
 			if err != nil {
+				userGroupsComplete = false
+				lastErr = err
 				break
 			}
 			for _, g := range resp.List {
 				for _, uk := range g.UserMembers {
 					if uk != "" {
-						keySet[uk] = true
+						groupKeys[uk] = true
 					}
 				}
 			}
@@ -521,88 +533,144 @@ func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfi
 	}
 
 	// 2. Space teams (GET /teams/all works without user-group scope).
-	p.collectTeamMembers(ctx, conn, userKey, projectKey, keySet)
+	teamKeys := map[string]bool{}
+	teamsComplete, teamsErr := p.collectTeamMembers(ctx, conn, userKey, projectKey, teamKeys)
+	if teamsErr != nil && lastErr == nil {
+		lastErr = teamsErr
+	}
 
-	// 3. Sample recent work items for owners and work_item_ids used for need_user_detail lookups.
-	idsByType := map[string][]int64{}
-	for _, typeKey := range []string{"story", "issue"} {
-		var items []rawWorkItem
-		if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
-			"work_item_type_keys": []string{typeKey},
-			"page_num":            1,
-			"page_size":           50,
-		}, &items); err != nil {
-			continue
+	keySet := map[string]bool{}
+	authoritative := false
+	switch {
+	case userGroupsComplete && len(groupKeys) > 0:
+		authoritative = true
+		for k := range groupKeys {
+			keySet[k] = true
 		}
-		for _, it := range items {
-			idsByType[typeKey] = append(idsByType[typeKey], it.ID)
-			for _, uk := range extractWorkItemUserKeys(it) {
-				keySet[uk] = true
+		if teamsComplete {
+			for k := range teamKeys {
+				keySet[k] = true
 			}
+		}
+	case teamsComplete && len(teamKeys) > 0:
+		authoritative = true
+		for k := range teamKeys {
+			keySet[k] = true
+		}
+	default:
+		for k := range groupKeys {
+			keySet[k] = true
+		}
+		for k := range teamKeys {
+			keySet[k] = true
 		}
 	}
 
-	// 4. Resolve via user/query (requires X-USER-KEY; virtual tokens only see plugin collaborators).
+	// 3. Resolve current directory keys via user/query (requires X-USER-KEY; virtual tokens only see plugin collaborators).
 	keys := make([]string, 0, len(keySet))
 	for k := range keySet {
 		keys = append(keys, k)
 	}
-	users, _ := p.BatchGetUsers(ctx, conn, userKey, keys, nil)
 	byKey := map[string]pm.ExternalUser{}
-	for _, u := range users {
-		byKey[u.ExternalUserID] = u
+	if len(keys) > 0 {
+		users, _ := p.BatchGetUsers(ctx, conn, userKey, keys, nil)
+		for _, u := range users {
+			byKey[u.ExternalUserID] = u
+		}
 	}
 
-	// 5. Fill in names for non-collaborator members via work_item/{type}/query need_user_detail=true.
-	missingByType := map[string][]int64{}
-	for typeKey, ids := range idsByType {
-		missingByType[typeKey] = ids
+	needSampling := !authoritative || len(keys) == 0
+	if !needSampling {
+		for _, k := range keys {
+			u, ok := byKey[k]
+			if !ok || strings.TrimSpace(u.Name) == "" || u.Name == u.ExternalUserID {
+				needSampling = true
+				break
+			}
+		}
 	}
-	for typeKey, ids := range missingByType {
-		for i := 0; i < len(ids); i += 50 {
-			end := i + 50
-			if end > len(ids) {
-				end = len(ids)
-			}
-			var details []struct {
-				UserDetails []struct {
-					UserKey string `json:"user_key"`
-					NameCn  string `json:"name_cn"`
-					NameEn  string `json:"name_en"`
-					Email   string `json:"email"`
-				} `json:"user_details"`
-			}
-			path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, typeKey)
-			if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
-				"work_item_ids": ids[i:end],
-				"expand":        map[string]any{"need_user_detail": true},
-			}, &details); err != nil {
+
+	// 4. Sample recent work items only when non-authoritative (to discover members) or to fill missing names/emails.
+	if needSampling {
+		idsByType := map[string][]int64{}
+		extraKeys := []string{}
+		for _, typeKey := range []string{"story", "issue"} {
+			var items []rawWorkItem
+			if err := p.client.doJSON(ctx, conn, http.MethodPost, fmt.Sprintf("/open_api/%s/work_item/filter", projectKey), userKey, "", map[string]any{
+				"work_item_type_keys": []string{typeKey},
+				"page_num":            1,
+				"page_size":           50,
+			}, &items); err != nil {
 				continue
 			}
-			for _, d := range details {
-				for _, u := range d.UserDetails {
-					if u.UserKey == "" {
-						continue
+			for _, it := range items {
+				idsByType[typeKey] = append(idsByType[typeKey], it.ID)
+				if !authoritative {
+					for _, uk := range extractWorkItemUserKeys(it) {
+						if !keySet[uk] {
+							keySet[uk] = true
+							keys = append(keys, uk)
+							extraKeys = append(extraKeys, uk)
+						}
 					}
-					name := u.NameCn
-					if name == "" {
-						name = u.NameEn
+				}
+			}
+		}
+
+		if !authoritative && len(extraKeys) > 0 {
+			users, _ := p.BatchGetUsers(ctx, conn, userKey, extraKeys, nil)
+			for _, u := range users {
+				byKey[u.ExternalUserID] = u
+			}
+		}
+
+		// 5. Fill in names/emails for non-collaborator members via work_item/{type}/query need_user_detail=true.
+		for typeKey, ids := range idsByType {
+			for i := 0; i < len(ids); i += 50 {
+				end := i + 50
+				if end > len(ids) {
+					end = len(ids)
+				}
+				var details []struct {
+					UserDetails []struct {
+						UserKey string `json:"user_key"`
+						NameCn  string `json:"name_cn"`
+						NameEn  string `json:"name_en"`
+						Email   string `json:"email"`
+					} `json:"user_details"`
+				}
+				path := fmt.Sprintf("/open_api/%s/work_item/%s/query", projectKey, typeKey)
+				if err := p.client.doJSON(ctx, conn, http.MethodPost, path, userKey, "", map[string]any{
+					"work_item_ids": ids[i:end],
+					"expand":        map[string]any{"need_user_detail": true},
+				}, &details); err != nil {
+					continue
+				}
+				for _, d := range details {
+					for _, u := range d.UserDetails {
+						if u.UserKey == "" || !keySet[u.UserKey] {
+							continue
+						}
+						name := u.NameCn
+						if name == "" {
+							name = u.NameEn
+						}
+						existing := byKey[u.UserKey]
+						if existing.Name == "" || existing.Name == existing.ExternalUserID {
+							existing.Name = name
+						}
+						if existing.Email == "" {
+							existing.Email = u.Email
+						}
+						existing.ExternalUserID = u.UserKey
+						byKey[u.UserKey] = existing
 					}
-					existing := byKey[u.UserKey]
-					if existing.Name == "" || existing.Name == existing.ExternalUserID {
-						existing.Name = name
-					}
-					if existing.Email == "" {
-						existing.Email = u.Email
-					}
-					existing.ExternalUserID = u.UserKey
-					byKey[u.UserKey] = existing
 				}
 			}
 		}
 	}
 
-	out := make([]pm.ExternalUser, 0, len(keySet))
+	out := make([]pm.ExternalUser, 0, len(keys))
 	for _, k := range keys {
 		if u, ok := byKey[k]; ok {
 			out = append(out, u)
@@ -611,10 +679,16 @@ func (p *Provider) ListSpaceMembers(ctx context.Context, conn pm.ConnectionConfi
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
-	return out, nil
+	if !authoritative && len(out) == 0 && lastErr != nil {
+		return nil, lastErr
+	}
+	return &pm.SpaceMemberDirectory{
+		Members:       out,
+		Authoritative: authoritative,
+	}, nil
 }
 
-func (p *Provider) collectTeamMembers(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, keySet map[string]bool) {
+func (p *Provider) collectTeamMembers(ctx context.Context, conn pm.ConnectionConfig, userKey, projectKey string, keySet map[string]bool) (bool, error) {
 	for offset := 0; offset < 20; offset++ {
 		var teams []struct {
 			Members  []string `json:"members"`
@@ -622,7 +696,7 @@ func (p *Provider) collectTeamMembers(ctx context.Context, conn pm.ConnectionCon
 		}
 		path := fmt.Sprintf("/open_api/%s/teams/all?offset=%d&limit=300", projectKey, offset)
 		if err := p.client.doJSON(ctx, conn, http.MethodGet, path, userKey, "", nil, &teams); err != nil {
-			return
+			return false, err
 		}
 		for _, t := range teams {
 			for _, uk := range t.Members {
@@ -637,9 +711,10 @@ func (p *Provider) collectTeamMembers(ctx context.Context, conn pm.ConnectionCon
 			}
 		}
 		if len(teams) < 300 {
-			return
+			return true, nil
 		}
 	}
+	return false, nil
 }
 
 func (p *Provider) BatchGetUsers(ctx context.Context, conn pm.ConnectionConfig, actorExternalID string, userKeys, emails []string) ([]pm.ExternalUser, error) {

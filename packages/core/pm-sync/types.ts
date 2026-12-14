@@ -151,9 +151,16 @@ export interface PMSprint {
   issue_count: number;
 }
 
+export interface PMLocalUser {
+  id: string;
+  name: string;
+  email?: string;
+}
+
 export interface PMSpaceMembersResponse {
   members: PMSpaceMember[];
   roles_by_type: Record<string, PMRoleDefinition[]>;
+  local_users?: PMLocalUser[];
 }
 
 export interface PMPreviewCount {
@@ -197,6 +204,7 @@ export interface PMSyncOptions {
   sync_agent_runs?: boolean;
   sync_create_remote?: boolean;
   sync_delete_remote?: boolean;
+  sync_members?: boolean;
 }
 
 export interface PMWorkspaceBinding {

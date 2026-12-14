@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { toast } from "sonner";
 import { I18nProvider } from "@multica/core/i18n/react";
 import type { PMProviderDescriptor } from "@multica/core/pm-sync";
 import enCommon from "../locales/en/common.json";
@@ -10,10 +11,11 @@ import enSettings from "../locales/en/settings.json";
 
 const mockRequest = vi.hoisted(() => vi.fn());
 const mockListProjects = vi.hoisted(() => vi.fn());
+const mockGetBaseUrl = vi.hoisted(() => vi.fn(() => ""));
 const schemaDeferred = vi.hoisted(() => ({ promise: null as Promise<unknown> | null, resolve: null as ((v: unknown) => void) | null }));
 
 vi.mock("@multica/core/api", () => ({
-  api: { request: mockRequest, listProjects: mockListProjects },
+  api: { request: mockRequest, listProjects: mockListProjects, getBaseUrl: mockGetBaseUrl },
 }));
 vi.mock("@multica/core/auth", () => ({
   useAuthStore: (selector: (s: { user: { id: string } }) => unknown) =>
@@ -60,6 +62,7 @@ function Wrapper({ children }: { children: ReactNode }) {
 describe("PMSyncWizard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockGetBaseUrl.mockReturnValue("");
     schemaDeferred.promise = new Promise((resolve) => { schemaDeferred.resolve = resolve; });
     mockListProjects.mockResolvedValue({
       projects: [
@@ -135,7 +138,7 @@ describe("PMSyncWizard", () => {
           roles_by_type: { story: [{ id: "role_owner", name: "Owner", is_owner: true, is_required: true, is_member_multi: true }] },
         };
       }
-      if (url.includes("/members")) {
+      if (url.startsWith("/api/pm/connections/") && url.includes("/members")) {
         return {
           members: [
             {
@@ -149,12 +152,16 @@ describe("PMSyncWizard", () => {
             { external_user_id: "7403191982325088260", name: "Bob", email: "bob@benlai.com", match_source: "unmatched" },
           ],
           roles_by_type: {},
+          local_users: [
+            { id: "user-1", name: "Alice", email: "alice@benlai.com" },
+            { id: "user-2", name: "Bob Local", email: "bob.local@benlai.com" },
+          ],
         };
       }
       if (url === "/api/pm/project-syncs" && init?.method === "POST") {
         return { id: "sync-new" };
       }
-      if (url.startsWith("/api/workspaces/ws-1/members")) {
+      if (url.startsWith("/api/workspaces/") && url.endsWith("/members")) {
         return [{ user_id: "user-1", name: "Alice", email: "alice@benlai.com" }];
       }
       return [];
@@ -228,6 +235,48 @@ describe("PMSyncWizard", () => {
       expect(body.sync_options.sync_agent_runs).toBe(true);
       expect(body.sync_options.sync_create_remote).toBe(true);
       expect(body.sync_options.sync_delete_remote).toBe(true);
+      expect(body.sync_options.sync_members).toBe(true);
+    });
+  });
+
+  it("allows disabling workspace member sync in step 3 and submits sync_members=false", async () => {
+    const user = userEvent.setup();
+    render(<PMSyncWizard wsId="ws-1" descriptor={descriptor} mode="create" onExit={vi.fn()} />, { wrapper: Wrapper });
+
+    await user.click(screen.getAllByRole("combobox")[0]!);
+    await user.click(await screen.findByRole("option", { name: "Benlai Tech" }));
+
+    await waitFor(() => expect(schemaDeferred.resolve).not.toBeNull());
+    schemaDeferred.resolve?.({
+      work_item_types: [{ key: "story", name: "Story", workflow_mode: "dag_nodes" }],
+      statuses_by_type: { story: [{ key: "started", name: "Open" }] },
+      stages_by_type: {},
+      transitions_by_type: {},
+      sprints: [],
+      roles_by_type: {},
+    });
+
+    const nextBtn = screen.getByRole("button", { name: "Next" });
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+    await user.click(nextBtn);
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Map Members")).toBeInTheDocument();
+    const syncMembersCheckbox = screen.getByRole("checkbox", { name: /Sync members to target workspace/i });
+    expect(syncMembersCheckbox).toBeChecked();
+    await user.click(syncMembersCheckbox);
+    expect(syncMembersCheckbox).not.toBeChecked();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText(/Do not sync workspace members/)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Create" }));
+    await waitFor(() => {
+      const post = mockRequest.mock.calls.find(([, init]) => init?.method === "POST");
+      expect(post).toBeTruthy();
+      const body = JSON.parse(post![1].body as string);
+      expect(body.sync_options.sync_members).toBe(false);
     });
   });
 
@@ -276,5 +325,148 @@ describe("PMSyncWizard", () => {
       expect(body.status_mapping.story.inbound).toEqual({ started: "__create__:新建" });
       expect(body.status_mapping.issue.inbound).toEqual({ OPEN: "__create__:新建" });
     });
+  });
+
+  it("supports explicitly unassigning auto-matched users and manually adding mappings from local_users", async () => {
+    const user = userEvent.setup();
+    render(<PMSyncWizard wsId="ws-1" descriptor={descriptor} mode="create" onExit={vi.fn()} />, { wrapper: Wrapper });
+
+    await user.click(screen.getAllByRole("combobox")[0]!);
+    await user.click(await screen.findByRole("option", { name: "Benlai Tech" }));
+
+    await waitFor(() => expect(schemaDeferred.resolve).not.toBeNull());
+    schemaDeferred.resolve?.({
+      work_item_types: [{ key: "story", name: "Story", workflow_mode: "dag_nodes" }],
+      statuses_by_type: { story: [{ key: "started", name: "Open" }] },
+      stages_by_type: {},
+      transitions_by_type: {},
+      sprints: [],
+      roles_by_type: {},
+    });
+
+    const nextBtn = screen.getByRole("button", { name: "Next" });
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+    await user.click(nextBtn);
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+
+    expect(await screen.findByText("Map Members")).toBeInTheDocument();
+    expect(await screen.findByText("1 / 2 matched")).toBeInTheDocument();
+
+    // Comboboxes in step 3: [0]=Story role rule, [1]=Alice row, [2]=Bob row, [3]=Manual add target user.
+    const comboboxes = screen.getAllByRole("combobox");
+    await user.click(comboboxes[1]!);
+    await user.click(await screen.findByRole("option", { name: "Leave unassigned (keep Feishu name)" }));
+    expect(await screen.findByText("0 / 2 matched")).toBeInTheDocument();
+
+    // Manually add a user_key mapping choosing a non-workspace account returned via local_users.
+    await user.type(screen.getByPlaceholderText("Enter Feishu user_key"), "manual_uk_999");
+    await user.click(screen.getAllByRole("combobox").at(-1)!);
+    await user.click(await screen.findByRole("option", { name: "Bob Local (bob.local@benlai.com)" }));
+    await user.click(screen.getByRole("button", { name: "Add mapping" }));
+
+    expect(await screen.findByText("manual_uk_999")).toBeInTheDocument();
+    expect(await screen.findByText("1 / 3 matched")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Next" }));
+    await user.click(screen.getByRole("button", { name: "Create" }));
+
+    await waitFor(() => {
+      const post = mockRequest.mock.calls.find(([, init]) => init?.method === "POST");
+      expect(post).toBeTruthy();
+      const body = JSON.parse(post![1].body as string);
+      expect(body.member_mapping.overrides).toEqual({
+        "7403191982325088259": "__unassigned__",
+        manual_uk_999: "user-2",
+      });
+    });
+  });
+
+  async function openConfirmStep(user: ReturnType<typeof userEvent.setup>, webhookUrl: string) {
+    const baseImpl = mockRequest.getMockImplementation()!;
+    mockRequest.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.startsWith("/api/pm/connections?") || url === "/api/pm/connections") {
+        return [
+          {
+            id: "conn-1",
+            workspace_id: "ws-1",
+            provider: "feishu_project",
+            name: "Feishu",
+            has_secret: true,
+            status: "active",
+            webhook_url: webhookUrl,
+            created_at: "2026-12-01T00:00:00Z",
+            updated_at: "2026-12-01T00:00:00Z",
+          },
+        ];
+      }
+      return baseImpl(url, init);
+    });
+
+    render(<PMSyncWizard wsId="ws-1" descriptor={descriptor} mode="create" onExit={vi.fn()} />, { wrapper: Wrapper });
+
+    await user.click(screen.getAllByRole("combobox")[0]!);
+    await user.click(await screen.findByRole("option", { name: "Benlai Tech" }));
+
+    await waitFor(() => expect(schemaDeferred.resolve).not.toBeNull());
+    schemaDeferred.resolve?.({
+      work_item_types: [{ key: "story", name: "Story", workflow_mode: "dag_nodes" }],
+      statuses_by_type: { story: [{ key: "started", name: "Open" }] },
+      stages_by_type: {},
+      transitions_by_type: {},
+      sprints: [],
+      roles_by_type: {},
+    });
+
+    const nextBtn = screen.getByRole("button", { name: "Next" });
+    await waitFor(() => expect(nextBtn).toBeEnabled());
+    await user.click(nextBtn);
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+    await user.click(await screen.findByRole("button", { name: "Next" }));
+  }
+
+  it("resolves a relative webhook_url against api.getBaseUrl on the confirm step and copies the full URL", async () => {
+    const user = userEvent.setup();
+    const writeTextSpy = vi.spyOn(navigator.clipboard, "writeText");
+    mockGetBaseUrl.mockReturnValue("https://hooks.example.com");
+
+    await openConfirmStep(user, "/api/webhooks/pm/feishu_project/conn-1");
+
+    const expectedUrl = "https://hooks.example.com/api/webhooks/pm/feishu_project/conn-1";
+    expect(await screen.findByText(expectedUrl)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Copy" }));
+    expect(writeTextSpy).toHaveBeenCalledWith(expectedUrl);
+    await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Webhook URL copied"));
+  });
+
+  it("falls back to execCommand copy on plain HTTP where navigator.clipboard is unavailable", async () => {
+    const user = userEvent.setup();
+    const origClipboard = Object.getOwnPropertyDescriptor(navigator, "clipboard");
+    const origExecCommand = document.execCommand;
+    const execCommandMock = vi.fn(() => true);
+
+    try {
+      Object.defineProperty(navigator, "clipboard", { value: undefined, configurable: true });
+      document.execCommand = execCommandMock;
+      mockGetBaseUrl.mockReturnValue("http://10.101.102.116:3080");
+
+      await openConfirmStep(user, "/api/webhooks/pm/feishu_project/conn-1");
+
+      const expectedUrl = "http://10.101.102.116:3080/api/webhooks/pm/feishu_project/conn-1";
+      expect(await screen.findByText(expectedUrl)).toBeInTheDocument();
+
+      await user.click(screen.getByRole("button", { name: "Copy" }));
+      expect(execCommandMock).toHaveBeenCalledWith("copy");
+      await waitFor(() => expect(toast.success).toHaveBeenCalledWith("Webhook URL copied"));
+    } finally {
+      document.execCommand = origExecCommand;
+      if (origClipboard) {
+        Object.defineProperty(navigator, "clipboard", origClipboard);
+      } else {
+        Reflect.deleteProperty(navigator, "clipboard");
+      }
+    }
   });
 });

@@ -551,6 +551,237 @@ func TestProvider_ListSpaceMembersVirtualTokenFallback(t *testing.T) {
 	}
 }
 
+func TestProvider_ListSpaceMemberDirectoryAuthorityAndHistoricalExclusion(t *testing.T) {
+	t.Run("authoritative user_groups excludes removed historical story owners", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/open_api/authen/plugin_token":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+			case "/open_api/proj_a/user_groups/members/page":
+				var body map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				members := []string{"uk_active"}
+				if body["user_group_type"] == "PROJECT_ADMIN" {
+					members = []string{"uk_admin"}
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+					"list":       []map[string]any{{"user_members": members}},
+					"pagination": map[string]any{"has_more": false},
+				}})
+			case "/open_api/proj_a/teams/all":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+			case "/open_api/user/query":
+				// Omit uk_active here to exercise need_user_detail enrichment while verifying uk_departed stays excluded.
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"user_key": "uk_admin", "name_cn": "管理员"},
+				}})
+			case "/open_api/proj_a/work_item/filter":
+				// Historical story contains uk_departed, which must NOT pollute authoritative directory.
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code": 0,
+					"data": []map[string]any{{
+						"id": 1001, "name": "Old story", "work_item_type_key": "story",
+						"fields": []map[string]any{
+							{"field_key": "role_owners", "field_value": []map[string]any{{"role": "owner", "owners": []string{"uk_departed", "uk_active"}}}},
+						},
+					}},
+				})
+			case "/open_api/proj_a/work_item/story/query":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code": 0,
+					"data": []map[string]any{{
+						"id": 1001,
+						"user_details": []map[string]any{
+							{"user_key": "uk_departed", "name_cn": "已离开", "email": "left@benlai.com"},
+							{"user_key": "uk_active", "name_cn": "在职成员", "email": "active@benlai.com"},
+							{"user_key": "uk_admin", "name_cn": "管理员", "email": "admin@benlai.com"},
+						},
+					}},
+				})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		prov := NewProvider()
+		dir, err := prov.ListSpaceMemberDirectory(context.Background(), pm.ConnectionConfig{
+			Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+		}, "uk_admin", "proj_a")
+		if err != nil {
+			t.Fatalf("ListSpaceMemberDirectory error: %v", err)
+		}
+		if !dir.Authoritative {
+			t.Fatal("expected Authoritative=true")
+		}
+		if len(dir.Members) != 2 {
+			t.Fatalf("members len = %d, want 2 (%+v)", len(dir.Members), dir.Members)
+		}
+		for _, m := range dir.Members {
+			if m.ExternalUserID == "uk_departed" {
+				t.Fatalf("departed historical story owner must not be returned when authoritative: %+v", dir.Members)
+			}
+		}
+	})
+
+	t.Run("page 2 error in user_groups marks Authoritative=false", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/open_api/authen/plugin_token":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+			case "/open_api/proj_a/user_groups/members/page":
+				var body map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				if body["user_group_type"] == "PROJECT_ADMIN" {
+					_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+						"list":       []map[string]any{{"user_members": []string{"uk_admin"}}},
+						"pagination": map[string]any{"has_more": false},
+					}})
+					return
+				}
+				if body["page_num"] == float64(1) {
+					_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{
+						"list":       []map[string]any{{"user_members": []string{"uk_p1"}}},
+						"pagination": map[string]any{"has_more": true},
+					}})
+					return
+				}
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 500, "err_msg": "page 2 failed"})
+			case "/open_api/proj_a/teams/all":
+				w.WriteHeader(http.StatusInternalServerError)
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 500, "err_msg": "teams unavailable"})
+			case "/open_api/user/query":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"user_key": "uk_admin", "name_cn": "管理员"},
+					{"user_key": "uk_p1", "name_cn": "第一页成员"},
+				}})
+			case "/open_api/proj_a/work_item/filter":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		prov := NewProvider()
+		dir, err := prov.ListSpaceMemberDirectory(context.Background(), pm.ConnectionConfig{
+			Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+		}, "uk_admin", "proj_a")
+		if err != nil {
+			t.Fatalf("ListSpaceMemberDirectory error: %v", err)
+		}
+		if dir.Authoritative {
+			t.Fatal("expected Authoritative=false on page 2 failure")
+		}
+		if len(dir.Members) != 2 {
+			t.Fatalf("members len = %d, want 2", len(dir.Members))
+		}
+	})
+
+	t.Run("empty teams/all when user_groups 401 marks Authoritative=false", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/open_api/authen/plugin_token":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+			case "/open_api/proj_a/user_groups/members/page":
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 10301, "err_msg": "Check Token Perm Failed"})
+			case "/open_api/proj_a/teams/all":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+			case "/open_api/proj_a/work_item/filter":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		prov := NewProvider()
+		dir, err := prov.ListSpaceMemberDirectory(context.Background(), pm.ConnectionConfig{
+			Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+		}, "uk_collab", "proj_a")
+		if err == nil && dir != nil && dir.Authoritative {
+			t.Fatal("empty teams with 401 user_groups must never be authoritative")
+		}
+		if err == nil && (dir == nil || len(dir.Members) != 0) {
+			t.Fatalf("unexpected non-empty members: %+v", dir)
+		}
+	})
+
+	t.Run("non-empty teams/all when user_groups 401 marks Authoritative=true and enriches need_user_detail", func(t *testing.T) {
+		srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("Content-Type", "application/json")
+			switch r.URL.Path {
+			case "/open_api/authen/plugin_token":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": map[string]any{"token": "tok", "expire_time": 7200}})
+			case "/open_api/proj_a/user_groups/members/page":
+				w.WriteHeader(http.StatusUnauthorized)
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 10301, "err_msg": "Check Token Perm Failed"})
+			case "/open_api/proj_a/teams/all":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code": 0,
+					"data":     []map[string]any{{"team_id": 1, "members": []string{"uk_collab", "uk_member"}}},
+				})
+			case "/open_api/user/query":
+				_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []map[string]any{
+					{"user_key": "uk_collab", "name_cn": "协作者"},
+				}})
+			case "/open_api/proj_a/work_item/filter":
+				var body map[string]any
+				_ = json.NewDecoder(r.Body).Decode(&body)
+				types, _ := body["work_item_type_keys"].([]any)
+				if len(types) == 0 || types[0] != "story" {
+					_ = json.NewEncoder(w).Encode(map[string]any{"err_code": 0, "data": []any{}})
+					return
+				}
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code": 0,
+					"data":     []map[string]any{{"id": 1001, "name": "Story", "work_item_type_key": "story"}},
+				})
+			case "/open_api/proj_a/work_item/story/query":
+				_ = json.NewEncoder(w).Encode(map[string]any{
+					"err_code": 0,
+					"data": []map[string]any{{
+						"id": 1001,
+						"user_details": []map[string]any{
+							{"user_key": "uk_member", "name_cn": "张三", "email": "zhangsan@benlai.com"},
+							{"user_key": "uk_collab", "name_cn": "协作者", "email": "collab@benlai.com"},
+						},
+					}},
+				})
+			default:
+				http.NotFound(w, r)
+			}
+		}))
+		defer srv.Close()
+
+		prov := NewProvider()
+		dir, err := prov.ListSpaceMemberDirectory(context.Background(), pm.ConnectionConfig{
+			Provider: ProviderName, BaseURL: srv.URL, PluginID: "pid", PluginSecret: "psec",
+		}, "uk_collab", "proj_a")
+		if err != nil {
+			t.Fatalf("ListSpaceMemberDirectory error: %v", err)
+		}
+		if !dir.Authoritative {
+			t.Fatal("expected Authoritative=true for complete non-empty teams/all")
+		}
+		if len(dir.Members) != 2 {
+			t.Fatalf("members len = %d, want 2 (%+v)", len(dir.Members), dir.Members)
+		}
+		byID := map[string]pm.ExternalUser{}
+		for _, u := range dir.Members {
+			byID[u.ExternalUserID] = u
+		}
+		if byID["uk_member"].Name != "张三" || byID["uk_member"].Email != "zhangsan@benlai.com" {
+			t.Fatalf("expected need_user_detail enrichment on uk_member, got %+v", byID["uk_member"])
+		}
+	})
+}
+
 func TestProvider_UpdateWorkItemUsesUpdateFieldsAndResolvesPriority(t *testing.T) {
 	var gotBody map[string]any
 	var gotMethod string

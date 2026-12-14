@@ -131,6 +131,12 @@ export const pmSprintSchema = z.object({
   issue_count: z.number().catch(0),
 });
 
+export const pmLocalUserSchema = z.object({
+  id: z.string(),
+  name: z.string().catch(""),
+  email: z.string().optional(),
+});
+
 export const pmSpaceMembersResponseSchema = z.object({
   members: z
     .array(
@@ -143,6 +149,7 @@ export const pmSpaceMembersResponseSchema = z.object({
     )
     .catch([]),
   roles_by_type: z.record(z.string(), z.array(roleDefinitionSchema)).catch({}),
+  local_users: z.array(pmLocalUserSchema).catch([]),
 });
 
 export const pmPreviewCountSchema = z.object({
@@ -205,6 +212,7 @@ export const pmProjectSyncSchema = z.object({
       sync_agent_runs: z.boolean().catch(true),
       sync_create_remote: z.boolean().catch(true),
       sync_delete_remote: z.boolean().catch(true),
+      sync_members: z.boolean().catch(true),
     })
     .catch({
       sync_comments: true,
@@ -214,6 +222,7 @@ export const pmProjectSyncSchema = z.object({
       sync_agent_runs: true,
       sync_create_remote: true,
       sync_delete_remote: true,
+      sync_members: true,
     }),
   field_mapping: stringMap,
   sync_actor_user_id: z.string().optional(),

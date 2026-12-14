@@ -239,12 +239,12 @@ func (s *Service) getConnectionSchema(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Service) getConnectionMembers(w http.ResponseWriter, r *http.Request) {
-	members, roles, err := s.GetSpaceMembers(r.Context(), s.requestWorkspaceID(r), requestUserID(r), chi.URLParam(r, "connectionId"), r.URL.Query().Get("project_key"))
+	members, roles, localUsers, err := s.GetSpaceMembers(r.Context(), s.requestWorkspaceID(r), requestUserID(r), chi.URLParam(r, "connectionId"), r.URL.Query().Get("project_key"))
 	if err != nil {
 		writeServiceErr(w, http.StatusBadRequest, err)
 		return
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"members": members, "roles_by_type": roles})
+	writeJSON(w, http.StatusOK, map[string]any{"members": members, "roles_by_type": roles, "local_users": localUsers})
 }
 
 func (s *Service) previewConnectionCount(w http.ResponseWriter, r *http.Request) {

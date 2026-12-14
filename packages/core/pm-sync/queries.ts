@@ -132,7 +132,7 @@ export function pmConnectionsOptions(wsId: string) {
   });
 }
 
-export function pmProjectSyncsOptions(wsId: string) {
+export function pmProjectSyncsOptions(wsId: string, poll = false) {
   return queryOptions({
     queryKey: pmKeys.projectSyncs(wsId),
     queryFn: async () =>
@@ -143,6 +143,7 @@ export function pmProjectSyncsOptions(wsId: string) {
         "/api/pm/project-syncs",
       ) as PMProjectSync[],
     enabled: Boolean(wsId),
+    refetchInterval: poll ? 2000 : false,
   });
 }
 
@@ -222,7 +223,7 @@ export function pmSpaceMembersOptions(
           `/api/pm/connections/${encodeURIComponent(connectionId)}/members?project_key=${encodeURIComponent(projectKey)}&provider=${encodeURIComponent(provider)}`,
         ),
         pmSpaceMembersResponseSchema,
-        { members: [], roles_by_type: {} },
+        { members: [], roles_by_type: {}, local_users: [] },
         { endpoint: "/api/pm/connections/{id}/members" },
       ) as PMSpaceMembersResponse,
     enabled: Boolean(wsId && connectionId && projectKey && enabled),
@@ -443,9 +444,12 @@ export function useCreatePMProjectSync(wsId: string) {
         method: "POST",
         body: JSON.stringify(payload),
       }) as Promise<PMProjectSync>,
-    onSuccess: () => {
+    onSuccess: (data) => {
       void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
       void qc.invalidateQueries({ queryKey: workspaceKeys.list() });
+      if (data?.target_workspace_id) {
+        void qc.invalidateQueries({ queryKey: workspaceKeys.members(data.target_workspace_id) });
+      }
     },
   });
 }
@@ -458,7 +462,12 @@ export function useUpdatePMProjectSync(wsId: string) {
         method: "PATCH",
         body: JSON.stringify(payload),
       }) as Promise<PMProjectSync>,
-    onSuccess: () => qc.invalidateQueries({ queryKey: pmKeys.all(wsId) }),
+    onSuccess: (data) => {
+      void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
+      if (data?.target_workspace_id) {
+        void qc.invalidateQueries({ queryKey: workspaceKeys.members(data.target_workspace_id) });
+      }
+    },
   });
 }
 
@@ -484,6 +493,7 @@ export function useTriggerPMSync(wsId: string) {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: pmKeys.all(wsId) });
       void qc.invalidateQueries({ queryKey: ["issues", wsId] });
+      void qc.invalidateQueries({ queryKey: workspaceKeys.members(wsId) });
     },
   });
 }

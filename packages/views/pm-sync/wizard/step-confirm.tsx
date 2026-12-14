@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import type { PMTypeStatusMapping } from "@multica/core/pm-sync";
 import { Button } from "@multica/ui/components/ui/button";
 import { Copy } from "@multica/ui/icons";
+import { copyText } from "@multica/ui/lib/clipboard";
 import { useT } from "../../i18n";
 import type { WizardDraft } from "../pm-sync-wizard";
 
@@ -46,10 +47,10 @@ export function StepConfirm({
     },
     {
       label: t(($) => $.pm_sync.cf_members),
-      value: t(($) => $.pm_sync.cf_members_val, {
+      value: `${t(($) => $.pm_sync.cf_members_val, {
         pre: draft.spaceMembers.filter((m) => m.match_source !== "unmatched").length,
         manual: Object.keys(draft.memberOverrides).length,
-      }),
+      })} · ${draft.syncMembers ? t(($) => $.pm_sync.cf_members_sync_on) : t(($) => $.pm_sync.cf_members_sync_off)}`,
       step: 3,
     },
     {
@@ -84,14 +85,23 @@ export function StepConfirm({
         <div className="flex items-center justify-between gap-3 rounded-lg border px-4 py-3">
           <div className="min-w-0">
             <div className="text-caption font-medium">{t(($) => $.pm_sync.cf_webhook)}</div>
-            <div className="truncate font-mono text-caption text-muted-foreground">{webhookURL}</div>
+            <div className="break-all font-mono text-caption text-muted-foreground" title={webhookURL}>
+              {webhookURL}
+            </div>
           </div>
           <Button
+            type="button"
             variant="outline"
             size="xs"
+            className="shrink-0"
             onClick={() => {
-              void navigator.clipboard.writeText(webhookURL);
-              toast.success(t(($) => $.pm_sync.cf_copied));
+              void copyText(webhookURL).then((ok) => {
+                if (ok) {
+                  toast.success(t(($) => $.pm_sync.cf_copied));
+                } else {
+                  toast.error(t(($) => $.workspace.copy_failed));
+                }
+              });
             }}
           >
             <Copy className="size-3.5" />

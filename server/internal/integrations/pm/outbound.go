@@ -339,14 +339,25 @@ func (s *Service) resolveOutboundActor(ctx context.Context, providerID, actorTyp
 }
 
 func (s *Service) recordSyncLog(ctx context.Context, wsID, syncID, eventType, entityType, entityID, extID, actorUserID, status, msg string, started time.Time) {
+	s.recordSyncLogWithDirection(ctx, "outbound", wsID, syncID, eventType, entityType, entityID, extID, actorUserID, status, msg, started)
+}
+
+func (s *Service) recordInboundSyncLog(ctx context.Context, wsID, syncID, eventType, entityType, entityID, extID, actorUserID, status, msg string, started time.Time) {
+	s.recordSyncLogWithDirection(ctx, "inbound", wsID, syncID, eventType, entityType, entityID, extID, actorUserID, status, msg, started)
+}
+
+func (s *Service) recordSyncLogWithDirection(ctx context.Context, direction, wsID, syncID, eventType, entityType, entityID, extID, actorUserID, status, msg string, started time.Time) {
 	if s.pool == nil || wsID == "" {
 		return
+	}
+	if direction == "" {
+		direction = "outbound"
 	}
 	dur := int(time.Since(started).Milliseconds())
 	_, _ = s.pool.Exec(ctx, `
 		INSERT INTO pm_sync_log (id, workspace_id, project_sync_id, direction, event_type, entity_type, entity_id, external_id, actor_user_id, status, message, duration_ms, created_at)
-		VALUES ($1, $2::uuid, $3::uuid, 'outbound', $4, $5, $6, $7, $8::uuid, $9, $10, $11, NOW())
-	`, dbid.NewV7(), wsID, nullIfEmpty(syncID), eventType, entityType, entityID, extID, nullIfEmpty(actorUserID), status, msg, dur)
+		VALUES ($1, $2::uuid, $3::uuid, $4, $5, $6, $7, $8, $9::uuid, $10, $11, $12, NOW())
+	`, dbid.NewV7(), wsID, nullIfEmpty(syncID), direction, eventType, entityType, entityID, extID, nullIfEmpty(actorUserID), status, msg, dur)
 }
 
 func (s *Service) markIssueLinkSync(ctx context.Context, issueID string, syncErr error) {

@@ -147,3 +147,15 @@ func TestContainsTypeKey(t *testing.T) {
 		t.Fatal("did not expect sub_task match")
 	}
 }
+
+func TestWebhookURL(t *testing.T) {
+	svcWithBase := NewService(nil, nil, nil, "https://example.com/")
+	if got, want := svcWithBase.webhookURL("feishu_project", "conn-1"), "https://example.com/api/webhooks/pm/feishu_project/conn-1"; got != want {
+		t.Fatalf("webhookURL with base = %q, want %q", got, want)
+	}
+
+	svcEmpty := NewService(nil, nil, nil, "  ")
+	if got, want := svcEmpty.webhookURL("feishu_project", "conn-1"), "/api/webhooks/pm/feishu_project/conn-1"; got != want {
+		t.Fatalf("webhookURL without base = %q, want %q", got, want)
+	}
+}

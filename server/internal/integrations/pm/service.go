@@ -31,6 +31,7 @@ type Service struct {
 	box       *secretbox.Box
 	publicURL string
 	bus       *events.Bus
+	memberMgr WorkspaceMemberManager
 
 	mu                   sync.RWMutex
 	providers            map[string]PMProvider
@@ -40,6 +41,11 @@ type Service struct {
 	checkedStorySubTasks map[string]time.Time
 	roleLookupFn         func(ctx context.Context, wsID, userID string) (string, bool)
 	anyAdminFn           func(ctx context.Context, userID string) bool
+}
+
+// SetWorkspaceMemberManager configures the workspace membership writer used by PM sync.
+func (s *Service) SetWorkspaceMemberManager(m WorkspaceMemberManager) {
+	s.memberMgr = m
 }
 
 // NewService creates a PM integration service.
@@ -672,32 +678,34 @@ func (s *Service) PreviewCount(ctx context.Context, wsID, userID, connID, projec
 	return prov.CountWorkItems(ctx, cfg, uk, projectKey, filter)
 }
 
-func (s *Service) GetSpaceMembers(ctx context.Context, wsID, userID, connID, projectKey string) ([]SpaceMemberMatch, map[string][]RoleDefinition, error) {
+func (s *Service) GetSpaceMembers(ctx context.Context, wsID, userID, connID, projectKey string) ([]SpaceMemberMatch, map[string][]RoleDefinition, []LocalUserOption, error) {
 	wsID, err := s.requireWorkspaceAdmin(ctx, wsID, userID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	cfg, prov, err := s.loadConnectionAndProviderForMember(ctx, wsID, userID, connID)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	uk, err := s.requireActorUserKey(ctx, userID, cfg.Provider)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	members, err := prov.ListSpaceMembers(ctx, cfg, uk, projectKey)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 
 	boundRows, err := s.pool.Query(ctx, `
-		SELECT b.external_user_id, b.user_id::text, COALESCE(u.name, u.email, '')
+		SELECT b.external_user_id, b.user_id::text, COALESCE(NULLIF(u.name, ''), u.email, '')
 		FROM pm_user_binding b
 		JOIN "user" u ON u.id = b.user_id
 		WHERE b.provider = $1
+		  AND b.workspace_id IS NULL
+		  AND u.deleted_at IS NULL
 	`, cfg.Provider)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	boundMap := map[string][2]string{}
 	for boundRows.Next() {
@@ -706,24 +714,47 @@ func (s *Service) GetSpaceMembers(ctx context.Context, wsID, userID, connID, pro
 			boundMap[extID] = [2]string{uid, uname}
 		}
 	}
+	if rowErr := boundRows.Err(); rowErr != nil {
+		boundRows.Close()
+		return nil, nil, nil, rowErr
+	}
 	boundRows.Close()
 
-	emailRows, err := s.pool.Query(ctx, `
-		SELECT u.id::text, COALESCE(u.name, ''), lower(u.email)
+	userRows, err := s.pool.Query(ctx, `
+		SELECT u.id::text, COALESCE(u.name, ''), COALESCE(u.email, '')
 		FROM "user" u
-		WHERE COALESCE(u.email, '') <> ''
+		WHERE u.deleted_at IS NULL
+		ORDER BY u.created_at ASC
 	`)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, nil, err
 	}
 	emailMap := map[string][2]string{}
-	for emailRows.Next() {
+	localUsers := make([]LocalUserOption, 0)
+	for userRows.Next() {
 		var uid, uname, email string
-		if emailRows.Scan(&uid, &uname, &email) == nil {
-			emailMap[email] = [2]string{uid, uname}
+		if userRows.Scan(&uid, &uname, &email) == nil {
+			localUsers = append(localUsers, LocalUserOption{
+				ID:    uid,
+				Name:  uname,
+				Email: email,
+			})
+			if lowerEmail := strings.ToLower(strings.TrimSpace(email)); lowerEmail != "" {
+				if _, exists := emailMap[lowerEmail]; !exists {
+					displayName := uname
+					if displayName == "" {
+						displayName = email
+					}
+					emailMap[lowerEmail] = [2]string{uid, displayName}
+				}
+			}
 		}
 	}
-	emailRows.Close()
+	if rowErr := userRows.Err(); rowErr != nil {
+		userRows.Close()
+		return nil, nil, nil, rowErr
+	}
+	userRows.Close()
 
 	out := make([]SpaceMemberMatch, 0, len(members))
 	for _, m := range members {
@@ -742,12 +773,7 @@ func (s *Service) GetSpaceMembers(ctx context.Context, wsID, userID, connID, pro
 		out = append(out, item)
 	}
 
-	roles := map[string][]RoleDefinition{}
-	schema, err := prov.GetSpaceSchema(ctx, cfg, uk, projectKey, nil)
-	if err == nil && schema != nil {
-		roles = schema.RolesByType
-	}
-	return out, roles, nil
+	return out, map[string][]RoleDefinition{}, localUsers, nil
 }
 
 func (s *Service) GetOverview(ctx context.Context, wsID, userID, providerID string) (*OverviewView, error) {
@@ -986,6 +1012,15 @@ func (s *Service) CreateProjectSync(ctx context.Context, wsID, userID string, in
 		return nil, err
 	}
 
+	if in.SyncOptions.ShouldSyncMembers() {
+		if _, memErr := s.syncWorkspaceMembers(
+			ctx, idStr, targetWSID, in.ConnectionID, in.SyncActorUserID, in.Provider, in.ExternalProjectKey,
+			in.MemberMapping, in.SyncOptions, userID, in.SyncActorUserID,
+		); memErr != nil {
+			slog.Warn("pm: sync workspace members during create failed", "sync_id", idStr, "workspace_id", targetWSID, "error", memErr)
+		}
+	}
+
 	if in.ImportHistory {
 		if _, err := s.createImportJob(ctx, targetWSID, in.ConnectionID, idStr, "", "sync_initial", userID, in.ExternalProjectKey, in.ScopeFilter, in.WorkItemTypes); err != nil {
 			slog.Warn("pm: create initial import job failed", "sync_id", idStr, "error", err)
@@ -1071,6 +1106,14 @@ func (s *Service) UpdateProjectSync(ctx context.Context, wsID, userID, syncID st
 	if len(in.StatusMapping) > 0 && marshalJSONString(prevStatusMap, "{}") != newStatusJSON {
 		go s.refreshLinkedStatuses(context.Background(), targetWSID, connID, extProjectKey, in.SyncActorUserID, in.Provider, cloneStatusMapping(in.StatusMapping))
 	}
+	if in.SyncOptions.ShouldSyncMembers() {
+		if _, memErr := s.syncWorkspaceMembers(
+			ctx, syncID, targetWSID, connID, in.SyncActorUserID, in.Provider, extProjectKey,
+			in.MemberMapping, in.SyncOptions, userID, createdBy, in.SyncActorUserID,
+		); memErr != nil {
+			slog.Warn("pm: sync workspace members during update failed", "sync_id", syncID, "workspace_id", targetWSID, "error", memErr)
+		}
+	}
 	if in.ImportHistory {
 		var connID, wsID, extKey string
 		if err := s.pool.QueryRow(ctx, `SELECT connection_id::text, target_workspace_id::text, external_project_key FROM pm_project_sync WHERE id = $1::uuid`, syncID).Scan(&connID, &wsID, &extKey); err == nil {
@@ -1117,10 +1160,10 @@ func (s *Service) listProjectSyncsWhere(ctx context.Context, where string, args 
 		       ps.owner_role_mapping, ps.member_mapping, ps.scope_filter, ps.sync_options, ps.field_mapping,
 		       COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(u.name, ''),
 		       ps.sync_cursor, ps.last_synced_at, ps.last_sync_error, ps.sync_enabled,
-		       COALESCE((SELECT COUNT(*) FROM pm_issue_link l WHERE l.connection_id = ps.connection_id AND l.external_project_key = ps.external_project_key), 0)
-		         + COALESCE((SELECT COUNT(*) FROM pm_story_link sl WHERE sl.connection_id = ps.connection_id AND sl.external_project_key = ps.external_project_key), 0),
-		       COALESCE((SELECT COUNT(*) FROM pm_issue_link l WHERE l.connection_id = ps.connection_id AND l.external_project_key = ps.external_project_key AND l.sync_status = 'failed'), 0)
-		         + COALESCE((SELECT COUNT(*) FROM pm_story_link sl WHERE sl.connection_id = ps.connection_id AND sl.external_project_key = ps.external_project_key AND sl.sync_status = 'failed'), 0)
+		       COALESCE((SELECT COUNT(*) FROM pm_issue_link l WHERE l.workspace_id = ps.target_workspace_id AND l.connection_id = ps.connection_id AND l.external_project_key = ps.external_project_key), 0)
+		         + COALESCE((SELECT COUNT(*) FROM pm_story_link sl WHERE sl.workspace_id = ps.target_workspace_id AND sl.connection_id = ps.connection_id AND sl.external_project_key = ps.external_project_key), 0),
+		       COALESCE((SELECT COUNT(*) FROM pm_issue_link l WHERE l.workspace_id = ps.target_workspace_id AND l.connection_id = ps.connection_id AND l.external_project_key = ps.external_project_key AND l.sync_status = 'failed'), 0)
+		         + COALESCE((SELECT COUNT(*) FROM pm_story_link sl WHERE sl.workspace_id = ps.target_workspace_id AND sl.connection_id = ps.connection_id AND sl.external_project_key = ps.external_project_key AND sl.sync_status = 'failed'), 0)
 		FROM pm_project_sync ps
 		LEFT JOIN pm_connection c ON c.id = ps.connection_id
 		LEFT JOIN workspace w ON w.id = ps.target_workspace_id
@@ -1183,21 +1226,22 @@ func (s *Service) DeleteProjectSync(ctx context.Context, wsID, userID, syncID st
 
 // SyncProject pulls incremental work items inline, or queues an async job for full / first-time syncs.
 func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, full bool) (int, string, error) {
-	var connID, wsID, extProjectKey, cursor, actorID, providerID, syncDir string
-	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw, fdRaw []byte
+	var connID, wsID, extProjectKey, cursor, actorID, createdBy, providerID, syncDir string
+	var typesRaw, stRaw, ownerRaw, memRaw, scopeRaw, syncOptsRaw, fdRaw []byte
 	var lastSyncedAt *time.Time
 	err := s.pool.QueryRow(ctx, `
 		SELECT ps.connection_id::text, ps.target_workspace_id::text, ps.external_project_key,
 		       ps.work_item_types, ps.status_mapping, ps.owner_role_mapping, ps.member_mapping, ps.scope_filter,
-		       COALESCE(ps.field_mapping, '{}'::jsonb), ps.sync_cursor, ps.last_synced_at,
-		       COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(c.provider, ''), ps.sync_direction
+		       COALESCE(ps.sync_options, '{}'::jsonb), COALESCE(ps.field_mapping, '{}'::jsonb), ps.sync_cursor, ps.last_synced_at,
+		       COALESCE(ps.sync_actor_user_id::text, ''), COALESCE(ps.created_by::text, ''), COALESCE(c.provider, ''), ps.sync_direction
 		FROM pm_project_sync ps
 		JOIN pm_connection c ON c.id = ps.connection_id
 		WHERE ps.id = $1::uuid AND ps.sync_enabled = TRUE
-	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &fdRaw, &cursor, &lastSyncedAt, &actorID, &providerID, &syncDir)
+	`, syncID).Scan(&connID, &wsID, &extProjectKey, &typesRaw, &stRaw, &ownerRaw, &memRaw, &scopeRaw, &syncOptsRaw, &fdRaw, &cursor, &lastSyncedAt, &actorID, &createdBy, &providerID, &syncDir)
 	if err != nil {
 		return 0, "", err
 	}
+	syncActorID := actorID
 	isManual := actorUserID != ""
 	if isManual {
 		if !s.isWorkspaceAdmin(ctx, wsID, actorUserID) {
@@ -1262,8 +1306,19 @@ func (s *Service) SyncProject(ctx context.Context, syncID, actorUserID string, f
 
 	var ownerMap map[string]OwnerRoleRule
 	var memberMap MemberMappingConfig
+	var syncOpts SyncOptionsConfig
 	_ = json.Unmarshal(ownerRaw, &ownerMap)
 	_ = json.Unmarshal(memRaw, &memberMap)
+	_ = json.Unmarshal(syncOptsRaw, &syncOpts)
+
+	if emailResolved, memErr := s.syncWorkspaceMembers(
+		ctx, syncID, wsID, connID, actorID, providerID, extProjectKey,
+		memberMap, syncOpts, syncActorID, createdBy,
+	); memErr != nil {
+		slog.Warn("pm: sync workspace members failed", "sync_id", syncID, "workspace_id", wsID, "error", memErr)
+	} else {
+		memberMap.EmailResolved = emailResolved
+	}
 
 	filter := WorkItemFilter{WorkItemTypes: types}
 	if !full {
@@ -2158,12 +2213,20 @@ func (s *Service) resolveAssignee(
 
 	for _, uk := range userKeys {
 		if override, ok := memberMap.Overrides[uk]; ok && override != "" {
+			if strings.TrimSpace(override) == UnassignedMemberSentinel {
+				continue
+			}
 			if u, err := parseUUID(override); err == nil && u.Valid && s.isWorkspaceMember(ctx, wsID, override) {
 				return u, pgtype.Text{String: "member", Valid: true}
 			}
 		}
 		if bound := s.lookupUserExternalIDReverse(ctx, providerID, uk); bound != "" {
 			if u, err := parseUUID(bound); err == nil && u.Valid && s.isWorkspaceMember(ctx, wsID, bound) {
+				return u, pgtype.Text{String: "member", Valid: true}
+			}
+		}
+		if emailUID := memberMap.EmailResolved[uk]; emailUID != "" {
+			if u, err := parseUUID(emailUID); err == nil && u.Valid && s.isWorkspaceMember(ctx, wsID, emailUID) {
 				return u, pgtype.Text{String: "member", Valid: true}
 			}
 		}
