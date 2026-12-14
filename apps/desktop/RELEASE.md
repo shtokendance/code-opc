@@ -24,17 +24,17 @@
 - 若本机未导入，脚本会尝试从仓库根目录的 `apple-signing/developer-id-full.p12`（或 `apple-signing.zip`）导入（正式版强制要求签名）。
 
 ### 2.2 Apple 公证凭据（Notarization）
-正式版对外分发必须经过 Apple 公证，否则 macOS Gatekeeper 会拦截提示「无法验证开发者」。推荐在打包机执行一次以下命令将凭据存入本机 Keychain：
+正式版对外分发必须经过 Apple 公证，否则 macOS Gatekeeper 会拦截提示「无法验证开发者」。推荐在打包机执行一次一键初始化脚本，将凭据安全存入本机 Keychain（切勿将密码写入脚本或 Git 仓库）：
 
 ```bash
-xcrun notarytool store-credentials "codeopc-notary" \
-  --apple-id "<your-apple-id>" \
-  --team-id "Q35YK5Q9F3" \
-  --password "<your-app-specific-password>"
+bash apps/desktop/scripts/setup-apple-notary.sh --apple-id "<your-apple-id>"
+# 或在 apps/desktop 目录下：
+pnpm run notary:setup -- --apple-id "<your-apple-id>"
 ```
 
+- 默认写入 Keychain Profile `codeopc-notary`（Team ID 默认 `Q35YK5Q9F3`），并自动运行 `xcrun notarytool history` 校验连通性。
 - `password` 需使用在 [account.apple.com](https://account.apple.com)「登录与安全 → App 专用密码」中生成的专用密码，而非 Apple ID 登录密码。
-- 也可在运行时改用环境变量 `APPLE_ID` + `APPLE_APP_SPECIFIC_PASSWORD`（可选 `APPLE_TEAM_ID`）。
+- 如需在 CI 或临时环境下运行，也可改为传入环境变量 `APPLE_ID` + `APPLE_APP_SPECIFIC_PASSWORD`（可选 `APPLE_TEAM_ID`）。
 
 ---
 
@@ -51,23 +51,26 @@ cd apps/desktop
 bash scripts/release.sh --env test --upload
 ```
 
-### 3.2 仅打正式版（含签名 + Apple 公证）
+### 3.2 仅打正式版（默认自动使用 Keychain `codeopc-notary` 完成签名 + Apple 公证 + 校验）
 ```bash
-APPLE_NOTARY_PROFILE="codeopc-notary" REQUIRE_APPLE_NOTARIZATION=1 \
-  bash scripts/release.sh --env prod
+bash scripts/release.sh --env prod
+# 或：
+pnpm run release:prod
 ```
+
+> `release.sh --env prod` / `--env both` 默认开启 `REQUIRE_APPLE_NOTARIZATION=1` 并读取本机 Keychain Profile `codeopc-notary`，无需每次手写环境变量；若本机临时只需验证签名不提交公证，可附加 `--skip-notarization`。
 
 ### 3.3 升级版本号并同时打测试版 + 正式版
 ```bash
-APPLE_NOTARY_PROFILE="codeopc-notary" REQUIRE_APPLE_NOTARIZATION=1 \
-  bash scripts/release.sh --env both --version 0.11.25 --upload
+bash scripts/release.sh --env both --version 0.15.2 --upload
 ```
 
 ### 常用参数
 - `--env <test|prod|both>`：必填，指定打包目标环境。
 - `--version <X.Y.Z>`：可选，更新 `apps/desktop/package.json` 版本号后再打包。
 - `--upload`：可选，上传测试环境产物到测试服务器（正式版忽略该参数，需人工确认后发布）。
-- `REQUIRE_APPLE_NOTARIZATION=1`：可选，强制要求完成 Apple 公证，未配置公证凭据时直接报错中止。
+- `--skip-notarization`：可选，正式版打包时跳过 Apple 公证（测试调试用，正式对外发布请勿跳过）。
+- `APPLE_NOTARY_PROFILE` / `REQUIRE_APPLE_NOTARIZATION`：可选，覆盖默认公证 Profile（默认 `codeopc-notary`）或公证开关。
 
 ---
 
@@ -94,7 +97,7 @@ APPLE_NOTARY_PROFILE="codeopc-notary" REQUIRE_APPLE_NOTARIZATION=1 \
 | 环境 | 输出目录 | 主要产物 |
 | --- | --- | --- |
 | 测试版 (`test`) | `apps/desktop/dist/test/` | `CodeOPC-<ver>-arm64.dmg`、`CodeOPC-<ver>-arm64.zip`、`CodeOPC-<ver>-win-x64.zip`、`latest.json`、`latest-codeopc.json` |
-| 正式版 (`prod`) | `apps/desktop/dist/release/` | `CodeOPC-<ver>-arm64.dmg`、`CodeOPC-<ver>-arm64.zip`、`CodeOPC-<ver>-win-x64.zip`、`latest.json`、`latest-codeopc.json` |
+| 正式版 (`prod`) | `apps/desktop/dist/release/` | `CodeOPC-<ver>-arm64.{dmg,zip}`、`CodeOPC-<ver>-mac-x64.{dmg,zip}`、`CodeOPC-<ver>-win-x64.zip`、`latest.json`、`latest-codeopc.json` |
 
 ---
 
@@ -112,14 +115,16 @@ APPLE_NOTARY_PROFILE="codeopc-notary" REQUIRE_APPLE_NOTARIZATION=1 \
 
 ---
 
-## 7. 发布前自检
+## 7. 签名与公证自检
+
+正式包打包结束时 `release.sh` 会自动调用 [verify-macos-signing.sh](scripts/verify-macos-signing.sh) 对 `.app` 和 `.dmg` 全项校验；也可以随时手动单独复验：
 
 ```bash
-# 1. 验证 .app Gatekeeper 评估通过
-spctl -a -vvv -t exec apps/desktop/dist/CodeOPC.app
-# 预期输出包含: accepted / source=Notarized Developer ID
+# 对正式版目录执行全项校验（Developer ID + Hardened Runtime + 公证票据 + spctl Gatekeeper）
+bash apps/desktop/scripts/verify-macos-signing.sh apps/desktop/dist/release --require-notarization
+# 或在 apps/desktop 目录下：
+pnpm run verify:mac -- dist/release --require-notarization
 
-# 2. 验证 .dmg 公证票据装订
-xcrun stapler validate apps/desktop/dist/release/CodeOPC-<ver>-arm64.dmg
-# 预期输出: The validate action worked!
+# 仅检查未公证测试包的文件签名完整性：
+bash apps/desktop/scripts/verify-macos-signing.sh apps/desktop/dist/CodeOPC.app
 ```

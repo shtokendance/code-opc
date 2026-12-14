@@ -16,6 +16,10 @@ DESKTOP_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
 REPO_ROOT="$(cd "${DESKTOP_DIR}/../.." && pwd)"
 DIST_DIR="${DESKTOP_DIR}/dist"
 
+if ! command -v go >/dev/null 2>&1 && [[ -x "${HOME}/sdk/go/bin/go" ]]; then
+    export PATH="${HOME}/sdk/go/bin:${PATH}"
+fi
+
 TEST_SERVER="${TEST_SERVER:-ecs-user@10.101.102.116}"
 TEST_RELEASES_DIR="${TEST_RELEASES_DIR:-/data/releases}"
 TEST_API_BASE="${TEST_API_BASE:-http://10.101.102.116:3088}"
@@ -23,6 +27,7 @@ TEST_API_BASE="${TEST_API_BASE:-http://10.101.102.116:3088}"
 TARGET_ENV=""
 VERSION=""
 UPLOAD=0
+SKIP_APPLE_NOTARIZATION=0
 
 usage() {
     cat <<EOF
@@ -32,6 +37,7 @@ Options:
   --env <test|prod|both|env>  Release target environment (test, prod, both, or any <env> with config/endpoints.<env>.json)
   --version <X.Y.Z>        Bump desktop version before building (optional; defaults to package.json version)
   --upload                 Upload build artifacts to server (currently uploads test builds to test server; prod ignored)
+  --skip-notarization      Skip Apple notarization for prod builds (sets REQUIRE_APPLE_NOTARIZATION=0)
   -h, --help               Show this help
 EOF
 }
@@ -48,6 +54,11 @@ while [[ $# -gt 0 ]]; do
             ;;
         --upload)
             UPLOAD=1
+            shift
+            ;;
+        --skip-notarization)
+            SKIP_APPLE_NOTARIZATION=1
+            export REQUIRE_APPLE_NOTARIZATION=0
             shift
             ;;
         -h|--help)
@@ -125,21 +136,41 @@ ensure_apple_signing_cert() {
     echo "==> Verified Apple signing identity: ${APPLE_SIGNING_IDENTITY}"
 }
 
+ensure_apple_notary_profile() {
+    if [[ "${SKIP_APPLE_NOTARIZATION}" == "1" || "${REQUIRE_APPLE_NOTARIZATION:-1}" == "0" ]]; then
+        export REQUIRE_APPLE_NOTARIZATION=0
+        return 0
+    fi
+
+    export REQUIRE_APPLE_NOTARIZATION="${REQUIRE_APPLE_NOTARIZATION:-1}"
+
+    if [[ -n "${APPLE_ID:-}" && -n "${APPLE_APP_SPECIFIC_PASSWORD:-}" ]]; then
+        echo "==> Verified Apple notarization credentials via APPLE_ID environment variables."
+        return 0
+    fi
+
+    export APPLE_NOTARY_PROFILE="${APPLE_NOTARY_PROFILE:-codeopc-notary}"
+    if ! xcrun notarytool history --keychain-profile "${APPLE_NOTARY_PROFILE}" >/dev/null 2>&1; then
+        echo "Error: Apple notarization Keychain profile '${APPLE_NOTARY_PROFILE}' was not found or failed validation." >&2
+        echo "       Run once on this Mac: bash apps/desktop/scripts/setup-apple-notary.sh --profile ${APPLE_NOTARY_PROFILE}" >&2
+        echo "       Or pass --skip-notarization to build without notarizing." >&2
+        exit 1
+    fi
+    echo "==> Verified Apple notarization Keychain profile: ${APPLE_NOTARY_PROFILE}"
+}
+
 verify_signed_app() {
     local require_dev_id="${1:-0}"
-    local app_path="${2:-${DIST_DIR}/CodeOPC.app}"
+    local target_path="${2:-${DIST_DIR}/CodeOPC.app}"
+    local args=()
 
-    codesign --verify --deep --strict "${app_path}"
     if [[ "${require_dev_id}" == "1" ]]; then
-        local details
-        details="$(codesign -dvv "${app_path}" 2>&1)"
-        if ! echo "${details}" | grep -q "Authority=Developer ID Application:"; then
-            echo "Error: ${app_path} is NOT signed with a Developer ID Application certificate!" >&2
-            echo "${details}" >&2
-            exit 1
+        args+=(--require-dev-id)
+        if [[ "${REQUIRE_APPLE_NOTARIZATION:-0}" == "1" ]]; then
+            args+=(--require-notarization)
         fi
-        echo "==> Confirmed Developer ID signature & hardened runtime on ${app_path}"
     fi
+    bash "${SCRIPT_DIR}/verify-macos-signing.sh" "${target_path}" "${args[@]+"${args[@]}"}"
 }
 
 bump_version() {
@@ -179,6 +210,10 @@ echo "==> Target version: ${VERSION} | Env: ${TARGET_ENV}"
 
 if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" || "${REQUIRE_APPLE_SIGNING:-0}" == "1" ]]; then
     ensure_apple_signing_cert
+fi
+
+if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" ]]; then
+    ensure_apple_notary_profile
 fi
 
 if [[ "${TARGET_ENV}" == "test" || "${TARGET_ENV}" == "both" ]]; then
@@ -221,9 +256,11 @@ if [[ "${TARGET_ENV}" == "prod" || "${TARGET_ENV}" == "both" ]]; then
     mkdir -p "${PROD_OUT_DIR}"
 
     cd "${DESKTOP_DIR}"
-    DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod REQUIRE_APPLE_SIGNING=1 pnpm run package:all-native
+    DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod REQUIRE_APPLE_SIGNING=1 MAC_ARCH=x64 pnpm run package:mac
+    DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod REQUIRE_APPLE_SIGNING=1 MAC_ARCH=arm64 pnpm run package:mac
+    DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod pnpm run package:win
     DIST_DIR="${PROD_OUT_DIR}" DESKTOP_ENV=prod pnpm run package:manifest
-    verify_signed_app 1 "${PROD_OUT_DIR}/CodeOPC.app"
+    verify_signed_app 1 "${PROD_OUT_DIR}"
 fi
 
 if [[ "${TARGET_ENV}" != "test" && "${TARGET_ENV}" != "prod" && "${TARGET_ENV}" != "both" ]]; then
@@ -240,7 +277,7 @@ if [[ "${TARGET_ENV}" != "test" && "${TARGET_ENV}" != "prod" && "${TARGET_ENV}" 
     DIST_DIR="${ENV_OUT_DIR}" DESKTOP_ENV="${TARGET_ENV}" REQUIRE_APPLE_SIGNING="${REQUIRE_APPLE_SIGNING:-0}" pnpm run package:all-native
     DIST_DIR="${ENV_OUT_DIR}" DESKTOP_ENV="${TARGET_ENV}" pnpm run package:manifest
     if [[ "${REQUIRE_APPLE_SIGNING:-0}" == "1" ]]; then
-        verify_signed_app 1 "${ENV_OUT_DIR}/CodeOPC.app"
+        verify_signed_app 1 "${ENV_OUT_DIR}"
     else
         verify_signed_app 0 "${ENV_OUT_DIR}/CodeOPC.app"
     fi
